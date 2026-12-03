@@ -66,7 +66,7 @@
       if (r) h += `<div class="j"><b>${d.name}</b><p>${d.desc}</p><small>Laws: ${r.laws.length ? r.laws.join(', ') : 'none'}${d.unlocks.length ? '<br>Unlocked: ' + d.unlocks.map(u => WW.LAW_BY_ID[u].name).join(', ') : ''}</small></div>`;
       else h += `<div class="j q"><b>? ? ? ? ?</b><small>${d.hint}</small></div>`;
     }
-    h += '<div class="hint"><button id="btn-reset">RESET JOURNAL</button></div>'; el.innerHTML = h; const b = $('btn-reset'); if (b) b.onclick = () => { if (confirm('Erase all discoveries and re-lock the laws?')) { save.found = {}; save.unlocked = {}; persist(); refreshLaws(); journal(); } };
+    h += '<div class="hint"><button id="btn-reset">RESET JOURNAL</button></div>'; el.innerHTML = h; const b = $('btn-reset'); if (b) b.onclick = () => { if (!b.dataset.arm) { b.dataset.arm = 1; b.textContent = 'CLICK AGAIN TO ERASE'; setTimeout(() => { b.dataset.arm = ''; b.textContent = 'RESET JOURNAL'; }, 3000); return; } save.found = {}; save.unlocked = {}; persist(); refreshLaws(); journal(); };
   }
   function setTab(t) { G.tab = t; for (const b of document.querySelectorAll('#tabs button')) b.classList.toggle('on', b.dataset.t === t); for (const id of ['inspect', 'stats', 'journal']) $('tab-' + id).classList.toggle('on', id === t); if (t === 'journal') journal(); if (t === 'stats') stats(); if (t === 'inspect') inspect(); }
 
