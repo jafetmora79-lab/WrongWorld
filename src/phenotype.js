@@ -25,7 +25,7 @@
       return [small ? 'c_beetle' : 'g_moss', 'lush grazing'];
     }
     if (sp === 1) {
-      if (g.size >= 1.35) return [hot || has(env, 'spont') || has(env, 'fever') ? 'f_phoenix' : 'f_firebird', 'great size and speed (wings)'];
+      if (g.size >= (has(env, 'lowgrav') ? 1.2 : 1.35)) return [hot || has(env, 'spont') || has(env, 'fever') ? 'f_phoenix' : 'f_firebird', 'great size and speed (wings)'];
       if (has(env, 'frozen') && g.spd >= 1.2) return ['sw_ice', LN('frozen')];
       if (has(env, 'night')) return ['s_night', LN('night')];
       if (has(env, 'blood')) return ['s_blood', LN('blood')];

@@ -21,6 +21,8 @@
   };
   S.newWorld = function (seed, found) { S.epoch++; if (S.worker) S.worker.postMessage({ t: 'new', epoch: S.epoch, seed, found: found || {} }); };
   S.setLaw = (id, v) => { if (S.worker) S.worker.postMessage({ t: 'law', id, v }); };
+  S.setLawS = (id, v) => { if (S.worker) S.worker.postMessage({ t: 'lawS', id, v }); };
+  S.event = (type, arg) => { if (S.worker) S.worker.postMessage({ t: 'event', type, arg }); else if (S.getW()) WW.disaster(S.getW(), type, arg); };
   S.setSpeed = v => { if (S.worker) S.worker.postMessage({ t: 'speed', v }); };
   S.setPaused = v => { if (S.worker) S.worker.postMessage({ t: 'pause', v }); };
   S.markFound = f => { if (S.worker) S.worker.postMessage({ t: 'found', found: f }); };

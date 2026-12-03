@@ -17,14 +17,14 @@
     for (const l of WW.LAWS) w.law[l.id] = false;
     w.temp = Float32Array.from(g.base); w.moisture = Float32Array.from(g.moisture0);
     w.fire = new Float32Array(NN); w.burnt = new Float32Array(NN); w.crystal = new Float32Array(NN); w.snow = new Float32Array(NN);
-    w.bones = new Float32Array(NN); w.charTree = new Uint8Array(NN); w.burnCount = new Uint8Array(NN); w.treeCnt = new Uint8Array(NN); w.treeDirty = true;
+    w.bones = new Float32Array(NN); w.flood = new Float32Array(NN); w.flv = 0; w.lawS = {}; w.tempBias = 0; w.tempBiasEnd = 0; w.charTree = new Uint8Array(NN); w.burnCount = new Uint8Array(NN); w.treeCnt = new Uint8Array(NN); w.treeDirty = true;
     w.isWater = new Uint8Array(NN); for (let i = 0; i < NN; i++) w.isWater[i] = isWaterT(g.terrain[i]) ? 1 : 0;
     w.sun = daylight(w); w.tick = DAY / 4;                       // start in bright morning
     // organisms (structure of arrays)
     const o = w.o = { x: new Float32Array(MAXO), y: new Float32Array(MAXO), sp: new Uint8Array(MAXO), en: new Float32Array(MAXO), age: new Float32Array(MAXO), max: new Float32Array(MAXO),
       opt: new Float32Array(MAXO), tol: new Float32Array(MAXO), spd: new Float32Array(MAXO), ang: new Float32Array(MAXO), tm: new Int16Array(MAXO), cd: new Int16Array(MAXO), mode: new Uint8Array(MAXO),
       gen: new Uint16Array(MAXO), lin: new Uint16Array(MAXO), size: new Float32Array(MAXO), skin: new Uint8Array(MAXO), alive: new Uint8Array(MAXO), id: new Uint32Array(MAXO), hw: 0, free: [], nextId: 1 };
-    w.cnt = [0, 0, 0]; w.deaths = { age: 0, starve: 0, heat: 0, fire: 0, predation: 0 };
+    w.cnt = [0, 0, 0]; w.deaths = { age: 0, starve: 0, heat: 0, fire: 0, predation: 0, plague: 0, drown: 0 };
     w.ev = { regrow: 0, reignite: 0, ignitions: 0, genesis: 0, births: [0, 0, 0], adapt: 0, fireTiles: 0 };
     w.hist = {}; for (const s of SERIES) w.hist[s] = new Float32Array(HIST); w.histN = 0;
     // spatial hash: 16x16 cells of 8 tiles
@@ -39,7 +39,8 @@
     return w;
   };
 
-  function daylight(w) { if (w.law.night) return 0; return clamp(0.5 + 0.75 * Math.sin(TAU * w.tick / DAY), 0, 1); }
+  const S = (w, id) => (w.lawS && w.lawS[id]) || 1;
+  function daylight(w) { if (w.law.night) return 0; return clamp(0.5 + 0.75 * Math.sin(TAU * w.tick / DAY) - (w.law.longnight ? 0.4 * S(w, 'longnight') : 0), 0, 1); }
   function avgVeg(w) { let s = 0, n = 0; for (let i = 0; i < NN; i++) { const t = w.terrain[i]; if (t === T.GRASS) { s += w.veg[i]; n++; } } return n ? s / n : 0; }
   WW.avgVeg = avgVeg;
 
@@ -50,13 +51,26 @@
     const r = w.rnd, evo = w.law.evolve, tile = (clamp(y | 0, 0, N - 1)) * N + clamp(x | 0, 0, N - 1);
     o.x[i] = x; o.y[i] = y; o.sp[i] = sp; o.en[i] = en; o.age[i] = age; o.alive[i] = 1; o.id[i] = o.nextId++; o.ang[i] = r() * TAU; o.tm[i] = (r() * 8) | 0; o.cd[i] = 100 + ((r() * 100) | 0); o.mode[i] = 0;
     if (parent !== null) {                                                    // inherit + mutate (Accelerated Evolution: bigger, more frequent changes)
-      const m = evo ? 5 : 1; o.opt[i] = o.opt[parent] + gauss(r) * 0.45 * m; o.tol[i] = clamp(o.tol[parent] + gauss(r) * 0.25 * m, 5, 40); o.spd[i] = clamp(o.spd[parent] * (1 + gauss(r) * 0.03 * m), 0.6, 1.6); o.gen[i] = o.gen[parent] + 1; o.lin[i] = o.lin[parent]; o.size[i] = clamp(o.size[parent] * (1 + gauss(r) * 0.04 * m), 0.5, 2); o.skin[i] = o.skin[parent];
+      const m = evo ? 1 + 4 * S(w, 'evolve') : w.law.mutate ? 1 + 2.5 * S(w, 'mutate') : 1; o.opt[i] = o.opt[parent] + gauss(r) * 0.45 * m; o.tol[i] = clamp(o.tol[parent] + gauss(r) * 0.25 * m, 5, 40); o.spd[i] = clamp(o.spd[parent] * (1 + gauss(r) * 0.03 * m), 0.6, 1.6); o.gen[i] = o.gen[parent] + 1; o.lin[i] = o.lin[parent]; o.size[i] = clamp(o.size[parent] * (1 + gauss(r) * 0.04 * m), 0.5, 2); o.skin[i] = o.skin[parent];
       if (evo && Math.abs(o.opt[i] - o.opt[parent]) > 1) w.ev.adapt++;
     } else { o.opt[i] = clamp(w.temp[tile] + 4 + gauss(r) * 2.5, 2, 32); o.tol[i] = 11 + r() * 5; o.spd[i] = 0.85 + r() * 0.3; o.gen[i] = 0; o.size[i] = 1; o.skin[i] = 0; o.lin[i] = WW.founderLineage(w, sp); }
     o.max[i] = sp === SP.HERB ? 1500 + r() * 700 : sp === SP.PRED ? 2000 + r() * 800 : 700 + r() * 400;
     w.cnt[sp]++; w.ev.births[sp]++; return i;
   }
   WW.spawnOrganism = spawn;
+  /* era disasters: pure functions on the world, run inside the Worker (or the page in local mode) */
+  WW.disaster = function (w, type, arg) {
+    const r = w.rnd, o = w.o;
+    if (type === 'comet') {
+      let cx = 0, cy = 0; for (let k = 0; k < 200; k++) { cx = 12 + r() * 104; cy = 12 + r() * 104; if (!w.isWater[(cy | 0) * N + (cx | 0)] && w.terrain[(cy | 0) * N + (cx | 0)] !== T.ROCK) break; }
+      if (arg && arg.x !== undefined) { cx = arg.x; cy = arg.y; }
+      for (let y = Math.max(0, cy - 9 | 0); y <= Math.min(N - 1, cy + 9 | 0); y++) for (let x = Math.max(0, cx - 9 | 0); x <= Math.min(N - 1, cx + 9 | 0); x++) { const d = Math.hypot(x - cx, y - cy), i = y * N + x; if (d > 9 || w.isWater[i]) continue; if (d < 6 && r() < 0.8) { w.fire[i] = 0.9; w.ev.ignitions++; } if (d < 2.5) { w.crystal[i] = Math.min(14, w.crystal[i] + 5); w.tree[i] = 0; w.treeDirty = true; } }
+      for (let i = 0; i < o.hw; i++) if (o.alive[i] && Math.hypot(o.x[i] - cx, o.y[i] - cy) < 8.5) kill(w, i, 'fire');
+      w.impact = { x: cx, y: cy, tick: w.tick }; return;
+    }
+    if (type === 'iceage') { w.tempBias = -15; w.tempBiasEnd = w.tick + 2400; return; }
+    if (type === 'plague') { for (let i = 0; i < o.hw; i++) if (o.alive[i] && o.sp[i] === SP.HERB && r() < 0.55) kill(w, i, 'plague'); return; }
+  };
   function kill(w, i, cause) {
     const o = w.o; if (!o.alive[i]) return; o.alive[i] = 0; o.free.push(i); w.cnt[o.sp[i]]--; w.deaths[cause]++;
     const tile = clamp(o.y[i] | 0, 0, N - 1) * N + clamp(o.x[i] | 0, 0, N - 1);
@@ -66,7 +80,7 @@
   }
 
   function passable(w, sp, tx, ty) {
-    if (tx < 0 || ty < 0 || tx >= N || ty >= N) return false; const i = ty * N + tx, t = w.terrain[i];
+    if (tx < 0 || ty < 0 || tx >= N || ty >= N) return false; const i = ty * N + tx, t = w.terrain[i]; if (w.flood[i] > 0.5 && sp !== SP.CRYS) return false;
     if (t === T.DEEP) return w.temp[i] < -3;                                   // frozen sea can be walked on
     if (t === T.ROCK) return sp === SP.CRYS;
     return true;
@@ -82,9 +96,9 @@
     // Fever Forest needs tree counts (3x3) - refresh lazily
     if (w.treeDirty || (tk & 7) === 0) { const tr = w.tree, tc = w.treeCnt; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let c = 0; for (let dy = -1; dy <= 1; dy++) { const yy = y + dy; if (yy < 0 || yy >= N) continue; for (let dx = -1; dx <= 1; dx++) { const xx = x + dx; if (xx >= 0 && xx < N) c += tr[yy * N + xx]; } } tc[y * N + x] = c; } w.treeDirty = false; }
     // temperature: relax toward (climate + sun term + tree heat + fire heat), then diffuse
-    const sunMag = (law.frozen ? -16 : 12) * w.sun, fev = law.fever ? 2.2 : 0, base = w.base, fire = w.fire, tc = w.treeCnt, wat = w.isWater;
+    const sunMag = (law.frozen ? -16 * S(w, 'frozen') : 12) * w.sun, fev = law.fever ? 2.2 * S(w, 'fever') : 0, tb = w.tempBias, base = w.base, fire = w.fire, tc = w.treeCnt, wat = w.isWater;
     for (let i = 0; i < NN; i++) {
-      const wt = wat[i], tgt = base[i] + sunMag * (wt ? (law.frozen ? 0.95 : 0.4) : 1) + fev * tc[i] + fire[i] * 30;
+      const wt = wat[i], tgt = base[i] + sunMag * (wt ? (law.frozen ? 0.95 : 0.4) : 1) + fev * tc[i] + fire[i] * 30 + (wt ? 0 : tb);
       T0[i] += (tgt - T0[i]) * (wt ? 0.03 : 0.08);
     }
     for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) { const i = y * N + x; if (wat[i]) continue; T0[i] += 0.12 * ((T0[i - 1] + T0[i + 1] + T0[i - N] + T0[i + N]) * 0.25 - T0[i]); }
@@ -150,6 +164,14 @@
     if (tk % 400 === 0 && w.cnt[1] === 0 && w.cnt[0] > 250) { for (let k = 0; k < 3; k++) { const x = 4 + r() * 120, y = 4 + r() * 120, t = w.terrain[(y | 0) * N + (x | 0)]; if (t === T.GRASS) spawn(w, SP.PRED, x, y, 8, 300, null); } }
     // bookkeeping
     if ((tk % 10) === 0) record(w);
+    if (w.tempBias !== 0 && tk > w.tempBiasEnd) { w.tempBias *= 0.995; if (Math.abs(w.tempBias) < 0.2) w.tempBias = 0; }
+    if ((tk % 20) === 0) {
+      if (!w.wdist) { const wd = w.wdist = new Uint8Array(NN).fill(255), q = []; for (let i = 0; i < NN; i++) if (w.isWater[i]) { wd[i] = 0; q.push(i); } for (let h = 0; h < q.length; h++) { const i = q[h], x = i % N, y = (i / N) | 0; for (const j of [x > 0 ? i - 1 : -1, x < N - 1 ? i + 1 : -1, y > 0 ? i - N : -1, y < N - 1 ? i + N : -1]) if (j >= 0 && wd[j] === 255) { wd[j] = wd[i] + 1; q.push(j); } } }
+      const tl = law.seas ? Math.min(7, 3.5 * S(w, 'seas')) : 0; w.flv += Math.max(-0.12, Math.min(0.06, tl - w.flv));
+      if (w.flv > 0.01 || w.flvOn) { w.flvOn = w.flv > 0.01; for (let i = 0; i < NN; i++) { const d = w.wdist[i], f = d > 0 && d !== 255 ? Math.max(0, Math.min(1, w.flv - d + 1)) : 0; if (f > 0.5 && w.flood[i] <= 0.5 && w.veg[i] > 0) w.veg[i] *= 0.7; w.flood[i] = f; } const o2 = w.o; for (let i = 0; i < o2.hw; i++) if (o2.alive[i] && o2.sp[i] !== SP.CRYS && w.flood[(o2.y[i] | 0) * N + (o2.x[i] | 0)] > 0.5 && w.rnd() < 0.08) kill(w, i, 'drown'); }
+      if (law.plague) { const o2 = w.o, p = 0.012 * S(w, 'plague'); for (let i = 0; i < o2.hw; i++) if (o2.alive[i] && o2.sp[i] === SP.PRED && w.rnd() < p) kill(w, i, 'plague'); }
+      if (law.bloom) { const n = 5 * S(w, 'bloom'); for (let k = 0; k < n; k++) { const t = (w.rnd() * NN) | 0; if (!w.isWater[t] && w.mineral[t] > 0.45) w.crystal[t] = Math.min(14, w.crystal[t] + 0.9); } }
+    }
     if ((tk % 20) === 0) { const b = w.bones; for (let i = 0; i < NN; i++) if (b[i] > 0) { b[i] *= 0.995; if (b[i] < 0.04) b[i] = 0; } }
     if ((tk % 40) === 0) { const ev = WW.speciesUpdate(w); if (ev.length) (w.speciesEvents = w.speciesEvents || []).push(...ev); }
   };
@@ -160,7 +182,7 @@
   }
 
   function agents(w) {
-    const o = w.o, r = w.rnd, law = w.law, hunger = law.hunger ? 2 : 1, immortal = law.immortal, evo = law.evolve, T0 = w.temp, hw = o.hw;
+    const o = w.o, r = w.rnd, law = w.law, hunger = law.hunger ? 1 + S(w, 'hunger') : 1, lg = law.lowgrav ? 1.15 : 1, immortal = law.immortal, evo = law.evolve, T0 = w.temp, hw = o.hw;
     for (let i = 0; i < hw; i++) {
       if (!o.alive[i]) continue;
       const sp = o.sp[i], tx = clamp(o.x[i] | 0, 0, N - 1), ty = clamp(o.y[i] | 0, 0, N - 1), tile = ty * N + tx, Tt = T0[tile];
@@ -186,7 +208,7 @@
         }
         const md = o.mode[i];
         if (o.en[i] < 8.5 && w.veg[tile] > 0.12 && md !== 2) { const e = Math.min(w.veg[tile], 0.1); w.veg[tile] -= e; o.en[i] += e * 2.4; }
-        speed = md === 2 ? 0.1 : md === 1 ? 0.0 : 0.045; speed *= o.spd[i];
+        speed = md === 2 ? 0.1 : md === 1 ? 0.0 : 0.045; speed *= o.spd[i] * lg;
         if (o.cd[i] <= 0 && o.en[i] > 7.2 && o.age[i] > 120) { let crowd = 0; const qx = o.x[i], qy = o.y[i]; nearby(w, qx, qy, 3, j => { if (o.sp[j] === SP.HERB && o.alive[j] && j !== i) { const dx = o.x[j] - qx, dy = o.y[j] - qy; if (dx * dx + dy * dy < 9) crowd++; } return crowd >= 5; }); if (crowd >= 5) { o.cd[i] = 40; } else if (spawn(w, SP.HERB, o.x[i], o.y[i], 3, 0, i) >= 0) { o.en[i] -= 3.4; o.cd[i] = 380; } else o.cd[i] = 60; }
       } else if (sp === SP.PRED) {
         if (--o.tm[i] <= 0) {
@@ -198,7 +220,7 @@
         if (o.mode[i] === 2) {
           const px = o.x[i], py = o.y[i]; nearby(w, px, py, 1, j => { if (o.sp[j] === SP.HERB && o.alive[j]) { const dx = o.x[j] - px, dy = o.y[j] - py; if (dx * dx + dy * dy < 0.8 && r() < 0.35) { kill(w, j, 'predation'); o.en[i] = Math.min(13, o.en[i] + 7.5); o.mode[i] = 0; o.tm[i] = 12; return true; } } return false; });
         }
-        speed = (o.mode[i] === 2 ? 0.068 : 0.04) * o.spd[i];
+        speed = (o.mode[i] === 2 ? 0.068 : 0.04) * o.spd[i] * lg;
         if (o.cd[i] <= 0 && o.en[i] > 8.5 && o.age[i] > 250) { if (spawn(w, SP.PRED, o.x[i], o.y[i], 4, 0, i) >= 0) { o.en[i] -= 4; o.cd[i] = 500; } else o.cd[i] = 100; }
       } else {                                                                 // crystalline organism
         if (--o.tm[i] <= 0) {
@@ -208,7 +230,7 @@
         }
         if (w.crystal[tile] > 0.05 && o.en[i] < 9) { w.crystal[tile] -= 0.02; o.en[i] += 0.22; }
         else if (w.mineral[tile] > 0.5 && o.en[i] < 9 && r() < 0.2) o.en[i] += 0.04;
-        speed = 0.028 * o.spd[i];
+        speed = 0.028 * o.spd[i] * lg;
       }
       if (speed > 0) {
         if (w.isWater[tile]) speed *= 0.55;
