@@ -158,5 +158,15 @@
   "i": 31,
   "name": "cream skin",
   "hex": "#f6d8a9"
+ },
+ {
+  "i": 32,
+  "name": "ice light",
+  "hex": "#cfe3ee"
+ },
+ {
+  "i": 33,
+  "name": "ice",
+  "hex": "#93bcd6"
  }
 ]

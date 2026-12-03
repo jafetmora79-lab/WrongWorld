@@ -5,7 +5,7 @@ import cut_sheets as C
 R = C.R
 for sh, names in C.NAMES.items():
     d = f'{R}/assets/staging/{sh}'; box = json.load(open(d + '/_boxes.json')); sheet = Image.open(f'{R}/docs/ref/sheets/{sh}.png').convert('RGB')
-    cols = 4 if sh.startswith('creat') or sh == 'props' else 5; cell = 150 if sh != 'creatures_adapt' else 150; pad = 8
+    cols = 4 if sh.startswith('creat') or sh == 'props' else 3 if sh == 'terrain_edges' else 5; cell = 150 if sh != 'creatures_adapt' else 150; pad = 8
     rows = (len(names) + cols - 1) // cols; W = cols * (2 * cell + pad * 3); H = rows * (cell + 24 + pad)
     out = Image.new('RGB', (W, H), (36, 32, 48)); dr = ImageDraw.Draw(out)
     for k, n in enumerate(names):

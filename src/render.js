@@ -23,26 +23,34 @@
   WW.spr = spr;
 
   /* ------------------------------------------------------------ static terrain with organic transitions (built once per world) */
-  const KEY = ['tl_deep_', 'tl_shallow_', 'tl_sand_', 'tl_grass_', 'tl_rock_'], PRIO = [0, 1, 2, 3, 4];
+  const KEY = ['tb_deep_', 'tb_shallow_', 'tb_sand_', 'tb_grass_', 'tb_rock_'], PRIO = [0, 1, 2, 3, 4];
   const kindOf = t => t === T.DEEP ? 0 : (t === T.SHALLOW || t === T.RIVER) ? 1 : t === T.SAND ? 2 : t === T.GRASS ? 3 : 4;
-  const SIDE = ['', '_e', '_s', '_w'];                 // rotated copies of the edge tiles: the land side faces N, E, S, W
+  const SIDE = ['', '_e', '_s', '_w'];                 // rotated copies of every edge piece (A = the land side)
+  const PAIR = { '3,2': 'grass_sand', '2,1': 'sand_shallow', '3,1': 'grass_shallow', '1,0': 'shallow_deep', '4,3': 'rock_grass' };   // 'A,B' -> sheet row: A over B
+  /* autotile: cm = [N,E,S,W] neighbour is material A, dm = [NW,NE,SE,SW]. Returns the sprite suffix 'edge|outer|inner' + rotation, or null (then the organic blend is used). */
+  const autotile = WW.autotile = function (cm, dm) {
+    let nc = 0; for (let k = 0; k < 4; k++) if (cm[k]) nc++;
+    if (nc === 1) return ['edge', cm.indexOf(true)];
+    if (nc === 2) { if (cm[0] && cm[3]) return ['outer', 0]; if (cm[0] && cm[1]) return ['outer', 1]; if (cm[1] && cm[2]) return ['outer', 2]; if (cm[2] && cm[3]) return ['outer', 3]; return null; }
+    if (nc === 0) { let nd = 0; for (let k = 0; k < 4; k++) if (dm[k]) nd++; if (nd === 1) return ['inner', dm.indexOf(true)]; }
+    return null;
+  };
   WW.buildBase = function (w) {
-    const tiles = KEY.map(k => [0, 1].map(v => Art.tile(k + v))), dgrass = [0, 1].map(v => Art.tile('tl_dgrass_' + v)), S = WORLD, cv = document.createElement('canvas'); cv.width = cv.height = S;
-    const edge = fam => [0, 1].map(v => SIDE.map(sd => Art.tile(fam + '_' + v + sd))), coast = edge('tl_coast'), esand = edge('tl_edge_sand'), cliff = [0, 1].map(v => Art.tile('tl_cliff_' + v));
+    const tiles = KEY.map(k => [0, 1, 2, 3].map(v => Art.tile(k + v))), dgrass = [0, 1, 2, 3].map(v => Art.tile('tb_dgrass_' + v)), S = WORLD, cv = document.createElement('canvas'); cv.width = cv.height = S;
+    const ec = {}, edgeT = (pair, pc, rot) => { const n = 'te_' + pair + '_' + pc + SIDE[rot]; return ec[n] || (ec[n] = Art.tile(n)); }, cliff = Art.tile('te_grass_cliff_edge');
     const ctx = cv.getContext('2d'), id = ctx.createImageData(S, S), u = new Uint32Array(id.data.buffer), hash2 = WW.hash2, FOAM = pack(120, 190, 205), kinds = new Uint8Array(NN);
     for (let i = 0; i < NN; i++) kinds[i] = kindOf(w.terrain[i]);
     const kAt = (x, y, d) => (x < 0 || y < 0 || x >= N || y >= N) ? d : kinds[y * N + x];
-    const NB = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
-    const CARD = [1, 4, 6, 3], DIAG = [[0, 2], [2, 7], [5, 7], [0, 5]];       // N E S W: cardinal neighbour index, and the two diagonals on that side
+    const NB = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];     // NW N NE W E SW S SE
     for (let ty = 0; ty < N; ty++) for (let tx = 0; tx < N; tx++) {
-      const i = ty * N + tx, k0 = kinds[i], v = w.varA[i] & 1, nbk = NB.map(([dx, dy]) => kAt(tx + dx, ty + dy, k0)), own = (k0 === 3 && w.tree[i]) ? dgrass : tiles[k0];
+      const i = ty * N + tx, k0 = kinds[i], v = w.varA[i] & 3, nbk = NB.map(([dx, dy]) => kAt(tx + dx, ty + dy, k0)), own = (k0 === 3 && w.tree[i]) ? dgrass : tiles[k0];
       let any = false; for (let n = 0; n < 8; n++) if (nbk[n] !== k0) { any = true; break; }
-      // straight shores and sand/grass borders use the autotile edge pieces; corners fall back to the organic blend below
       let edgeTile = null;
-      if (k0 === 3 && !w.tree[i] && ty < N - 2 && nbk[6] === 3) { const dr = w.h[i] - w.h[i + N], dl = tx > 0 ? w.h[i - 1] - w.h[i - 1 + N] : 0, dq = tx < N - 1 ? w.h[i + 1] - w.h[i + 1 + N] : 0; if (dr > 0.035 && (dl > 0.02 || dq > 0.02)) edgeTile = cliff[v]; }
-      if (!edgeTile && any && (k0 === 1 && w.terrain[i] === T.SHALLOW || k0 === 2)) {
-        const diff = []; for (let sd = 0; sd < 4; sd++) if (nbk[CARD[sd]] !== k0) diff.push(sd);
-        if (diff.length === 1) { const sd = diff[0], kk = nbk[CARD[sd]]; if (kk === 3 && nbk[DIAG[sd][0]] === kk && nbk[DIAG[sd][1]] === kk) edgeTile = k0 === 2 ? esand[v][sd] : (sd === 0 && (w.varA[i] % 3) === 0) ? cliff[v] : coast[v][sd]; }
+      if (k0 === 3 && !w.tree[i] && ty < N - 2 && nbk[6] === 3) { const dr = w.h[i] - w.h[i + N], dl = tx > 0 ? w.h[i - 1] - w.h[i - 1 + N] : 0, dq = tx < N - 1 ? w.h[i + 1] - w.h[i + 1 + N] : 0; if (dr > 0.035 && (dl > 0.02 || dq > 0.02)) edgeTile = cliff; }
+      if (!edgeTile && any) {                              // the highest-priority different neighbour kind is the 'A' material that intrudes into this tile
+        let kk = -1; for (let n = 0; n < 8; n++) if (nbk[n] > k0 && nbk[n] > kk) kk = nbk[n];
+        const pair = kk >= 0 && PAIR[kk + ',' + k0];
+        if (pair) { const m = n => nbk[n] === kk, at = autotile([m(1), m(4), m(6), m(3)], [m(0), m(2), m(7), m(5)]); if (at) edgeTile = edgeT(pair, at[0], at[1]); }
       }
       for (let py = 0; py < TS; py++) for (let px = 0; px < TS; px++) {
         const wx = tx * TS + px, wy = ty * TS + py; let col = edgeTile ? edgeTile[py * TS + px] : own[v][py * TS + px];
@@ -54,7 +62,7 @@
             const ddx = dx < 0 ? px + 0.5 : dx > 0 ? TS - px - 0.5 : 99, ddy = dy < 0 ? py + 0.5 : dy > 0 ? TS - py - 0.5 : 99, d = Math.min(ddx, ddy) < 99 && ddx < 99 && ddy < 99 ? Math.hypot(ddx, ddy) : Math.min(ddx, ddy);
             if (PRIO[kk] > PRIO[k0]) { if (d < thr && d < bestD) { bestD = d; bestK = kk; } if (k0 <= 1 && kk >= 2 && d < landD) landD = d; }
           }
-          if (bestK >= 0) col = tiles[bestK][(v + (wx >> 4)) & 1][py * TS + px];
+          if (bestK >= 0) col = tiles[bestK][(v + (wx >> 4)) & 3][py * TS + px];
           else if (k0 <= 1 && landD < thr + 1.5) col = FOAM;                                                    // foam line where water meets land
         }
         u[wy * S + wx] = col;
@@ -108,16 +116,19 @@
     const FR = Art.frames, prop = (n, px, py, al) => { const f = FR[n]; if (f) P.spr(n, px + 8 - (f[2] >> 1), py + 15 - f[3], al); };
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
       const i = y * N + x, t = terrain[i], px = x * TS - ox, py = y * TS - oy, v = varA[i], vb = v & 1, T1 = temp[i];
-      if (t === T.DEEP || t === T.SHALLOW) { P.spr('tl_' + (t === T.DEEP ? 'deep_' : 'shallow_') + (((wf >> 1) + v) & 1), px, py, 0.4); if (t === T.SHALLOW && v % 29 === 3 && T1 >= -1) P.spr('pr_lily', px - 1, py, 1); if (T1 < -1) P.spr('tl_snow_' + vb, px, py, clamp((-T1 - 1) / 3, 0, 0.85)); continue; }
-      if (t === T.RIVER) { P.spr('tl_river_' + (((wf >> 1) + v) & 1), px, py, 0.85); if (T1 < -1) P.spr('tl_snow_' + vb, px, py, clamp((-T1 - 1) / 3, 0, 0.85)); continue; }
-      const cr = w.crystal[i]; if (cr > 0.15 && t !== T.ROCK) P.spr('tl_crystal_' + vb, px, py, Math.min(0.95, cr / 2.2));
-      const b = w.burnt[i]; if (b > 0.04) P.spr('tl_ash_' + vb, px, py, Math.min(1, b * 1.2)); if (w.fire[i] > 0) P.spr('tl_scorch_' + vb, px, py, Math.min(1, w.fire[i] * 2));
-      if (t === T.GRASS || t === T.SAND) { const dc = w.decor[i]; if (dc && veg[i] > 0.35 && b < 0.2 && !w.tree[i]) { if (dc >= 4) prop(dc === 4 ? 'pr_mushroom' : 'pr_bush_berry', px, py); } }
+      if (t === T.DEEP || t === T.SHALLOW || t === T.RIVER) { let shore = false; for (let dy = -1; dy <= 1 && !shore; dy++) for (let dx = -1; dx <= 1; dx++) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= N || yy >= N) continue; const tt = terrain[yy * N + xx]; if (tt !== T.DEEP && tt !== T.SHALLOW && tt !== T.RIVER) { shore = true; break; } } if (shore) { if (T1 < -1) P.spr('tb_ice_' + vb, px, py, clamp((-T1 - 1) / 3, 0, 0.9)); continue; } }
+      if (t === T.DEEP || t === T.SHALLOW) { P.spr('tb_' + (t === T.DEEP ? 'deep_' : 'shallow_') + (((wf >> 1) + v) & 3), px, py, 0.4); if (t === T.SHALLOW && v % 29 === 3 && T1 >= -1) P.spr('pr_lily', px - 1, py, 1); if (T1 < -1) P.spr('tb_ice_' + vb, px, py, clamp((-T1 - 1) / 3, 0, 0.9)); continue; }
+      if (t === T.RIVER) { P.spr('tb_river_' + (((wf >> 1) + v) & 3), px, py, 0.85); if (T1 < -1) P.spr('tb_ice_' + vb, px, py, clamp((-T1 - 1) / 3, 0, 0.9)); continue; }
+      const cr = w.crystal[i]; if (cr > 0.15 && t !== T.ROCK) P.spr('tb_crystal_' + vb, px, py, Math.min(0.95, cr / 2.2));
+      const b = w.burnt[i]; if (b > 0.04) P.spr('tb_ash_' + vb, px, py, Math.min(1, b * 1.2)); if (w.fire[i] > 0) P.spr('tb_scorch_' + vb, px, py, Math.min(1, w.fire[i] * 2));
+      if (t === T.GRASS || t === T.SAND) { const dc = w.decor[i]; if (dc >= 4 && veg[i] > 0.35 && b < 0.2 && !w.tree[i]) prop(dc === 4 ? 'pr_mushroom' : 'pr_bush_berry', px, py); }
       const sn = w.snow[i];
       if (sn > 0.08) {
-        let sd = -1, cnt = 0; if (sn > 0.5) { const nb = [y > 0 ? w.snow[i - N] : 1, x < N - 1 ? w.snow[i + 1] : 1, y < N - 1 ? w.snow[i + N] : 1, x > 0 ? w.snow[i - 1] : 1]; for (let k = 0; k < 4; k++) if (nb[k] < 0.25) { sd = k; cnt++; } }
-        P.spr(cnt === 1 && t !== T.ROCK ? 'tl_edge_snow_' + vb + SIDE[sd] : 'tl_snow_' + vb, px, py, Math.min(1, sn * 2));
-      } else if (T1 < 2 && t !== T.ROCK) P.spr('tl_snow_' + vb, px, py, clamp((2 - T1) / 5, 0, 0.9) * 0.3);
+        let nm = null;
+        if (sn > 0.5 && t !== T.ROCK) { const lo = j => j < 0 || j >= NN || w.snow[j] < 0.25, nx = x < N - 1, pxn = x > 0, ny = y < N - 1, py_ = y > 0, c = k => k;
+          nm = WW.autotile([py_ && lo(i - N), nx && lo(i + 1), ny && lo(i + N), pxn && lo(i - 1)], [py_ && pxn && lo(i - N - 1), py_ && nx && lo(i - N + 1), ny && nx && lo(i + N + 1), ny && pxn && lo(i + N - 1)]); }
+        P.spr(nm ? 'te_grass_snow_' + nm[0] + SIDE[nm[1]] : 'tb_snow_' + vb, px, py, Math.min(1, sn * 2));
+      } else if (T1 < 2 && t !== T.ROCK) P.spr('tb_snow_' + vb, px, py, clamp((2 - T1) / 5, 0, 0.9) * 0.3);
     }
     // ---- organisms bucketed by tile row
     const night0 = clamp(1 - w.sun * 1.25, 0, 1), o = w.o, rows = this.rowLists || (this.rowLists = []); for (let r = 0; r < N; r++) { if (rows[r]) rows[r].length = 0; else rows[r] = []; }

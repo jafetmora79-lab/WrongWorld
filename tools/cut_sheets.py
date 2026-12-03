@@ -15,9 +15,12 @@ NAMES = {
  'terrain_tiles': 'grass_0 grass_1 dgrass_0 dgrass_1 sand_0 sand_1 rock_0 rock_1  crystal_0 crystal_1 scorch_0 scorch_1 snow_0 snow_1 ash_0 ash_1  shallow_0 shallow_1 deep_0 deep_1 river_0 river_1 coast_0 coast_1  cliff_0 cliff_1 edge_sand_0 edge_sand_1 edge_snow_0 edge_snow_1'.split(),
  'ui_icons': 'law_night law_inverse law_birth law_fever law_spont law_crystal  law_stone law_hunger law_immortal law_evolve law_blood law_frozen  lock magnify bestiary tree star hourglass  emote_alert emote_love emote_sleep emote_ask w_rain w_snow w_blood w_fire'.split(),
  'creatures_adapt': 'g_sand g_moss g_red g_golem  g_flower g_bone g_crystal g_glow  s_snow s_night s_lava s_desert  s_thorn s_ribbed s_crystal s_blood'.split(),
+ 'terrain_base': ' '.join(f'{m}_{k}' for m in 'grass dgrass sand rock shallow deep snow scorch crystal ash river ice'.split() for k in range(4)).split(),
+ 'terrain_edges': ' '.join(f'{pr}_{pc}' for pr in 'grass_sand sand_shallow grass_shallow shallow_deep grass_snow rock_grass grass_cliff snow_ice'.split() for pc in 'edge outer inner'.split()).split(),
  'creatures_new': 'c_beetle c_glowbeetle c_snail j_jelly  f_bird f_phoenix w_plant gl_golem  sw_ice f_firebird sw_swamp t_turtle  gl_mammoth c_crab gh_ghoul b_blob'.split(),
 }
-PX = {'props': 11.3, 'terrain_tiles': 0, 'ui_icons': 11.1, 'creatures_adapt': float(os.environ.get('PXA', 6.9)), 'creatures_new': float(os.environ.get('PXN', 8.2))}   # art-pixel size on the sheet; 0 = tiles forced to 16x16
+PX = {'terrain_base': 0, 'terrain_edges': 0, 'props': 11.3, 'terrain_tiles': 0, 'ui_icons': 11.1, 'creatures_adapt': float(os.environ.get('PXA', 6.9)), 'creatures_new': float(os.environ.get('PXN', 8.2))}   # art-pixel size on the sheet; 0 = tiles forced to 16x16
+TILE = {'terrain_tiles', 'terrain_base', 'terrain_edges'}
 RING = {'props', 'creatures_adapt', 'creatures_new'}
 
 def lab(rgb):
@@ -25,8 +28,9 @@ def lab(rgb):
     xyz = c @ np.array([[0.4124, 0.2126, 0.0193], [0.3576, 0.7152, 0.1192], [0.1805, 0.0722, 0.9505]]) / np.array([0.95047, 1.0, 1.08883])
     f = np.where(xyz > 0.008856, np.cbrt(xyz), 7.787 * xyz + 16 / 116); return np.stack([116 * f[..., 1] - 16, 500 * (f[..., 0] - f[..., 1]), 200 * (f[..., 1] - f[..., 2])], -1)
 PAL_LAB = lab(PAL)
+WT = [np.array([0.7, 1.4, 1.4])]
 def snap(rgb):
-    L = lab(rgb); d = ((L[..., None, :] - PAL_LAB[None, None]) ** 2 * np.array([0.7, 1.4, 1.4])).sum(-1); return d.argmin(-1)
+    L = lab(rgb); d = ((L[..., None, :] - PAL_LAB[None, None]) ** 2 * WT[0]).sum(-1); return d.argmin(-1)
 
 def blobs(a, bg, expect):
     m = np.abs(a - bg).sum(2) > 60
@@ -61,7 +65,7 @@ def cut(a, m, box, px, ring, tile):
             if mm.size == 0 or mm.mean() < 0.4: continue
             cnt = Counter(idx[ya:yb, xa:xb][mm].tolist()); tot = sum(cnt.values()); c = cnt.most_common(1)[0][0]
             feat = [k for k, v in cnt.items() if v / tot >= 0.3 and k != c and (PAL[k].sum() < 150 or (PAL[k].max() > 215 and PAL[k].min() < 110))]
-            if feat: c = max(feat, key=lambda k: cnt[k])
+            if feat and not tile: c = max(feat, key=lambda k: cnt[k])
             out[j, i] = c
     if not tile:
         for _ in range(2):                                      # lone pixels
@@ -95,12 +99,13 @@ def save(idx, path):
 
 if __name__ == '__main__':
     for sh in (sys.argv[1:] or NAMES):
+        WT[0] = np.array([1.7, 0.8, 0.8]) if sh in TILE else np.array([0.7, 1.4, 1.4])      # terrain: keep lightness, forgive hue (the palette has no peach sand)
         a = np.asarray(Image.open(f'{R}/docs/ref/sheets/{sh}.png').convert('RGB')).astype(int); bg = np.median(a[:6, :6].reshape(-1, 3), 0)
         objs, m = blobs(a, bg, len(NAMES[sh])); objs = order(objs); names = NAMES[sh]
         print(sh, 'found', len(objs), 'expected', len(names))
         d = f'{R}/assets/staging/{sh}'; os.makedirs(d, exist_ok=True)
         meta = {}
         for n, o in zip(names, objs):
-            idx = cut(a, m, o, PX[sh], sh in RING, sh == 'terrain_tiles'); save(idx, f'{d}/{n}.png')
+            idx = cut(a, m, o, PX[sh], sh in RING, sh in TILE); save(idx, f'{d}/{n}.png')
             meta[n] = {'box': [o[1].start, o[0].start, o[1].stop, o[0].stop], 'size': idx.shape[::-1].__repr__()}
         json.dump(meta, open(f'{d}/_boxes.json', 'w'))
