@@ -13,7 +13,7 @@
         const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0);
         Art.atlas = c; Art.data = g.getImageData(0, 0, c.width, c.height).data; Art.frames = WW_ATLAS.frames;
         const m = document.createElement('canvas'); m.width = c.width; m.height = c.height; const mg = m.getContext('2d');          // mirrored copy (animals facing left)
-        for (const [n, f] of Object.entries(Art.frames)) if (n.startsWith('a_')) { mg.save(); mg.translate(f[0] + f[2], f[1]); mg.scale(-1, 1); mg.drawImage(c, f[0], f[1], f[2], f[3], 0, 0, f[2], f[3]); mg.restore(); }
+        for (const [n, f] of Object.entries(Art.frames)) if (n.startsWith('a_') || n.startsWith('c_')) { mg.save(); mg.translate(f[0] + f[2], f[1]); mg.scale(-1, 1); mg.drawImage(c, f[0], f[1], f[2], f[3], 0, 0, f[2], f[3]); mg.restore(); }
         Art.mir = m; Art.ready = true; res();
       }; im.src = WW_ATLAS.png;
     });
@@ -54,6 +54,14 @@
   };
 
   /* ------------------------------------------------------------ the renderer */
+  const VARS = ['green', 'fluff', 'glow', 'ash', 'fox', 'crystal', 'wyvern', 'aqua'];
+  function variantOf(w, o, i) {            // look follows the genome: cold-adapted herds grow fur, hot ones armour; big predators grow wings
+    const sp = o.sp[i];
+    if (sp === 0) return w.law.night ? 'glow' : o.opt[i] < 8 ? 'fluff' : o.opt[i] > 20 ? 'ash' : 'green';
+    if (sp === 1) return o.size[i] >= 1.25 ? 'wyvern' : 'fox';
+    return 'crystal';
+  }
+  WW.variantOf = variantOf;
   const R = WW.Renderer = function (canvas) {
     this.canvas = canvas; this.ctx = canvas.getContext('2d'); this.buf = document.createElement('canvas'); this.bctx = this.buf.getContext('2d');
     this.scale = 2; this.cx = WORLD / 2; this.cy = WORLD / 2; this.base = null; this.parts = []; this.drops = []; this.time = 0; this.rowLists = null; this.sel = null; this.mm = document.createElement('canvas'); this.mm.width = this.mm.height = 128; this.mmData = this.mm.getContext('2d').createImageData(128, 128); this.mmFrame = 0;
@@ -86,7 +94,7 @@
       else if (T1 < 2 && t !== T.ROCK) spr(bc, 'o_frost_' + (v % 3), px, py, clamp((2 - T1) / 5, 0, 0.9));
     }
     // ---- organisms bucketed by tile row
-    const o = w.o, rows = this.rowLists || (this.rowLists = []); for (let r = 0; r < N; r++) { if (rows[r]) rows[r].length = 0; else rows[r] = []; }
+    const night0 = clamp(1 - w.sun * 1.25, 0, 1), o = w.o, rows = this.rowLists || (this.rowLists = []); for (let r = 0; r < N; r++) { if (rows[r]) rows[r].length = 0; else rows[r] = []; }
     for (let i = 0; i < o.hw; i++) if (o.alive[i]) { const ty = o.y[i] | 0; if (ty >= y0 && ty <= y1) rows[ty].push(i); }
     // ---- tall pass (row by row: later rows overlap earlier ones)
     const fl = Art.frames;
@@ -99,13 +107,23 @@
         const c = w.crystal[i]; if (c > 0.4) spr(bc, c < 2.5 ? 'o_crystal_s_' + (v % 3) : c < 6 ? 'o_crystal_m_' + (v % 3) : 'o_crystal_l_' + (v & 1), c < 2.5 ? px : c < 6 ? px : px - 4, c < 2.5 ? py : c < 6 ? py - 6 : py - 14);
         if (w.fire[i] > 0) { spr(bc, 'o_fire_' + (((tm * 9) | 0) + v) % 4, px, py - 6, 1); if (Math.random() < 0.08 && this.parts.length < 400) this.parts.push({ x: x * TS + 4 + Math.random() * 8, y: y * TS + 2, vx: (Math.random() - 0.5) * 8, vy: -(10 + Math.random() * 16), life: 0.8 + Math.random() * 0.8, t: 0 }); }
       }
-      for (const i of rows[y]) {
-        const sp = o.sp[i], nm = sp === 0 ? 'a_herb_' : sp === 1 ? 'a_pred_' : 'a_crys_', fr = ((o.x[i] + o.y[i]) * 3.2 | 0) & 3, f = fl[nm + fr]; if (!f) continue;
-        const sx = Math.round(o.x[i] * TS - ox - f[2] / 2), sy = Math.round(o.y[i] * TS - oy - f[3] + 5);
-        bc.fillStyle = 'rgba(0,0,0,0.28)'; bc.fillRect(sx + 2, sy + f[3] - 2, f[2] - 4, 2);
-        if (sp === 2) { bc.globalCompositeOperation = 'lighter'; bc.globalAlpha = 0.12 + 0.05 * Math.sin(tm * 3 + i); bc.fillStyle = '#8a5fe0'; bc.fillRect(sx - 1, sy - 1, f[2] + 2, f[3] + 2); bc.globalCompositeOperation = 'source-over'; bc.globalAlpha = 1; }
-        bc.drawImage(Math.cos(o.ang[i]) < 0 ? Art.mir : Art.atlas, f[0], f[1], f[2], f[3], sx, sy, f[2], f[3]);
+      for (const i of (this.show ? [] : rows[y])) {
+        const sp = o.sp[i], vr = variantOf(w, o, i); if (!this.px) { this.px = new Float32Array(o.x.length); this.py = new Float32Array(o.x.length); this.mv = new Float32Array(o.x.length); }
+        if (this.px[i] && (Math.abs(o.x[i] - this.px[i]) + Math.abs(o.y[i] - this.py[i])) > 0.0004) this.mv[i] = tm; this.px[i] = o.x[i]; this.py[i] = o.y[i];
+        const moving = tm - this.mv[i] < 0.22, anim = (vr === 'green' && o.mode[i] === 1 && !moving) ? 'eat' : moving ? 'walk' : 'idle';
+        const nf = anim === 'walk' ? 6 : 4, fr = anim === 'walk' ? ((tm * 10 + i) | 0) % 6 : anim === 'eat' ? ((tm * 3 + i) | 0) % 4 : ((tm * 2.2 + i * 0.37) | 0) % 4, f = fl['c_' + vr + '_' + anim + '_' + fr % nf]; if (!f) continue;
+        const sx = Math.round(o.x[i] * TS - ox - f[2] / 2), sy = Math.round(o.y[i] * TS - oy - f[3] + 3), flip = Math.cos(o.ang[i]) < 0;
+        bc.fillStyle = 'rgba(0,0,0,0.28)'; bc.fillRect(sx + (f[2] >> 2), sy + f[3] - 3, f[2] >> 1, 2);
+        if (vr === 'glow' || vr === 'crystal') { bc.globalCompositeOperation = 'lighter'; bc.globalAlpha = (0.10 + 0.05 * Math.sin(tm * 3 + i)) * (0.4 + night0 * 1.2); bc.fillStyle = vr === 'glow' ? '#40ffd0' : '#8a5fe0'; bc.fillRect(sx + 3, sy + 3, f[2] - 6, f[3] - 6); bc.globalCompositeOperation = 'source-over'; bc.globalAlpha = 1; }
+        bc.drawImage(flip ? Art.mir : Art.atlas, f[0], f[1], f[2], f[3], sx, sy, f[2], f[3]);
       }
+    }
+    // ---- showcase: all eight creatures parading, to inspect the art live (WW.showcase(true))
+    if (this.show) for (const c of this.show) {
+      if (!c.t0) c.t0 = tm; c.x += c.dir * c.sp * dt; if (c.x > c.x1) c.dir = -1; else if (c.x < c.x0) c.dir = 1; const wk = c.name === 'aqua' || c.mode !== 'idle', k = ((tm * 10) | 0) % 6, id = ((tm * 2.2) | 0) % 4;
+      const anim = c.mode === 'idle' ? 'idle' : 'walk', f = fl['c_' + c.name + '_' + anim + '_' + (anim === 'walk' ? k : id)]; if (!f) continue;
+      const sx = Math.round(c.x * TS - ox - f[2] / 2), sy = Math.round(c.y * TS - oy - f[3] + 3);
+      bc.fillStyle = 'rgba(0,0,0,0.28)'; bc.fillRect(sx + (f[2] >> 2), sy + f[3] - 3, f[2] >> 1, 2); bc.drawImage(c.dir < 0 ? Art.mir : Art.atlas, f[0], f[1], f[2], f[3], sx, sy, f[2], f[3]);
     }
     // ---- embers
     bc.globalCompositeOperation = 'lighter';
@@ -143,6 +161,13 @@
     const c = this.ctx; c.imageSmoothingEnabled = false; c.clearRect(0, 0, this.canvas.width, this.canvas.height); c.drawImage(this.buf, 0, 0, bw * this.scale, bh * this.scale);
   };
 
+  WW.showcase = function (on) {
+    const R = WW.game.R, w = WW.game.w; if (!on) { R.show = null; return; }
+    let cx = (R.cx / TS) | 0, cy = (R.cy / TS) | 0, best = null, bd = 1e9;                 // nearest wide grassy spot to the camera
+    for (let y = 8; y < N - 8; y++) for (let x = 14; x < N - 14; x++) { let ok = true; for (let d = -12; d <= 12 && ok; d += 3) for (let e = -2; e <= 2 && ok; e += 2) if (w.terrain[(y + e) * N + x + d] !== T.GRASS || w.tree[(y + e) * N + x + d]) ok = false; const dd = (x - cx) ** 2 + (y - cy) ** 2; if (ok && dd < bd) { bd = dd; best = [x, y]; } }
+    if (!best) best = [cx, cy]; R.scale = 2; R.resize(); R.cx = best[0] * TS; R.cy = (best[1] - 1) * TS; R.clampCam();
+    R.show = VARS.map((n, i) => ({ name: n, x: best[0] - 9 + i * 2.6, x0: best[0] - 9.6 + i * 2.6, x1: best[0] - 8.4 + i * 2.6, y: best[1] - 1.5 + (i % 2) * 2.6, dir: i % 2 ? -1 : 1, sp: 0.35, mode: i === 2 || i === 5 ? 'idle' : 'walk' }));
+  };
   R.prototype.drawMinimap = function (w, target) {
     const d = new Uint32Array(this.mmData.data.buffer), o = w.o, P = { 0: pack(10, 22, 48), 1: pack(22, 70, 100), 2: pack(150, 135, 90), 3: pack(36, 70, 38), 4: pack(80, 78, 90), 5: pack(30, 90, 130) };
     for (let i = 0; i < NN; i++) {
