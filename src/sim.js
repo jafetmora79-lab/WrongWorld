@@ -6,7 +6,7 @@
  *   crystal     <- deaths (Crystal Death) -> deposits -> new organisms (Living Stone) -> deaths ...                          */
 (function (G) {
   const WW = G.WW = G.WW || {}, N = 128, NN = N * N, T = WW.T, SP = { HERB: 0, PRED: 1, CRYS: 2 };
-  WW.SP = SP; WW.TPS = 20; const BASEMUT = +(typeof process !== 'undefined' && process.env && process.env.BASEMUT) || 1.5, DRIFT = +(typeof process !== 'undefined' && process.env && process.env.DRIFT) || 0.15;                                 // simulation ticks per second at 1x
+  WW.SP = SP; WW.TPS = 20; const PBR = (typeof process !== 'undefined' && process.env && process.env.PBR ? process.env.PBR.split(',').map(Number) : [260, 700, 38, 10.5, 11, 0.0065, 9]); const BASEMUT = +(typeof process !== 'undefined' && process.env && process.env.BASEMUT) || 1.5, DRIFT = +(typeof process !== 'undefined' && process.env && process.env.DRIFT) || 0.15;                                 // simulation ticks per second at 1x
   const MAXO = 2600, CAP = [250, 60, 60], DAY = 480, IGN = 40, SERIES = ['herb', 'pred', 'crys', 'veg', 'fire', 'crystal'], HIST = 240;
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v, TAU = Math.PI * 2;
   const isWaterT = t => t === T.DEEP || t === T.SHALLOW || t === T.RIVER;
@@ -51,6 +51,28 @@
   function avgVeg(w) { let s = 0, n = 0; for (let i = 0; i < NN; i++) { const t = w.terrain[i]; if (t === T.GRASS) { s += w.veg[i]; n++; } } return n ? s / n : 0; }
   WW.avgVeg = avgVeg;
 
+  /* ---- follow cam biography: the sim keeps a short life log for ONE organism (w.followId) and ships it with the snapshot ---- */
+  const dayOf = (w, t) => Math.max(1, ((t / DAY) | 0) + 1);
+  function bioLine(w, key, txt, inc) { const b = w.bio; if (!b) return; let L = key && b.refs[key]; if (!L) { L = { day: dayOf(w, w.tick), txt: '' }; b.lines.push(L); if (key) b.refs[key] = L; if (b.lines.length > 60) b.lines.shift(); } L.txt = txt; }
+  function bioHit(w, i, kind) {
+    const b = w.bio; if (!b || b.dead || w.o.id[i] !== b.id) return;
+    if (kind === 'ate') { b.ate++; bioLine(w, 'ate', 'ate ' + b.ate + (b.ate === 1 ? ' time' : ' times')); }
+    else if (kind === 'fled') { if (w.tick - b.lastFlee > 160) { b.fled++; b.lastFlee = w.tick; bioLine(w, 'fled', b.fled === 1 ? 'fled a stalker' : 'fled a stalker ' + b.fled + ' times'); } }
+  }
+  WW.follow = function (w, id) {
+    w.followId = id || 0; w.bio = null; if (!id) return; const o = w.o;
+    for (let i = 0; i < o.hw; i++) if (o.alive[i] && o.id[i] === id) {
+      const sp = w.species && w.species[o.lin[i]], nm = sp ? sp.name : 'the ancestors';
+      w.bio = { id, sp: o.sp[i], lin: o.lin[i], lines: [], refs: {}, ate: 0, fled: 0, young: 0, kids: [], dead: false, cause: '', lastFlee: -999, born: w.tick - o.age[i] };
+      w.bio.lines.push({ day: dayOf(w, w.bio.born), txt: o.gen[i] > 0 ? 'born to ' + nm : 'an ancestor, one of the first ' + (o.sp[i] === 0 ? 'grazers' : o.sp[i] === 1 ? 'stalkers' : 'crystal beings') });
+      return;
+    }
+  };
+  function bioDeath(w, i, cause) {
+    const b = w.bio; if (!b || b.dead || w.o.id[i] !== b.id) return; const o = w.o, tile = clamp(o.y[i] | 0, 0, N - 1) * N + clamp(o.x[i] | 0, 0, N - 1);
+    const t = cause === 'age' ? 'died of old age' : cause === 'starve' ? 'starved' : cause === 'heat' ? (w.temp[tile] < o.opt[i] ? 'died of cold' : 'died of heat') : cause === 'fire' ? 'burned in a fire' : cause === 'predation' ? 'was caught by a stalker' : cause === 'plague' ? 'died of the plague' : cause === 'drown' ? 'drowned' : 'died';
+    b.dead = true; b.cause = t; b.deadAt = w.tick; bioLine(w, 'death', t);
+  }
   function gauss(r) { return (r() + r() + r() - 1.5) * 1.15; }
   function spawn(w, sp, x, y, en, age, parent) {
     const o = w.o; if (w.cnt[sp] >= CAP[sp]) return -1;
@@ -64,7 +86,9 @@
       if (evo && Math.abs(o.opt[i] - o.opt[parent]) > 1) w.ev.adapt++;
     } else { o.opt[i] = clamp(w.temp[tile] + 4 + gauss(r) * 2.5, 2, 32); o.tol[i] = 11 + r() * 5; o.spd[i] = 0.85 + r() * 0.3; o.gen[i] = 0; o.size[i] = 1; o.skin[i] = 0; o.lin[i] = WW.founderLineage(w, sp); }
     o.max[i] = sp === SP.HERB ? 1500 + r() * 700 : sp === SP.PRED ? 2000 + r() * 800 : 700 + r() * 400;
-    w.cnt[sp]++; w.ev.births[sp]++; return i;
+    w.cnt[sp]++; w.ev.births[sp]++;
+    if (w.bio && parent !== null && w.o.id[parent] === w.bio.id && !w.bio.dead) { w.bio.young++; w.bio.kids.push(o.id[i]); bioLine(w, 'young', 'had ' + w.bio.young + (w.bio.young === 1 ? ' young' : ' young')); }
+    return i;
   }
   WW.spawnOrganism = spawn;
   /* everything died: restart life from the ancestor blobs (the founder lineages are revived and lose their evolved traits) */
@@ -100,7 +124,7 @@
     if (type === 'plague') { for (let i = 0; i < o.hw; i++) if (o.alive[i] && o.sp[i] === SP.HERB && r() < 0.5 * sev) kill(w, i, 'plague'); return; }
   };
   function kill(w, i, cause) {
-    const o = w.o; if (!o.alive[i]) return; o.alive[i] = 0; o.free.push(i); w.cnt[o.sp[i]]--; w.deaths[cause]++;
+    const o = w.o; if (!o.alive[i]) return; if (w.bio && w.bio.id === o.id[i]) bioDeath(w, i, cause); o.alive[i] = 0; o.free.push(i); w.cnt[o.sp[i]]--; w.deaths[cause]++;
     const tile = clamp(o.y[i] | 0, 0, N - 1) * N + clamp(o.x[i] | 0, 0, N - 1);
     w.fertility[tile] = Math.min(1, w.fertility[tile] + 0.03);
     w.bones[tile] = Math.min(1, w.bones[tile] + 0.7);                         // carcass, then bones, where creatures die
@@ -197,6 +221,8 @@
       if (!w.wdist) { const wd = w.wdist = new Uint8Array(NN).fill(255), q = []; for (let i = 0; i < NN; i++) if (w.isWater[i]) { wd[i] = 0; q.push(i); } for (let h = 0; h < q.length; h++) { const i = q[h], x = i % N, y = (i / N) | 0; for (const j of [x > 0 ? i - 1 : -1, x < N - 1 ? i + 1 : -1, y > 0 ? i - N : -1, y < N - 1 ? i + N : -1]) if (j >= 0 && wd[j] === 255) { wd[j] = wd[i] + 1; q.push(j); } } }
       const tl = law.seas ? Math.min(7, 3.5 * S(w, 'seas')) : 0; w.flv += Math.max(-0.12, Math.min(0.06, tl - w.flv));
       if (w.flv > 0.01 || w.flvOn) { w.flvOn = w.flv > 0.01; for (let i = 0; i < NN; i++) { const d = w.wdist[i], f = d > 0 && d !== 255 ? Math.max(0, Math.min(1, w.flv - d + 1)) : 0; if (f > 0.5 && w.flood[i] <= 0.5 && w.veg[i] > 0) w.veg[i] *= 0.7; w.flood[i] = f; } const o2 = w.o; for (let i = 0; i < o2.hw; i++) if (o2.alive[i] && o2.sp[i] !== SP.CRYS && w.flood[(o2.y[i] | 0) * N + (o2.x[i] | 0)] > 0.5 && w.rnd() < 0.08) kill(w, i, 'drown'); }
+      if (w.cnt[1] < 3 && w.cnt[0] > 60 && w.rnd() < 0.3 && !WW.LAWS.some(l => law[l.id] && l.id !== 'night')) {   // with no laws bending the world, a stray hunter wanders in from beyond the map: the baseline ecosystem never loses its stalkers
+        for (let k = 0; k < 30; k++) { const x = 3 + w.rnd() * 122, y = 3 + w.rnd() * 122; if (!w.isWater[(y | 0) * N + (x | 0)] && w.terrain[(y | 0) * N + (x | 0)] !== T.ROCK) { spawn(w, SP.PRED, x, y, 9, 0, null); break; } } }
       if (law.plague) { const o2 = w.o, p = 0.012 * S(w, 'plague'); for (let i = 0; i < o2.hw; i++) if (o2.alive[i] && o2.sp[i] === SP.PRED && w.rnd() < p) kill(w, i, 'plague'); }
       if (law.bloom) { const n = 5 * S(w, 'bloom'); for (let k = 0; k < n; k++) { const t = (w.rnd() * NN) | 0; if (!w.isWater[t] && w.mineral[t] > 0.45) w.crystal[t] = Math.min(14, w.crystal[t] + 0.9); } }
     }
@@ -215,7 +241,7 @@
       if (!o.alive[i]) continue;
       const sp = o.sp[i], tx = clamp(o.x[i] | 0, 0, N - 1), ty = clamp(o.y[i] | 0, 0, N - 1), tile = ty * N + tx, Tt = T0[tile];
       o.age[i]++; o.cd[i]--;
-      o.en[i] -= (sp === SP.HERB ? 0.016 : sp === SP.PRED ? 0.009 : 0.009) * hunger * (0.8 + 0.2 * o.spd[i]) * (0.7 + 0.3 * o.size[i]);
+      o.en[i] -= (sp === SP.HERB ? 0.016 : sp === SP.PRED ? PBR[5] * (w.cnt[1] <= 10 ? 0.5 + 0.05 * w.cnt[1] : 1) : 0.009) * hunger * (0.8 + 0.2 * o.spd[i]) * (0.7 + 0.3 * o.size[i]);
       // thermal stress + adaptation
       const dev = Math.abs(Tt - o.opt[i]) - o.tol[i];
       if (dev > 0) { o.en[i] -= dev * 0.004; if (r() < dev * 0.0007) { kill(w, i, 'heat'); continue; } }
@@ -228,28 +254,31 @@
         if (--o.tm[i] <= 0) {
           let fx = 0, fy = 0, n = 0; const px = o.x[i], py = o.y[i];
           nearby(w, px, py, 7, j => { if (o.sp[j] === SP.PRED && o.alive[j]) { const dx = px - o.x[j], dy = py - o.y[j], d2 = dx * dx + dy * dy; if (d2 < 49) { fx += dx / (d2 + 0.5); fy += dy / (d2 + 0.5); n++; } } return false; });
-          if (n) { o.ang[i] = Math.atan2(fy, fx); o.mode[i] = 2; o.tm[i] = 3; }
+          if (n) { o.ang[i] = Math.atan2(fy, fx); o.mode[i] = 2; o.tm[i] = 3; if (w.bio) bioHit(w, i, 'fled'); }
           else if (o.en[i] < 6.5) {
             if (w.veg[tile] > 0.3) { o.mode[i] = 1; o.tm[i] = 6; }
             else { let best = -1, bs = -1; for (let k = 0; k < 10; k++) { const a = r() * TAU, d = 1.5 + r() * 4, bx = (px + Math.cos(a) * d) | 0, by = (py + Math.sin(a) * d) | 0; if (!passable(w, sp, bx, by)) continue; const b = by * N + bx; if (w.fire[b] > 0) continue; const s = w.veg[b] - d * 0.02 + (w.isWater[b] ? -1 : 0); if (s > bs) { bs = s; best = a; } } if (best >= 0) o.ang[i] = best; o.mode[i] = 0; o.tm[i] = 8 + (r() * 8 | 0); }
           } else { o.ang[i] += (r() - 0.5) * 1.4; o.mode[i] = r() < 0.3 ? 1 : 0; o.tm[i] = 8 + (r() * 14 | 0); }
         }
         const md = o.mode[i];
-        if (o.en[i] < 8.5 && w.veg[tile] > 0.12 && md !== 2) { const e = Math.min(w.veg[tile], 0.1); w.veg[tile] -= e; o.en[i] += e * 2.4; }
-        speed = md === 2 ? 0.1 : md === 1 ? 0.0 : 0.045; speed *= o.spd[i] * lg;
+        if (o.en[i] < 8.5 && w.veg[tile] > 0.12 && md !== 2) { const e = Math.min(w.veg[tile], 0.1); w.veg[tile] -= e; o.en[i] += e * 2.4; if (w.bio && w.bio.id === o.id[i]) { if (!w.bio.eatT || w.tick - w.bio.eatT > 30) bioHit(w, i, 'ate'); w.bio.eatT = w.tick; } }
+        speed = md === 2 ? 0.1 : md === 1 ? 0.0 : 0.045; speed *= o.spd[i] * lg * (law.hunger && o.en[i] < 6.5 ? 1.6 : 1);
         if (o.cd[i] <= 0 && o.en[i] > 7.2 && o.age[i] > 120) { let crowd = 0; const qx = o.x[i], qy = o.y[i]; nearby(w, qx, qy, 3, j => { if (o.sp[j] === SP.HERB && o.alive[j] && j !== i) { const dx = o.x[j] - qx, dy = o.y[j] - qy; if (dx * dx + dy * dy < 9) crowd++; } return crowd >= 5; }); if (crowd >= 5) { o.cd[i] = 40; } else if (spawn(w, SP.HERB, o.x[i], o.y[i], 3, 0, i) >= 0) { o.en[i] -= 3.4; o.cd[i] = 380; } else o.cd[i] = 60; }
       } else if (sp === SP.PRED) {
         if (--o.tm[i] <= 0) {
-          let tgt = -1, bd = 81; const px = o.x[i], py = o.y[i];
-          if (o.en[i] < 9) nearby(w, px, py, 9, j => { if (o.sp[j] === SP.HERB && o.alive[j]) { const dx = o.x[j] - px, dy = o.y[j] - py, d2 = dx * dx + dy * dy; if (d2 < bd) { bd = d2; tgt = j; } } return false; });
+          let tgt = -1, bd = PBR[4] * PBR[4]; const px = o.x[i], py = o.y[i];
+          if (o.en[i] < PBR[3]) nearby(w, px, py, PBR[4], j => { if (o.sp[j] === SP.HERB && o.alive[j]) { const dx = o.x[j] - px, dy = o.y[j] - py, d2 = dx * dx + dy * dy; if (d2 < bd) { bd = d2; tgt = j; } } return false; });
           if (tgt >= 0) { o.ang[i] = Math.atan2(o.y[tgt] - py, o.x[tgt] - px); o.mode[i] = 2; o.tm[i] = 3; o.mem = tgt; }
-          else { o.ang[i] += (r() - 0.5) * 1.2; o.mode[i] = 0; o.tm[i] = 10 + (r() * 14 | 0); }
+          else {                                                                  // no prey in sight: follow the scent of the herd (centroid of grazers within 18 tiles) when hungry
+            let cx = 0, cy = 0, cn = 0; if (o.en[i] < PBR[3] + 1) nearby(w, px, py, 18, j => { if (o.sp[j] === SP.HERB && o.alive[j]) { cx += o.x[j]; cy += o.y[j]; cn++; } return false; });
+            if (cn >= 3) o.ang[i] = Math.atan2(cy / cn - py, cx / cn - px) + (r() - 0.5) * 0.6; else o.ang[i] += (r() - 0.5) * 1.2;
+            o.mode[i] = 0; o.tm[i] = 10 + (r() * 14 | 0); }
         }
         if (o.mode[i] === 2) {
-          const px = o.x[i], py = o.y[i]; nearby(w, px, py, 1, j => { if (o.sp[j] === SP.HERB && o.alive[j]) { const dx = o.x[j] - px, dy = o.y[j] - py; if (dx * dx + dy * dy < 0.8 && r() < 0.35) { kill(w, j, 'predation'); o.en[i] = Math.min(13, o.en[i] + 7.5); o.mode[i] = 0; o.tm[i] = 12; return true; } } return false; });
+          const px = o.x[i], py = o.y[i]; nearby(w, px, py, 1, j => { if (o.sp[j] === SP.HERB && o.alive[j]) { const dx = o.x[j] - px, dy = o.y[j] - py; if (dx * dx + dy * dy < 0.8 && r() < (w.cnt[1] <= 10 ? 0.5 : 0.35) * Math.min(1, w.cnt[0] / 80)) { kill(w, j, 'predation'); if (w.bio && w.bio.id === o.id[i]) bioHit(w, i, 'ate'); o.en[i] = Math.min(13, o.en[i] + PBR[6]); o.mode[i] = 0; o.tm[i] = 12; return true; } } return false; });
         }
         speed = (o.mode[i] === 2 ? 0.068 : 0.04) * o.spd[i] * lg;
-        if (o.cd[i] <= 0 && o.en[i] > 8.5 && o.age[i] > 250) { if (spawn(w, SP.PRED, o.x[i], o.y[i], 4, 0, i) >= 0) { o.en[i] -= 4; o.cd[i] = 500; } else o.cd[i] = 100; }
+        if (o.cd[i] <= 0 && o.en[i] > 8.5 && o.age[i] > 250) { if (w.cnt[1] >= 1.05 * (6 + 0.11 * w.cnt[0])) o.cd[i] = 80; else if (spawn(w, SP.PRED, o.x[i], o.y[i], 4, 0, i) >= 0) { o.en[i] -= 4; const pf = w.cnt[0] / CAP[0]; o.cd[i] = PBR[0] + PBR[1] * (1 - Math.min(1, pf)) * (1 - Math.min(1, pf)) + Math.max(0, w.cnt[1] / (6 + 0.11 * w.cnt[0]) - 0.75) * 2400 - (w.cnt[1] <= 4 ? 150 : 0); if (o.cd[i] < 60) o.cd[i] = 60; } else o.cd[i] = 100; }
       } else {                                                                 // crystalline organism
         if (--o.tm[i] <= 0) {
           const px = o.x[i], py = o.y[i]; let best = -1, bs = 0.05;

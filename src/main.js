@@ -71,6 +71,31 @@
     }
     h += '<div class="hint"><button id="btn-reset">RESET JOURNAL</button></div>'; el.innerHTML = h; const b = $('btn-reset'); if (b) b.onclick = () => { if (!b.dataset.arm) { b.dataset.arm = 1; b.textContent = 'CLICK AGAIN TO ERASE'; setTimeout(() => { b.dataset.arm = ''; b.textContent = 'RESET JOURNAL'; }, 3000); return; } save.found = {}; save.unlocked = {}; persist(); refreshLaws(); journal(); };
   }
+  /* ---------------------------------------------------------------- follow cam: click a creature, the camera trails it, a card keeps its biography */
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const GIVEN = ['Pim', 'Tosk', 'Velu', 'Mira', 'Dax', 'Orrin', 'Bel', 'Quill', 'Nym', 'Sora', 'Tamsin', 'Ruck', 'Ilo', 'Fenn', 'Zara', 'Kip', 'Oda', 'Brim', 'Lux', 'Yarn'];
+  const givenName = id => GIVEN[((id * 2654435761) >>> 0) % GIVEN.length], KINDS = ['grazer', 'stalker', 'crystal being'];
+  function orgIndex(id, hint) { const o = G.w.o; if (hint !== undefined && o.alive[hint] && o.id[hint] === id) return hint; for (let i = 0; i < o.hw; i++) if (o.alive[i] && o.id[i] === id) return i; return -1; }
+  function startFollow(i) {
+    const o = G.w.o, id = o.id[i]; G.follow = { id, i, name: givenName(id), sp: o.sp[i], lin: o.lin[i], dead: false, html: '' };
+    G.sel = R.sel = { org: i, id }; WW.sim.follow(id); fcard(); $('fcard').classList.add('on'); setTab('inspect');
+  }
+  function unfollow() { if (!G.follow) return; G.follow = null; WW.sim.follow(0); $('fcard').classList.remove('on'); }
+  function followTick(dt) {
+    const f = G.follow; if (!f) return; const i = orgIndex(f.id, f.i);
+    if (i >= 0) { f.i = i; const o = G.w.o, k = 1 - Math.exp(-dt * 4.5); R.cx += (o.x[i] * TS - R.cx) * k; R.cy += (o.y[i] * TS - 6 - R.cy) * k; R.clampCam(); } else f.dead = true;
+  }
+  function fcard() {
+    const f = G.follow, el = $('fcard'); if (!f) return; const w = G.w, o = w.o, bio = w.bio && w.bio.id === f.id ? w.bio : null, i = f.dead ? -1 : orgIndex(f.id, f.i);
+    const sp = w.species && w.species[f.lin], look = sp ? WW.speciesLook(sp) : null, img = look ? thumb(look) : '';
+    const kid = bio && bio.kids ? bio.kids.map(id => orgIndex(id)).find(j => j >= 0) : undefined, dead = f.dead || (bio && bio.dead);
+    let h = `<div class="fh">${img ? `<img src="${img}" width="${look ? Math.min(48, (WW.Art.frames[look.frame + '_idle_0'] || [0, 0, 32])[2]) : 32}">` : ''}<div class="ft"><b>${f.name}</b><span>${sp ? esc(sp.name) : ''} · ${KINDS[f.sp] || ''}</span></div><button id="fx" title="Release (Esc)">X</button></div>`;
+    if (i >= 0) h += `<div class="fk"><span>AGE ${(o.age[i] / WW.DAY).toFixed(1)} DAYS</span><span>GEN ${o.gen[i]}</span><span class="fe"><i style="width:${clamp(o.en[i] / 13 * 100, 3, 100)}%"></i></span></div>`;
+    else h += `<div class="fk dead"><span>${bio && bio.cause ? esc(bio.cause.toUpperCase()) : 'GONE'}</span></div>`;
+    h += '<div class="flog">' + (bio ? bio.lines.map(l => `<div><i>DAY ${l.day}</i> ${esc(l.txt)}</div>`).join('') : '<div><i>...</i> listening</div>') + '</div>';
+    if (dead) h += kid !== undefined ? '<button id="fkid" class="big">FOLLOW A CHILD</button>' : '<div class="fhint">No living young. Click another creature.</div>'; else h += '<div class="fhint">ESC or click empty ground to release</div>';
+    if (h !== f.html) { f.html = h; const top = el.querySelector('.flog'); const st = top ? top.scrollTop : 0, atEnd = top ? top.scrollHeight - top.clientHeight - st < 6 : true; el.innerHTML = h; const nl = el.querySelector('.flog'); if (nl) nl.scrollTop = atEnd ? nl.scrollHeight : st; $('fx').onclick = unfollow; const kb = $('fkid'); if (kb) kb.onclick = () => { if (kid !== undefined) startFollow(kid); }; }
+  }
   function setTab(t) { G.tab = t; for (const b of document.querySelectorAll('#tabs button')) b.classList.toggle('on', b.dataset.t === t); for (const id of ['inspect', 'stats', 'journal', 'species']) $('tab-' + id).classList.toggle('on', id === t); if (t === 'journal') journal(); if (t === 'species') speciesTab(); if (t === 'stats') stats(); if (t === 'inspect') inspect(); }
 
   function toast(kind, title, text) { const old = document.querySelectorAll('#toasts .toast'); for (let i = 0; i <= old.length - 3; i++) old[i].remove(); const d = document.createElement('div'); d.className = 'toast ' + kind; d.innerHTML = `<b>${title}</b><span>${text}</span>`; $('toasts').appendChild(d); setTimeout(() => { d.style.transition = 'opacity .6s'; d.style.opacity = 0; setTimeout(() => d.remove(), 700); }, 4500); }
@@ -126,7 +151,7 @@
   let R;
   function newWorld(seed, quiet) {
     seed = String(seed || 'WRONG-1').trim() || 'WRONG-1'; save.seed = seed; $('seed').value = WW.parseSeed(seed).name; persist();
-    G.w = WW.createWorld(seed); WW.lookReset(); WW.sim.newWorld(seed, save.found); G.acc = 0; G.sel = null; R.sel = null; R.newWorld(G.w); G.lastDisc = 0; refreshLaws(); inspect();
+    G.w = WW.createWorld(seed); WW.lookReset(); WW.sim.newWorld(seed, save.found); G.acc = 0; unfollow(); G.sel = null; R.sel = null; R.newWorld(G.w); G.lastDisc = 0; refreshLaws(); inspect();
     // look at the most densely forested spot first
     let best = -1, bx = 64, by = 64; for (let y = 8; y < N - 8; y += 4) for (let x = 8; x < N - 8; x += 4) { let c = 0; for (let dy = -6; dy < 6; dy++) for (let dx = -6; dx < 6; dx++) c += G.w.tree[(y + dy) * N + x + dx]; if (c > best) { best = c; bx = x; by = y; } }
     G.forest = [bx, by]; R.cx = bx * TS; R.cy = by * TS; R.clampCam();
@@ -151,14 +176,14 @@
   function wire() {
     const cv = $('screen'); let drag = null;
     cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); drag = { x: e.clientX, y: e.clientY, moved: 0 }; cv.classList.add('drag'); });
-    cv.addEventListener('pointermove', e => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.moved += Math.abs(dx) + Math.abs(dy); drag.x = e.clientX; drag.y = e.clientY; R.cx -= dx / R.scale; R.cy -= dy / R.scale; R.clampCam(); });
+    cv.addEventListener('pointermove', e => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.moved += Math.abs(dx) + Math.abs(dy); if (drag.moved > 8 && G.follow) unfollow(); drag.x = e.clientX; drag.y = e.clientY; R.cx -= dx / R.scale; R.cy -= dy / R.scale; R.clampCam(); });
     cv.addEventListener('pointerup', e => { cv.classList.remove('drag'); if (drag && drag.moved < 5) pick(e); drag = null; });
     cv.addEventListener('wheel', e => { e.preventDefault(); const i = SCALES.indexOf(R.scale), j = clamp(i + (e.deltaY < 0 ? 1 : -1), 0, SCALES.length - 1), r = cv.getBoundingClientRect(); R.setScale(SCALES[j], (e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height); }, { passive: false });
     function pick(e) {
       const r = cv.getBoundingClientRect(), [tx, ty] = R.screenToTile((e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height), o = G.w.o; let b = -1, bd = 1.2;
       for (let i = 0; i < o.hw; i++) if (o.alive[i]) { const d = Math.hypot(o.x[i] - tx, o.y[i] - 0.4 - ty); if (d < bd) { bd = d; b = i; } }
-      if (b >= 0) G.sel = R.sel = { org: b, id: o.id[b] }; else if (tx >= 0 && ty >= 0 && tx < N && ty < N) G.sel = R.sel = { tx: tx | 0, ty: ty | 0 }; else G.sel = R.sel = null;
-      setTab('inspect');
+      if (b >= 0) { G.sel = R.sel = { org: b, id: o.id[b] }; startFollow(b); } else if (tx >= 0 && ty >= 0 && tx < N && ty < N) G.sel = R.sel = { tx: tx | 0, ty: ty | 0 }; else G.sel = R.sel = null;
+      if (b < 0) unfollow(); setTab('inspect');
     }
     const mm = $('minimap'); mm.addEventListener('pointerdown', e => { const r = mm.getBoundingClientRect(); R.cx = (e.clientX - r.left) / r.width * N * TS; R.cy = (e.clientY - r.top) / r.height * N * TS; R.clampCam(); });
     $('btn-new').onclick = () => { stopDemo(); WW.ui.start('sandbox', $('seed').value); }; $('seed').addEventListener('keydown', e => { if (e.key === 'Enter') $('btn-new').click(); e.stopPropagation(); });
@@ -168,6 +193,7 @@
     for (const b of document.querySelectorAll('#tabs button')) b.onclick = () => setTab(b.dataset.t);
     $('dev').checked = !!save.dev; $('dev').onchange = e => { save.dev = e.target.checked; persist(); refreshLaws(); };
     $('btn-demo').onclick = demo; $('intro-go').onclick = demo; 
+    window.addEventListener('keydown', e => { if (e.key === 'Escape' && G.follow) { unfollow(); return; } });
     window.addEventListener('keydown', e => {
       if (e.target.tagName === 'INPUT') return; const k = e.key.toLowerCase();
       const K = save.keys || {}; if (k === (K.pause || ' ')) { setPaused(!G.paused); e.preventDefault(); } else if ([K.s1, K.s2, K.s3, K.s4].includes(e.key.toLowerCase())) setSpeed([1, 2, 5, 10][[K.s1, K.s2, K.s3, K.s4].indexOf(e.key.toLowerCase())]);
@@ -179,7 +205,7 @@
   }
 
   /* ---------------------------------------------------------------- main loop: fixed-rate simulation, free-running render */
-  let last = performance.now(), uiT = 0, mmT = 0, fpsA = 0, fpsN = 0;
+  let last = performance.now(), uiT = 0, mmT = 0, fcT = 0, fpsA = 0, fpsN = 0;
   const PF = WW.perf = { n: 0, dt: new Float32Array(300), cpu: new Float32Array(300), push(d, c) { const i = this.n++ % 300; this.dt[i] = d; this.cpu[i] = c; },
     stats() { const k = Math.min(this.n, 300); if (!k) return null; const q = (a, p) => { const s = Array.from(a.subarray(0, k)).sort((x, y) => x - y); return +s[Math.min(k - 1, Math.floor(p * k))].toFixed(2); };
       return { frames: this.n, fps: Math.round(1000 / q(this.dt, 0.5)), p50: q(this.dt, 0.5), p95: q(this.dt, 0.95), p99: q(this.dt, 0.99), max: q(this.dt, 1), cpu50: q(this.cpu, 0.5), cpu95: q(this.cpu, 0.95) }; } };
@@ -192,8 +218,8 @@
       for (let i = 0; i < n; i++) { WW.step(G.w); G.tpsC++; if (G.w.tick % 20 === 0) checkDisc(); if (performance.now() - t0 > 11) break; }
       const ev = G.w.speciesEvents; if (ev && ev.length) { speciesEvents(ev.map(x => ({ type: x.type, id: x.s.id, parent: x.parent ? x.parent.id : -1 }))); ev.length = 0; }
     }
-    WW.ui.tick(dt); R.draw(G.w, G.paused ? 0 : dt);
-    uiT += dt; mmT += dt;
+    WW.ui.tick(dt); followTick(dt); R.draw(G.w, G.paused ? 0 : dt);
+    uiT += dt; mmT += dt; fcT += dt; if (fcT > 0.2) { fcT = 0; if (G.follow) fcard(); }
     if (mmT > 0.25) { mmT = 0; R.drawMinimap(G.w, $('minimap')); }
     if (uiT > 0.25) {
       uiT = 0; if (G.tab === 'inspect') inspect(); else if (G.tab === 'stats') stats(); else if (G.tab === 'species') speciesTab();

@@ -98,7 +98,8 @@
   Paint2D.prototype = {
     begin(bw, bh, ox, oy) { const bc = this.bc = this.r.bctx; this.bw = bw; this.bh = bh; bc.imageSmoothingEnabled = false; bc.fillStyle = '#060f26'; bc.fillRect(0, 0, bw, bh); bc.drawImage(this.r.base, ox, oy, bw, bh, 0, 0, bw, bh); },
     spr(name, x, y, a) { spr(this.bc, name, x, y, a); },
-    frame(f, x, y, flip, sc) { sc = sc || 1; this.bc.drawImage(flip ? Art.mir : Art.atlas, f[0], f[1], f[2], f[3], x, y, Math.round(f[2] * sc), Math.round(f[3] * sc)); },
+    frame(f, x, y, flip, sc, sw) { sc = sc || 1; this.bc.drawImage(flip ? Art.mir : Art.atlas, f[0], f[1], f[2], f[3], x, y, Math.round(f[2] * sc * (sw || 1)), Math.round(f[3] * sc)); },
+    invert(x, y, w, h, a) { const bc = this.bc; bc.globalCompositeOperation = 'difference'; bc.fillStyle = 'rgba(255,255,255,' + a + ')'; bc.fillRect(x, y, w, h); bc.globalCompositeOperation = 'source-over'; },
     rect(x, y, w, h, r, g, b, a) { const bc = this.bc; bc.fillStyle = 'rgba(' + r + ',' + g + ',' + b + ',' + a + ')'; bc.fillRect(x, y, w, h); },
     additive(on) { this.bc.globalCompositeOperation = on ? 'lighter' : 'source-over'; },
     multiply(r, g, b) { const bc = this.bc; bc.globalCompositeOperation = 'multiply'; bc.fillStyle = 'rgb(' + (r | 0) + ',' + (g | 0) + ',' + (b | 0) + ')'; bc.fillRect(0, 0, this.bw, this.bh); },
@@ -111,6 +112,7 @@
     const P = this.painter || (this.painter = new Paint2D(this)), bw = this.buf.width, bh = this.buf.height, tm = this.time += dt, ox = Math.round(this.cx - bw / 2), oy = Math.round(this.cy - bh / 2);
     P.begin(bw, bh, ox, oy); WW.lookBegin(w);
     const x0 = clamp(Math.floor(ox / TS) - 1, 0, N - 1), x1 = clamp(Math.floor((ox + bw) / TS) + 1, 0, N - 1), y0 = clamp(Math.floor(oy / TS) - 2, 0, N - 1), y1 = clamp(Math.floor((oy + bh) / TS) + 2, 0, N - 1);
+    this.mutT = w.law.mutate ? Math.min(3, (this.mutT || 0) + dt) : 0; const stoneOn = w.law.stone, crawl = (v, a) => stoneOn ? Math.round(Math.sin(tm * 2.1 + v) * a) : 0;
     const terrain = w.terrain, temp = w.temp, veg = w.veg, varA = w.varA, wf = (tm * 4) | 0;
     // ---- ground pass: living layers painted over the cached base (laws repaint the land: snow, ash, scorch, crystal)
     const FR = Art.frames, prop = (n, px, py, al) => { const f = FR[n]; if (f) P.spr(n, px + 8 - (f[2] >> 1), py + 15 - f[3], al); };
@@ -142,7 +144,8 @@
         if (t === T.ROCK && v % 5 < 2) prop(temp[i] < 3 ? 'pr_mountsnow_' + (v & 3) : 'pr_mount_' + (v & 3), px, py + 4);
         if (w.tree[i]) { if (v % 5 < 3) prop(w.snow[i] > 0.25 ? 'pr_pine_snow' : (temp[i] > 13 && v % 3 !== 0) ? 'pr_oak' : 'pr_pine', px, py + 2); }
         else if (w.charTree[i]) prop('pr_tree_burnt', px, py + 2);
-        else if (t === T.GRASS && !w.decor[i]) { if (v % 37 === 4) prop('pr_rock_s', px, py); else if (v % 61 === 7) prop('pr_rock_m', px, py); else if (v % 97 === 9) prop('pr_rock_l', px, py); }
+        else if (t === T.GRASS && !w.decor[i]) { const M1 = stoneOn ? 5 : 37, M2 = stoneOn ? 11 : 61, M3 = stoneOn ? 19 : 97, hop = stoneOn ? -((Math.abs(Math.sin(tm * 5 + v)) * 3) | 0) : 0; if (stoneOn && v % M1 === 4) { P.additive(true); P.rect(px + 4 + crawl(v, 5), py + 14, 8, 2, 190, 170, 130, 0.35 + 0.2 * Math.sin(tm * 5 + v)); P.additive(false); }
+ if (v % M1 === 4) prop('pr_rock_s', px + crawl(v, 5), py + hop + crawl(v + 2, 2)); else if (v % M2 === 7) prop('pr_rock_m', px + crawl(v, 5), py + hop + crawl(v + 2, 2)); else if (v % M3 === 9) prop('pr_rock_l', px + crawl(v, 4), py + (hop >> 1) + crawl(v + 2, 1)); }
         else if (t === T.SAND && v % 19 === 5 && temp[i] > 12) prop('pr_cactus', px, py);
         const c = w.crystal[i]; if (c > 0.4) prop(c < 2.5 ? 'pr_crystal_s' : c < 6 ? 'pr_crystal_m' : 'pr_crystal_l', px, py);
         const bn = w.bones[i]; if (bn > 0.1) prop(bn > 0.8 ? 'pr_carcass' : 'pr_bones', px, py, Math.min(1, bn * 4));
@@ -154,9 +157,18 @@
         const look = WW.orgLook(w, o, i); if (!this.px) { this.px = new Float32Array(o.x.length); this.py = new Float32Array(o.x.length); this.mv = new Float32Array(o.x.length); }
         if (this.px[i] && (Math.abs(o.x[i] - this.px[i]) + Math.abs(o.y[i] - this.py[i])) > 0.0004) this.mv[i] = tm; this.px[i] = o.x[i]; this.py[i] = o.y[i];
         const moving = tm - this.mv[i] < 0.22, anim = moving ? 'walk' : 'idle', fr = anim === 'walk' ? ((tm * 8 + i) | 0) % 4 : ((tm * 1.6 + i * 0.37) | 0) % 2, f = fl[look.frame + '_' + anim + '_' + fr]; if (!f) continue;
-        const sc = look.scale, fw = Math.round(f[2] * sc), fh = Math.round(f[3] * sc), sx = Math.round(o.x[i] * TS - ox - fw / 2), sy = Math.round(o.y[i] * TS - oy - fh + 3), flip = Math.cos(o.ang[i]) < 0;
+        let sc = look.scale, sw = 1, odd = 0;
+        if (w.law.hunger && o.sp[i] === 0) sw = 0.8;                                  // ENDLESS HUNGER: thin, gaunt grazers
+        if (w.law.mutate) { const hh = ((o.id[i] * 2654435761) >>> 0) % 100; if (hh < 12) { odd = hh < 6 ? 1 : 2; const k = Math.min(1, this.mutT / 1.5); if (odd === 1) { sc *= 1 + 0.6 * k; sw *= 1 + 0.5 * k; } else { sc *= 1 + 0.4 * k; sw *= 1 - 0.45 * k; } } }   // RAPID MUTATION: visibly odd individuals
+        const fw = Math.round(f[2] * sc * sw), fh = Math.round(f[3] * sc), sx = Math.round(o.x[i] * TS - ox - fw / 2), sy = Math.round(o.y[i] * TS - oy - fh + 3), flip = Math.cos(o.ang[i]) < 0;
         P.rect(sx + (fw >> 2), sy + fh - 4, fw >> 1, 3, 0, 0, 0, 0.28);
-        P.frame(f, sx, sy, flip, sc);
+        P.frame(f, sx, sy, flip, sc, sw);
+        if (odd) { const q = 0.5 + 0.5 * Math.sin(tm * 9 + i); P.additive(true); P.rect(sx - 1, sy - 1, fw + 2, 1, 255, 80, 240, 0.5 * q); P.rect(sx - 1, sy + fh, fw + 2, 1, 120, 255, 120, 0.5 * q); P.rect(sx - 1, sy, 1, fh, 255, 80, 240, 0.4 * q); P.rect(sx + fw, sy, 1, fh, 120, 255, 120, 0.4 * q); P.additive(false); }
+        if (w.law.evolve || w.law.mutate) {                                          // DNA shimmer: a wave of light rolls over the herds
+          const per = 380, ph = (tm * 110) % per, d = ((sx + ox + (sy + oy) * 0.6 - ph) % per + per) % per;
+          if (d < 100) { const a = Math.sin(d / 100 * Math.PI); P.additive(true); const c1 = w.law.mutate && !w.law.evolve ? [255, 90, 240] : [90, 255, 225], c2 = w.law.mutate && !w.law.evolve ? [150, 255, 120] : [255, 225, 110]; P.frame(f, sx, sy, flip, sc, sw); if (a > 0.5) P.frame(f, sx, sy, flip, sc, sw); P.rect(sx + (fw >> 1) - 1, sy + fh - 2, 3, 2, c1[0], c1[1], c1[2], 0.8 * a); for (let q = 0; q < 2; q++) { const yy = sy - 3 - ((tm * 18 + q * 7) % 12), xx = sx + (fw >> 1) + Math.round(Math.sin(tm * 8 + q * 3.1 + i) * 4) * (q ? 1 : -1); P.rect(xx, yy | 0, 2, 2, (q ? c2 : c1)[0], (q ? c2 : c1)[1], (q ? c2 : c1)[2], 0.9 * a); } P.additive(false); }
+        }
+        if (w.law.hunger && o.sp[i] === 0 && o.en[i] < 7.2) { const by = Math.round(Math.abs(Math.sin(tm * 9 + i)) * 2), ex = sx + (fw >> 1) - 1, ey = sy - 9 - by; ey -= 3; P.rect(ex - 2, ey - 1, 6, 13, 30, 10, 10, 0.95); P.rect(ex - 1, ey, 4, 7, 255, 225, 80, 1); P.rect(ex - 1, ey + 9, 4, 2, 255, 70, 50, 1); }   // "!" over starving grazers
       }
     }
     // ---- showcase: all eight creatures parading, to inspect the art live (WW.showcase(true))

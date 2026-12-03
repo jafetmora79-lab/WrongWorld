@@ -35,7 +35,8 @@ void main(){ o = texture(tex, vuv) * vcol; }`;
     setMode(m) { if (m !== this.mode) { if (this.n > this.segStart) this.segs.push([this.mode, this.segStart, this.n - this.segStart]); this.segStart = this.n; this.mode = m; } },
     begin(bw, bh, ox, oy) { this.n = 0; this.segs.length = 0; this.mode = 'n'; this.segStart = 0; this.bw = bw; this.bh = bh; this.ox = ox; this.oy = oy; },
     spr(name, x, y, a) { const f = this.fr(name); if (f) this.push(x, y, f.w, f.h, f.u0, f.v0, f.u1, f.v1, 1, 1, 1, a === undefined ? 1 : a); },
-    frame(a, x, y, flip, sc) { sc = sc || 1; const u0 = a[0] / this.aw, u1 = (a[0] + a[2]) / this.aw, v0 = a[1] / this.ah, v1 = (a[1] + a[3]) / this.ah; this.push(x, y, Math.round(a[2] * sc), Math.round(a[3] * sc), flip ? u1 : u0, v0, flip ? u0 : u1, v1, 1, 1, 1, 1); },
+    invert(x, y, w, h, a) { this.setMode('i'); this.push(x, y, w, h, this.cu, this.cv, this.cu, this.cv, a, a, a, 1); },
+    frame(a, x, y, flip, sc, sw) { sc = sc || 1; const u0 = a[0] / this.aw, u1 = (a[0] + a[2]) / this.aw, v0 = a[1] / this.ah, v1 = (a[1] + a[3]) / this.ah; this.push(x, y, Math.round(a[2] * sc * (sw || 1)), Math.round(a[3] * sc), flip ? u1 : u0, v0, flip ? u0 : u1, v1, 1, 1, 1, 1); },
     rect(x, y, w, h, r, g, b, a) { this.push(x, y, w, h, this.cu, this.cv, this.cu, this.cv, r / 255, g / 255, b / 255, a); },
     additive(on) { this.setMode(on ? 'a' : 'n'); },
     multiply(r, g, b) { this.setMode('m'); this.push(0, 0, this.bw, this.bh, this.cu, this.cv, this.cu, this.cv, Math.max(0, r) / 255, Math.max(0, g) / 255, Math.max(0, b) / 255, 1); },
@@ -52,7 +53,7 @@ void main(){ o = texture(tex, vuv) * vcol; }`;
       }
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.f, 0, this.n * 12); gl.bindTexture(gl.TEXTURE_2D, this.atlasTex);
       for (const [m, st, cnt] of this.segs) {
-        if (m === 'n') gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); else if (m === 'a') gl.blendFunc(gl.SRC_ALPHA, gl.ONE); else gl.blendFunc(gl.DST_COLOR, gl.ZERO);
+        if (m === 'n') gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); else if (m === 'a') gl.blendFunc(gl.SRC_ALPHA, gl.ONE); else if (m === 'i') gl.blendFunc(gl.ONE_MINUS_DST_COLOR, gl.ONE_MINUS_SRC_COLOR); else gl.blendFunc(gl.DST_COLOR, gl.ZERO);
         this.draw(st, cnt); draws++;
       }
       this.stat.draws = draws; this.stat.inst = this.n;

@@ -17,14 +17,14 @@
     crystal: { burst: [[150, 255, 240], [190, 150, 255], [255, 255, 255]], flash: [150, 240, 255] },
     stone: { shake: true, glow: [150, 140, 130], dust: [[170, 160, 150], [120, 110, 105]], rate: 240, flash: [160, 150, 140] },
     blood: { redrain: true, dark: [0.25, 255, 90, 100], flash: [255, 40, 60] },
-    inverse: { scan: [210, 150, 255], flash: [190, 120, 255] },
+    inverse: { invert: true, scan: [210, 150, 255], flash: [190, 120, 255] },
     mutate: { glitch: true, flash: [255, 120, 255] },
     lowgrav: { glow: [150, 190, 255], float: [[235, 245, 255], [180, 210, 255]], rate: 220, flash: [200, 225, 255] },
     seas: { ripple: [120, 190, 255], wash: [60, 140, 255], flash: [90, 160, 255] },
     bloom: { burst: [[190, 150, 255], [255, 150, 230], [255, 255, 255]], flash: [230, 160, 255] },
     plague: { fog: [110, 210, 60], dark: [0.3, 150, 255, 120], flash: [120, 220, 60] }
   };
-  const AMB = { fever: { glow: [255, 130, 40], rise: [[255, 190, 70], [255, 110, 30]], rate: 36, trees: true }, hunger: { vig: [210, 30, 30], rise: [[220, 50, 40]], rate: 8 }, immortal: { glow: [255, 215, 90], rise: [[255, 225, 120], [255, 255, 210]], rate: 50, slow: true }, evolve: { helix: true, rise: [[120, 255, 230], [255, 220, 110]], rate: 14 }, stone: { glow: [150, 140, 130], dust: [[170, 160, 150], [120, 110, 105]], rate: 44 }, lowgrav: { glow: [150, 190, 255], float: [[235, 245, 255], [180, 210, 255]], rate: 60 }, birth: { glow: [90, 255, 110], rise: [[130, 255, 130], [210, 255, 170]], rate: 40 }, mutate: { glitch: true, rise: [[255, 120, 255], [120, 255, 255]], rate: 10 }, inverse: { scan: [210, 150, 255], rise: [[210, 150, 255]], rate: 8 }, plague: { fog: [110, 210, 60], rate: 0 } };
+  const AMB = { fever: { glow: [255, 130, 40], rise: [[255, 190, 70], [255, 110, 30]], rate: 36, trees: true }, hunger: { vig: [210, 30, 30], rise: [[220, 50, 40]], rate: 8 }, immortal: { glow: [255, 215, 90], rise: [[255, 225, 120], [255, 255, 210]], rate: 50, slow: true }, evolve: { helix: true, rise: [[120, 255, 230], [255, 220, 110]], rate: 14 }, stone: { glow: [150, 140, 130], dust: [[170, 160, 150], [120, 110, 105]], rate: 44 }, lowgrav: { glow: [150, 190, 255], float: [[235, 245, 255], [180, 210, 255]], rate: 60 }, birth: { glow: [90, 255, 110], rise: [[130, 255, 130], [210, 255, 170]], rate: 40 }, mutate: { glitch: true, rise: [[255, 120, 255], [120, 255, 255]], rate: 10 }, inverse: { invert: true, rise: [[210, 150, 255]], rate: 8 }, plague: { fog: [110, 210, 60], rate: 0 } };
   const F = WW.fx = { effects: [], parts: [], pts: [] };
   /* start a flip effect at renderer time tm; returns the kick argument for the sim (positions chosen here so the sparkles and the sim agree) */
   F.flip = function (id, on, R, w) {
@@ -57,6 +57,9 @@
       if (c.glitch && (!it.amb || rnd() < 0.05)) { for (let q = 0; q < (it.amb ? 3 : 14); q++) { const y = (rnd() * bh) | 0, h = 1 + ((rnd() * 5) | 0), x = (rnd() * bw * 0.6) | 0; P.rect(x, y, 20 + rnd() * bw * 0.4, h, rnd() < 0.5 ? 255 : 40, rnd() < 0.5 ? 255 : 60, rnd() < 0.5 ? 255 : 90, 0.35 * env); } }
       if (c.ripple) { for (let q = 0; q < 3; q++) { const r = ((u * 1.4 + q / 3) % 1) * Math.max(bw, bh) * 0.7; for (let a = 0; a < 40; a++) { const th = a / 40 * 6.283; P.rect((bw / 2 + Math.cos(th) * r) | 0, (bh / 2 + Math.sin(th) * r * 0.65) | 0, 4, 2, c.ripple[0], c.ripple[1], c.ripple[2], 0.6 * env); } } }
       P.additive(false);
+      if (c.invert) {                                                           // INVERSE PHOTOSYNTHESIS: a band of inverted palette sweeps across the map (once on the flip, then every few seconds)
+        const wu = it.amb ? ((tm % 7) / 2.4) : u * 1.15; if (wu < 1) { const front = wu * (bw + 160) - 40, a0 = Math.max(0, front - 70) | 0, a1 = Math.min(bw, front) | 0; if (a1 > a0) P.invert(a0, 0, a1 - a0, bh, 0.95); if (!it.amb && a0 > 0) P.invert(0, 0, a0, bh, 0.4 * (1 - u)); }
+      }
       if (c.sweep === 'snow' && !it.amb) {      // the snow front: tiles behind the diagonal front are repainted white, then the real snow layer (set by the kick) takes over
         const front = u * 1.15 * (bw + bh * 0.5), x0 = clamp(Math.floor(ox / TS) - 1, 0, N - 1), x1 = clamp(Math.floor((ox + bw) / TS) + 1, 0, N - 1), y0 = clamp(Math.floor(oy / TS) - 1, 0, N - 1), y1 = clamp(Math.floor((oy + bh) / TS) + 1, 0, N - 1), a = u < 0.65 ? 0.8 : 0.8 * (1 - (u - 0.65) / 0.35);
         for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const i = y * N + x; if (w.isWater[i] || w.terrain[i] === 4) continue; const px = x * TS - ox, py = y * TS - oy; if (px + py * 0.5 < front) P.spr('tb_snow_' + (w.varA[i] & 1), px, py, a); }

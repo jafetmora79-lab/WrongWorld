@@ -1,6 +1,6 @@
 /* simworker.js - runs the simulation on a fixed tick off the main thread and posts typed-array snapshots.
  * Static terrain layers are generated identically on both sides (deterministic seed), so only dynamic layers travel. */
-importScripts('rng.js', 'laws.js', 'worldgen.js', 'evolve.js', 'sim.js', 'discoveries.js');
+importScripts('rng.js?v=dec9', 'laws.js?v=dec9', 'worldgen.js?v=dec9', 'evolve.js?v=dec9', 'sim.js?v=dec9', 'discoveries.js?v=dec9');
 const WW = self.WW;
 const TILE = ['fertility', 'veg', 'tree', 'temp', 'moisture', 'fire', 'burnt', 'charTree', 'burnCount', 'treeCnt', 'crystal', 'snow', 'mineral', 'bones', 'flood'];
 const ORG = ['x', 'y', 'sp', 'en', 'age', 'max', 'opt', 'tol', 'spd', 'ang', 'tm', 'cd', 'mode', 'gen', 'lin', 'size', 'skin', 'alive', 'id'];
@@ -10,7 +10,7 @@ function drainEvents() { const e = w.speciesEvents; if (!e || !e.length) return 
 function post(withTiles) {
   const o = w.o, tr = [], msg = {
     t: 'snap', epoch, tick: w.tick, sun: w.sun, rain: w.rain, rainTarget: w.rainTarget, stormLeft: w.stormLeft, rainTimer: w.rainTimer, cnt: w.cnt, deaths: w.deaths, ev: w.ev, histN: w.histN,
-    species: w.species, spEv: drainEvents(), law: w.law, immAt: w.immAt, tps, stepMs, hw: o.hw, nextId: o.nextId, org: {}, hist: {}, tiles: null
+    species: w.species, spEv: drainEvents(), bio: w.bio ? JSON.parse(JSON.stringify(w.bio)) : null, law: w.law, immAt: w.immAt, tps, stepMs, hw: o.hw, nextId: o.nextId, org: {}, hist: {}, tiles: null
   };
   for (const k of ORG) { const a = o[k].slice(0, o.hw); msg.org[k] = a; tr.push(a.buffer); }
   for (const k in w.hist) { const a = w.hist[k].slice(); msg.hist[k] = a; tr.push(a.buffer); }
@@ -25,6 +25,7 @@ onmessage = e => {
   else if (m.t === 'law') { w.law[m.id] = m.v; if (m.v && m.id === 'immortal') w.immAt = w.tick; }
   else if (m.t === 'lawS') w.lawS[m.id] = m.v;
   else if (m.t === 'event') WW.disaster(w, m.type, m.arg);
+  else if (m.t === 'follow') WW.follow(w, m.id);
   else if (m.t === 'reseed') WW.reseed(w);
   else if (m.t === 'speed') speed = m.v;
   else if (m.t === 'pause') paused = m.v;

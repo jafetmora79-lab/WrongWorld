@@ -89,6 +89,15 @@ select{background:#0a0807;border:2px solid var(--brass-d);color:var(--ink);font:
 #view.quake{animation:quake 1.3s steps(26)}@keyframes quake{0%,100%{transform:none}10%{transform:translate(5px,-3px)}20%{transform:translate(-5px,4px)}30%{transform:translate(4px,3px)}40%{transform:translate(-4px,-4px)}50%{transform:translate(3px,2px)}60%{transform:translate(-3px,3px)}70%{transform:translate(2px,-2px)}80%{transform:translate(-2px,1px)}90%{transform:translate(1px,0)}}
 body.calm #view.quake{animation:none}
 .law .n{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.02;font-size:14px;letter-spacing:.5px;word-break:normal;overflow-wrap:anywhere}
+#fcard{position:absolute;right:10px;bottom:10px;width:262px;background:rgba(20,14,10,.94);border:2px solid var(--brass-d);box-shadow:inset 0 0 0 2px #0a0706;padding:8px;display:none;z-index:6;font-size:15px;color:var(--ink)}
+#fcard.on{display:block}
+#fcard .fh{display:flex;gap:8px;align-items:center}#fcard .fh img{image-rendering:pixelated;background:#1a2a1a;border:1px solid var(--brass-d);padding:2px}
+#fcard .ft{flex:1;min-width:0}#fcard .ft b{display:block;font-size:18px;letter-spacing:1px;color:var(--brass-l)}#fcard .ft span{color:var(--dim);font-size:14px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#fcard #fx{width:24px;height:24px;padding:0}
+#fcard .fk{display:flex;gap:10px;align-items:center;margin:6px 0;font-size:14px;color:var(--dim);letter-spacing:1px}#fcard .fk.dead{color:#e08070}
+#fcard .fe{flex:1;height:8px;background:#000;border:1px solid var(--brass-d);display:block}#fcard .fe i{display:block;height:100%;background:#7fcf5a}
+#fcard .flog{max-height:150px;overflow-y:auto;border-top:1px solid var(--brass-d);padding-top:4px;font-size:15px;line-height:1.15}#fcard .flog div{margin:2px 0}#fcard .flog i{font-style:normal;color:var(--brass);font-size:13px;margin-right:6px}
+#fcard .fhint{margin-top:6px;color:var(--dim);font-size:13px;letter-spacing:1px}#fcard button.big{width:100%;margin-top:6px}
 </style></head>
 <body>
 <div id="app">
@@ -102,7 +111,7 @@ body.calm #view.quake{animation:none}
   </header>
   <main>
     <aside id="laws" class="panel"><div id="reqbox"></div><h2>NATURAL LAWS</h2><div id="lawlist"></div><div id="lawfoot">Change the laws. Watch what happens.</div></aside>
-    <section id="view"><canvas id="screen"></canvas><div id="caption"></div><div id="hud"></div><div id="banner"></div><div id="ripple"></div><div id="panelx"></div><div id="toasts"></div>
+    <section id="view"><canvas id="screen"></canvas><div id="caption"></div><div id="hud"></div><div id="banner"></div><div id="ripple"></div><div id="panelx"></div><div id="fcard"></div><div id="toasts"></div>
       <div id="intro"><div class="card"><h1>WRONG WORLD</h1><p>You cannot touch this world.<br>You can only rewrite <b>the laws it lives by</b>.</p><p class="dim">Evolution does the rest. Make what the world asks for.</p><div class="menu"><button id="m-sand" class="big">PLAY</button><button id="m-run" class="big">CHALLENGE</button><button id="m-daily" class="big">DAILY WORLD</button><button id="m-best" class="big">BESTIARY</button><button id="intro-go">DEMO</button></div><div id="m-info" class="dim"></div><div id="m-set"><label class="chk"><input type="checkbox" id="o-mute"><span>MUTE</span></label><label class="chk"><input type="checkbox" id="o-motion"><span>REDUCED MOTION</span></label></div></div></div>
     </section>
     <aside id="side" class="panel"><canvas id="minimap" width="192" height="192" title="Click to move the view"></canvas>
@@ -350,7 +359,7 @@ body.calm #view.quake{animation:none}
  *   crystal     <- deaths (Crystal Death) -> deposits -> new organisms (Living Stone) -> deaths ...                          */
 (function (G) {
   const WW = G.WW = G.WW || {}, N = 128, NN = N * N, T = WW.T, SP = { HERB: 0, PRED: 1, CRYS: 2 };
-  WW.SP = SP; WW.TPS = 20; const BASEMUT = +(typeof process !== 'undefined' && process.env && process.env.BASEMUT) || 1.5, DRIFT = +(typeof process !== 'undefined' && process.env && process.env.DRIFT) || 0.15;                                 // simulation ticks per second at 1x
+  WW.SP = SP; WW.TPS = 20; const PBR = (typeof process !== 'undefined' && process.env && process.env.PBR ? process.env.PBR.split(',').map(Number) : [260, 700, 38, 10.5, 11, 0.0065, 9]); const BASEMUT = +(typeof process !== 'undefined' && process.env && process.env.BASEMUT) || 1.5, DRIFT = +(typeof process !== 'undefined' && process.env && process.env.DRIFT) || 0.15;                                 // simulation ticks per second at 1x
   const MAXO = 2600, CAP = [250, 60, 60], DAY = 480, IGN = 40, SERIES = ['herb', 'pred', 'crys', 'veg', 'fire', 'crystal'], HIST = 240;
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v, TAU = Math.PI * 2;
   const isWaterT = t => t === T.DEEP || t === T.SHALLOW || t === T.RIVER;
@@ -395,6 +404,28 @@ body.calm #view.quake{animation:none}
   function avgVeg(w) { let s = 0, n = 0; for (let i = 0; i < NN; i++) { const t = w.terrain[i]; if (t === T.GRASS) { s += w.veg[i]; n++; } } return n ? s / n : 0; }
   WW.avgVeg = avgVeg;
 
+  /* ---- follow cam biography: the sim keeps a short life log for ONE organism (w.followId) and ships it with the snapshot ---- */
+  const dayOf = (w, t) => Math.max(1, ((t / DAY) | 0) + 1);
+  function bioLine(w, key, txt, inc) { const b = w.bio; if (!b) return; let L = key && b.refs[key]; if (!L) { L = { day: dayOf(w, w.tick), txt: '' }; b.lines.push(L); if (key) b.refs[key] = L; if (b.lines.length > 60) b.lines.shift(); } L.txt = txt; }
+  function bioHit(w, i, kind) {
+    const b = w.bio; if (!b || b.dead || w.o.id[i] !== b.id) return;
+    if (kind === 'ate') { b.ate++; bioLine(w, 'ate', 'ate ' + b.ate + (b.ate === 1 ? ' time' : ' times')); }
+    else if (kind === 'fled') { if (w.tick - b.lastFlee > 160) { b.fled++; b.lastFlee = w.tick; bioLine(w, 'fled', b.fled === 1 ? 'fled a stalker' : 'fled a stalker ' + b.fled + ' times'); } }
+  }
+  WW.follow = function (w, id) {
+    w.followId = id || 0; w.bio = null; if (!id) return; const o = w.o;
+    for (let i = 0; i < o.hw; i++) if (o.alive[i] && o.id[i] === id) {
+      const sp = w.species && w.species[o.lin[i]], nm = sp ? sp.name : 'the ancestors';
+      w.bio = { id, sp: o.sp[i], lin: o.lin[i], lines: [], refs: {}, ate: 0, fled: 0, young: 0, kids: [], dead: false, cause: '', lastFlee: -999, born: w.tick - o.age[i] };
+      w.bio.lines.push({ day: dayOf(w, w.bio.born), txt: o.gen[i] > 0 ? 'born to ' + nm : 'an ancestor, one of the first ' + (o.sp[i] === 0 ? 'grazers' : o.sp[i] === 1 ? 'stalkers' : 'crystal beings') });
+      return;
+    }
+  };
+  function bioDeath(w, i, cause) {
+    const b = w.bio; if (!b || b.dead || w.o.id[i] !== b.id) return; const o = w.o, tile = clamp(o.y[i] | 0, 0, N - 1) * N + clamp(o.x[i] | 0, 0, N - 1);
+    const t = cause === 'age' ? 'died of old age' : cause === 'starve' ? 'starved' : cause === 'heat' ? (w.temp[tile] < o.opt[i] ? 'died of cold' : 'died of heat') : cause === 'fire' ? 'burned in a fire' : cause === 'predation' ? 'was caught by a stalker' : cause === 'plague' ? 'died of the plague' : cause === 'drown' ? 'drowned' : 'died';
+    b.dead = true; b.cause = t; b.deadAt = w.tick; bioLine(w, 'death', t);
+  }
   function gauss(r) { return (r() + r() + r() - 1.5) * 1.15; }
   function spawn(w, sp, x, y, en, age, parent) {
     const o = w.o; if (w.cnt[sp] >= CAP[sp]) return -1;
@@ -408,7 +439,9 @@ body.calm #view.quake{animation:none}
       if (evo && Math.abs(o.opt[i] - o.opt[parent]) > 1) w.ev.adapt++;
     } else { o.opt[i] = clamp(w.temp[tile] + 4 + gauss(r) * 2.5, 2, 32); o.tol[i] = 11 + r() * 5; o.spd[i] = 0.85 + r() * 0.3; o.gen[i] = 0; o.size[i] = 1; o.skin[i] = 0; o.lin[i] = WW.founderLineage(w, sp); }
     o.max[i] = sp === SP.HERB ? 1500 + r() * 700 : sp === SP.PRED ? 2000 + r() * 800 : 700 + r() * 400;
-    w.cnt[sp]++; w.ev.births[sp]++; return i;
+    w.cnt[sp]++; w.ev.births[sp]++;
+    if (w.bio && parent !== null && w.o.id[parent] === w.bio.id && !w.bio.dead) { w.bio.young++; w.bio.kids.push(o.id[i]); bioLine(w, 'young', 'had ' + w.bio.young + (w.bio.young === 1 ? ' young' : ' young')); }
+    return i;
   }
   WW.spawnOrganism = spawn;
   /* everything died: restart life from the ancestor blobs (the founder lineages are revived and lose their evolved traits) */
@@ -444,7 +477,7 @@ body.calm #view.quake{animation:none}
     if (type === 'plague') { for (let i = 0; i < o.hw; i++) if (o.alive[i] && o.sp[i] === SP.HERB && r() < 0.5 * sev) kill(w, i, 'plague'); return; }
   };
   function kill(w, i, cause) {
-    const o = w.o; if (!o.alive[i]) return; o.alive[i] = 0; o.free.push(i); w.cnt[o.sp[i]]--; w.deaths[cause]++;
+    const o = w.o; if (!o.alive[i]) return; if (w.bio && w.bio.id === o.id[i]) bioDeath(w, i, cause); o.alive[i] = 0; o.free.push(i); w.cnt[o.sp[i]]--; w.deaths[cause]++;
     const tile = clamp(o.y[i] | 0, 0, N - 1) * N + clamp(o.x[i] | 0, 0, N - 1);
     w.fertility[tile] = Math.min(1, w.fertility[tile] + 0.03);
     w.bones[tile] = Math.min(1, w.bones[tile] + 0.7);                         // carcass, then bones, where creatures die
@@ -541,6 +574,8 @@ body.calm #view.quake{animation:none}
       if (!w.wdist) { const wd = w.wdist = new Uint8Array(NN).fill(255), q = []; for (let i = 0; i < NN; i++) if (w.isWater[i]) { wd[i] = 0; q.push(i); } for (let h = 0; h < q.length; h++) { const i = q[h], x = i % N, y = (i / N) | 0; for (const j of [x > 0 ? i - 1 : -1, x < N - 1 ? i + 1 : -1, y > 0 ? i - N : -1, y < N - 1 ? i + N : -1]) if (j >= 0 && wd[j] === 255) { wd[j] = wd[i] + 1; q.push(j); } } }
       const tl = law.seas ? Math.min(7, 3.5 * S(w, 'seas')) : 0; w.flv += Math.max(-0.12, Math.min(0.06, tl - w.flv));
       if (w.flv > 0.01 || w.flvOn) { w.flvOn = w.flv > 0.01; for (let i = 0; i < NN; i++) { const d = w.wdist[i], f = d > 0 && d !== 255 ? Math.max(0, Math.min(1, w.flv - d + 1)) : 0; if (f > 0.5 && w.flood[i] <= 0.5 && w.veg[i] > 0) w.veg[i] *= 0.7; w.flood[i] = f; } const o2 = w.o; for (let i = 0; i < o2.hw; i++) if (o2.alive[i] && o2.sp[i] !== SP.CRYS && w.flood[(o2.y[i] | 0) * N + (o2.x[i] | 0)] > 0.5 && w.rnd() < 0.08) kill(w, i, 'drown'); }
+      if (w.cnt[1] < 3 && w.cnt[0] > 60 && w.rnd() < 0.3 && !WW.LAWS.some(l => law[l.id] && l.id !== 'night')) {   // with no laws bending the world, a stray hunter wanders in from beyond the map: the baseline ecosystem never loses its stalkers
+        for (let k = 0; k < 30; k++) { const x = 3 + w.rnd() * 122, y = 3 + w.rnd() * 122; if (!w.isWater[(y | 0) * N + (x | 0)] && w.terrain[(y | 0) * N + (x | 0)] !== T.ROCK) { spawn(w, SP.PRED, x, y, 9, 0, null); break; } } }
       if (law.plague) { const o2 = w.o, p = 0.012 * S(w, 'plague'); for (let i = 0; i < o2.hw; i++) if (o2.alive[i] && o2.sp[i] === SP.PRED && w.rnd() < p) kill(w, i, 'plague'); }
       if (law.bloom) { const n = 5 * S(w, 'bloom'); for (let k = 0; k < n; k++) { const t = (w.rnd() * NN) | 0; if (!w.isWater[t] && w.mineral[t] > 0.45) w.crystal[t] = Math.min(14, w.crystal[t] + 0.9); } }
     }
@@ -559,7 +594,7 @@ body.calm #view.quake{animation:none}
       if (!o.alive[i]) continue;
       const sp = o.sp[i], tx = clamp(o.x[i] | 0, 0, N - 1), ty = clamp(o.y[i] | 0, 0, N - 1), tile = ty * N + tx, Tt = T0[tile];
       o.age[i]++; o.cd[i]--;
-      o.en[i] -= (sp === SP.HERB ? 0.016 : sp === SP.PRED ? 0.009 : 0.009) * hunger * (0.8 + 0.2 * o.spd[i]) * (0.7 + 0.3 * o.size[i]);
+      o.en[i] -= (sp === SP.HERB ? 0.016 : sp === SP.PRED ? PBR[5] * (w.cnt[1] <= 10 ? 0.5 + 0.05 * w.cnt[1] : 1) : 0.009) * hunger * (0.8 + 0.2 * o.spd[i]) * (0.7 + 0.3 * o.size[i]);
       // thermal stress + adaptation
       const dev = Math.abs(Tt - o.opt[i]) - o.tol[i];
       if (dev > 0) { o.en[i] -= dev * 0.004; if (r() < dev * 0.0007) { kill(w, i, 'heat'); continue; } }
@@ -572,28 +607,31 @@ body.calm #view.quake{animation:none}
         if (--o.tm[i] <= 0) {
           let fx = 0, fy = 0, n = 0; const px = o.x[i], py = o.y[i];
           nearby(w, px, py, 7, j => { if (o.sp[j] === SP.PRED && o.alive[j]) { const dx = px - o.x[j], dy = py - o.y[j], d2 = dx * dx + dy * dy; if (d2 < 49) { fx += dx / (d2 + 0.5); fy += dy / (d2 + 0.5); n++; } } return false; });
-          if (n) { o.ang[i] = Math.atan2(fy, fx); o.mode[i] = 2; o.tm[i] = 3; }
+          if (n) { o.ang[i] = Math.atan2(fy, fx); o.mode[i] = 2; o.tm[i] = 3; if (w.bio) bioHit(w, i, 'fled'); }
           else if (o.en[i] < 6.5) {
             if (w.veg[tile] > 0.3) { o.mode[i] = 1; o.tm[i] = 6; }
             else { let best = -1, bs = -1; for (let k = 0; k < 10; k++) { const a = r() * TAU, d = 1.5 + r() * 4, bx = (px + Math.cos(a) * d) | 0, by = (py + Math.sin(a) * d) | 0; if (!passable(w, sp, bx, by)) continue; const b = by * N + bx; if (w.fire[b] > 0) continue; const s = w.veg[b] - d * 0.02 + (w.isWater[b] ? -1 : 0); if (s > bs) { bs = s; best = a; } } if (best >= 0) o.ang[i] = best; o.mode[i] = 0; o.tm[i] = 8 + (r() * 8 | 0); }
           } else { o.ang[i] += (r() - 0.5) * 1.4; o.mode[i] = r() < 0.3 ? 1 : 0; o.tm[i] = 8 + (r() * 14 | 0); }
         }
         const md = o.mode[i];
-        if (o.en[i] < 8.5 && w.veg[tile] > 0.12 && md !== 2) { const e = Math.min(w.veg[tile], 0.1); w.veg[tile] -= e; o.en[i] += e * 2.4; }
-        speed = md === 2 ? 0.1 : md === 1 ? 0.0 : 0.045; speed *= o.spd[i] * lg;
+        if (o.en[i] < 8.5 && w.veg[tile] > 0.12 && md !== 2) { const e = Math.min(w.veg[tile], 0.1); w.veg[tile] -= e; o.en[i] += e * 2.4; if (w.bio && w.bio.id === o.id[i]) { if (!w.bio.eatT || w.tick - w.bio.eatT > 30) bioHit(w, i, 'ate'); w.bio.eatT = w.tick; } }
+        speed = md === 2 ? 0.1 : md === 1 ? 0.0 : 0.045; speed *= o.spd[i] * lg * (law.hunger && o.en[i] < 6.5 ? 1.6 : 1);
         if (o.cd[i] <= 0 && o.en[i] > 7.2 && o.age[i] > 120) { let crowd = 0; const qx = o.x[i], qy = o.y[i]; nearby(w, qx, qy, 3, j => { if (o.sp[j] === SP.HERB && o.alive[j] && j !== i) { const dx = o.x[j] - qx, dy = o.y[j] - qy; if (dx * dx + dy * dy < 9) crowd++; } return crowd >= 5; }); if (crowd >= 5) { o.cd[i] = 40; } else if (spawn(w, SP.HERB, o.x[i], o.y[i], 3, 0, i) >= 0) { o.en[i] -= 3.4; o.cd[i] = 380; } else o.cd[i] = 60; }
       } else if (sp === SP.PRED) {
         if (--o.tm[i] <= 0) {
-          let tgt = -1, bd = 81; const px = o.x[i], py = o.y[i];
-          if (o.en[i] < 9) nearby(w, px, py, 9, j => { if (o.sp[j] === SP.HERB && o.alive[j]) { const dx = o.x[j] - px, dy = o.y[j] - py, d2 = dx * dx + dy * dy; if (d2 < bd) { bd = d2; tgt = j; } } return false; });
+          let tgt = -1, bd = PBR[4] * PBR[4]; const px = o.x[i], py = o.y[i];
+          if (o.en[i] < PBR[3]) nearby(w, px, py, PBR[4], j => { if (o.sp[j] === SP.HERB && o.alive[j]) { const dx = o.x[j] - px, dy = o.y[j] - py, d2 = dx * dx + dy * dy; if (d2 < bd) { bd = d2; tgt = j; } } return false; });
           if (tgt >= 0) { o.ang[i] = Math.atan2(o.y[tgt] - py, o.x[tgt] - px); o.mode[i] = 2; o.tm[i] = 3; o.mem = tgt; }
-          else { o.ang[i] += (r() - 0.5) * 1.2; o.mode[i] = 0; o.tm[i] = 10 + (r() * 14 | 0); }
+          else {                                                                  // no prey in sight: follow the scent of the herd (centroid of grazers within 18 tiles) when hungry
+            let cx = 0, cy = 0, cn = 0; if (o.en[i] < PBR[3] + 1) nearby(w, px, py, 18, j => { if (o.sp[j] === SP.HERB && o.alive[j]) { cx += o.x[j]; cy += o.y[j]; cn++; } return false; });
+            if (cn >= 3) o.ang[i] = Math.atan2(cy / cn - py, cx / cn - px) + (r() - 0.5) * 0.6; else o.ang[i] += (r() - 0.5) * 1.2;
+            o.mode[i] = 0; o.tm[i] = 10 + (r() * 14 | 0); }
         }
         if (o.mode[i] === 2) {
-          const px = o.x[i], py = o.y[i]; nearby(w, px, py, 1, j => { if (o.sp[j] === SP.HERB && o.alive[j]) { const dx = o.x[j] - px, dy = o.y[j] - py; if (dx * dx + dy * dy < 0.8 && r() < 0.35) { kill(w, j, 'predation'); o.en[i] = Math.min(13, o.en[i] + 7.5); o.mode[i] = 0; o.tm[i] = 12; return true; } } return false; });
+          const px = o.x[i], py = o.y[i]; nearby(w, px, py, 1, j => { if (o.sp[j] === SP.HERB && o.alive[j]) { const dx = o.x[j] - px, dy = o.y[j] - py; if (dx * dx + dy * dy < 0.8 && r() < (w.cnt[1] <= 10 ? 0.5 : 0.35) * Math.min(1, w.cnt[0] / 80)) { kill(w, j, 'predation'); if (w.bio && w.bio.id === o.id[i]) bioHit(w, i, 'ate'); o.en[i] = Math.min(13, o.en[i] + PBR[6]); o.mode[i] = 0; o.tm[i] = 12; return true; } } return false; });
         }
         speed = (o.mode[i] === 2 ? 0.068 : 0.04) * o.spd[i] * lg;
-        if (o.cd[i] <= 0 && o.en[i] > 8.5 && o.age[i] > 250) { if (spawn(w, SP.PRED, o.x[i], o.y[i], 4, 0, i) >= 0) { o.en[i] -= 4; o.cd[i] = 500; } else o.cd[i] = 100; }
+        if (o.cd[i] <= 0 && o.en[i] > 8.5 && o.age[i] > 250) { if (w.cnt[1] >= 1.05 * (6 + 0.11 * w.cnt[0])) o.cd[i] = 80; else if (spawn(w, SP.PRED, o.x[i], o.y[i], 4, 0, i) >= 0) { o.en[i] -= 4; const pf = w.cnt[0] / CAP[0]; o.cd[i] = PBR[0] + PBR[1] * (1 - Math.min(1, pf)) * (1 - Math.min(1, pf)) + Math.max(0, w.cnt[1] / (6 + 0.11 * w.cnt[0]) - 0.75) * 2400 - (w.cnt[1] <= 4 ? 150 : 0); if (o.cd[i] < 60) o.cd[i] = 60; } else o.cd[i] = 100; }
       } else {                                                                 // crystalline organism
         if (--o.tm[i] <= 0) {
           const px = o.x[i], py = o.y[i]; let best = -1, bs = 0.05;
@@ -677,14 +715,14 @@ body.calm #view.quake{animation:none}
     crystal: { burst: [[150, 255, 240], [190, 150, 255], [255, 255, 255]], flash: [150, 240, 255] },
     stone: { shake: true, glow: [150, 140, 130], dust: [[170, 160, 150], [120, 110, 105]], rate: 240, flash: [160, 150, 140] },
     blood: { redrain: true, dark: [0.25, 255, 90, 100], flash: [255, 40, 60] },
-    inverse: { scan: [210, 150, 255], flash: [190, 120, 255] },
+    inverse: { invert: true, scan: [210, 150, 255], flash: [190, 120, 255] },
     mutate: { glitch: true, flash: [255, 120, 255] },
     lowgrav: { glow: [150, 190, 255], float: [[235, 245, 255], [180, 210, 255]], rate: 220, flash: [200, 225, 255] },
     seas: { ripple: [120, 190, 255], wash: [60, 140, 255], flash: [90, 160, 255] },
     bloom: { burst: [[190, 150, 255], [255, 150, 230], [255, 255, 255]], flash: [230, 160, 255] },
     plague: { fog: [110, 210, 60], dark: [0.3, 150, 255, 120], flash: [120, 220, 60] }
   };
-  const AMB = { fever: { glow: [255, 130, 40], rise: [[255, 190, 70], [255, 110, 30]], rate: 36, trees: true }, hunger: { vig: [210, 30, 30], rise: [[220, 50, 40]], rate: 8 }, immortal: { glow: [255, 215, 90], rise: [[255, 225, 120], [255, 255, 210]], rate: 50, slow: true }, evolve: { helix: true, rise: [[120, 255, 230], [255, 220, 110]], rate: 14 }, stone: { glow: [150, 140, 130], dust: [[170, 160, 150], [120, 110, 105]], rate: 44 }, lowgrav: { glow: [150, 190, 255], float: [[235, 245, 255], [180, 210, 255]], rate: 60 }, birth: { glow: [90, 255, 110], rise: [[130, 255, 130], [210, 255, 170]], rate: 40 }, mutate: { glitch: true, rise: [[255, 120, 255], [120, 255, 255]], rate: 10 }, inverse: { scan: [210, 150, 255], rise: [[210, 150, 255]], rate: 8 }, plague: { fog: [110, 210, 60], rate: 0 } };
+  const AMB = { fever: { glow: [255, 130, 40], rise: [[255, 190, 70], [255, 110, 30]], rate: 36, trees: true }, hunger: { vig: [210, 30, 30], rise: [[220, 50, 40]], rate: 8 }, immortal: { glow: [255, 215, 90], rise: [[255, 225, 120], [255, 255, 210]], rate: 50, slow: true }, evolve: { helix: true, rise: [[120, 255, 230], [255, 220, 110]], rate: 14 }, stone: { glow: [150, 140, 130], dust: [[170, 160, 150], [120, 110, 105]], rate: 44 }, lowgrav: { glow: [150, 190, 255], float: [[235, 245, 255], [180, 210, 255]], rate: 60 }, birth: { glow: [90, 255, 110], rise: [[130, 255, 130], [210, 255, 170]], rate: 40 }, mutate: { glitch: true, rise: [[255, 120, 255], [120, 255, 255]], rate: 10 }, inverse: { invert: true, rise: [[210, 150, 255]], rate: 8 }, plague: { fog: [110, 210, 60], rate: 0 } };
   const F = WW.fx = { effects: [], parts: [], pts: [] };
   /* start a flip effect at renderer time tm; returns the kick argument for the sim (positions chosen here so the sparkles and the sim agree) */
   F.flip = function (id, on, R, w) {
@@ -717,6 +755,9 @@ body.calm #view.quake{animation:none}
       if (c.glitch && (!it.amb || rnd() < 0.05)) { for (let q = 0; q < (it.amb ? 3 : 14); q++) { const y = (rnd() * bh) | 0, h = 1 + ((rnd() * 5) | 0), x = (rnd() * bw * 0.6) | 0; P.rect(x, y, 20 + rnd() * bw * 0.4, h, rnd() < 0.5 ? 255 : 40, rnd() < 0.5 ? 255 : 60, rnd() < 0.5 ? 255 : 90, 0.35 * env); } }
       if (c.ripple) { for (let q = 0; q < 3; q++) { const r = ((u * 1.4 + q / 3) % 1) * Math.max(bw, bh) * 0.7; for (let a = 0; a < 40; a++) { const th = a / 40 * 6.283; P.rect((bw / 2 + Math.cos(th) * r) | 0, (bh / 2 + Math.sin(th) * r * 0.65) | 0, 4, 2, c.ripple[0], c.ripple[1], c.ripple[2], 0.6 * env); } } }
       P.additive(false);
+      if (c.invert) {                                                           // INVERSE PHOTOSYNTHESIS: a band of inverted palette sweeps across the map (once on the flip, then every few seconds)
+        const wu = it.amb ? ((tm % 7) / 2.4) : u * 1.15; if (wu < 1) { const front = wu * (bw + 160) - 40, a0 = Math.max(0, front - 70) | 0, a1 = Math.min(bw, front) | 0; if (a1 > a0) P.invert(a0, 0, a1 - a0, bh, 0.95); if (!it.amb && a0 > 0) P.invert(0, 0, a0, bh, 0.4 * (1 - u)); }
+      }
       if (c.sweep === 'snow' && !it.amb) {      // the snow front: tiles behind the diagonal front are repainted white, then the real snow layer (set by the kick) takes over
         const front = u * 1.15 * (bw + bh * 0.5), x0 = clamp(Math.floor(ox / TS) - 1, 0, N - 1), x1 = clamp(Math.floor((ox + bw) / TS) + 1, 0, N - 1), y0 = clamp(Math.floor(oy / TS) - 1, 0, N - 1), y1 = clamp(Math.floor((oy + bh) / TS) + 1, 0, N - 1), a = u < 0.65 ? 0.8 : 0.8 * (1 - (u - 0.65) / 0.35);
         for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const i = y * N + x; if (w.isWater[i] || w.terrain[i] === 4) continue; const px = x * TS - ox, py = y * TS - oy; if (px + py * 0.5 < front) P.spr('tb_snow_' + (w.varA[i] & 1), px, py, a); }
@@ -847,7 +888,8 @@ body.calm #view.quake{animation:none}
   Paint2D.prototype = {
     begin(bw, bh, ox, oy) { const bc = this.bc = this.r.bctx; this.bw = bw; this.bh = bh; bc.imageSmoothingEnabled = false; bc.fillStyle = '#060f26'; bc.fillRect(0, 0, bw, bh); bc.drawImage(this.r.base, ox, oy, bw, bh, 0, 0, bw, bh); },
     spr(name, x, y, a) { spr(this.bc, name, x, y, a); },
-    frame(f, x, y, flip, sc) { sc = sc || 1; this.bc.drawImage(flip ? Art.mir : Art.atlas, f[0], f[1], f[2], f[3], x, y, Math.round(f[2] * sc), Math.round(f[3] * sc)); },
+    frame(f, x, y, flip, sc, sw) { sc = sc || 1; this.bc.drawImage(flip ? Art.mir : Art.atlas, f[0], f[1], f[2], f[3], x, y, Math.round(f[2] * sc * (sw || 1)), Math.round(f[3] * sc)); },
+    invert(x, y, w, h, a) { const bc = this.bc; bc.globalCompositeOperation = 'difference'; bc.fillStyle = 'rgba(255,255,255,' + a + ')'; bc.fillRect(x, y, w, h); bc.globalCompositeOperation = 'source-over'; },
     rect(x, y, w, h, r, g, b, a) { const bc = this.bc; bc.fillStyle = 'rgba(' + r + ',' + g + ',' + b + ',' + a + ')'; bc.fillRect(x, y, w, h); },
     additive(on) { this.bc.globalCompositeOperation = on ? 'lighter' : 'source-over'; },
     multiply(r, g, b) { const bc = this.bc; bc.globalCompositeOperation = 'multiply'; bc.fillStyle = 'rgb(' + (r | 0) + ',' + (g | 0) + ',' + (b | 0) + ')'; bc.fillRect(0, 0, this.bw, this.bh); },
@@ -860,6 +902,7 @@ body.calm #view.quake{animation:none}
     const P = this.painter || (this.painter = new Paint2D(this)), bw = this.buf.width, bh = this.buf.height, tm = this.time += dt, ox = Math.round(this.cx - bw / 2), oy = Math.round(this.cy - bh / 2);
     P.begin(bw, bh, ox, oy); WW.lookBegin(w);
     const x0 = clamp(Math.floor(ox / TS) - 1, 0, N - 1), x1 = clamp(Math.floor((ox + bw) / TS) + 1, 0, N - 1), y0 = clamp(Math.floor(oy / TS) - 2, 0, N - 1), y1 = clamp(Math.floor((oy + bh) / TS) + 2, 0, N - 1);
+    this.mutT = w.law.mutate ? Math.min(3, (this.mutT || 0) + dt) : 0; const stoneOn = w.law.stone, crawl = (v, a) => stoneOn ? Math.round(Math.sin(tm * 2.1 + v) * a) : 0;
     const terrain = w.terrain, temp = w.temp, veg = w.veg, varA = w.varA, wf = (tm * 4) | 0;
     // ---- ground pass: living layers painted over the cached base (laws repaint the land: snow, ash, scorch, crystal)
     const FR = Art.frames, prop = (n, px, py, al) => { const f = FR[n]; if (f) P.spr(n, px + 8 - (f[2] >> 1), py + 15 - f[3], al); };
@@ -891,7 +934,8 @@ body.calm #view.quake{animation:none}
         if (t === T.ROCK && v % 5 < 2) prop(temp[i] < 3 ? 'pr_mountsnow_' + (v & 3) : 'pr_mount_' + (v & 3), px, py + 4);
         if (w.tree[i]) { if (v % 5 < 3) prop(w.snow[i] > 0.25 ? 'pr_pine_snow' : (temp[i] > 13 && v % 3 !== 0) ? 'pr_oak' : 'pr_pine', px, py + 2); }
         else if (w.charTree[i]) prop('pr_tree_burnt', px, py + 2);
-        else if (t === T.GRASS && !w.decor[i]) { if (v % 37 === 4) prop('pr_rock_s', px, py); else if (v % 61 === 7) prop('pr_rock_m', px, py); else if (v % 97 === 9) prop('pr_rock_l', px, py); }
+        else if (t === T.GRASS && !w.decor[i]) { const M1 = stoneOn ? 5 : 37, M2 = stoneOn ? 11 : 61, M3 = stoneOn ? 19 : 97, hop = stoneOn ? -((Math.abs(Math.sin(tm * 5 + v)) * 3) | 0) : 0; if (stoneOn && v % M1 === 4) { P.additive(true); P.rect(px + 4 + crawl(v, 5), py + 14, 8, 2, 190, 170, 130, 0.35 + 0.2 * Math.sin(tm * 5 + v)); P.additive(false); }
+ if (v % M1 === 4) prop('pr_rock_s', px + crawl(v, 5), py + hop + crawl(v + 2, 2)); else if (v % M2 === 7) prop('pr_rock_m', px + crawl(v, 5), py + hop + crawl(v + 2, 2)); else if (v % M3 === 9) prop('pr_rock_l', px + crawl(v, 4), py + (hop >> 1) + crawl(v + 2, 1)); }
         else if (t === T.SAND && v % 19 === 5 && temp[i] > 12) prop('pr_cactus', px, py);
         const c = w.crystal[i]; if (c > 0.4) prop(c < 2.5 ? 'pr_crystal_s' : c < 6 ? 'pr_crystal_m' : 'pr_crystal_l', px, py);
         const bn = w.bones[i]; if (bn > 0.1) prop(bn > 0.8 ? 'pr_carcass' : 'pr_bones', px, py, Math.min(1, bn * 4));
@@ -903,9 +947,18 @@ body.calm #view.quake{animation:none}
         const look = WW.orgLook(w, o, i); if (!this.px) { this.px = new Float32Array(o.x.length); this.py = new Float32Array(o.x.length); this.mv = new Float32Array(o.x.length); }
         if (this.px[i] && (Math.abs(o.x[i] - this.px[i]) + Math.abs(o.y[i] - this.py[i])) > 0.0004) this.mv[i] = tm; this.px[i] = o.x[i]; this.py[i] = o.y[i];
         const moving = tm - this.mv[i] < 0.22, anim = moving ? 'walk' : 'idle', fr = anim === 'walk' ? ((tm * 8 + i) | 0) % 4 : ((tm * 1.6 + i * 0.37) | 0) % 2, f = fl[look.frame + '_' + anim + '_' + fr]; if (!f) continue;
-        const sc = look.scale, fw = Math.round(f[2] * sc), fh = Math.round(f[3] * sc), sx = Math.round(o.x[i] * TS - ox - fw / 2), sy = Math.round(o.y[i] * TS - oy - fh + 3), flip = Math.cos(o.ang[i]) < 0;
+        let sc = look.scale, sw = 1, odd = 0;
+        if (w.law.hunger && o.sp[i] === 0) sw = 0.8;                                  // ENDLESS HUNGER: thin, gaunt grazers
+        if (w.law.mutate) { const hh = ((o.id[i] * 2654435761) >>> 0) % 100; if (hh < 12) { odd = hh < 6 ? 1 : 2; const k = Math.min(1, this.mutT / 1.5); if (odd === 1) { sc *= 1 + 0.6 * k; sw *= 1 + 0.5 * k; } else { sc *= 1 + 0.4 * k; sw *= 1 - 0.45 * k; } } }   // RAPID MUTATION: visibly odd individuals
+        const fw = Math.round(f[2] * sc * sw), fh = Math.round(f[3] * sc), sx = Math.round(o.x[i] * TS - ox - fw / 2), sy = Math.round(o.y[i] * TS - oy - fh + 3), flip = Math.cos(o.ang[i]) < 0;
         P.rect(sx + (fw >> 2), sy + fh - 4, fw >> 1, 3, 0, 0, 0, 0.28);
-        P.frame(f, sx, sy, flip, sc);
+        P.frame(f, sx, sy, flip, sc, sw);
+        if (odd) { const q = 0.5 + 0.5 * Math.sin(tm * 9 + i); P.additive(true); P.rect(sx - 1, sy - 1, fw + 2, 1, 255, 80, 240, 0.5 * q); P.rect(sx - 1, sy + fh, fw + 2, 1, 120, 255, 120, 0.5 * q); P.rect(sx - 1, sy, 1, fh, 255, 80, 240, 0.4 * q); P.rect(sx + fw, sy, 1, fh, 120, 255, 120, 0.4 * q); P.additive(false); }
+        if (w.law.evolve || w.law.mutate) {                                          // DNA shimmer: a wave of light rolls over the herds
+          const per = 380, ph = (tm * 110) % per, d = ((sx + ox + (sy + oy) * 0.6 - ph) % per + per) % per;
+          if (d < 100) { const a = Math.sin(d / 100 * Math.PI); P.additive(true); const c1 = w.law.mutate && !w.law.evolve ? [255, 90, 240] : [90, 255, 225], c2 = w.law.mutate && !w.law.evolve ? [150, 255, 120] : [255, 225, 110]; P.frame(f, sx, sy, flip, sc, sw); if (a > 0.5) P.frame(f, sx, sy, flip, sc, sw); P.rect(sx + (fw >> 1) - 1, sy + fh - 2, 3, 2, c1[0], c1[1], c1[2], 0.8 * a); for (let q = 0; q < 2; q++) { const yy = sy - 3 - ((tm * 18 + q * 7) % 12), xx = sx + (fw >> 1) + Math.round(Math.sin(tm * 8 + q * 3.1 + i) * 4) * (q ? 1 : -1); P.rect(xx, yy | 0, 2, 2, (q ? c2 : c1)[0], (q ? c2 : c1)[1], (q ? c2 : c1)[2], 0.9 * a); } P.additive(false); }
+        }
+        if (w.law.hunger && o.sp[i] === 0 && o.en[i] < 7.2) { const by = Math.round(Math.abs(Math.sin(tm * 9 + i)) * 2), ex = sx + (fw >> 1) - 1, ey = sy - 9 - by; ey -= 3; P.rect(ex - 2, ey - 1, 6, 13, 30, 10, 10, 0.95); P.rect(ex - 1, ey, 4, 7, 255, 225, 80, 1); P.rect(ex - 1, ey + 9, 4, 2, 255, 70, 50, 1); }   // "!" over starving grazers
       }
     }
     // ---- showcase: all eight creatures parading, to inspect the art live (WW.showcase(true))
@@ -1008,7 +1061,8 @@ void main(){ o = texture(tex, vuv) * vcol; }`;
     setMode(m) { if (m !== this.mode) { if (this.n > this.segStart) this.segs.push([this.mode, this.segStart, this.n - this.segStart]); this.segStart = this.n; this.mode = m; } },
     begin(bw, bh, ox, oy) { this.n = 0; this.segs.length = 0; this.mode = 'n'; this.segStart = 0; this.bw = bw; this.bh = bh; this.ox = ox; this.oy = oy; },
     spr(name, x, y, a) { const f = this.fr(name); if (f) this.push(x, y, f.w, f.h, f.u0, f.v0, f.u1, f.v1, 1, 1, 1, a === undefined ? 1 : a); },
-    frame(a, x, y, flip, sc) { sc = sc || 1; const u0 = a[0] / this.aw, u1 = (a[0] + a[2]) / this.aw, v0 = a[1] / this.ah, v1 = (a[1] + a[3]) / this.ah; this.push(x, y, Math.round(a[2] * sc), Math.round(a[3] * sc), flip ? u1 : u0, v0, flip ? u0 : u1, v1, 1, 1, 1, 1); },
+    invert(x, y, w, h, a) { this.setMode('i'); this.push(x, y, w, h, this.cu, this.cv, this.cu, this.cv, a, a, a, 1); },
+    frame(a, x, y, flip, sc, sw) { sc = sc || 1; const u0 = a[0] / this.aw, u1 = (a[0] + a[2]) / this.aw, v0 = a[1] / this.ah, v1 = (a[1] + a[3]) / this.ah; this.push(x, y, Math.round(a[2] * sc * (sw || 1)), Math.round(a[3] * sc), flip ? u1 : u0, v0, flip ? u0 : u1, v1, 1, 1, 1, 1); },
     rect(x, y, w, h, r, g, b, a) { this.push(x, y, w, h, this.cu, this.cv, this.cu, this.cv, r / 255, g / 255, b / 255, a); },
     additive(on) { this.setMode(on ? 'a' : 'n'); },
     multiply(r, g, b) { this.setMode('m'); this.push(0, 0, this.bw, this.bh, this.cu, this.cv, this.cu, this.cv, Math.max(0, r) / 255, Math.max(0, g) / 255, Math.max(0, b) / 255, 1); },
@@ -1025,7 +1079,7 @@ void main(){ o = texture(tex, vuv) * vcol; }`;
       }
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.f, 0, this.n * 12); gl.bindTexture(gl.TEXTURE_2D, this.atlasTex);
       for (const [m, st, cnt] of this.segs) {
-        if (m === 'n') gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); else if (m === 'a') gl.blendFunc(gl.SRC_ALPHA, gl.ONE); else gl.blendFunc(gl.DST_COLOR, gl.ZERO);
+        if (m === 'n') gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); else if (m === 'a') gl.blendFunc(gl.SRC_ALPHA, gl.ONE); else if (m === 'i') gl.blendFunc(gl.ONE_MINUS_DST_COLOR, gl.ONE_MINUS_SRC_COLOR); else gl.blendFunc(gl.DST_COLOR, gl.ZERO);
         this.draw(st, cnt); draws++;
       }
       this.stat.draws = draws; this.stat.inst = this.n;
@@ -1053,13 +1107,13 @@ void main(){ o = texture(tex, vuv) * vcol; }`;
   S.init = function (getW, onDisc) {
     S.getW = getW; S.onDisc = onDisc;
     if (/noworker=1/.test(location.search) || typeof Worker === 'undefined') return;
-    try { S.worker = new Worker('src/simworker.js?v=dec4b'); } catch (e) { S.worker = null; return; }
+    try { S.worker = new Worker('src/simworker.js?v=dec9'); } catch (e) { S.worker = null; return; }
     S.mode = 'worker'; S.worker.onerror = e => { console.warn('sim worker failed, falling back to the page', e.message); S.mode = 'local'; S.worker = null; };
     S.worker.onmessage = e => {
       const m = e.data; if (m.epoch !== S.epoch) return; const w = S.getW(); if (!w) return;
       if (m.t === 'disc') { if (S.onDisc) S.onDisc(m); return; }
       S.snaps++; S.tps = m.tps; S.stepMs = m.stepMs;
-      w.tick = m.tick; w.sun = m.sun; w.rain = m.rain; w.rainTarget = m.rainTarget; w.stormLeft = m.stormLeft; w.rainTimer = m.rainTimer; w.cnt = m.cnt; w.deaths = m.deaths; w.ev = m.ev; w.histN = m.histN; w.species = m.species; if (m.spEv && m.spEv.length && S.onSpecies) S.onSpecies(m.spEv); w.immAt = m.immAt;
+      w.tick = m.tick; w.sun = m.sun; w.rain = m.rain; w.rainTarget = m.rainTarget; w.stormLeft = m.stormLeft; w.rainTimer = m.rainTimer; w.cnt = m.cnt; w.deaths = m.deaths; w.ev = m.ev; w.histN = m.histN; w.species = m.species; w.bio = m.bio; if (m.spEv && m.spEv.length && S.onSpecies) S.onSpecies(m.spEv); w.immAt = m.immAt;
       Object.assign(w.law, m.law);
       for (const k in m.hist) w.hist[k] = m.hist[k];
       const o = w.o; for (const k in m.org) o[k].set(m.org[k]); o.hw = m.hw; o.nextId = m.nextId;
@@ -1070,6 +1124,7 @@ void main(){ o = texture(tex, vuv) * vcol; }`;
   S.setLaw = (id, v) => { if (S.worker) S.worker.postMessage({ t: 'law', id, v }); };
   S.setLawS = (id, v) => { if (S.worker) S.worker.postMessage({ t: 'lawS', id, v }); };
   S.event = (type, arg) => { if (S.worker) S.worker.postMessage({ t: 'event', type, arg }); else if (S.getW()) WW.disaster(S.getW(), type, arg); };
+  S.follow = id => { if (S.worker) S.worker.postMessage({ t: 'follow', id }); else if (S.getW()) WW.follow(S.getW(), id); };
   S.reseed = () => { if (S.worker) S.worker.postMessage({ t: 'reseed' }); else if (S.getW()) return WW.reseed(S.getW()); };
   S.setSpeed = v => { if (S.worker) S.worker.postMessage({ t: 'speed', v }); };
   S.setPaused = v => { if (S.worker) S.worker.postMessage({ t: 'pause', v }); };
@@ -1482,6 +1537,31 @@ void main(){ o = texture(tex, vuv) * vcol; }`;
     }
     h += '<div class="hint"><button id="btn-reset">RESET JOURNAL</button></div>'; el.innerHTML = h; const b = $('btn-reset'); if (b) b.onclick = () => { if (!b.dataset.arm) { b.dataset.arm = 1; b.textContent = 'CLICK AGAIN TO ERASE'; setTimeout(() => { b.dataset.arm = ''; b.textContent = 'RESET JOURNAL'; }, 3000); return; } save.found = {}; save.unlocked = {}; persist(); refreshLaws(); journal(); };
   }
+  /* ---------------------------------------------------------------- follow cam: click a creature, the camera trails it, a card keeps its biography */
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const GIVEN = ['Pim', 'Tosk', 'Velu', 'Mira', 'Dax', 'Orrin', 'Bel', 'Quill', 'Nym', 'Sora', 'Tamsin', 'Ruck', 'Ilo', 'Fenn', 'Zara', 'Kip', 'Oda', 'Brim', 'Lux', 'Yarn'];
+  const givenName = id => GIVEN[((id * 2654435761) >>> 0) % GIVEN.length], KINDS = ['grazer', 'stalker', 'crystal being'];
+  function orgIndex(id, hint) { const o = G.w.o; if (hint !== undefined && o.alive[hint] && o.id[hint] === id) return hint; for (let i = 0; i < o.hw; i++) if (o.alive[i] && o.id[i] === id) return i; return -1; }
+  function startFollow(i) {
+    const o = G.w.o, id = o.id[i]; G.follow = { id, i, name: givenName(id), sp: o.sp[i], lin: o.lin[i], dead: false, html: '' };
+    G.sel = R.sel = { org: i, id }; WW.sim.follow(id); fcard(); $('fcard').classList.add('on'); setTab('inspect');
+  }
+  function unfollow() { if (!G.follow) return; G.follow = null; WW.sim.follow(0); $('fcard').classList.remove('on'); }
+  function followTick(dt) {
+    const f = G.follow; if (!f) return; const i = orgIndex(f.id, f.i);
+    if (i >= 0) { f.i = i; const o = G.w.o, k = 1 - Math.exp(-dt * 4.5); R.cx += (o.x[i] * TS - R.cx) * k; R.cy += (o.y[i] * TS - 6 - R.cy) * k; R.clampCam(); } else f.dead = true;
+  }
+  function fcard() {
+    const f = G.follow, el = $('fcard'); if (!f) return; const w = G.w, o = w.o, bio = w.bio && w.bio.id === f.id ? w.bio : null, i = f.dead ? -1 : orgIndex(f.id, f.i);
+    const sp = w.species && w.species[f.lin], look = sp ? WW.speciesLook(sp) : null, img = look ? thumb(look) : '';
+    const kid = bio && bio.kids ? bio.kids.map(id => orgIndex(id)).find(j => j >= 0) : undefined, dead = f.dead || (bio && bio.dead);
+    let h = `<div class="fh">${img ? `<img src="${img}" width="${look ? Math.min(48, (WW.Art.frames[look.frame + '_idle_0'] || [0, 0, 32])[2]) : 32}">` : ''}<div class="ft"><b>${f.name}</b><span>${sp ? esc(sp.name) : ''} · ${KINDS[f.sp] || ''}</span></div><button id="fx" title="Release (Esc)">X</button></div>`;
+    if (i >= 0) h += `<div class="fk"><span>AGE ${(o.age[i] / WW.DAY).toFixed(1)} DAYS</span><span>GEN ${o.gen[i]}</span><span class="fe"><i style="width:${clamp(o.en[i] / 13 * 100, 3, 100)}%"></i></span></div>`;
+    else h += `<div class="fk dead"><span>${bio && bio.cause ? esc(bio.cause.toUpperCase()) : 'GONE'}</span></div>`;
+    h += '<div class="flog">' + (bio ? bio.lines.map(l => `<div><i>DAY ${l.day}</i> ${esc(l.txt)}</div>`).join('') : '<div><i>...</i> listening</div>') + '</div>';
+    if (dead) h += kid !== undefined ? '<button id="fkid" class="big">FOLLOW A CHILD</button>' : '<div class="fhint">No living young. Click another creature.</div>'; else h += '<div class="fhint">ESC or click empty ground to release</div>';
+    if (h !== f.html) { f.html = h; const top = el.querySelector('.flog'); const st = top ? top.scrollTop : 0, atEnd = top ? top.scrollHeight - top.clientHeight - st < 6 : true; el.innerHTML = h; const nl = el.querySelector('.flog'); if (nl) nl.scrollTop = atEnd ? nl.scrollHeight : st; $('fx').onclick = unfollow; const kb = $('fkid'); if (kb) kb.onclick = () => { if (kid !== undefined) startFollow(kid); }; }
+  }
   function setTab(t) { G.tab = t; for (const b of document.querySelectorAll('#tabs button')) b.classList.toggle('on', b.dataset.t === t); for (const id of ['inspect', 'stats', 'journal', 'species']) $('tab-' + id).classList.toggle('on', id === t); if (t === 'journal') journal(); if (t === 'species') speciesTab(); if (t === 'stats') stats(); if (t === 'inspect') inspect(); }
 
   function toast(kind, title, text) { const old = document.querySelectorAll('#toasts .toast'); for (let i = 0; i <= old.length - 3; i++) old[i].remove(); const d = document.createElement('div'); d.className = 'toast ' + kind; d.innerHTML = `<b>${title}</b><span>${text}</span>`; $('toasts').appendChild(d); setTimeout(() => { d.style.transition = 'opacity .6s'; d.style.opacity = 0; setTimeout(() => d.remove(), 700); }, 4500); }
@@ -1537,7 +1617,7 @@ void main(){ o = texture(tex, vuv) * vcol; }`;
   let R;
   function newWorld(seed, quiet) {
     seed = String(seed || 'WRONG-1').trim() || 'WRONG-1'; save.seed = seed; $('seed').value = WW.parseSeed(seed).name; persist();
-    G.w = WW.createWorld(seed); WW.lookReset(); WW.sim.newWorld(seed, save.found); G.acc = 0; G.sel = null; R.sel = null; R.newWorld(G.w); G.lastDisc = 0; refreshLaws(); inspect();
+    G.w = WW.createWorld(seed); WW.lookReset(); WW.sim.newWorld(seed, save.found); G.acc = 0; unfollow(); G.sel = null; R.sel = null; R.newWorld(G.w); G.lastDisc = 0; refreshLaws(); inspect();
     // look at the most densely forested spot first
     let best = -1, bx = 64, by = 64; for (let y = 8; y < N - 8; y += 4) for (let x = 8; x < N - 8; x += 4) { let c = 0; for (let dy = -6; dy < 6; dy++) for (let dx = -6; dx < 6; dx++) c += G.w.tree[(y + dy) * N + x + dx]; if (c > best) { best = c; bx = x; by = y; } }
     G.forest = [bx, by]; R.cx = bx * TS; R.cy = by * TS; R.clampCam();
@@ -1562,14 +1642,14 @@ void main(){ o = texture(tex, vuv) * vcol; }`;
   function wire() {
     const cv = $('screen'); let drag = null;
     cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); drag = { x: e.clientX, y: e.clientY, moved: 0 }; cv.classList.add('drag'); });
-    cv.addEventListener('pointermove', e => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.moved += Math.abs(dx) + Math.abs(dy); drag.x = e.clientX; drag.y = e.clientY; R.cx -= dx / R.scale; R.cy -= dy / R.scale; R.clampCam(); });
+    cv.addEventListener('pointermove', e => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.moved += Math.abs(dx) + Math.abs(dy); if (drag.moved > 8 && G.follow) unfollow(); drag.x = e.clientX; drag.y = e.clientY; R.cx -= dx / R.scale; R.cy -= dy / R.scale; R.clampCam(); });
     cv.addEventListener('pointerup', e => { cv.classList.remove('drag'); if (drag && drag.moved < 5) pick(e); drag = null; });
     cv.addEventListener('wheel', e => { e.preventDefault(); const i = SCALES.indexOf(R.scale), j = clamp(i + (e.deltaY < 0 ? 1 : -1), 0, SCALES.length - 1), r = cv.getBoundingClientRect(); R.setScale(SCALES[j], (e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height); }, { passive: false });
     function pick(e) {
       const r = cv.getBoundingClientRect(), [tx, ty] = R.screenToTile((e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height), o = G.w.o; let b = -1, bd = 1.2;
       for (let i = 0; i < o.hw; i++) if (o.alive[i]) { const d = Math.hypot(o.x[i] - tx, o.y[i] - 0.4 - ty); if (d < bd) { bd = d; b = i; } }
-      if (b >= 0) G.sel = R.sel = { org: b, id: o.id[b] }; else if (tx >= 0 && ty >= 0 && tx < N && ty < N) G.sel = R.sel = { tx: tx | 0, ty: ty | 0 }; else G.sel = R.sel = null;
-      setTab('inspect');
+      if (b >= 0) { G.sel = R.sel = { org: b, id: o.id[b] }; startFollow(b); } else if (tx >= 0 && ty >= 0 && tx < N && ty < N) G.sel = R.sel = { tx: tx | 0, ty: ty | 0 }; else G.sel = R.sel = null;
+      if (b < 0) unfollow(); setTab('inspect');
     }
     const mm = $('minimap'); mm.addEventListener('pointerdown', e => { const r = mm.getBoundingClientRect(); R.cx = (e.clientX - r.left) / r.width * N * TS; R.cy = (e.clientY - r.top) / r.height * N * TS; R.clampCam(); });
     $('btn-new').onclick = () => { stopDemo(); WW.ui.start('sandbox', $('seed').value); }; $('seed').addEventListener('keydown', e => { if (e.key === 'Enter') $('btn-new').click(); e.stopPropagation(); });
@@ -1579,6 +1659,7 @@ void main(){ o = texture(tex, vuv) * vcol; }`;
     for (const b of document.querySelectorAll('#tabs button')) b.onclick = () => setTab(b.dataset.t);
     $('dev').checked = !!save.dev; $('dev').onchange = e => { save.dev = e.target.checked; persist(); refreshLaws(); };
     $('btn-demo').onclick = demo; $('intro-go').onclick = demo; 
+    window.addEventListener('keydown', e => { if (e.key === 'Escape' && G.follow) { unfollow(); return; } });
     window.addEventListener('keydown', e => {
       if (e.target.tagName === 'INPUT') return; const k = e.key.toLowerCase();
       const K = save.keys || {}; if (k === (K.pause || ' ')) { setPaused(!G.paused); e.preventDefault(); } else if ([K.s1, K.s2, K.s3, K.s4].includes(e.key.toLowerCase())) setSpeed([1, 2, 5, 10][[K.s1, K.s2, K.s3, K.s4].indexOf(e.key.toLowerCase())]);
@@ -1590,7 +1671,7 @@ void main(){ o = texture(tex, vuv) * vcol; }`;
   }
 
   /* ---------------------------------------------------------------- main loop: fixed-rate simulation, free-running render */
-  let last = performance.now(), uiT = 0, mmT = 0, fpsA = 0, fpsN = 0;
+  let last = performance.now(), uiT = 0, mmT = 0, fcT = 0, fpsA = 0, fpsN = 0;
   const PF = WW.perf = { n: 0, dt: new Float32Array(300), cpu: new Float32Array(300), push(d, c) { const i = this.n++ % 300; this.dt[i] = d; this.cpu[i] = c; },
     stats() { const k = Math.min(this.n, 300); if (!k) return null; const q = (a, p) => { const s = Array.from(a.subarray(0, k)).sort((x, y) => x - y); return +s[Math.min(k - 1, Math.floor(p * k))].toFixed(2); };
       return { frames: this.n, fps: Math.round(1000 / q(this.dt, 0.5)), p50: q(this.dt, 0.5), p95: q(this.dt, 0.95), p99: q(this.dt, 0.99), max: q(this.dt, 1), cpu50: q(this.cpu, 0.5), cpu95: q(this.cpu, 0.95) }; } };
@@ -1603,8 +1684,8 @@ void main(){ o = texture(tex, vuv) * vcol; }`;
       for (let i = 0; i < n; i++) { WW.step(G.w); G.tpsC++; if (G.w.tick % 20 === 0) checkDisc(); if (performance.now() - t0 > 11) break; }
       const ev = G.w.speciesEvents; if (ev && ev.length) { speciesEvents(ev.map(x => ({ type: x.type, id: x.s.id, parent: x.parent ? x.parent.id : -1 }))); ev.length = 0; }
     }
-    WW.ui.tick(dt); R.draw(G.w, G.paused ? 0 : dt);
-    uiT += dt; mmT += dt;
+    WW.ui.tick(dt); followTick(dt); R.draw(G.w, G.paused ? 0 : dt);
+    uiT += dt; mmT += dt; fcT += dt; if (fcT > 0.2) { fcT = 0; if (G.follow) fcard(); }
     if (mmT > 0.25) { mmT = 0; R.drawMinimap(G.w, $('minimap')); }
     if (uiT > 0.25) {
       uiT = 0; if (G.tab === 'inspect') inspect(); else if (G.tab === 'stats') stats(); else if (G.tab === 'species') speciesTab();
