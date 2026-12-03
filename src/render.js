@@ -166,6 +166,15 @@
  if (v % M1 === 4) prop('pr_rock_s', px + crawl(v, 5), py + hop + crawl(v + 2, 2)); else if (v % M2 === 7) prop('pr_rock_m', px + crawl(v, 5), py + hop + crawl(v + 2, 2)); else if (v % M3 === 9) prop('pr_rock_l', px + crawl(v, 4), py + (hop >> 1) + crawl(v + 2, 1)); }
         else if (t === T.SAND && v % 19 === 5 && temp[i] > 12) prop('pr_cactus', px, py);
         const c = w.crystal[i]; if (c > 0.4) prop(c < 2.5 ? 'pr_crystal_s' : c < 6 ? 'pr_crystal_m' : 'pr_crystal_l', px, py);
+        const bk = w.bld && w.bld[i];
+        if (bk) {                                                            // builder structures (rare heritable trait): pop up when first seen, weather away at the end
+          const bs = this.bldSeen || (this.bldSeen = new Map()); let t0 = bs.get(i); if (t0 === undefined) { t0 = tm; bs.set(i, t0); if (bs.size > 1 || this.bldReady) for (let q = 0; q < 6; q++) WW.fx.add({ x: x * TS + 8, y: y * TS + 13, vx: (q - 2.5) * 7, vy: -9 - (q & 1) * 4, life: 0.5, t: 0, col: [175, 160, 125], s: 2 }); }
+          const al = Math.min(1, (tm - t0) * 2.5) * (w.bldL[i] !== undefined && w.bldL[i] < 300 ? w.bldL[i] / 300 : 1), rise = Math.max(0, 1 - (tm - t0) * 3) * 4;
+          if (bk === 1) { prop('pr_rock_s', px - 3, py + 2 + rise, al); prop('pr_rock_s', px + 3, py + 3 + rise, al); prop('pr_rock_s', px, py - 1 + rise, al); }
+          else if (bk === 2) { prop('pr_rock_s', px - 4, py + 3 + rise, al); prop('pr_rock_s', px + 4, py + 3 + rise, al); prop('pr_rock_s', px, py + 2 + rise, al); prop('pr_rock_s', px - 2, py - 1 + rise, al); }
+          else if (bk === 3) { prop('pr_nest', px, py - 6 + rise, al); }
+          else prop('pr_crystal_m', px, py + rise, al);
+        } else if (this.bldSeen && this.bldSeen.size) this.bldSeen.delete(i);
         const bn = w.bones[i]; if (bn > 0.1) prop(bn > 0.8 ? 'pr_carcass' : 'pr_bones', px, py, Math.min(1, bn * 4));
         if (!w.fire[i] && w.burnt[i] > 0.9 && t !== T.ROCK) prop('pr_embers', px, py, Math.min(1, (w.burnt[i] - 0.9) * 10));
         if (w.fire[i] > 0) { prop('pr_fire_' + ((((tm * 9) | 0) + v) % 4), px, py, 1); if (Math.random() < 0.08 && this.parts.length < 400) this.parts.push({ x: x * TS + 4 + Math.random() * 8, y: y * TS + 2, vx: (Math.random() - 0.5) * 8, vy: -(10 + Math.random() * 16), life: 0.8 + Math.random() * 0.8, t: 0 }); }

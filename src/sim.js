@@ -17,7 +17,7 @@
     for (const l of WW.LAWS) w.law[l.id] = false;
     w.temp = Float32Array.from(g.base); w.moisture = Float32Array.from(g.moisture0);
     w.fire = new Float32Array(NN); w.burnt = new Float32Array(NN); w.crystal = new Float32Array(NN); w.snow = new Float32Array(NN);
-    w.bones = new Float32Array(NN); w.flood = new Float32Array(NN); w.flv = 0; w.lawS = {}; w.tempBias = 0; w.tempBiasEnd = 0; { const t = WW.parseSeed(seed).type; if (t === 'frostland') { w.tempBias = -7; w.tempBiasEnd = 1e9; } else if (t === 'badlands') { w.tempBias = 6; w.tempBiasEnd = 1e9; } } w.charTree = new Uint8Array(NN); w.burnCount = new Uint8Array(NN); w.treeCnt = new Uint8Array(NN); w.treeDirty = true;
+    w.bld = new Uint8Array(NN); w.bldL = new Uint16Array(NN); w.bldN = 0; w.bones = new Float32Array(NN); w.flood = new Float32Array(NN); w.flv = 0; w.lawS = {}; w.tempBias = 0; w.tempBiasEnd = 0; { const t = WW.parseSeed(seed).type; if (t === 'frostland') { w.tempBias = -7; w.tempBiasEnd = 1e9; } else if (t === 'badlands') { w.tempBias = 6; w.tempBiasEnd = 1e9; } } w.charTree = new Uint8Array(NN); w.burnCount = new Uint8Array(NN); w.treeCnt = new Uint8Array(NN); w.treeDirty = true;
     w.isWater = new Uint8Array(NN); for (let i = 0; i < NN; i++) w.isWater[i] = isWaterT(g.terrain[i]) ? 1 : 0;
     { const wt = WW.parseSeed(seed).type; w.wtype = wt; w.fireK = wt === 'badlands' ? 2.2 : 1; w.isl = new Uint8Array(NN); w.nIsl = 0;   // island labels (connected land) for allopatric speciation
       if (wt === 'archipelago') { const qu = new Int32Array(NN); for (let s0 = 0; s0 < NN; s0++) { if (w.isWater[s0] || w.isl[s0] || w.nIsl >= 60) continue; const id = ++w.nIsl; let qh = 0, qt = 0; qu[qt++] = s0; w.isl[s0] = id; while (qh < qt) { const i = qu[qh++], x = i % N; for (const j of [x > 0 ? i - 1 : -1, x < N - 1 ? i + 1 : -1, i - N, i + N]) if (j >= 0 && j < NN && !w.isWater[j] && !w.isl[j]) { w.isl[j] = id; qu[qt++] = j; } } if (qt < 90) { for (let k = 0; k < qt; k++) w.isl[qu[k]] = 255; w.nIsl--; } }
@@ -30,7 +30,7 @@
     // organisms (structure of arrays)
     const o = w.o = { x: new Float32Array(MAXO), y: new Float32Array(MAXO), sp: new Uint8Array(MAXO), en: new Float32Array(MAXO), age: new Float32Array(MAXO), max: new Float32Array(MAXO),
       opt: new Float32Array(MAXO), tol: new Float32Array(MAXO), spd: new Float32Array(MAXO), ang: new Float32Array(MAXO), tm: new Int16Array(MAXO), cd: new Int16Array(MAXO), mode: new Uint8Array(MAXO),
-      gen: new Uint16Array(MAXO), lin: new Uint16Array(MAXO), size: new Float32Array(MAXO), skin: new Uint8Array(MAXO), alive: new Uint8Array(MAXO), id: new Uint32Array(MAXO), hw: 0, free: [], nextId: 1 };
+      gen: new Uint16Array(MAXO), lin: new Uint16Array(MAXO), size: new Float32Array(MAXO), skin: new Uint8Array(MAXO), bt: new Uint8Array(MAXO), alive: new Uint8Array(MAXO), id: new Uint32Array(MAXO), hw: 0, free: [], nextId: 1 };
     w.cnt = [0, 0, 0]; w.deaths = { age: 0, starve: 0, heat: 0, fire: 0, predation: 0, plague: 0, drown: 0 };
     w.ev = { regrow: 0, reignite: 0, ignitions: 0, genesis: 0, births: [0, 0, 0], adapt: 0, fireTiles: 0 };
     w.hist = {}; for (const s of SERIES) w.hist[s] = new Float32Array(HIST); w.histN = 0;
@@ -54,6 +54,23 @@
   /* ---- follow cam biography: the sim keeps a short life log for ONE organism (w.followId) and ships it with the snapshot ---- */
   const dayOf = (w, t) => Math.max(1, ((t / DAY) | 0) + 1);
   function bioLine(w, key, txt, inc) { const b = w.bio; if (!b) return; let L = key && b.refs[key]; if (!L) { L = { day: dayOf(w, w.tick), txt: '' }; b.lines.push(L); if (key) b.refs[key] = L; if (b.lines.length > 60) b.lines.shift(); } L.txt = txt; }
+  const BUILDMUT = 0.004, BLD_MAX = 40, BLD_LIFE = 3600;
+  /* builders: a rare heritable trait. What a builder leaves depends on where it stands: a dam by water, a nest by trees, a spire on crystal ground, otherwise a stone mound. They weather away. */
+  function buildStep(w) {
+    const o = w.o, r = w.rnd;
+    for (let i = 0; i < NN; i++) if (w.bldL[i] > 0 && --w.bldL[i] === 0) { w.bld[i] = 0; w.bldN--; }
+    for (let i = 0; i < o.hw; i++) {
+      if (!o.alive[i] || !o.bt[i] || o.sp[i] !== SP.HERB || (o.gen[i] > 0 && o.age[i] < WW.EGG_T) || o.mode[i] > 1 || w.bldN >= BLD_MAX || o.en[i] < 5 || r() > 0.2) continue;
+      const tx = o.x[i] | 0, ty = o.y[i] | 0; if (tx < 2 || ty < 2 || tx >= N - 2 || ty >= N - 2) continue; const t = ty * N + tx; if (w.isWater[t] || w.bld[t] || w.tree[t] || w.fire[t] > 0.1) continue;
+      let water = false, tree = false; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const j = t + dy * N + dx; if (w.isWater[j]) water = true; if (w.tree[j]) tree = true; }
+      const kind = w.crystal[t] > 0.4 ? 4 : water ? 2 : tree ? 3 : 1;
+      let near = false; for (let dy = -1; dy <= 1 && !near; dy++) for (let dx = -1; dx <= 1; dx++) if (w.bld[t + dy * N + dx]) { near = true; break; }
+      if (near && r() < 0.7) continue;
+      w.bld[t] = kind; w.bldL[t] = BLD_LIFE; w.bldN++; o.en[i] -= 0.8;
+      if (w.bio && w.o.id[i] === w.bio.id) { w.bio.built = (w.bio.built || 0) + 1; bioLine(w, 'built', 'built ' + w.bio.built + (kind === 2 ? ' dam' : kind === 3 ? ' nest' : kind === 4 ? ' spire' : ' mound') + (w.bio.built === 1 ? '' : 's')); }
+    }
+  }
+  WW.buildStep = buildStep;
   function bioHit(w, i, kind) {
     const b = w.bio; if (!b || b.dead || w.o.id[i] !== b.id) return;
     if (kind === 'ate') { b.ate++; bioLine(w, 'ate', 'ate ' + b.ate + (b.ate === 1 ? ' time' : ' times')); }
@@ -80,11 +97,11 @@
     const r = w.rnd, evo = w.law.evolve, tile = (clamp(y | 0, 0, N - 1)) * N + clamp(x | 0, 0, N - 1);
     o.x[i] = x; o.y[i] = y; o.sp[i] = sp; o.en[i] = en; o.age[i] = age; o.alive[i] = 1; o.id[i] = o.nextId++; o.ang[i] = r() * TAU; o.tm[i] = (r() * 8) | 0; o.cd[i] = 100 + ((r() * 100) | 0); o.mode[i] = 0;
     if (parent !== null) {                                                    // inherit + mutate (Accelerated Evolution: bigger, more frequent changes)
-      const m = BASEMUT * (evo ? 1 + 4 * S(w, 'evolve') : w.law.mutate ? 1 + 2.5 * S(w, 'mutate') : 1); o.opt[i] = o.opt[parent] + gauss(r) * 0.45 * m; o.tol[i] = clamp(o.tol[parent] + gauss(r) * 0.25 * m, 5, 40); o.spd[i] = clamp(o.spd[parent] * (1 + gauss(r) * 0.03 * m), 0.6, 1.6); o.gen[i] = o.gen[parent] + 1; o.lin[i] = o.lin[parent]; o.size[i] = clamp(o.size[parent] * (1 + gauss(r) * 0.04 * m), 0.5, 2); o.skin[i] = o.skin[parent];
+      const m = BASEMUT * (evo ? 1 + 4 * S(w, 'evolve') : w.law.mutate ? 1 + 2.5 * S(w, 'mutate') : 1); o.opt[i] = o.opt[parent] + gauss(r) * 0.45 * m; o.tol[i] = clamp(o.tol[parent] + gauss(r) * 0.25 * m, 5, 40); o.spd[i] = clamp(o.spd[parent] * (1 + gauss(r) * 0.03 * m), 0.6, 1.6); o.gen[i] = o.gen[parent] + 1; o.lin[i] = o.lin[parent]; o.size[i] = clamp(o.size[parent] * (1 + gauss(r) * 0.04 * m), 0.5, 2); o.skin[i] = o.skin[parent]; o.bt[i] = o.bt[parent] ? (r() < 0.08 ? 0 : 1) : (r() < BUILDMUT * (evo ? 3 : 1) ? 1 : 0);
       { const ls = w.species && w.species[o.lin[i]], dr = ls && ls.drift; if (dr) { const k = DRIFT * (evo ? 1 + 3 * S(w, 'evolve') : w.law.mutate ? 1 + 1.5 * S(w, 'mutate') : 1); o.opt[i] += dr[0] * 6 * k; o.tol[i] = clamp(o.tol[i] + dr[1] * 8 * k, 5, 40); o.spd[i] = clamp(o.spd[i] + dr[2] * 0.3 * k, 0.6, 1.6); o.size[i] = clamp(o.size[i] + dr[3] * 0.35 * k, 0.5, 2); } }
       if (w.isl && w.islDrift) { const id = w.isl[(clamp(y | 0, 0, N - 1)) * N + clamp(x | 0, 0, N - 1)], dd = w.islDrift[id]; if (dd) { const k = DRIFT * 0.8 * (evo ? 1 + 3 * S(w, 'evolve') : 1); o.opt[i] += dd[0] * 6 * k; o.tol[i] = clamp(o.tol[i] + dd[1] * 8 * k, 5, 40); o.spd[i] = clamp(o.spd[i] + dd[2] * 0.3 * k, 0.6, 1.6); o.size[i] = clamp(o.size[i] + dd[3] * 0.35 * k, 0.5, 2); } }
       if (evo && Math.abs(o.opt[i] - o.opt[parent]) > 1) w.ev.adapt++;
-    } else { o.opt[i] = clamp(w.temp[tile] + 4 + gauss(r) * 2.5, 2, 32); o.tol[i] = 11 + r() * 5; o.spd[i] = 0.85 + r() * 0.3; o.gen[i] = 0; o.size[i] = 1; o.skin[i] = 0; o.lin[i] = WW.founderLineage(w, sp); }
+    } else { o.opt[i] = clamp(w.temp[tile] + 4 + gauss(r) * 2.5, 2, 32); o.tol[i] = 11 + r() * 5; o.spd[i] = 0.85 + r() * 0.3; o.gen[i] = 0; o.size[i] = 1; o.skin[i] = 0; o.bt[i] = r() < 0.025 ? 1 : 0; o.lin[i] = WW.founderLineage(w, sp); }
     o.max[i] = sp === SP.HERB ? 1500 + r() * 700 : sp === SP.PRED ? 2000 + r() * 800 : 700 + r() * 400;
     w.cnt[sp]++; w.ev.births[sp]++;
     if (w.bio && parent !== null && w.o.id[parent] === w.bio.id && !w.bio.dead) { w.bio.young++; w.bio.kids.push(o.id[i]); bioLine(w, 'young', 'had ' + w.bio.young + (w.bio.young === 1 ? ' young' : ' young')); }
@@ -227,6 +244,7 @@
       if (law.bloom) { const n = 5 * S(w, 'bloom'); for (let k = 0; k < n; k++) { const t = (w.rnd() * NN) | 0; if (!w.isWater[t] && w.mineral[t] > 0.45) w.crystal[t] = Math.min(14, w.crystal[t] + 0.9); } }
     }
     if ((tk % 20) === 0) { const b = w.bones; for (let i = 0; i < NN; i++) if (b[i] > 0) { b[i] *= 0.6; if (b[i] < 0.1) b[i] = 0; } }
+    if ((tk % 100) === 37) buildStep(w);
     if ((tk % 40) === 0) { const ev = WW.speciesUpdate(w); if (ev.length) (w.speciesEvents = w.speciesEvents || []).push(...ev); }
   };
 

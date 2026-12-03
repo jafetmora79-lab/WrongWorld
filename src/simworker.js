@@ -2,8 +2,8 @@
  * Static terrain layers are generated identically on both sides (deterministic seed), so only dynamic layers travel. */
 importScripts('rng.js?v=dec9', 'laws.js?v=dec9', 'worldgen.js?v=dec9', 'evolve.js?v=dec9', 'sim.js?v=dec9', 'discoveries.js?v=dec9');
 const WW = self.WW;
-const TILE = ['fertility', 'veg', 'tree', 'temp', 'moisture', 'fire', 'burnt', 'charTree', 'burnCount', 'treeCnt', 'crystal', 'snow', 'mineral', 'bones', 'flood'];
-const ORG = ['x', 'y', 'sp', 'en', 'age', 'max', 'opt', 'tol', 'spd', 'ang', 'tm', 'cd', 'mode', 'gen', 'lin', 'size', 'skin', 'alive', 'id'];
+const TILE = ['fertility', 'veg', 'tree', 'temp', 'moisture', 'fire', 'burnt', 'charTree', 'burnCount', 'treeCnt', 'crystal', 'snow', 'mineral', 'bones', 'flood', 'bld', 'bldL'];
+const ORG = ['x', 'y', 'sp', 'en', 'age', 'max', 'opt', 'tol', 'spd', 'ang', 'tm', 'cd', 'mode', 'gen', 'lin', 'size', 'skin', 'bt', 'alive', 'id'];
 let w = null, epoch = 0, speed = 1, paused = false, acc = 0, last = 0, lastPost = 0, lastTile = 0, found = {}, tpsC = 0, tpsT = 0, tps = 0, stepMs = 0;
 
 function drainEvents() { const e = w.speciesEvents; if (!e || !e.length) return []; const out = e.map(x => ({ type: x.type, id: x.s.id, parent: x.parent ? x.parent.id : -1, tick: w.tick })); e.length = 0; return out; }
