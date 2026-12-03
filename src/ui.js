@@ -54,7 +54,7 @@
     if (run && run.tutorial && run.era === 0 && !U.tutDone && id === 'frozen' && !on) { U.tutDone = true; api.caption('The snow melts. The herd spreads out. <b>Give evolution time.</b>', 7000); }
     return true;
   };
-  U.dial = (id, dir) => { const s = run ? run.cycleStrength(id, dir) : (() => { const L = WW.STRENGTHS, i = Math.max(0, L.indexOf((G0.w.lawS && G0.w.lawS[id]) || 1)); return L[(i + dir + L.length) % L.length]; })(); if (G0.w.lawS) G0.w.lawS[id] = s; WW.sim.setLawS(id, s); WW.audio.click(); api.refreshLaws(); };
+  U.dial = (id, dir) => { const s = run ? run.cycleStrength(id, dir) : (() => { const L = WW.STRENGTHS, i = Math.max(0, L.indexOf((G0.w.lawS && G0.w.lawS[id]) || 1)); return L[Math.max(0, Math.min(L.length - 1, i + dir))]; })(); if (G0.w.lawS) G0.w.lawS[id] = s; WW.sim.setLawS(id, s); WW.audio.click(); api.refreshLaws(); };
   U.decorate = (el, l) => { if (!G0 || !G0.w) return; const s = (run ? run.strength[l.id] : (G0.w.lawS && G0.w.lawS[l.id])) || 1, b = el.querySelector('.str'); if (b) b.textContent = 'x' + s; el.classList.toggle('noslot', !!(run && !G0.w.law[l.id] && run.unlocked[l.id] && run.activeLaws(G0.w).length >= run.slots())); el.classList.toggle('forced', !!(run && run.forced === l.id)); };
 
   /* ------------------------------------------------ HUD, requests, banner */

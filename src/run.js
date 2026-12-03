@@ -31,7 +31,7 @@
   P.costPerMin = function (w) { let c = 0; for (const l of this.activeLaws(w)) c += (WW.LAW_COST[l.id] || 2) * (this.strength[l.id] || 1); return c; };
   P.regenPerMin = () => 6;
   P.canEnable = function (w, id) { if (!this.unlocked[id]) return 'locked'; if (this.forced === id) return 'forced'; if (!w.law[id] && this.activeLaws(w).length >= this.slots()) return 'slots'; if (!w.law[id] && this.influence < 5) return 'influence'; return null; };
-  P.cycleStrength = function (id, dir) { const i = Math.max(0, STR.indexOf(this.strength[id] || 1)); this.strength[id] = STR[(i + dir + STR.length) % STR.length]; return this.strength[id]; };
+  P.cycleStrength = function (id, dir) { const i = Math.max(0, STR.indexOf(this.strength[id] || 1)); this.strength[id] = STR[Math.max(0, Math.min(STR.length - 1, i + dir))]; return this.strength[id]; };
   /* advance the run to world tick `tk`; returns events for the UI: {type:'era'|'disaster'|'influence-out'|'end'|'unlock', ...}. hooks.setLaw(id, on) flips a law in the sim. */
   P.update = function (w, hooks) {
     const ev = []; if (this.finished) return ev; const tk = w.tick, dt = tk - (this.lastTick || tk); this.lastTick = tk;

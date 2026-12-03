@@ -79,6 +79,8 @@ body.calm #ripple.go,body.calm #view.nudge{animation:none}body.calm #banner.go{a
 .warn{color:#ffd0a0;background:#3a1208;border:2px solid var(--red);padding:3px 5px;margin-top:4px;letter-spacing:1px}.warn small{display:block;color:var(--ink);font-size:12px;letter-spacing:0}
 .recap{display:flex;gap:4px;justify-content:center;margin:8px 0}.recap img{width:48px;height:48px;image-rendering:pixelated;background:#0a0807;border:2px solid #3a2d16}
 .pick small{color:var(--dim)}
+.law .dial{display:none;align-items:center;gap:2px;flex:none;margin-right:2px}body.inrun .law:not(.locked) .dial,.law.on .dial{display:flex}
+.law .dial b{font-size:14px;border:1px solid var(--brass-d);min-width:16px;text-align:center;padding:0 3px;line-height:15px}.law .dial .dm,.law .dial .dp{cursor:pointer;color:var(--brass-l)}.law .dial .dm:hover,.law .dial .dp:hover{border-color:var(--brass-l);color:#fff;background:#2a1d10}.law .dial .str{display:block;border:0;cursor:default;min-width:26px}
 </style></head>
 <body>
 <div id="app">
@@ -1013,7 +1015,7 @@ void main(){ o = texture(tex, vuv) * vcol; }`;
   P.costPerMin = function (w) { let c = 0; for (const l of this.activeLaws(w)) c += (WW.LAW_COST[l.id] || 2) * (this.strength[l.id] || 1); return c; };
   P.regenPerMin = () => 6;
   P.canEnable = function (w, id) { if (!this.unlocked[id]) return 'locked'; if (this.forced === id) return 'forced'; if (!w.law[id] && this.activeLaws(w).length >= this.slots()) return 'slots'; if (!w.law[id] && this.influence < 5) return 'influence'; return null; };
-  P.cycleStrength = function (id, dir) { const i = Math.max(0, STR.indexOf(this.strength[id] || 1)); this.strength[id] = STR[(i + dir + STR.length) % STR.length]; return this.strength[id]; };
+  P.cycleStrength = function (id, dir) { const i = Math.max(0, STR.indexOf(this.strength[id] || 1)); this.strength[id] = STR[Math.max(0, Math.min(STR.length - 1, i + dir))]; return this.strength[id]; };
   /* advance the run to world tick `tk`; returns events for the UI: {type:'era'|'disaster'|'influence-out'|'end'|'unlock', ...}. hooks.setLaw(id, on) flips a law in the sim. */
   P.update = function (w, hooks) {
     const ev = []; if (this.finished) return ev; const tk = w.tick, dt = tk - (this.lastTick || tk); this.lastTick = tk;
@@ -1145,7 +1147,7 @@ void main(){ o = texture(tex, vuv) * vcol; }`;
     if (run && run.tutorial && run.era === 0 && !U.tutDone && id === 'frozen' && !on) { U.tutDone = true; api.caption('The snow melts. The herd spreads out. <b>Give evolution time.</b>', 7000); }
     return true;
   };
-  U.dial = (id, dir) => { const s = run ? run.cycleStrength(id, dir) : (() => { const L = WW.STRENGTHS, i = Math.max(0, L.indexOf((G0.w.lawS && G0.w.lawS[id]) || 1)); return L[(i + dir + L.length) % L.length]; })(); if (G0.w.lawS) G0.w.lawS[id] = s; WW.sim.setLawS(id, s); WW.audio.click(); api.refreshLaws(); };
+  U.dial = (id, dir) => { const s = run ? run.cycleStrength(id, dir) : (() => { const L = WW.STRENGTHS, i = Math.max(0, L.indexOf((G0.w.lawS && G0.w.lawS[id]) || 1)); return L[Math.max(0, Math.min(L.length - 1, i + dir))]; })(); if (G0.w.lawS) G0.w.lawS[id] = s; WW.sim.setLawS(id, s); WW.audio.click(); api.refreshLaws(); };
   U.decorate = (el, l) => { if (!G0 || !G0.w) return; const s = (run ? run.strength[l.id] : (G0.w.lawS && G0.w.lawS[l.id])) || 1, b = el.querySelector('.str'); if (b) b.textContent = 'x' + s; el.classList.toggle('noslot', !!(run && !G0.w.law[l.id] && run.unlocked[l.id] && run.activeLaws(G0.w).length >= run.slots())); el.classList.toggle('forced', !!(run && run.forced === l.id)); };
 
   /* ------------------------------------------------ HUD, requests, banner */
@@ -1237,9 +1239,8 @@ void main(){ o = texture(tex, vuv) * vcol; }`;
     const box = $('lawlist'); box.innerHTML = '';
     for (const l of WW.LAWS) {
       const d = document.createElement('div'); d.className = 'law'; d.dataset.id = l.id;
-      d.innerHTML = '<canvas width="16" height="16"></canvas><div class="t"><div class="n"></div><div class="d"></div><div class="f"></div></div><b class="str" title="Strength dial: click to cycle x0.5 / x1 / x1.5 / x2, shift-click or right-click to go back">x1</b><div class="sw"></div>'; box.appendChild(d); lawEls[l.id] = d;
-      d.oncontextmenu = e => { if (e.target.classList.contains('str')) { e.preventDefault(); if (available(l.id)) WW.ui.dial(l.id, -1); } };
-      d.onclick = e => { if (e.target.classList.contains('str')) { if (available(l.id)) WW.ui.dial(l.id, e.shiftKey ? -1 : 1); return; } if (!available(l.id)) { WW.audio.deny(); return; } WW.ui.toggle(l.id); refreshLaws(); };
+      d.innerHTML = '<canvas width="16" height="16"></canvas><div class="t"><div class="n"></div><div class="d"></div><div class="f"></div></div><span class="dial" title="Law strength"><b class="dm" title="Weaker">-</b><b class="str">x1</b><b class="dp" title="Stronger">+</b></span><div class="sw"></div>'; box.appendChild(d); lawEls[l.id] = d;
+      d.onclick = e => { if (e.target.classList.contains('dm') || e.target.classList.contains('dp')) { if (available(l.id)) WW.ui.dial(l.id, e.target.classList.contains('dp') ? 1 : -1); return; } if (e.target.classList.contains('str')) return; if (!available(l.id)) { WW.audio.deny(); return; } WW.ui.toggle(l.id); refreshLaws(); };
     }
     refreshLaws();
   }
