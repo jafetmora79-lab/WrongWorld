@@ -17,7 +17,7 @@
     for (const l of WW.LAWS) w.law[l.id] = false;
     w.temp = Float32Array.from(g.base); w.moisture = Float32Array.from(g.moisture0);
     w.fire = new Float32Array(NN); w.burnt = new Float32Array(NN); w.crystal = new Float32Array(NN); w.snow = new Float32Array(NN);
-    w.charTree = new Uint8Array(NN); w.burnCount = new Uint8Array(NN); w.treeCnt = new Uint8Array(NN); w.treeDirty = true;
+    w.bones = new Float32Array(NN); w.charTree = new Uint8Array(NN); w.burnCount = new Uint8Array(NN); w.treeCnt = new Uint8Array(NN); w.treeDirty = true;
     w.isWater = new Uint8Array(NN); for (let i = 0; i < NN; i++) w.isWater[i] = isWaterT(g.terrain[i]) ? 1 : 0;
     w.sun = daylight(w); w.tick = DAY / 4;                       // start in bright morning
     // organisms (structure of arrays)
@@ -61,6 +61,7 @@
     const o = w.o; if (!o.alive[i]) return; o.alive[i] = 0; o.free.push(i); w.cnt[o.sp[i]]--; w.deaths[cause]++;
     const tile = clamp(o.y[i] | 0, 0, N - 1) * N + clamp(o.x[i] | 0, 0, N - 1);
     w.fertility[tile] = Math.min(1, w.fertility[tile] + 0.03);
+    w.bones[tile] = Math.min(1, w.bones[tile] + 0.7);                         // carcass, then bones, where creatures die
     if (w.law.crystal) w.crystal[tile] = Math.min(14, w.crystal[tile] + (o.sp[i] === SP.CRYS ? 3.6 : o.sp[i] === SP.PRED ? 2.2 : 1.5));   // CRYSTAL DEATH
   }
 
@@ -149,6 +150,7 @@
     if (tk % 400 === 0 && w.cnt[1] === 0 && w.cnt[0] > 250) { for (let k = 0; k < 3; k++) { const x = 4 + r() * 120, y = 4 + r() * 120, t = w.terrain[(y | 0) * N + (x | 0)]; if (t === T.GRASS) spawn(w, SP.PRED, x, y, 8, 300, null); } }
     // bookkeeping
     if ((tk % 10) === 0) record(w);
+    if ((tk % 20) === 0) { const b = w.bones; for (let i = 0; i < NN; i++) if (b[i] > 0) { b[i] *= 0.995; if (b[i] < 0.04) b[i] = 0; } }
     if ((tk % 40) === 0) { const ev = WW.speciesUpdate(w); if (ev.length) (w.speciesEvents = w.speciesEvents || []).push(...ev); }
   };
 

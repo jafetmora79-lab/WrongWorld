@@ -23,20 +23,29 @@
   WW.spr = spr;
 
   /* ------------------------------------------------------------ static terrain with organic transitions (built once per world) */
-  const KEY = ['t_deep', 't_shallow', 't_sand', 't_grass', 't_rock'], PRIO = [0, 1, 2, 3, 4];
+  const KEY = ['tl_deep_', 'tl_shallow_', 'tl_sand_', 'tl_grass_', 'tl_rock_'], PRIO = [0, 1, 2, 3, 4];
   const kindOf = t => t === T.DEEP ? 0 : (t === T.SHALLOW || t === T.RIVER) ? 1 : t === T.SAND ? 2 : t === T.GRASS ? 3 : 4;
+  const SIDE = ['', '_e', '_s', '_w'];                 // rotated copies of the edge tiles: the land side faces N, E, S, W
   WW.buildBase = function (w) {
-    const tiles = KEY.map(k => [0, 1, 2, 3].map(v => Art.tile(k + '_' + v))), S = WORLD, cv = document.createElement('canvas'); cv.width = cv.height = S;
+    const tiles = KEY.map(k => [0, 1].map(v => Art.tile(k + v))), dgrass = [0, 1].map(v => Art.tile('tl_dgrass_' + v)), S = WORLD, cv = document.createElement('canvas'); cv.width = cv.height = S;
+    const edge = fam => [0, 1].map(v => SIDE.map(sd => Art.tile(fam + '_' + v + sd))), coast = edge('tl_coast'), esand = edge('tl_edge_sand'), cliff = [0, 1].map(v => Art.tile('tl_cliff_' + v));
     const ctx = cv.getContext('2d'), id = ctx.createImageData(S, S), u = new Uint32Array(id.data.buffer), hash2 = WW.hash2, FOAM = pack(120, 190, 205), kinds = new Uint8Array(NN);
     for (let i = 0; i < NN; i++) kinds[i] = kindOf(w.terrain[i]);
     const kAt = (x, y, d) => (x < 0 || y < 0 || x >= N || y >= N) ? d : kinds[y * N + x];
     const NB = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
+    const CARD = [1, 4, 6, 3], DIAG = [[0, 2], [2, 7], [5, 7], [0, 5]];       // N E S W: cardinal neighbour index, and the two diagonals on that side
     for (let ty = 0; ty < N; ty++) for (let tx = 0; tx < N; tx++) {
-      const i = ty * N + tx, k0 = kinds[i], v = w.varA[i] & 3, nbk = NB.map(([dx, dy]) => kAt(tx + dx, ty + dy, k0));
+      const i = ty * N + tx, k0 = kinds[i], v = w.varA[i] & 1, nbk = NB.map(([dx, dy]) => kAt(tx + dx, ty + dy, k0)), own = (k0 === 3 && w.tree[i]) ? dgrass : tiles[k0];
       let any = false; for (let n = 0; n < 8; n++) if (nbk[n] !== k0) { any = true; break; }
+      // straight shores and sand/grass borders use the autotile edge pieces; corners fall back to the organic blend below
+      let edgeTile = null;
+      if (any && (k0 === 1 && w.terrain[i] === T.SHALLOW || k0 === 2)) {
+        const diff = []; for (let sd = 0; sd < 4; sd++) if (nbk[CARD[sd]] !== k0) diff.push(sd);
+        if (diff.length === 1) { const sd = diff[0], kk = nbk[CARD[sd]]; if (kk === 3 && nbk[DIAG[sd][0]] === kk && nbk[DIAG[sd][1]] === kk) edgeTile = k0 === 2 ? esand[v][sd] : (sd === 0 && (w.varA[i] % 3) === 0) ? cliff[v] : coast[v][sd]; }
+      }
       for (let py = 0; py < TS; py++) for (let px = 0; px < TS; px++) {
-        const wx = tx * TS + px, wy = ty * TS + py; let col = tiles[k0][v][py * TS + px];
-        if (any) {
+        const wx = tx * TS + px, wy = ty * TS + py; let col = edgeTile ? edgeTile[py * TS + px] : own[v][py * TS + px];
+        if (any && !edgeTile) {
           const nm = 0.6 * hash2(wx >> 1, wy >> 1) + 0.4 * hash2((wx >> 2) + 77, (wy >> 2) + 31), thr = 1.3 + 3.4 * nm;
           let bestD = 99, bestK = -1, landD = 99;
           for (let n = 0; n < 8; n++) {
@@ -44,7 +53,7 @@
             const ddx = dx < 0 ? px + 0.5 : dx > 0 ? TS - px - 0.5 : 99, ddy = dy < 0 ? py + 0.5 : dy > 0 ? TS - py - 0.5 : 99, d = Math.min(ddx, ddy) < 99 && ddx < 99 && ddy < 99 ? Math.hypot(ddx, ddy) : Math.min(ddx, ddy);
             if (PRIO[kk] > PRIO[k0]) { if (d < thr && d < bestD) { bestD = d; bestK = kk; } if (k0 <= 1 && kk >= 2 && d < landD) landD = d; }
           }
-          if (bestK >= 0) col = tiles[bestK][(v + (wx >> 4)) & 3][py * TS + px];
+          if (bestK >= 0) col = tiles[bestK][(v + (wx >> 4)) & 1][py * TS + px];
           else if (k0 <= 1 && landD < thr + 1.5) col = FOAM;                                                    // foam line where water meets land
         }
         u[wy * S + wx] = col;
@@ -94,18 +103,21 @@
     P.begin(bw, bh, ox, oy); WW.lookBegin(w);
     const x0 = clamp(Math.floor(ox / TS) - 1, 0, N - 1), x1 = clamp(Math.floor((ox + bw) / TS) + 1, 0, N - 1), y0 = clamp(Math.floor(oy / TS) - 2, 0, N - 1), y1 = clamp(Math.floor((oy + bh) / TS) + 2, 0, N - 1);
     const terrain = w.terrain, temp = w.temp, veg = w.veg, varA = w.varA, wf = (tm * 4) | 0;
-    // ---- ground pass
+    // ---- ground pass: living layers painted over the cached base (laws repaint the land: snow, ash, scorch, crystal)
+    const FR = Art.frames, prop = (n, px, py, al) => { const f = FR[n]; if (f) P.spr(n, px + 8 - (f[2] >> 1), py + 15 - f[3], al); };
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-      const i = y * N + x, t = terrain[i], px = x * TS - ox, py = y * TS - oy, v = varA[i], T1 = temp[i];
-      if (t === T.DEEP || t === T.SHALLOW) { P.spr('o_wave_' + ((wf + (v & 3)) & 3), px, py, 0.5); if (T1 < -1) P.spr('o_ice_' + (v & 1), px, py, clamp((-T1 - 1) / 3, 0, 0.92)); continue; }
-      if (t === T.RIVER) { const f = w.flow[i]; P.spr((f === 0 || f === 2 ? 'o_curh_' : 'o_curv_') + ((wf + (v & 3)) & 3), px, py, 0.75); if (T1 < -1) P.spr('o_ice_' + (v & 1), px, py, clamp((-T1 - 1) / 3, 0, 0.92)); continue; }
-      const b = w.burnt[i]; if (b > 0.04) P.spr('o_ash_' + (v % 3), px, py, Math.min(1, b * 1.2));
-      if (t === T.GRASS || t === T.SAND) {
-        const vg = veg[i], lvl = vg < 0.1 ? 0 : vg < 0.33 ? 1 : vg < 0.62 ? 2 : 3; if (lvl && !(t === T.SAND && lvl > 1)) P.spr('o_grass' + lvl + '_' + (v % 3), px, py, t === T.SAND ? 0.8 : 1);
-        const dc = w.decor[i]; if (dc && vg > 0.35 && b < 0.2 && !w.tree[i]) P.spr(dc === 1 ? 'o_flower_r' : dc === 2 ? 'o_flower_y' : dc === 3 ? 'o_flower_b' : dc === 4 ? 'o_mush_' + (v & 1) : 'o_bush_' + (v & 1), px, py);
-      }
-      const sn = w.snow[i]; if (sn > 0.08) { P.spr('o_snow1_' + (v % 3), px, py, Math.min(1, sn * 2)); if (sn > 0.5) P.spr('o_snow2_' + (v % 3), px, py, Math.min(1, (sn - 0.5) * 2.2)); }
-      else if (T1 < 2 && t !== T.ROCK) P.spr('o_frost_' + (v % 3), px, py, clamp((2 - T1) / 5, 0, 0.9));
+      const i = y * N + x, t = terrain[i], px = x * TS - ox, py = y * TS - oy, v = varA[i], vb = v & 1, T1 = temp[i];
+      if (t === T.DEEP || t === T.SHALLOW) { P.spr('tl_' + (t === T.DEEP ? 'deep_' : 'shallow_') + (((wf >> 1) + v) & 1), px, py, 0.4); if (t === T.SHALLOW && v % 29 === 3 && T1 >= -1) P.spr('pr_lily', px - 1, py, 1); if (T1 < -1) P.spr('o_ice_' + (v & 1), px, py, clamp((-T1 - 1) / 3, 0, 0.92)); continue; }
+      if (t === T.RIVER) { P.spr('tl_river_' + (((wf >> 1) + v) & 1), px, py, 0.85); if (T1 < -1) P.spr('o_ice_' + (v & 1), px, py, clamp((-T1 - 1) / 3, 0, 0.92)); continue; }
+      if (t === T.GRASS) { const vg = veg[i]; if (vg < 0.15) P.spr('tl_sand_' + vb, px, py, Math.min(0.45, (0.15 - vg) * 3)); else if (vg > 0.62 && !w.tree[i]) P.spr('tl_dgrass_' + vb, px, py, Math.min(0.8, (vg - 0.62) * 3)); }
+      const cr = w.crystal[i]; if (cr > 0.15 && t !== T.ROCK) P.spr('tl_crystal_' + vb, px, py, Math.min(0.95, cr / 2.2));
+      const b = w.burnt[i]; if (b > 0.04) P.spr('tl_ash_' + vb, px, py, Math.min(1, b * 1.2)); if (w.fire[i] > 0) P.spr('tl_scorch_' + vb, px, py, Math.min(1, w.fire[i] * 2));
+      if (t === T.GRASS || t === T.SAND) { const dc = w.decor[i]; if (dc && veg[i] > 0.35 && b < 0.2 && !w.tree[i]) { if (dc <= 3) P.spr(dc === 1 ? 'o_flower_r' : dc === 2 ? 'o_flower_y' : 'o_flower_b', px, py); else prop(dc === 4 ? 'pr_mushroom' : 'pr_bush_berry', px, py); } }
+      const sn = w.snow[i];
+      if (sn > 0.08) {
+        let sd = -1, cnt = 0; if (sn > 0.5) { const nb = [y > 0 ? w.snow[i - N] : 1, x < N - 1 ? w.snow[i + 1] : 1, y < N - 1 ? w.snow[i + N] : 1, x > 0 ? w.snow[i - 1] : 1]; for (let k = 0; k < 4; k++) if (nb[k] < 0.25) { sd = k; cnt++; } }
+        P.spr(cnt === 1 && t !== T.ROCK ? 'tl_edge_snow_' + vb + SIDE[sd] : 'tl_snow_' + vb, px, py, Math.min(1, sn * 2));
+      } else if (T1 < 2 && t !== T.ROCK) P.spr('tl_snow_' + vb, px, py, clamp((2 - T1) / 5, 0, 0.9) * 0.3);
     }
     // ---- organisms bucketed by tile row
     const night0 = clamp(1 - w.sun * 1.25, 0, 1), o = w.o, rows = this.rowLists || (this.rowLists = []); for (let r = 0; r < N; r++) { if (rows[r]) rows[r].length = 0; else rows[r] = []; }
@@ -116,12 +128,17 @@
       for (let x = x0; x <= x1; x++) {
         const i = y * N + x, t = terrain[i], px = x * TS - ox, py = y * TS - oy, v = varA[i];
         if (t === T.ROCK) { P.spr('s_mount_' + (v & 3), px - 4, py - 8); if (temp[i] < 3) P.spr('s_mountsnow_' + (v & 3), px - 4, py - 8); }
-        if (w.tree[i]) { const tv = v % 5; P.spr('s_tree_' + tv, px - 4, py - 12); const sn = w.snow[i]; if (sn > 0.25) P.spr('s_treesnow_' + tv, px - 4, py - 12, Math.min(1, sn * 1.4)); }
-        else if (w.burnt[i] > 0.5 && (v & 3) === 0 && t === T.GRASS) P.spr('s_stump', px - 4, py - 12);
-        const c = w.crystal[i]; if (c > 0.4) P.spr(c < 2.5 ? 'o_crystal_s_' + (v % 3) : c < 6 ? 'o_crystal_m_' + (v % 3) : 'o_crystal_l_' + (v & 1), c < 2.5 ? px : c < 6 ? px : px - 4, c < 2.5 ? py : c < 6 ? py - 6 : py - 14);
-        if (w.fire[i] > 0) { P.spr('o_fire_' + (((tm * 9) | 0) + v) % 4, px, py - 6, 1); if (Math.random() < 0.08 && this.parts.length < 400) this.parts.push({ x: x * TS + 4 + Math.random() * 8, y: y * TS + 2, vx: (Math.random() - 0.5) * 8, vy: -(10 + Math.random() * 16), life: 0.8 + Math.random() * 0.8, t: 0 }); }
+        if (w.tree[i]) prop(w.snow[i] > 0.25 ? 'pr_pine_snow' : (temp[i] > 13 && v % 3 !== 0) ? 'pr_oak' : 'pr_pine', px, py + 2);
+        else if (w.charTree[i]) prop('pr_tree_burnt', px, py + 2);
+        else if (t === T.GRASS && !w.decor[i]) { if (v % 37 === 4) prop('pr_rock_s', px, py); else if (v % 61 === 7) prop('pr_rock_m', px, py); else if (v % 97 === 9) prop('pr_rock_l', px, py); }
+        else if (t === T.SAND && v % 19 === 5 && temp[i] > 12) prop('pr_cactus', px, py);
+        const c = w.crystal[i]; if (c > 0.4) prop(c < 2.5 ? 'pr_crystal_s' : c < 6 ? 'pr_crystal_m' : 'pr_crystal_l', px, py);
+        const bn = w.bones[i]; if (bn > 0.04) prop(bn > 0.8 ? 'pr_carcass' : 'pr_bones', px, py, Math.min(1, bn * 4));
+        if (!w.fire[i] && w.burnt[i] > 0.9 && t !== T.ROCK) prop('pr_embers', px, py, Math.min(1, (w.burnt[i] - 0.9) * 10));
+        if (w.fire[i] > 0) { prop('pr_fire_' + ((((tm * 9) | 0) + v) % 4), px, py, 1); if (Math.random() < 0.08 && this.parts.length < 400) this.parts.push({ x: x * TS + 4 + Math.random() * 8, y: y * TS + 2, vx: (Math.random() - 0.5) * 8, vy: -(10 + Math.random() * 16), life: 0.8 + Math.random() * 0.8, t: 0 }); }
       }
       for (const i of (this.show ? [] : rows[y])) {
+        if (o.gen[i] > 0 && o.age[i] < 60) { const ex = Math.round(o.x[i] * TS - ox), ey = Math.round(o.y[i] * TS - oy), fn = FR.pr_nest, fe = FR.pr_egg; if (fn && fe) { P.spr('pr_nest', ex - (fn[2] >> 1), ey - fn[3] + 3); P.spr('pr_egg', ex - (fe[2] >> 1), ey - fn[3] - fe[3] + 6, Math.min(1, (60 - o.age[i]) / 15)); } continue; }
         const look = WW.orgLook(w, o, i); if (!this.px) { this.px = new Float32Array(o.x.length); this.py = new Float32Array(o.x.length); this.mv = new Float32Array(o.x.length); }
         if (this.px[i] && (Math.abs(o.x[i] - this.px[i]) + Math.abs(o.y[i] - this.py[i])) > 0.0004) this.mv[i] = tm; this.px[i] = o.x[i]; this.py[i] = o.y[i];
         const moving = tm - this.mv[i] < 0.22, anim = moving ? 'walk' : 'idle', fr = anim === 'walk' ? ((tm * 8 + i) | 0) % 4 : ((tm * 1.6 + i * 0.37) | 0) % 2, f = fl[look.frame + '_' + anim + '_' + fr]; if (!f) continue;
@@ -150,7 +167,7 @@
     P.additive(true);
     if (night > 0.2) {
       const gl = night * (w.law.night ? 1 : 0.45) * (0.55 + 0.25 * Math.sin(tm * 1.6));
-      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const i = y * N + x; if (w.tree[i]) P.spr('s_treeglow_' + (w.varA[i] % 5), x * TS - ox - 4, y * TS - oy - 12, gl); else if (w.decor[i] === 4 && veg[i] > 0.35) P.rect(x * TS - ox + 7, y * TS - oy + 9, 3, 2, 79, 255, 208, gl); }
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const i = y * N + x; if (!w.tree[i] && w.decor[i] === 4 && veg[i] > 0.35) P.rect(x * TS - ox + 7, y * TS - oy + 9, 3, 2, 79, 255, 208, gl); }
     }
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
       const i = y * N + x;

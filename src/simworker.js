@@ -2,7 +2,7 @@
  * Static terrain layers are generated identically on both sides (deterministic seed), so only dynamic layers travel. */
 importScripts('rng.js', 'laws.js', 'worldgen.js', 'evolve.js', 'sim.js', 'discoveries.js');
 const WW = self.WW;
-const TILE = ['fertility', 'veg', 'tree', 'temp', 'moisture', 'fire', 'burnt', 'charTree', 'burnCount', 'treeCnt', 'crystal', 'snow', 'mineral'];
+const TILE = ['fertility', 'veg', 'tree', 'temp', 'moisture', 'fire', 'burnt', 'charTree', 'burnCount', 'treeCnt', 'crystal', 'snow', 'mineral', 'bones'];
 const ORG = ['x', 'y', 'sp', 'en', 'age', 'max', 'opt', 'tol', 'spd', 'ang', 'tm', 'cd', 'mode', 'gen', 'lin', 'size', 'skin', 'alive', 'id'];
 let w = null, epoch = 0, speed = 1, paused = false, acc = 0, last = 0, lastPost = 0, lastTile = 0, found = {}, tpsC = 0, tpsT = 0, tps = 0, stepMs = 0;
 
