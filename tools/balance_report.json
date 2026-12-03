@@ -1,245 +1,233 @@
 {
- "runs": 160,
+ "runs": 175,
  "hit": {
   "furgraze": {
-   "runs": 32,
+   "runs": 10,
    "best": {
-    "tick": 320,
-    "laws": "evolve+frozen > birth+blood+immortal",
-    "seed": "EMBER-212"
+    "tick": 1820,
+    "laws": "frozen > plague",
+    "seed": "WRONG-1"
    }
   },
   "sandgraze": {
-   "runs": 13,
+   "runs": 10,
    "best": {
-    "tick": 720,
-    "laws": "fever",
-    "seed": "WRONG-1"
+    "tick": 1820,
+    "laws": "fever+birth > stone",
+    "seed": "GLASS-901"
    }
   },
   "nightgraze": {
-   "runs": 9,
+   "runs": 1,
    "best": {
-    "tick": 3220,
-    "laws": "evolve+birth > lowgrav+night+immortal",
-    "seed": "WRONG-1"
+    "tick": 3720,
+    "laws": "spont+inverse+hunger > night",
+    "seed": "GLASS-901"
    }
   },
   "beetle": {
-   "runs": 20,
+   "runs": 2,
    "best": {
-    "tick": 2120,
-    "laws": "fever > hunger+lowgrav+plague",
-    "seed": "EMBER-212"
+    "tick": 4120,
+    "laws": "evolve+fever+lowgrav",
+    "seed": "pair"
    }
   },
   "bigone": {
-   "runs": 52,
-   "best": {
-    "tick": 2720,
-    "laws": "fever > mutate+blood+birth",
-    "seed": "EMBER-212"
-   }
+   "runs": 0,
+   "best": null
   },
   "hotlover": {
-   "runs": 16,
+   "runs": 6,
    "best": {
-    "tick": 720,
-    "laws": "fever",
-    "seed": "WRONG-1"
+    "tick": 1820,
+    "laws": "evolve+fever+blood",
+    "seed": "pair"
    }
   },
   "coldlover": {
-   "runs": 37,
+   "runs": 9,
    "best": {
-    "tick": 320,
-    "laws": "frozen+blood+immortal",
+    "tick": 1820,
+    "laws": "frozen > plague",
     "seed": "WRONG-1"
    }
   },
   "speedy": {
-   "runs": 106,
-   "best": {
-    "tick": 1120,
-    "laws": "hunger+fever > lowgrav",
-    "seed": "GLASS-901"
-   }
+   "runs": 0,
+   "best": null
   },
   "tough": {
-   "runs": 6,
-   "best": {
-    "tick": 3620,
-    "laws": "lowgrav > lowgrav+bloom+spont",
-    "seed": "WRONG-1"
-   }
+   "runs": 0,
+   "best": null
   },
   "thornhunt": {
-   "runs": 39,
-   "best": {
-    "tick": 1720,
-    "laws": "lowgrav > lowgrav+bloom+spont",
-    "seed": "WRONG-1"
-   }
+   "runs": 0,
+   "best": null
   },
   "snowhunt": {
-   "runs": 27,
+   "runs": 5,
    "best": {
-    "tick": 320,
-    "laws": "evolve+frozen > birth+blood+immortal",
-    "seed": "EMBER-212"
+    "tick": 2120,
+    "laws": "frozen > plague",
+    "seed": "WRONG-1"
    }
   },
   "deserthunt": {
-   "runs": 26,
-   "best": {
-    "tick": 2420,
-    "laws": "stone+bloom+immortal > longnight+stone",
-    "seed": "EMBER-212"
-   }
+   "runs": 0,
+   "best": null
   },
   "lavahunt": {
-   "runs": 32,
+   "runs": 17,
    "best": {
-    "tick": 320,
-    "laws": "plague+spont+frozen",
+    "tick": 2120,
+    "laws": "fever+birth > stone",
     "seed": "GLASS-901"
    }
   },
   "nighthunt": {
-   "runs": 11,
+   "runs": 2,
    "best": {
-    "tick": 920,
-    "laws": "inverse+night > bloom",
-    "seed": "WRONG-1"
+    "tick": 4320,
+    "laws": "evolve+blood > night",
+    "seed": "MOSS-345"
    }
   },
   "ribhunt": {
-   "runs": 4,
-   "best": {
-    "tick": 320,
-    "laws": "frozen+hunger+mutate > stone+night",
-    "seed": "EMBER-212"
-   }
+   "runs": 0,
+   "best": null
   },
   "bloodbeast": {
-   "runs": 20,
+   "runs": 13,
    "best": {
-    "tick": 320,
-    "laws": "frozen+blood+immortal",
-    "seed": "WRONG-1"
+    "tick": 2120,
+    "laws": "evolve+fever+blood",
+    "seed": "pair"
    }
   },
   "boneling": {
-   "runs": 71,
+   "runs": 16,
    "best": {
-    "tick": 520,
+    "tick": 2120,
     "laws": "hunger+fever > lowgrav",
     "seed": "GLASS-901"
    }
   },
   "flowergraze": {
-   "runs": 11,
+   "runs": 4,
    "best": {
-    "tick": 320,
-    "laws": "immortal+frozen+lowgrav",
-    "seed": "MOSS-345"
+    "tick": 2120,
+    "laws": "evolve+fever+immortal",
+    "seed": "pair"
    }
   },
   "crystalgraze": {
-   "runs": 14,
+   "runs": 5,
    "best": {
-    "tick": 320,
-    "laws": "frozen+seas+crystal > stone+bloom",
-    "seed": "MOSS-345"
+    "tick": 2120,
+    "laws": "evolve+fever+crystal",
+    "seed": "pair"
    }
   },
   "crystalhunt": {
    "runs": 12,
    "best": {
-    "tick": 320,
-    "laws": "frozen+seas+crystal > stone+bloom",
-    "seed": "MOSS-345"
+    "tick": 2820,
+    "laws": "evolve+crystal+stone",
+    "seed": "pair"
    }
   },
   "turtle": {
-   "runs": 21,
-   "best": {
-    "tick": 2720,
-    "laws": "fever > mutate+blood+birth",
-    "seed": "EMBER-212"
-   }
+   "runs": 0,
+   "best": null
   },
   "stonekin": {
-   "runs": 21,
+   "runs": 9,
    "best": {
-    "tick": 320,
-    "laws": "blood+stone+frozen > evolve",
-    "seed": "EMBER-212"
+    "tick": 2420,
+    "laws": "stone+blood+frozen",
+    "seed": "WRONG-1"
    }
   },
   "mammoth": {
-   "runs": 9,
+   "runs": 1,
    "best": {
-    "tick": 2020,
-    "laws": "stone+frozen+plague",
-    "seed": "MOSS-345"
+    "tick": 7020,
+    "laws": "evolve+fever+stone",
+    "seed": "pair"
    }
   },
   "walkplant": {
-   "runs": 22,
+   "runs": 14,
    "best": {
-    "tick": 320,
-    "laws": "frozen+inverse > birth+spont+frozen",
+    "tick": 2420,
+    "laws": "spont+inverse+hunger > night",
     "seed": "GLASS-901"
    }
   },
   "flyhunt": {
-   "runs": 13,
+   "runs": 4,
    "best": {
-    "tick": 2720,
-    "laws": "seas+stone+lowgrav > evolve",
-    "seed": "MOSS-345"
+    "tick": 4720,
+    "laws": "lowgrav > lowgrav+bloom+spont",
+    "seed": "WRONG-1"
    }
   },
   "phoenix": {
-   "runs": 5,
+   "runs": 3,
    "best": {
-    "tick": 3020,
-    "laws": "spont+inverse",
-    "seed": "EMBER-212"
+    "tick": 4720,
+    "laws": "lowgrav > lowgrav+bloom+spont",
+    "seed": "WRONG-1"
    }
   },
   "icerider": {
+   "runs": 0,
+   "best": null
+  },
+  "furglow": {
+   "runs": 0,
+   "best": null
+  },
+  "fastgiant": {
    "runs": 1,
    "best": {
-    "tick": 3520,
-    "laws": "spont > frozen",
-    "seed": "EMBER-212"
+    "tick": 6720,
+    "laws": "lowgrav > spont+mutate+crystal",
+    "seed": "GLASS-901"
    }
+  },
+  "tinyfast": {
+   "runs": 11,
+   "best": {
+    "tick": 3420,
+    "laws": "evolve+fever+immortal",
+    "seed": "pair"
+   }
+  },
+  "anyclimate": {
+   "runs": 0,
+   "best": null
+  },
+  "darkflyer": {
+   "runs": 0,
+   "best": null
+  },
+  "crystaleater": {
+   "runs": 0,
+   "best": null
   },
   "stoneeater": {
-   "runs": 2,
-   "best": {
-    "tick": 3520,
-    "laws": "evolve > bloom+stone+crystal",
-    "seed": "WRONG-1"
-   }
+   "runs": 0,
+   "best": null
   },
   "family": {
-   "runs": 96,
-   "best": {
-    "tick": 1120,
-    "laws": "fever",
-    "seed": "WRONG-1"
-   }
+   "runs": 0,
+   "best": null
   },
   "deep": {
-   "runs": 111,
-   "best": {
-    "tick": 820,
-    "laws": "fever > hunger+lowgrav+plague",
-    "seed": "EMBER-212"
-   }
+   "runs": 0,
+   "best": null
   }
  }
 }

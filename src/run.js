@@ -4,18 +4,21 @@
   const WW = G.WW = G.WW || {};
   const ERA_LEN = 3600, TAIL = 600, ERAS = 4, START_LAWS = ['fever', 'frozen', 'night', 'evolve', 'crystal', 'hunger'], UNLOCK_ORDER = ['birth', 'spont', 'immortal', 'blood', 'mutate', 'lowgrav', 'inverse', 'stone', 'longnight', 'seas', 'bloom', 'plague'];
   const DISASTERS = ['comet', 'iceage', 'plague', 'rival'], DNAME = { comet: 'COMET', iceage: 'ICE AGE', plague: 'THE GREAT PLAGUE', rival: "A RIVAL GOD'S LAW" }, RIVAL = ['hunger', 'night', 'frozen', 'seas', 'plague'];
-  const STR = [0.5, 1, 1.5, 2];
+  const STR = [0.5, 1, 1.5, 2], SOFT = { iceage: ['fever', 'birth', 'spont'], plague: ['immortal', 'bloom'], comet: ['stone', 'crystal'], rival: [] }, WARN = 600;
+  WW.SOFT = SOFT;
   WW.ERA_LEN = ERA_LEN; WW.DNAME = DNAME; WW.STRENGTHS = STR;
   function shuffle(a, r) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = (r() * (i + 1)) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; }
   WW.dailySeed = (d) => { d = d || new Date(); return 'DAILY-' + d.toISOString().slice(0, 10); };
   /* a run: everything derives from the seed, so the Daily World is identical for everyone */
   WW.Run = function (seed, opts) {
-    opts = opts || {}; const r = WW.mulberry(WW.hashSeed(seed + '#run')); this.seed = seed; this.daily = !!opts.daily; this.tutorial = !!opts.tutorial; this.pool = opts.pool || WW.REQUESTS.map(q => q.id);
+    opts = opts || {}; const r = WW.mulberry(WW.hashSeed(seed + '#run')); this.seed = seed; this.daily = !!opts.daily; this.tutorial = !!opts.tutorial; this.pool = opts.pool || (WW.REACHABLE && WW.REACHABLE.length ? WW.REACHABLE : WW.REQUESTS.map(q => q.id));
     this.era = 0; this.eraStart = 0; this.influence = 60; this.maxInfluence = 100; this.score = 0; this.claims = []; this.finished = false; this.disasters = shuffle(DISASTERS, r); this.rivalLaw = RIVAL[(r() * RIVAL.length) | 0];
     this.unlocked = {}; START_LAWS.forEach(l => this.unlocked[l] = true); this.unlockQueue = this.tutorial ? UNLOCK_ORDER.slice() : shuffle(UNLOCK_ORDER, r); this.strength = {}; this.forced = null; this.survived = 0; this.reqRnd = r; this.log = [];
     this.requests = []; this.drawRequests(); this.pending = null; this.disasterAt = ERA_LEN;
   };
   const P = WW.Run.prototype;
+  P.severity = function (w, kind) { const n = SOFT[kind].filter(id => w.law[id]).length; return Math.max(0.25, 1 - 0.35 * n); };
+  P.countdown = function (w) { return this.disasterDone ? 0 : Math.max(0, this.disasterAt - w.tick); };
   P.slots = function () { return 3 + this.era; };
   P.drawRequests = function () {
     const tierMax = Math.min(3, this.era + 1), have = new Set(this.requests.map(q => q.id));
@@ -41,9 +44,10 @@
     }
     if (this.pending && tk >= this.pending.at) { const p = this.pending; this.pending = null; this.eraStartNext(w, hooks, ev, p); }
     const endAt = (this.era + 1) * (ERA_LEN + (this.era > 0 ? 0 : 0)) + this.era * 0;
+    if (!this.pending && !this.disasterDone && !this.warned && tk >= this.disasterAt - WARN) { this.warned = true; const kind = this.disasters[this.era]; ev.push({ type: 'warning', kind, at: this.disasterAt, soft: SOFT[kind].map(id => WW.LAW_BY_ID[id].name) }); }
     if (!this.pending && !this.disasterDone && tk >= this.disasterAt) {
       this.disasterDone = true; const type = this.disasters[this.era]; ev.push({ type: 'disaster', kind: type, era: this.era });
-      if (type === 'rival') { this.forced = this.rivalLaw; if (!w.law[this.rivalLaw]) hooks.setLaw(this.rivalLaw, true); ev.push({ type: 'rival', law: WW.LAW_BY_ID[this.rivalLaw] }); } else hooks.event(type);
+      if (type === 'rival') { this.forced = this.rivalLaw; if (!w.law[this.rivalLaw]) hooks.setLaw(this.rivalLaw, true); ev.push({ type: 'rival', law: WW.LAW_BY_ID[this.rivalLaw] }); } else { const sev = this.severity(w, type); ev.push({ type: 'severity', kind: type, sev }); hooks.event(type, { sev }); }
       this.pending = { at: tk + (this.era === ERAS - 1 ? TAIL : 300), disaster: type };
     }
     return ev;
@@ -52,7 +56,7 @@
     if (this.forced) { const id = this.forced; this.forced = null; hooks.setLaw(id, false); }
     const alive = w.species ? w.species.filter(s => !s.extinct && s.count >= 3 && s.parent >= 0).length : 0; if (alive > 0 || WW.totalOrgs(w) > 0) { this.survived++; }
     if (this.era === ERAS - 1) { this.finished = true; ev.push({ type: 'end', result: this.result(w) }); return; }
-    this.era++; this.disasterDone = false; this.disasterAt = w.tick + ERA_LEN - 300; this.eraStart = w.tick; this.influence = Math.min(this.maxInfluence, this.influence + 20);
+    this.era++; this.disasterDone = false; this.warned = false; this.disasterAt = w.tick + ERA_LEN - 300; this.eraStart = w.tick; this.influence = Math.min(this.maxInfluence, this.influence + 20);
     this.drawRequests(); const u = this.unlockQueue.shift(); if (u) { this.unlocked[u] = true; ev.push({ type: 'unlock', law: WW.LAW_BY_ID[u], why: 'era' }); }
     ev.push({ type: 'era', era: this.era, slots: this.slots() });
   };
@@ -63,7 +67,7 @@
   /* claim: a living species that satisfies request `q`; returns the claim or null */
   P.claim = function (w, q, s, hooks) {
     if (q.done || this.finished) return null; if (this.claims.some(c => c.species === s.id)) return null; if (!WW.matches(w, q.def).some(x => x.id === s.id)) return null;
-    const left = Math.max(0, 1 - (w.tick - this.eraStart) / ERA_LEN), points = 100 + Math.round(50 * left), c = { req: q.id, species: s.id, name: s.name, points, tick: w.tick, era: this.era };
+    const left = Math.max(0, 1 - (w.tick - this.eraStart) / ERA_LEN), points = 100 + Math.round(50 * left) + Math.max(0, this.slots() - this.activeLaws(w).length) * 15 + Math.round(this.influence / 4), c = { req: q.id, species: s.id, name: s.name, points, tick: w.tick, era: this.era };
     q.done = true; q.by = s.id; this.claims.push(c); this.influence = Math.min(this.maxInfluence, this.influence + 35);
     const u = this.unlockQueue.shift(); const out = { claim: c, unlocked: null }; if (u) { this.unlocked[u] = true; out.unlocked = WW.LAW_BY_ID[u]; }
     return out;

@@ -7,7 +7,7 @@
 (function (G) {
   const WW = G.WW = G.WW || {}, N = 128, NN = N * N, T = WW.T, SP = { HERB: 0, PRED: 1, CRYS: 2 };
   WW.SP = SP; WW.TPS = 20;                                 // simulation ticks per second at 1x
-  const MAXO = 2600, CAP = [900, 160, 380], DAY = 480, IGN = 40, SERIES = ['herb', 'pred', 'crys', 'veg', 'fire', 'crystal'], HIST = 240;
+  const MAXO = 2600, CAP = [250, 60, 60], DAY = 480, IGN = 40, SERIES = ['herb', 'pred', 'crys', 'veg', 'fire', 'crystal'], HIST = 240;
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v, TAU = Math.PI * 2;
   const isWaterT = t => t === T.DEEP || t === T.SHALLOW || t === T.RIVER;
 
@@ -60,16 +60,16 @@
   WW.spawnOrganism = spawn;
   /* era disasters: pure functions on the world, run inside the Worker (or the page in local mode) */
   WW.disaster = function (w, type, arg) {
-    const r = w.rnd, o = w.o;
+    const r = w.rnd, o = w.o, sev = arg && arg.sev !== undefined ? arg.sev : 1, RB = 3 + 6 * sev;
     if (type === 'comet') {
       let cx = 0, cy = 0; for (let k = 0; k < 200; k++) { cx = 12 + r() * 104; cy = 12 + r() * 104; if (!w.isWater[(cy | 0) * N + (cx | 0)] && w.terrain[(cy | 0) * N + (cx | 0)] !== T.ROCK) break; }
       if (arg && arg.x !== undefined) { cx = arg.x; cy = arg.y; }
-      for (let y = Math.max(0, cy - 9 | 0); y <= Math.min(N - 1, cy + 9 | 0); y++) for (let x = Math.max(0, cx - 9 | 0); x <= Math.min(N - 1, cx + 9 | 0); x++) { const d = Math.hypot(x - cx, y - cy), i = y * N + x; if (d > 9 || w.isWater[i]) continue; if (d < 6 && r() < 0.8) { w.fire[i] = 0.9; w.ev.ignitions++; } if (d < 2.5) { w.crystal[i] = Math.min(14, w.crystal[i] + 5); w.tree[i] = 0; w.treeDirty = true; } }
-      for (let i = 0; i < o.hw; i++) if (o.alive[i] && Math.hypot(o.x[i] - cx, o.y[i] - cy) < 8.5) kill(w, i, 'fire');
+      for (let y = Math.max(0, cy - RB | 0); y <= Math.min(N - 1, cy + RB | 0); y++) for (let x = Math.max(0, cx - RB | 0); x <= Math.min(N - 1, cx + RB | 0); x++) { const d = Math.hypot(x - cx, y - cy), i = y * N + x; if (d > RB || w.isWater[i]) continue; if (d < RB * 0.66 && r() < 0.8) { w.fire[i] = 0.9; w.ev.ignitions++; } if (d < 2.5) { w.crystal[i] = Math.min(14, w.crystal[i] + 5); w.tree[i] = 0; w.treeDirty = true; } }
+      for (let i = 0; i < o.hw; i++) if (o.alive[i] && Math.hypot(o.x[i] - cx, o.y[i] - cy) < RB - 0.5) kill(w, i, 'fire');
       w.impact = { x: cx, y: cy, tick: w.tick }; return;
     }
-    if (type === 'iceage') { w.tempBias = -15; w.tempBiasEnd = w.tick + 2400; return; }
-    if (type === 'plague') { for (let i = 0; i < o.hw; i++) if (o.alive[i] && o.sp[i] === SP.HERB && r() < 0.55) kill(w, i, 'plague'); return; }
+    if (type === 'iceage') { w.tempBias = -15 * sev; w.tempBiasEnd = w.tick + 1800; return; }
+    if (type === 'plague') { for (let i = 0; i < o.hw; i++) if (o.alive[i] && o.sp[i] === SP.HERB && r() < 0.5 * sev) kill(w, i, 'plague'); return; }
   };
   function kill(w, i, cause) {
     const o = w.o; if (!o.alive[i]) return; o.alive[i] = 0; o.free.push(i); w.cnt[o.sp[i]]--; w.deaths[cause]++;
@@ -172,7 +172,7 @@
       if (law.plague) { const o2 = w.o, p = 0.012 * S(w, 'plague'); for (let i = 0; i < o2.hw; i++) if (o2.alive[i] && o2.sp[i] === SP.PRED && w.rnd() < p) kill(w, i, 'plague'); }
       if (law.bloom) { const n = 5 * S(w, 'bloom'); for (let k = 0; k < n; k++) { const t = (w.rnd() * NN) | 0; if (!w.isWater[t] && w.mineral[t] > 0.45) w.crystal[t] = Math.min(14, w.crystal[t] + 0.9); } }
     }
-    if ((tk % 20) === 0) { const b = w.bones; for (let i = 0; i < NN; i++) if (b[i] > 0) { b[i] *= 0.995; if (b[i] < 0.04) b[i] = 0; } }
+    if ((tk % 20) === 0) { const b = w.bones; for (let i = 0; i < NN; i++) if (b[i] > 0) { b[i] *= 0.6; if (b[i] < 0.1) b[i] = 0; } }
     if ((tk % 40) === 0) { const ev = WW.speciesUpdate(w); if (ev.length) (w.speciesEvents = w.speciesEvents || []).push(...ev); }
   };
 

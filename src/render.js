@@ -144,7 +144,7 @@
         else if (t === T.GRASS && !w.decor[i]) { if (v % 37 === 4) prop('pr_rock_s', px, py); else if (v % 61 === 7) prop('pr_rock_m', px, py); else if (v % 97 === 9) prop('pr_rock_l', px, py); }
         else if (t === T.SAND && v % 19 === 5 && temp[i] > 12) prop('pr_cactus', px, py);
         const c = w.crystal[i]; if (c > 0.4) prop(c < 2.5 ? 'pr_crystal_s' : c < 6 ? 'pr_crystal_m' : 'pr_crystal_l', px, py);
-        const bn = w.bones[i]; if (bn > 0.04) prop(bn > 0.8 ? 'pr_carcass' : 'pr_bones', px, py, Math.min(1, bn * 4));
+        const bn = w.bones[i]; if (bn > 0.1) prop(bn > 0.8 ? 'pr_carcass' : 'pr_bones', px, py, Math.min(1, bn * 4));
         if (!w.fire[i] && w.burnt[i] > 0.9 && t !== T.ROCK) prop('pr_embers', px, py, Math.min(1, (w.burnt[i] - 0.9) * 10));
         if (w.fire[i] > 0) { prop('pr_fire_' + ((((tm * 9) | 0) + v) % 4), px, py, 1); if (Math.random() < 0.08 && this.parts.length < 400) this.parts.push({ x: x * TS + 4 + Math.random() * 8, y: y * TS + 2, vx: (Math.random() - 0.5) * 8, vy: -(10 + Math.random() * 16), life: 0.8 + Math.random() * 0.8, t: 0 }); }
       }
@@ -171,7 +171,7 @@
     P.additive(false);
     // ---- lighting: day/night tint (multiply), then luminous things (additive)
     const sun = w.sun, night = clamp(1 - sun * 1.25, 0, 1), frozen = w.law.frozen && sun > 0.15;
-    const AMB = 24, tr = (frozen ? 255 - sun * 60 : 255 - night * 150) - AMB, tg = (frozen ? 255 - sun * 22 : 255 - night * 118) - AMB, tb = (frozen ? 255 : 255 - night * 48) - AMB + 6;
+    const AMB = 24, tr = (frozen ? 255 - sun * 60 : 255 - night * 95) - AMB, tg = (frozen ? 255 - sun * 22 : 255 - night * 70) - AMB, tb = (frozen ? 255 : 255 - night * 28) - AMB + 6;
     const dusk = sun > 0.02 && sun < 0.4 && !w.law.night ? (0.4 - sun) * 0.5 : 0, wet = w.rain * 0.18;
     P.multiply(tr, tg - dusk * 40 - wet * 30, tb - dusk * 90 - wet * 20);
     if (w.law.blood && w.rain > 0.1) P.multiply(255, 255 - w.rain * 110, 255 - w.rain * 120);

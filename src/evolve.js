@@ -33,8 +33,13 @@
       if (!cnt[l]) { if (!s.extinct && s.born < w.tick - 40) { s.extinct = true; s.extinctAt = w.tick; events.push({ type: 'extinct', s }); } continue; }
       const a = m[l]; for (const k in a) a[k] /= cnt[l];
       if (!s.found.set) { s.found = Object.assign({ set: true }, a); continue; }
-      if (cnt[l] >= 8 && dist(a, s.found) > 1) {
-        const c = reg(w, s.sp, s, Object.assign({ set: true }, a)); events.push({ type: 'branch', s: c, parent: s });
+      // a branch is rare: a big, long-lived lineage whose average traits drifted far enough that the NEW species would look different
+      const thr = 1.1 + 0.1 * n; let go = cnt[l] >= 12 && w.tick - (s.lastBr || s.born) >= 1100 && dist(a, s.found) > thr;
+      const env = w.law ? Object.keys(w.law).filter(k => w.law[k]) : [];
+      if (go && WW.compose) { const nf = Object.assign({ set: true }, a), pk = WW.speciesLook(s), ck = WW.compose(s.sp, nf, env, false); go = pk.key !== ck.key || pk.variant !== ck.variant; }
+      if (go) {
+        s.lastBr = w.tick; const c = reg(w, s.sp, s, Object.assign({ set: true }, a)); c.lastBr = w.tick; events.push({ type: 'branch', s: c, parent: s });
+        const cz = env.filter(k => k !== 'evolve' && WW.LAW_BY_ID[k]).map(k => WW.LAW_BY_ID[k].name); c.cause = cz.length ? cz.slice(0, 2).join(' + ') : 'natural drift';
         for (let i = 0; i < o.hw; i++) if (o.alive[i] && o.lin[i] === l) {
           const t = { opt: o.opt[i], tol: o.tol[i], spd: o.spd[i], size: o.size[i] };
           if (dist(t, c.found) < dist(t, s.found)) o.lin[i] = c.id;

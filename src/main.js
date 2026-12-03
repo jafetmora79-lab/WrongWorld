@@ -15,7 +15,7 @@
     const box = $('lawlist'); box.innerHTML = '';
     for (const l of WW.LAWS) {
       const d = document.createElement('div'); d.className = 'law'; d.dataset.id = l.id;
-      d.innerHTML = '<canvas width="16" height="16"></canvas><div class="t"><div class="n"></div><div class="d"></div></div><b class="str" title="Strength dial: click to raise, shift-click to lower">x1</b><div class="sw"></div>'; box.appendChild(d); lawEls[l.id] = d;
+      d.innerHTML = '<canvas width="16" height="16"></canvas><div class="t"><div class="n"></div><div class="d"></div><div class="f"></div></div><b class="str" title="Strength dial: click to raise, shift-click to lower">x1</b><div class="sw"></div>'; box.appendChild(d); lawEls[l.id] = d;
       d.onclick = e => { if (e.target.classList.contains('str')) { if (available(l.id)) WW.ui.dial(l.id, e.shiftKey ? -1 : 1); return; } if (!available(l.id)) { WW.audio.deny(); return; } WW.ui.toggle(l.id); refreshLaws(); };
     }
     refreshLaws();
@@ -25,7 +25,7 @@
     for (const l of WW.LAWS) {
       const d = lawEls[l.id], ok = available(l.id), on = G.w && G.w.law[l.id];
       d.classList.toggle('locked', !ok); d.classList.toggle('on', !!(ok && on));
-      d.querySelector('.n').textContent = ok ? l.name : '? ? ? ? ?'; d.querySelector('.d').textContent = ok ? l.desc : WW.ui.lawState(l.id).why; WW.ui.decorate(d, l);
+      d.querySelector('.n').textContent = ok ? l.name : '? ? ? ? ?'; d.querySelector('.d').textContent = ok ? l.desc : WW.ui.lawState(l.id).why; WW.ui.decorate(d, l); d.querySelector('.f').textContent = ok && WW.LAW_FAVOURS[l.id] ? 'Favours: ' + WW.LAW_FAVOURS[l.id] : '';
       iconInto(d.querySelector('canvas'), ok ? 'i_law_' + l.id : 'i_lock');
     }
     const box = $('lawlist'), sc = l => (available(l.id) ? 2 : 0) + (G.w && G.w.law[l.id] ? 1 : 0); [...WW.LAWS].sort((x, y) => sc(y) - sc(x)).forEach(l => box.appendChild(lawEls[l.id]));
@@ -73,7 +73,7 @@
   }
   function setTab(t) { G.tab = t; for (const b of document.querySelectorAll('#tabs button')) b.classList.toggle('on', b.dataset.t === t); for (const id of ['inspect', 'stats', 'journal', 'species']) $('tab-' + id).classList.toggle('on', id === t); if (t === 'journal') journal(); if (t === 'species') speciesTab(); if (t === 'stats') stats(); if (t === 'inspect') inspect(); }
 
-  function toast(kind, title, text) { const d = document.createElement('div'); d.className = 'toast ' + kind; d.innerHTML = `<b>${title}</b><span>${text}</span>`; $('toasts').appendChild(d); setTimeout(() => { d.style.transition = 'opacity .6s'; d.style.opacity = 0; setTimeout(() => d.remove(), 700); }, 6500); }
+  function toast(kind, title, text) { const old = document.querySelectorAll('#toasts .toast'); for (let i = 0; i <= old.length - 3; i++) old[i].remove(); const d = document.createElement('div'); d.className = 'toast ' + kind; d.innerHTML = `<b>${title}</b><span>${text}</span>`; $('toasts').appendChild(d); setTimeout(() => { d.style.transition = 'opacity .6s'; d.style.opacity = 0; setTimeout(() => d.remove(), 700); }, 4500); }
   function caption(html, ms) { const c = $('caption'); c.innerHTML = html; c.classList.add('show'); clearTimeout(caption.t); if (ms) caption.t = setTimeout(() => c.classList.remove('show'), ms); }
 
   /* ---------------------------------------------------------------- discoveries */
@@ -104,10 +104,11 @@
     for (const e of evs) {
       const s = w.species[e.id]; if (!s) continue;
       if (e.type === 'branch') {
+        WW.ui.onBranch(s); if (WW.ui.quiet(s)) continue;
         const look = WW.speciesLook(s), par = w.species[e.parent], plook = par ? WW.speciesLook(par) : null, d = document.createElement('div'); d.className = 'toast sp'; d.style.pointerEvents = 'auto'; d.style.cursor = 'pointer';
-        d.innerHTML = `<div class="pair">${plook ? `<img src="${thumb(plook)}"><em>&rarr;</em>` : ''}<img src="${thumb(look)}"></div><div><b>NEW SPECIES</b><i>${s.name}</i><span>Adapted to: ${look.why}. From ${par ? par.name : '?'}.</span><u>click to find one</u></div>`;
-        WW.ui.onBranch(s); d.onclick = () => { findSpecies(e.id); d.remove(); }; const old = document.querySelectorAll('#toasts .toast.sp'); if (old.length >= 2) old[0].remove(); $('toasts').appendChild(d); setTimeout(() => { d.style.transition = 'opacity .6s'; d.style.opacity = 0; setTimeout(() => d.remove(), 700); }, 9000);
-      } else if (e.type === 'extinct' && s.peak >= 10) toast('law', 'EXTINCT', s.name + ' is gone for good.');
+        d.innerHTML = `<div class="pair">${plook ? `<img src="${thumb(plook)}"><em>&rarr;</em>` : ''}<img src="${thumb(look)}"></div><div><b>NEW SPECIES</b><i>${s.name}</i><span>Adapted to: ${s.cause || look.why}. From ${par ? par.name : '?'}.</span><u>click to find one</u></div>`;
+        WW.ui.onBranch(s); d.onclick = () => { findSpecies(e.id); d.remove(); }; const old = document.querySelectorAll('#toasts .toast.sp'); if (old.length >= 1) old[0].remove(); $('toasts').appendChild(d); setTimeout(() => { d.style.transition = 'opacity .6s'; d.style.opacity = 0; setTimeout(() => d.remove(), 700); }, 9000);
+      } else if (e.type === 'extinct' && s.peak >= 10 && WW.ui.inLineage(s)) toast('law', 'EXTINCT', s.name + ' is gone for good.');
     }
     if (G.tab === 'species') speciesTab();
   }

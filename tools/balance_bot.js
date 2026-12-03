@@ -12,10 +12,14 @@ if (shard === undefined) {
     console.log('runs', res.length, 'reachable', ok.length + '/' + WW.REQUESTS.length, 'UNREACHED:', bad.join(' ')); for (const q of WW.REQUESTS) console.log(q.id.padEnd(12), 't' + q.tier, String(hit[q.id].runs).padStart(3), hit[q.id].best ? 'tick ' + hit[q.id].best.tick + ' ' + hit[q.id].best.laws : ''); }
 } else {
   const WW = load(), ids = WW.LAWS.map(l => l.id), SEEDS = ['WRONG-1', 'EMBER-212', 'MOSS-345', 'GLASS-901'];
-  for (let i = +shard; i < runs; i += shards) {
+  const PAIRS = []; const POOL = ['fever', 'frozen', 'hunger', 'night', 'crystal', 'stone', 'blood', 'lowgrav', 'immortal', 'mutate', 'inverse']; for (let a = 0; a < POOL.length; a++) for (let b = a + 1; b < POOL.length; b++) PAIRS.push(['evolve', POOL[a], POOL[b]]);
+  for (let i = +shard; i < runs + PAIRS.length; i += shards) {
+    if (i >= runs) { const A = PAIRS[i - runs], w = WW.createWorld(['WRONG-1', 'EMBER-212'][i % 2]), hits = {}, held = {}; for (const id of ids) { w.law[id] = A.includes(id); w.lawS[id] = 1.5; }
+      for (let t = 0; t < 9000; t++) { WW.step(w); if (t % 100 === 99) for (const q of WW.REQUESTS) if (!(q.id in hits)) { const m = WW.matches(w, q)[0]; if (m && m.id === (held[q.id] || {}).id) { if (w.tick - held[q.id].t >= q.hold) hits[q.id] = w.tick; } else held[q.id] = m ? { id: m.id, t: w.tick } : {}; } if (WW.totalOrgs(w) === 0 && t > 500) break; }
+      console.log(JSON.stringify({ seed: 'pair', laws: A.join('+'), hits })); continue; }
     const R = WW.mulberry(1000 + i), pick = () => { const k = 1 + ((R() * 3) | 0), s = new Set(); while (s.size < k) s.add(ids[(R() * ids.length) | 0]); return [...s]; };
-    const A = pick(), B = R() < 0.6 ? pick() : A, seed = SEEDS[i % 4], w = WW.createWorld(seed), hits = {}; const apply = set => { for (const id of ids) { w.law[id] = set.includes(id); w.lawS[id] = [1, 1, 1.5, 2][(R() * 4) | 0]; } if (!set.includes('evolve') && R() < .7) { w.law.evolve = true; } };
-    apply(A); for (let t = 0; t < 7000; t++) { WW.step(w); if (t === 3000) apply(B); if (t % 100 === 99) for (const q of WW.REQUESTS) if (!(q.id in hits) && WW.matches(w, q).length) hits[q.id] = w.tick; if (WW.totalOrgs(w) === 0 && t > 500) break; }
+    const A = pick(), B = R() < 0.6 ? pick() : A, seed = SEEDS[i % 4], w = WW.createWorld(seed), hits = {}, held = {}; const apply = set => { for (const id of ids) { w.law[id] = set.includes(id); w.lawS[id] = [1, 1, 1.5, 2][(R() * 4) | 0]; } if (!set.includes('evolve') && R() < .7) { w.law.evolve = true; } };
+    apply(A); for (let t = 0; t < 7000; t++) { WW.step(w); if (t === 3000) apply(B); if (t % 100 === 99) for (const q of WW.REQUESTS) if (!(q.id in hits)) { const m = WW.matches(w, q)[0]; if (m && m.id === (held[q.id] || {}).id) { if (w.tick - held[q.id].t >= q.hold) hits[q.id] = w.tick; } else held[q.id] = m ? { id: m.id, t: w.tick } : {}; } if (WW.totalOrgs(w) === 0 && t > 500) break; }
     console.log(JSON.stringify({ seed, laws: A.join('+') + (B !== A ? ' > ' + B.join('+') : ''), hits }));
   }
 }
