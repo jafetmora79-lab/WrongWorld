@@ -39,7 +39,8 @@
       let any = false; for (let n = 0; n < 8; n++) if (nbk[n] !== k0) { any = true; break; }
       // straight shores and sand/grass borders use the autotile edge pieces; corners fall back to the organic blend below
       let edgeTile = null;
-      if (any && (k0 === 1 && w.terrain[i] === T.SHALLOW || k0 === 2)) {
+      if (k0 === 3 && !w.tree[i] && ty < N - 2 && nbk[6] === 3) { const dr = w.h[i] - w.h[i + N], dl = tx > 0 ? w.h[i - 1] - w.h[i - 1 + N] : 0, dq = tx < N - 1 ? w.h[i + 1] - w.h[i + 1 + N] : 0; if (dr > 0.035 && (dl > 0.02 || dq > 0.02)) edgeTile = cliff[v]; }
+      if (!edgeTile && any && (k0 === 1 && w.terrain[i] === T.SHALLOW || k0 === 2)) {
         const diff = []; for (let sd = 0; sd < 4; sd++) if (nbk[CARD[sd]] !== k0) diff.push(sd);
         if (diff.length === 1) { const sd = diff[0], kk = nbk[CARD[sd]]; if (kk === 3 && nbk[DIAG[sd][0]] === kk && nbk[DIAG[sd][1]] === kk) edgeTile = k0 === 2 ? esand[v][sd] : (sd === 0 && (w.varA[i] % 3) === 0) ? cliff[v] : coast[v][sd]; }
       }
@@ -107,12 +108,11 @@
     const FR = Art.frames, prop = (n, px, py, al) => { const f = FR[n]; if (f) P.spr(n, px + 8 - (f[2] >> 1), py + 15 - f[3], al); };
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
       const i = y * N + x, t = terrain[i], px = x * TS - ox, py = y * TS - oy, v = varA[i], vb = v & 1, T1 = temp[i];
-      if (t === T.DEEP || t === T.SHALLOW) { P.spr('tl_' + (t === T.DEEP ? 'deep_' : 'shallow_') + (((wf >> 1) + v) & 1), px, py, 0.4); if (t === T.SHALLOW && v % 29 === 3 && T1 >= -1) P.spr('pr_lily', px - 1, py, 1); if (T1 < -1) P.spr('o_ice_' + (v & 1), px, py, clamp((-T1 - 1) / 3, 0, 0.92)); continue; }
-      if (t === T.RIVER) { P.spr('tl_river_' + (((wf >> 1) + v) & 1), px, py, 0.85); if (T1 < -1) P.spr('o_ice_' + (v & 1), px, py, clamp((-T1 - 1) / 3, 0, 0.92)); continue; }
-      if (t === T.GRASS) { const vg = veg[i]; if (vg < 0.15) P.spr('tl_sand_' + vb, px, py, Math.min(0.45, (0.15 - vg) * 3)); else if (vg > 0.62 && !w.tree[i]) P.spr('tl_dgrass_' + vb, px, py, Math.min(0.8, (vg - 0.62) * 3)); }
+      if (t === T.DEEP || t === T.SHALLOW) { P.spr('tl_' + (t === T.DEEP ? 'deep_' : 'shallow_') + (((wf >> 1) + v) & 1), px, py, 0.4); if (t === T.SHALLOW && v % 29 === 3 && T1 >= -1) P.spr('pr_lily', px - 1, py, 1); if (T1 < -1) P.spr('tl_snow_' + vb, px, py, clamp((-T1 - 1) / 3, 0, 0.85)); continue; }
+      if (t === T.RIVER) { P.spr('tl_river_' + (((wf >> 1) + v) & 1), px, py, 0.85); if (T1 < -1) P.spr('tl_snow_' + vb, px, py, clamp((-T1 - 1) / 3, 0, 0.85)); continue; }
       const cr = w.crystal[i]; if (cr > 0.15 && t !== T.ROCK) P.spr('tl_crystal_' + vb, px, py, Math.min(0.95, cr / 2.2));
       const b = w.burnt[i]; if (b > 0.04) P.spr('tl_ash_' + vb, px, py, Math.min(1, b * 1.2)); if (w.fire[i] > 0) P.spr('tl_scorch_' + vb, px, py, Math.min(1, w.fire[i] * 2));
-      if (t === T.GRASS || t === T.SAND) { const dc = w.decor[i]; if (dc && veg[i] > 0.35 && b < 0.2 && !w.tree[i]) { if (dc <= 3) P.spr(dc === 1 ? 'o_flower_r' : dc === 2 ? 'o_flower_y' : 'o_flower_b', px, py); else prop(dc === 4 ? 'pr_mushroom' : 'pr_bush_berry', px, py); } }
+      if (t === T.GRASS || t === T.SAND) { const dc = w.decor[i]; if (dc && veg[i] > 0.35 && b < 0.2 && !w.tree[i]) { if (dc >= 4) prop(dc === 4 ? 'pr_mushroom' : 'pr_bush_berry', px, py); } }
       const sn = w.snow[i];
       if (sn > 0.08) {
         let sd = -1, cnt = 0; if (sn > 0.5) { const nb = [y > 0 ? w.snow[i - N] : 1, x < N - 1 ? w.snow[i + 1] : 1, y < N - 1 ? w.snow[i + N] : 1, x > 0 ? w.snow[i - 1] : 1]; for (let k = 0; k < 4; k++) if (nb[k] < 0.25) { sd = k; cnt++; } }
@@ -127,8 +127,8 @@
     for (let y = y0; y <= y1; y++) {
       for (let x = x0; x <= x1; x++) {
         const i = y * N + x, t = terrain[i], px = x * TS - ox, py = y * TS - oy, v = varA[i];
-        if (t === T.ROCK) { P.spr('s_mount_' + (v & 3), px - 4, py - 8); if (temp[i] < 3) P.spr('s_mountsnow_' + (v & 3), px - 4, py - 8); }
-        if (w.tree[i]) prop(w.snow[i] > 0.25 ? 'pr_pine_snow' : (temp[i] > 13 && v % 3 !== 0) ? 'pr_oak' : 'pr_pine', px, py + 2);
+        if (t === T.ROCK && v % 5 < 2) prop(temp[i] < 3 ? 'pr_mountsnow_' + (v & 3) : 'pr_mount_' + (v & 3), px, py + 4);
+        if (w.tree[i]) { if (v % 5 < 3) prop(w.snow[i] > 0.25 ? 'pr_pine_snow' : (temp[i] > 13 && v % 3 !== 0) ? 'pr_oak' : 'pr_pine', px, py + 2); }
         else if (w.charTree[i]) prop('pr_tree_burnt', px, py + 2);
         else if (t === T.GRASS && !w.decor[i]) { if (v % 37 === 4) prop('pr_rock_s', px, py); else if (v % 61 === 7) prop('pr_rock_m', px, py); else if (v % 97 === 9) prop('pr_rock_l', px, py); }
         else if (t === T.SAND && v % 19 === 5 && temp[i] > 12) prop('pr_cactus', px, py);
@@ -167,7 +167,7 @@
     P.additive(true);
     if (night > 0.2) {
       const gl = night * (w.law.night ? 1 : 0.45) * (0.55 + 0.25 * Math.sin(tm * 1.6));
-      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const i = y * N + x; if (!w.tree[i] && w.decor[i] === 4 && veg[i] > 0.35) P.rect(x * TS - ox + 7, y * TS - oy + 9, 3, 2, 79, 255, 208, gl); }
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const i = y * N + x; if (w.tree[i] && w.varA[i] % 5 < 3 && w.snow[i] < 0.25) { const gf = FR[(temp[i] > 13 && w.varA[i] % 3 !== 0) ? 'pr_oak_glow' : 'pr_pine_glow']; if (gf) P.spr((temp[i] > 13 && w.varA[i] % 3 !== 0) ? 'pr_oak_glow' : 'pr_pine_glow', x * TS - ox + 8 - (gf[2] >> 1), y * TS - oy + 17 - gf[3], gl * 0.45); } else if (!w.tree[i] && w.decor[i] === 4 && veg[i] > 0.35) P.rect(x * TS - ox + 7, y * TS - oy + 9, 3, 2, 79, 255, 208, gl); }
     }
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
       const i = y * N + x;
