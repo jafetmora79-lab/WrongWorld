@@ -86,6 +86,9 @@ select{background:#0a0807;border:2px solid var(--brass-d);color:var(--ink);font:
 #wtype{width:118px}
 /* compact law cards: one line each, full text on hover (title) */
 .law .d,.law .f{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.law .n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.law{padding:4px 6px}
+#view.quake{animation:quake 1.3s steps(26)}@keyframes quake{0%,100%{transform:none}10%{transform:translate(5px,-3px)}20%{transform:translate(-5px,4px)}30%{transform:translate(4px,3px)}40%{transform:translate(-4px,-4px)}50%{transform:translate(3px,2px)}60%{transform:translate(-3px,3px)}70%{transform:translate(2px,-2px)}80%{transform:translate(-2px,1px)}90%{transform:translate(1px,0)}}
+body.calm #view.quake{animation:none}
+.law .n{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.02;font-size:14px;letter-spacing:.5px;word-break:normal;overflow-wrap:anywhere}
 </style></head>
 <body>
 <div id="app">
@@ -136,12 +139,12 @@ select{background:#0a0807;border:2px solid var(--brass-d);color:var(--ink);font:
     { id: 'inverse', name: 'INVERSE PHOTOSYNTHESIS', start: false, desc: 'Vegetation grows in darkness instead of sunlight.' },
     { id: 'birth', name: 'BURNING BIRTH', start: true, desc: 'Burned terrain produces new vegetation once the fire subsides.' },
     { id: 'fever', name: 'FEVER FOREST', start: true, desc: 'Trees raise the temperature around them.' },
-    { id: 'spont', name: 'SPONTANEOUS COMBUSTION', start: false, desc: 'Terrain above the ignition temperature catches fire.' },
+    { id: 'spont', name: 'SPONTANEOUS COMBUSTION', start: true, desc: 'Terrain above the ignition temperature catches fire.' },
     { id: 'crystal', name: 'CRYSTAL DEATH', start: false, desc: 'The dead leave crystalline deposits in the soil.' },
     { id: 'stone', name: 'LIVING STONE', start: false, desc: 'Enough crystal in one place gives rise to new organisms.' },
     { id: 'hunger', name: 'ENDLESS HUNGER', start: true, desc: 'Every living thing burns resources at twice the rate.' },
     { id: 'immortal', name: 'IMMORTALITY', start: true, desc: 'Nothing dies of old age. Everything else still can.' },
-    { id: 'evolve', name: 'ACCELERATED EVOLUTION', start: true, desc: 'Organisms adapt to their environment far more often.' },
+    { id: 'evolve', name: 'ACCELERATED EVOLUTION', start: false, desc: 'Organisms adapt to their environment far more often.' },
     { id: 'blood', name: 'BLOOD RAIN', start: false, desc: 'Rain falls red, enriching soil and driving strange growth.' },
     { id: 'frozen', name: 'FROZEN SUN', start: false, desc: 'Sunlight lowers local temperature instead of raising it.' },
     { id: 'mutate', name: 'RAPID MUTATION', start: false, desc: 'Every birth is a gamble. Offspring stray far from their parents.' },
@@ -173,7 +176,7 @@ select{background:#0a0807;border:2px solid var(--brass-d);color:var(--ink);font:
       h[y * N + x] = WT === 'archipelago' ? (() => { let b = 0; for (const c of isl) b = Math.max(b, 1 - Math.hypot(x - c.x, y - c.y) / c.r); return b * 1.1 + nz.fbm(x / 9, y / 9, 3) * 0.35 + nz2.fbm(x / 5, y / 5, 2) * 0.12 - 0.4; })() : nz.fbm(x / 26, y / 26, 5) * 0.8 + nz2.fbm(x / 8, y / 8, 2) * 0.2 - 0.5 * d * d;
     }
     const sorted = Float32Array.from(h).sort(), q = p => sorted[Math.floor(p * (NN - 1))];
-    const arch = WT === 'archipelago', hl = WT === 'highlands', deepL = q(arch ? 0.54 : 0.30), shalL = q(arch ? 0.64 : 0.375), sandL = q(arch ? 0.70 : 0.41), mountL = q(hl ? 0.78 : 0.90);
+    const arch = WT === 'archipelago', hl = WT === 'highlands', deepL = q(arch ? 0.54 : 0.30), shalL = q(arch ? 0.64 : 0.375), sandL = q(arch ? 0.70 : 0.41), mountL = q(hl ? 0.82 : arch ? 0.985 : 0.90);
     for (let i = 0; i < NN; i++) { const v = h[i]; terrain[i] = v < deepL ? T.DEEP : v < shalL ? T.SHALLOW : v < sandL ? T.SAND : v > mountL ? T.ROCK : T.GRASS; }
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (Math.min(x, y, N - 1 - x, N - 1 - y) < 2) terrain[y * N + x] = T.DEEP;
     // rivers: steepest descent from high ground to the sea, 4-connected
@@ -200,7 +203,7 @@ select{background:#0a0807;border:2px solid var(--brass-d);color:var(--ink);font:
       const i = y * N + x, t = terrain[i], hn = clamp((h[i] - sandL) / (mountL - sandL + 0.25), 0, 1.2), wet = Math.exp(-dist[i] / 9);
       varA[i] = (R() * 256) | 0;
       if (isW(t) || t === T.RIVER) { base[i] = 9; moisture0[i] = 1; continue; }
-      base[i] = 12 - hn * 22 + (nz3.fbm(x / 18, y / 18, 2) - 0.5) * 3;
+      base[i] = 12 - hn * (hl ? 36 : 22) + (nz3.fbm(x / 18, y / 18, 2) - 0.5) * 3;
       moisture0[i] = clamp(0.22 + 0.7 * wet + (nz3.fbm(x / 14 + 9, y / 14, 3) - 0.5) * 0.35, 0.05, 1);
       fertility[i] = clamp(nz4.fbm(x / 12, y / 12, 3) * 0.55 + wet * 0.45 + 0.08 - hn * 0.35, 0, 1);
       mineral[i] = clamp(nz2.fbm(x / 7 + 3, y / 7, 3) * 0.45 + hn * 0.7, 0, 1);
@@ -229,6 +232,7 @@ select{background:#0a0807;border:2px solid var(--brass-d);color:var(--ink);font:
   function reg(w, sp, parent, tr) {
     w.species = w.species || [];
     const s = { id: w.species.length, sp, kind: KIND[sp], parent: parent ? parent.id : -1, name: name(w, parent), born: w.tick, found: tr, env: w.law ? Object.keys(w.law).filter(k => w.law[k]) : [], count: 0, peak: 0, extinct: false, extinctAt: -1 };
+    { const r = w.rnd, d = [r() * 2 - 1, r() * 2 - 1, r() * 2 - 1, r() * 2 - 1], L = Math.hypot(d[0], d[1], d[2], d[3]) || 1; s.drift = d.map(v => v / L); }
     for (let tries = 0; tries < 20 && w.species.some(x => x.name === s.name); tries++) s.name = name(w, parent);
     w.species.push(s); return s;
   }
@@ -253,12 +257,18 @@ select{background:#0a0807;border:2px solid var(--brass-d);color:var(--ink);font:
       const thr = 1.1 + 0.1 * n; let go = cnt[l] >= 12 && w.tick - (s.lastBr || s.born) >= 1100 && dist(a, s.found) > thr;
       const env = w.law ? Object.keys(w.law).filter(k => w.law[k]) : [];
       if (go && WW.compose) { const nf = Object.assign({ set: true }, a), pk = WW.speciesLook(s), ck = WW.compose(s.sp, nf, env, false); go = pk.key !== ck.key || pk.variant !== ck.variant; }
+      let isoIsl = 0, ga = null, gsel = null;                                 // ARCHIPELAGO: a population cut off on its own island can branch by itself (allopatric speciation)
+      if (!go && w.isl && w.nIsl > 1 && cnt[l] >= 10 && w.tick - (s.lastBr || s.born) >= 1500) {
+        const gm = {}; for (let i = 0; i < o.hw; i++) if (o.alive[i] && o.lin[i] === l) { const id = w.isl[(o.y[i] | 0) * 128 + (o.x[i] | 0)] || 0; if (!id) continue; const g = gm[id] || (gm[id] = { n: 0, opt: 0, tol: 0, spd: 0, size: 0 }); g.n++; g.opt += o.opt[i]; g.tol += o.tol[i]; g.spd += o.spd[i]; g.size += o.size[i]; }
+        for (const id in gm) { const g = gm[id]; if (g.n < 8 || g.n > cnt[l] * 0.85) continue; for (const k of ['opt', 'tol', 'spd', 'size']) g[k] /= g.n; if (dist(g, s.found) > 0.9 + 0.1 * n) { const nf = Object.assign({ set: true }, g); let ok = true; if (WW.compose) { const pk = WW.speciesLook(s), ck = WW.compose(s.sp, nf, env, false); ok = pk.key !== ck.key || pk.variant !== ck.variant; } if (ok) { isoIsl = +id; ga = g; go = true; break; } } }
+        if (go) gsel = i => (w.isl[(o.y[i] | 0) * 128 + (o.x[i] | 0)] || 0) === isoIsl;
+      }
       if (go) {
-        s.lastBr = w.tick; const c = reg(w, s.sp, s, Object.assign({ set: true }, a)); c.lastBr = w.tick; events.push({ type: 'branch', s: c, parent: s });
+        s.lastBr = w.tick; const c = reg(w, s.sp, s, Object.assign({ set: true }, ga || a)); c.lastBr = w.tick; if (isoIsl) c.iso = isoIsl; events.push({ type: 'branch', s: c, parent: s });
         const cz = env.filter(k => k !== 'evolve' && WW.LAW_BY_ID[k]).map(k => WW.LAW_BY_ID[k].name); c.cause = cz.length ? cz.slice(0, 2).join(' + ') : 'natural drift';
         for (let i = 0; i < o.hw; i++) if (o.alive[i] && o.lin[i] === l) {
           const t = { opt: o.opt[i], tol: o.tol[i], spd: o.spd[i], size: o.size[i] };
-          if (dist(t, c.found) < dist(t, s.found)) o.lin[i] = c.id;
+          if (gsel ? gsel(i) : dist(t, c.found) < dist(t, s.found)) o.lin[i] = c.id;
         }
       }
     }
@@ -340,7 +350,7 @@ select{background:#0a0807;border:2px solid var(--brass-d);color:var(--ink);font:
  *   crystal     <- deaths (Crystal Death) -> deposits -> new organisms (Living Stone) -> deaths ...                          */
 (function (G) {
   const WW = G.WW = G.WW || {}, N = 128, NN = N * N, T = WW.T, SP = { HERB: 0, PRED: 1, CRYS: 2 };
-  WW.SP = SP; WW.TPS = 20;                                 // simulation ticks per second at 1x
+  WW.SP = SP; WW.TPS = 20; const BASEMUT = +(typeof process !== 'undefined' && process.env && process.env.BASEMUT) || 1.5, DRIFT = +(typeof process !== 'undefined' && process.env && process.env.DRIFT) || 0.15;                                 // simulation ticks per second at 1x
   const MAXO = 2600, CAP = [250, 60, 60], DAY = 480, IGN = 40, SERIES = ['herb', 'pred', 'crys', 'veg', 'fire', 'crystal'], HIST = 240;
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v, TAU = Math.PI * 2;
   const isWaterT = t => t === T.DEEP || t === T.SHALLOW || t === T.RIVER;
@@ -353,6 +363,13 @@ select{background:#0a0807;border:2px solid var(--brass-d);color:var(--ink);font:
     w.fire = new Float32Array(NN); w.burnt = new Float32Array(NN); w.crystal = new Float32Array(NN); w.snow = new Float32Array(NN);
     w.bones = new Float32Array(NN); w.flood = new Float32Array(NN); w.flv = 0; w.lawS = {}; w.tempBias = 0; w.tempBiasEnd = 0; { const t = WW.parseSeed(seed).type; if (t === 'frostland') { w.tempBias = -7; w.tempBiasEnd = 1e9; } else if (t === 'badlands') { w.tempBias = 6; w.tempBiasEnd = 1e9; } } w.charTree = new Uint8Array(NN); w.burnCount = new Uint8Array(NN); w.treeCnt = new Uint8Array(NN); w.treeDirty = true;
     w.isWater = new Uint8Array(NN); for (let i = 0; i < NN; i++) w.isWater[i] = isWaterT(g.terrain[i]) ? 1 : 0;
+    { const wt = WW.parseSeed(seed).type; w.wtype = wt; w.fireK = wt === 'badlands' ? 2.2 : 1; w.isl = new Uint8Array(NN); w.nIsl = 0;   // island labels (connected land) for allopatric speciation
+      if (wt === 'archipelago') { const qu = new Int32Array(NN); for (let s0 = 0; s0 < NN; s0++) { if (w.isWater[s0] || w.isl[s0] || w.nIsl >= 60) continue; const id = ++w.nIsl; let qh = 0, qt = 0; qu[qt++] = s0; w.isl[s0] = id; while (qh < qt) { const i = qu[qh++], x = i % N; for (const j of [x > 0 ? i - 1 : -1, x < N - 1 ? i + 1 : -1, i - N, i + N]) if (j >= 0 && j < NN && !w.isWater[j] && !w.isl[j]) { w.isl[j] = id; qu[qt++] = j; } } if (qt < 90) { for (let k = 0; k < qt; k++) w.isl[qu[k]] = 255; w.nIsl--; } }
+        for (let i = 0; i < NN; i++) if (w.isl[i] === 255) w.isl[i] = 0; { let m = 0; const map = {}; for (let i = 0; i < NN; i++) if (w.isl[i]) { if (!map[w.isl[i]]) map[w.isl[i]] = ++m; w.isl[i] = map[w.isl[i]]; } w.nIsl = m; }
+        w.islDrift = []; for (let k = 0; k <= w.nIsl; k++) { const d = [R() * 2 - 1, R() * 2 - 1, R() * 2 - 1, R() * 2 - 1], L = Math.hypot(d[0], d[1], d[2], d[3]) || 1; w.islDrift.push(d.map(v => v / L)); } }
+      if (wt === 'frostland') { for (let i = 0; i < NN; i++) if (!w.isWater[i] && g.terrain[i] !== T.ROCK) w.snow[i] = 0.65; }
+      else if (wt === 'highlands') { for (let i = 0; i < NN; i++) if (!w.isWater[i]) w.isl[i] = g.base[i] < 2 ? 3 : g.base[i] < 8 ? 2 : 1; w.nIsl = 3; for (let i = 0; i < NN; i++) if (!w.isWater[i] && g.base[i] < -1) w.snow[i] = Math.min(0.85, 0.35 + (-1 - g.base[i]) * 0.06); }
+      else if (wt === 'badlands') { for (let i = 0; i < NN; i++) if (!w.isWater[i]) { { const x = i % N, y = (i / N) | 0; if (Math.sin(x * 0.21 + 1) + Math.sin(y * 0.17 + x * 0.05) + Math.sin((x + y) * 0.11) > -0.5) w.burnt[i] = 0.9; } w.veg[i] *= 0.45; if (w.tree[i] && R() < 0.55) w.tree[i] = 0; w.moisture0[i] *= 0.6; w.moisture[i] *= 0.55; } w.treeDirty = true; } }
     w.sun = daylight(w); w.tick = DAY / 4;                       // start in bright morning
     // organisms (structure of arrays)
     const o = w.o = { x: new Float32Array(MAXO), y: new Float32Array(MAXO), sp: new Uint8Array(MAXO), en: new Float32Array(MAXO), age: new Float32Array(MAXO), max: new Float32Array(MAXO),
@@ -385,7 +402,9 @@ select{background:#0a0807;border:2px solid var(--brass-d);color:var(--ink);font:
     const r = w.rnd, evo = w.law.evolve, tile = (clamp(y | 0, 0, N - 1)) * N + clamp(x | 0, 0, N - 1);
     o.x[i] = x; o.y[i] = y; o.sp[i] = sp; o.en[i] = en; o.age[i] = age; o.alive[i] = 1; o.id[i] = o.nextId++; o.ang[i] = r() * TAU; o.tm[i] = (r() * 8) | 0; o.cd[i] = 100 + ((r() * 100) | 0); o.mode[i] = 0;
     if (parent !== null) {                                                    // inherit + mutate (Accelerated Evolution: bigger, more frequent changes)
-      const m = evo ? 1 + 4 * S(w, 'evolve') : w.law.mutate ? 1 + 2.5 * S(w, 'mutate') : 1; o.opt[i] = o.opt[parent] + gauss(r) * 0.45 * m; o.tol[i] = clamp(o.tol[parent] + gauss(r) * 0.25 * m, 5, 40); o.spd[i] = clamp(o.spd[parent] * (1 + gauss(r) * 0.03 * m), 0.6, 1.6); o.gen[i] = o.gen[parent] + 1; o.lin[i] = o.lin[parent]; o.size[i] = clamp(o.size[parent] * (1 + gauss(r) * 0.04 * m), 0.5, 2); o.skin[i] = o.skin[parent];
+      const m = BASEMUT * (evo ? 1 + 4 * S(w, 'evolve') : w.law.mutate ? 1 + 2.5 * S(w, 'mutate') : 1); o.opt[i] = o.opt[parent] + gauss(r) * 0.45 * m; o.tol[i] = clamp(o.tol[parent] + gauss(r) * 0.25 * m, 5, 40); o.spd[i] = clamp(o.spd[parent] * (1 + gauss(r) * 0.03 * m), 0.6, 1.6); o.gen[i] = o.gen[parent] + 1; o.lin[i] = o.lin[parent]; o.size[i] = clamp(o.size[parent] * (1 + gauss(r) * 0.04 * m), 0.5, 2); o.skin[i] = o.skin[parent];
+      { const ls = w.species && w.species[o.lin[i]], dr = ls && ls.drift; if (dr) { const k = DRIFT * (evo ? 1 + 3 * S(w, 'evolve') : w.law.mutate ? 1 + 1.5 * S(w, 'mutate') : 1); o.opt[i] += dr[0] * 6 * k; o.tol[i] = clamp(o.tol[i] + dr[1] * 8 * k, 5, 40); o.spd[i] = clamp(o.spd[i] + dr[2] * 0.3 * k, 0.6, 1.6); o.size[i] = clamp(o.size[i] + dr[3] * 0.35 * k, 0.5, 2); } }
+      if (w.isl && w.islDrift) { const id = w.isl[(clamp(y | 0, 0, N - 1)) * N + clamp(x | 0, 0, N - 1)], dd = w.islDrift[id]; if (dd) { const k = DRIFT * 0.8 * (evo ? 1 + 3 * S(w, 'evolve') : 1); o.opt[i] += dd[0] * 6 * k; o.tol[i] = clamp(o.tol[i] + dd[1] * 8 * k, 5, 40); o.spd[i] = clamp(o.spd[i] + dd[2] * 0.3 * k, 0.6, 1.6); o.size[i] = clamp(o.size[i] + dd[3] * 0.35 * k, 0.5, 2); } }
       if (evo && Math.abs(o.opt[i] - o.opt[parent]) > 1) w.ev.adapt++;
     } else { o.opt[i] = clamp(w.temp[tile] + 4 + gauss(r) * 2.5, 2, 32); o.tol[i] = 11 + r() * 5; o.spd[i] = 0.85 + r() * 0.3; o.gen[i] = 0; o.size[i] = 1; o.skin[i] = 0; o.lin[i] = WW.founderLineage(w, sp); }
     o.max[i] = sp === SP.HERB ? 1500 + r() * 700 : sp === SP.PRED ? 2000 + r() * 800 : 700 + r() * 400;
@@ -401,7 +420,18 @@ select{background:#0a0807;border:2px solid var(--brass-d);color:var(--ink);font:
     w.tempBias = 0; w.tempBiasEnd = 0; for (let i = 0; i < NN; i++) w.fire[i] = 0; return [bx, by];
   };
   /* era disasters: pure functions on the world, run inside the Worker (or the page in local mode) */
+  /* a law flip also changes the world at once (the slow rules then carry on): snow front, fires, crystal clusters, creeping flood, rain */
+  WW.lawKick = function (w, a) {
+    const pts = a.pts || [], id = a.law, r = w.rnd;
+    if (id === 'frozen') { for (let i = 0; i < NN; i++) if (!w.isWater[i] && w.terrain[i] !== T.ROCK) w.snow[i] = Math.max(w.snow[i], 0.55); }
+    else if (id === 'spont') { for (const p of pts) { const i = p[1] * N + p[0]; if (!w.isWater[i]) { w.fire[i] = 0.9; w.ev.ignitions++; } } }
+    else if (id === 'crystal' || id === 'bloom') { for (const p of pts) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const i = (p[1] + dy) * N + p[0] + dx; if (i >= 0 && i < NN && !w.isWater[i] && w.terrain[i] !== T.ROCK) w.crystal[i] = Math.min(14, w.crystal[i] + (dx || dy ? 2.2 : 4.5)); } }
+    else if (id === 'seas') { w.flv = Math.max(w.flv, 3.2); }
+    else if (id === 'blood') { w.rain = Math.max(w.rain, 0.7); w.rainTarget = 0.8; w.stormLeft = Math.max(w.stormLeft, 500); }
+    else if (id === 'birth') { for (let k = 0; k < 40; k++) { const i = (r() * NN) | 0; if (!w.isWater[i]) w.veg[i] = Math.min(1, w.veg[i] + 0.3); } }
+  };
   WW.disaster = function (w, type, arg) {
+    if (type === 'kick') return WW.lawKick(w, arg || {});
     const r = w.rnd, o = w.o, sev = arg && arg.sev !== undefined ? arg.sev : 1, RB = 3 + 6 * sev;
     if (type === 'comet') {
       let cx = 0, cy = 0; for (let k = 0; k < 200; k++) { cx = 12 + r() * 104; cy = 12 + r() * 104; if (!w.isWater[(cy | 0) * N + (cx | 0)] && w.terrain[(cy | 0) * N + (cx | 0)] !== T.ROCK) break; }
@@ -456,7 +486,7 @@ select{background:#0a0807;border:2px solid var(--brass-d);color:var(--ink);font:
       for (let k = 0; k < 4; k++) {
         const j = nb[k]; if (j < 0 || j >= NN || (k < 2 && (j / N | 0) !== y) || fire[j] > 0 || wat[j]) continue;
         const fj = w.veg[j] + (w.tree[j] ? 0.8 : 0); if (fj < 0.12 || w.burnt[j] > 0.4) continue;
-        if (r() < 0.07 * f * (0.35 + fj) * (1 - 0.85 * w.moisture[j])) { fire[j] = 0.55; w.ev.ignitions++; }
+        if (r() < 0.07 * (w.fireK || 1) * f * (0.35 + fj) * (1 - 0.85 * w.moisture[j])) { fire[j] = 0.55; w.ev.ignitions++; }
       }
       let nfv = f - 0.0085 - (fuel < 0.12 ? 0.05 : 0) - rn * 0.012; 
       if (nfv <= 0.02) {                                                      // fire subsides
@@ -628,6 +658,95 @@ select{background:#0a0807;border:2px solid var(--brass-d);color:var(--ink);font:
     const out = []; for (const d of WW.DISCOVERIES) { if (known[d.id]) continue; let ok = false; try { ok = d.check(w); } catch (e) { } if (ok) out.push(d); } return out;
   };
 })(globalThis);
+</script><script>/* fx.js - "law flips feel spectacular": every law shows a clear world change within 2 s of switching on (particles, screen effects, terrain repaint);
+ * a matching sim kick (WW.lawKick) makes the world itself change at once, then the slow rules take over.  Visual only except the kick. */
+(function (G) {
+  const WW = G.WW = G.WW || {}, N = 128, TS = 16, clamp = (v, a, b) => v < a ? a : v > b ? b : v, rnd = Math.random, pick = a => a[(rnd() * a.length) | 0];
+  const DUR = 3, CAP = 700;
+  /* per-law look. rise/float/dust/sparks: coloured particles; dark: multiply tint; flash/vig: additive overlays; burst: sparkle bursts at kick points */
+  const FX = {
+    night: { dark: [0.5, 40, 55, 120], stars: 70, flash: null },
+    longnight: { dark: [0.65, 25, 35, 110], stars: 110 },
+    frozen: { sweep: 'snow', flakes: 150, tint: [170, 205, 255], flash: [200, 225, 255] },
+    fever: { glow: [255, 130, 40], rise: [[255, 190, 70], [255, 110, 30]], rate: 110, trees: true, flash: [255, 150, 60] },
+    spont: { sparks: [[255, 240, 140], [255, 130, 40]], rate: 160, flash: [255, 210, 90], burst: [[255, 200, 80], [255, 90, 30]] },
+    birth: { glow: [90, 255, 110], rise: [[130, 255, 130], [210, 255, 170]], rate: 220, flash: [150, 255, 150] },
+    hunger: { vig: [210, 30, 30], rise: [[220, 50, 40]], rate: 40, flash: [230, 60, 40] },
+    immortal: { glow: [255, 215, 90], rise: [[255, 225, 120], [255, 255, 210]], rate: 160, slow: true, flash: [255, 235, 150] },
+    evolve: { helix: true, glow: [80, 255, 220], flash: [200, 255, 240] },
+    crystal: { burst: [[150, 255, 240], [190, 150, 255], [255, 255, 255]], flash: [150, 240, 255] },
+    stone: { shake: true, glow: [150, 140, 130], dust: [[170, 160, 150], [120, 110, 105]], rate: 240, flash: [160, 150, 140] },
+    blood: { redrain: true, dark: [0.25, 255, 90, 100], flash: [255, 40, 60] },
+    inverse: { scan: [210, 150, 255], flash: [190, 120, 255] },
+    mutate: { glitch: true, flash: [255, 120, 255] },
+    lowgrav: { glow: [150, 190, 255], float: [[235, 245, 255], [180, 210, 255]], rate: 220, flash: [200, 225, 255] },
+    seas: { ripple: [120, 190, 255], wash: [60, 140, 255], flash: [90, 160, 255] },
+    bloom: { burst: [[190, 150, 255], [255, 150, 230], [255, 255, 255]], flash: [230, 160, 255] },
+    plague: { fog: [110, 210, 60], dark: [0.3, 150, 255, 120], flash: [120, 220, 60] }
+  };
+  const AMB = { fever: { glow: [255, 130, 40], rise: [[255, 190, 70], [255, 110, 30]], rate: 36, trees: true }, hunger: { vig: [210, 30, 30], rise: [[220, 50, 40]], rate: 8 }, immortal: { glow: [255, 215, 90], rise: [[255, 225, 120], [255, 255, 210]], rate: 50, slow: true }, evolve: { helix: true, rise: [[120, 255, 230], [255, 220, 110]], rate: 14 }, stone: { glow: [150, 140, 130], dust: [[170, 160, 150], [120, 110, 105]], rate: 44 }, lowgrav: { glow: [150, 190, 255], float: [[235, 245, 255], [180, 210, 255]], rate: 60 }, birth: { glow: [90, 255, 110], rise: [[130, 255, 130], [210, 255, 170]], rate: 40 }, mutate: { glitch: true, rise: [[255, 120, 255], [120, 255, 255]], rate: 10 }, inverse: { scan: [210, 150, 255], rise: [[210, 150, 255]], rate: 8 }, plague: { fog: [110, 210, 60], rate: 0 } };
+  const F = WW.fx = { effects: [], parts: [], pts: [] };
+  /* start a flip effect at renderer time tm; returns the kick argument for the sim (positions chosen here so the sparkles and the sim agree) */
+  F.flip = function (id, on, R, w) {
+    const tm = R ? R.time : 0, cfg = FX[id]; if (!cfg) return null;
+    F.effects.length = Math.min(F.effects.length, 4); F.effects.push({ id, on, t0: tm, cfg, seed: rnd() * 1000 });
+    const pts = [], cx = R ? R.cx / TS : 64, cy = R ? R.cy / TS : 64, nb = on && cfg.burst ? (id === 'bloom' ? 12 : id === 'crystal' ? 8 : 6) : 0;
+    for (let k = 0, tries = 0; k < nb && tries < 200; tries++) { const x = clamp(Math.round(cx + (rnd() - 0.5) * 36), 2, N - 3), y = clamp(Math.round(cy + (rnd() - 0.5) * 22), 2, N - 3), i = y * N + x; if (w && (w.isWater[i] || w.terrain[i] === 4)) continue; pts.push([x, y]); k++; }
+    F.pts = pts; return on ? { law: id, cx: Math.round(cx), cy: Math.round(cy), pts } : null;
+  };
+  function spawn(p) { if (F.parts.length < CAP) F.parts.push(p); }
+  /* called from Renderer.draw after the world is painted: ox,oy = camera origin in world px, bw,bh = buffer size */
+  F.draw = function (P, R, w, ox, oy, bw, bh, tm, dt) {
+    const E = F.effects, amb = []; for (const id in AMB) if (w.law[id]) amb.push(AMB[id]);
+    if (!E.length && !F.parts.length && !amb.length) return;
+    const items = []; for (let k = E.length - 1; k >= 0; k--) { const e = E[k], u = (tm - e.t0) / (e.on ? DUR : 0.5); if (u >= 1 || u < 0) { E.splice(k, 1); continue; } items.push({ e, c: e.cfg, u, off: !e.on }); }
+    for (const a of amb) items.push({ e: null, c: a, u: 0.55, amb: true });
+    for (const it of items) {
+      const c = it.c, u = it.u, fade = 1 - u, env = it.amb ? 0.4 : (u < 0.15 ? u / 0.15 : u < 0.55 ? 1 : (1 - u) / 0.45);
+      if (it.off) { P.additive(true); P.rect(0, 0, bw, bh, 200, 200, 210, 0.16 * (1 - u)); P.additive(false); continue; }
+      const dtm0 = Math.min(dt, 0.05);
+      if (c.dark && !it.amb) { const s = c.dark[0] * (u < 0.25 ? u / 0.25 : 1 - (u - 0.25) / 0.9 * 0.7); P.multiply(255 - (255 - c.dark[1]) * s, 255 - (255 - c.dark[2]) * s, 255 - (255 - c.dark[3]) * s); }
+      P.additive(true);
+      if (c.flash && !it.amb && u < 0.3) P.rect(0, 0, bw, bh, c.flash[0], c.flash[1], c.flash[2], 0.34 * (1 - u / 0.3));
+      if (c.glow) P.rect(0, 0, bw, bh, c.glow[0], c.glow[1], c.glow[2], 0.16 * env);
+      if (c.vig) { const a = 0.3 * env * (0.6 + 0.4 * Math.sin(u * 18)), t = 14 + 22 * env; P.rect(0, 0, bw, t, c.vig[0], c.vig[1], c.vig[2], a); P.rect(0, bh - t, bw, t, c.vig[0], c.vig[1], c.vig[2], a); P.rect(0, t, t, bh - 2 * t, c.vig[0], c.vig[1], c.vig[2], a); P.rect(bw - t, t, t, bh - 2 * t, c.vig[0], c.vig[1], c.vig[2], a); }
+      if (c.wash) { const y = bh - (u * 1.3 * bh); P.rect(0, Math.max(0, y | 0), bw, bh, c.wash[0], c.wash[1], c.wash[2], 0.22 * env); P.rect(0, Math.max(0, y | 0), bw, 3, 220, 240, 255, 0.5 * env); }
+      if (c.fog) { P.rect(0, 0, bw, bh, c.fog[0], c.fog[1], c.fog[2], 0.14 * env); }
+      if (c.tint) P.rect(0, 0, bw, bh, c.tint[0] * 0.3 | 0, c.tint[1] * 0.3 | 0, c.tint[2] * 0.3 | 0, 0.25 * env);
+      if (c.scan) { for (let y = ((u * 3 * bh) | 0) % 24; y < bh; y += 24) P.rect(0, y, bw, 3, c.scan[0], c.scan[1], c.scan[2], 0.28 * env); }
+      if (c.glitch && (!it.amb || rnd() < 0.05)) { for (let q = 0; q < (it.amb ? 3 : 14); q++) { const y = (rnd() * bh) | 0, h = 1 + ((rnd() * 5) | 0), x = (rnd() * bw * 0.6) | 0; P.rect(x, y, 20 + rnd() * bw * 0.4, h, rnd() < 0.5 ? 255 : 40, rnd() < 0.5 ? 255 : 60, rnd() < 0.5 ? 255 : 90, 0.35 * env); } }
+      if (c.ripple) { for (let q = 0; q < 3; q++) { const r = ((u * 1.4 + q / 3) % 1) * Math.max(bw, bh) * 0.7; for (let a = 0; a < 40; a++) { const th = a / 40 * 6.283; P.rect((bw / 2 + Math.cos(th) * r) | 0, (bh / 2 + Math.sin(th) * r * 0.65) | 0, 4, 2, c.ripple[0], c.ripple[1], c.ripple[2], 0.6 * env); } } }
+      P.additive(false);
+      if (c.sweep === 'snow' && !it.amb) {      // the snow front: tiles behind the diagonal front are repainted white, then the real snow layer (set by the kick) takes over
+        const front = u * 1.15 * (bw + bh * 0.5), x0 = clamp(Math.floor(ox / TS) - 1, 0, N - 1), x1 = clamp(Math.floor((ox + bw) / TS) + 1, 0, N - 1), y0 = clamp(Math.floor(oy / TS) - 1, 0, N - 1), y1 = clamp(Math.floor((oy + bh) / TS) + 1, 0, N - 1), a = u < 0.65 ? 0.8 : 0.8 * (1 - (u - 0.65) / 0.35);
+        for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const i = y * N + x; if (w.isWater[i] || w.terrain[i] === 4) continue; const px = x * TS - ox, py = y * TS - oy; if (px + py * 0.5 < front) P.spr('tb_snow_' + (w.varA[i] & 1), px, py, a); }
+        P.additive(true); const fx0 = front - bh * 0.5; P.rect(Math.max(0, fx0 | 0), 0, 6, bh, 230, 245, 255, 0.5 * env); P.additive(false);
+      }
+      // particle emitters
+      const dtm = dtm0, n = (c.rate || 0) * dtm * env * (it.amb ? 1 : 1.6), wx = () => ox + rnd() * bw, wy = () => oy + rnd() * bh;
+      const emit = (cols, vy, vx, life, size) => spawn({ x: wx(), y: wy(), vx: vx + (rnd() - 0.5) * 8, vy, life, t: 0, col: pick(cols), s: size + 1 });
+      for (let q = 0; q < n; q++) {
+        if (c.rise) emit(c.rise, -(c.slow ? 14 : 34) - rnd() * 20, 0, 1.3, 2);
+        if (c.float) emit(c.float, -10 - rnd() * 22, (rnd() - 0.5) * 12, 1.8, 2);
+        if (c.dust) emit(c.dust, -12 - rnd() * 18, (rnd() - 0.5) * 24, 1.0, 2);
+        if (c.sparks) { const p = { x: wx(), y: wy(), vx: (rnd() - 0.5) * 70, vy: -30 - rnd() * 60, life: 0.7, t: 0, col: pick(c.sparks), s: 1 }; spawn(p); }
+        if (c.trees) { for (let tr = 0; tr < 8; tr++) { const x = (x0r(ox, bw) + rnd() * (bw / TS)) | 0, y = (y0r(oy, bh) + rnd() * (bh / TS)) | 0; if (x >= 0 && y >= 0 && x < N && y < N && w.tree[y * N + x]) { spawn({ x: x * TS + rnd() * TS, y: y * TS + rnd() * TS, vx: 0, vy: -26, life: 1.1, t: 0, col: pick(c.rise), s: 2 }); break; } } }
+      }
+      if (c.flakes) for (let q = 0; q < c.flakes * dtm * 2.2 * env; q++) spawn({ x: wx(), y: oy - 4, vx: 20 + rnd() * 20, vy: 50 + rnd() * 50, life: 1.4, t: 0, col: [235, 245, 255], s: 2 });
+      if (c.redrain) for (let q = 0; q < 380 * dtm * env; q++) spawn({ x: wx() + 40, y: oy - 6, vx: -40, vy: 240 + rnd() * 90, life: 0.9, t: 0, col: [215, 25, 45], s: 1, h: 3 });
+      if (c.helix && !(it.amb && rnd() > 0.1)) for (let q = 0; q < 3; q++) { const ph = (it.amb ? tm * 5 : u * 9) + q * 2.1, r = 26 + 14 * Math.sin(u * 3); for (const sgn of [1, -1]) spawn({ x: ox + bw / 2 + Math.cos(ph) * r * sgn, y: oy + bh * (it.amb ? (tm * 0.2) % 1 : (1 - u * 1.1)) + q * 14, vx: 0, vy: -20, life: 0.9, t: 0, col: sgn > 0 ? [120, 255, 230] : [255, 220, 110], s: 2 }); }
+      if (c.burst && !it.amb && u < 0.5) for (const pt of F.pts) { if (rnd() < 0.55) { const ang = rnd() * 6.283, sp = 20 + rnd() * 50; spawn({ x: pt[0] * TS + 8, y: pt[1] * TS + 8, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp - 20, life: 0.8, t: 0, col: pick(c.burst), s: 2 }); } }
+      if (c.stars && !it.amb && u < 0.9) for (let q = 0; q < c.stars * dtm * 3; q++) spawn({ x: wx(), y: wy(), vx: 0, vy: 0, life: 0.9, t: 0, col: [220, 230, 255], s: 1, tw: true });
+      if (c.fog) for (let q = 0; q < 90 * dtm * env; q++) spawn({ x: wx(), y: wy(), vx: 8 + rnd() * 8, vy: -6, life: 1.6, t: 0, col: [120, 200, 70], s: 3 });
+    }
+    // draw + advance particles (additive glow for sparks, plain for rain / flakes)
+    P.additive(true);
+    for (let k = F.parts.length - 1; k >= 0; k--) { const p = F.parts[k]; p.t += dt; if (p.t > p.life) { F.parts.splice(k, 1); continue; } p.x += p.vx * dt; p.y += p.vy * dt; const a = (1 - p.t / p.life) * (p.tw ? 0.4 + 0.6 * Math.abs(Math.sin(p.t * 20 + p.x)) : 1); P.rect(Math.round(p.x - ox), Math.round(p.y - oy), p.s, p.h || p.s, p.col[0], p.col[1], p.col[2], a); }
+    P.additive(false);
+  };
+  const x0r = (ox, bw) => Math.floor(ox / TS), y0r = (oy, bh) => Math.floor(oy / TS);
+  F.hasShake = id => !!(FX[id] && FX[id].shake);
+})(typeof globalThis !== 'undefined' ? globalThis : window);
 </script><script>/* render.js - sprite compositing. The simulation decides WHAT is where; this only chooses which pre-made pixel art to place.
  * Everything is drawn into a small native-resolution buffer (art pixels) and upscaled by an integer factor with nearest-neighbour. */
 (function (G) {
@@ -750,6 +869,7 @@ select{background:#0a0807;border:2px solid var(--brass-d);color:var(--ink);font:
       if (t === T.DEEP || t === T.SHALLOW) { P.spr('tb_' + (t === T.DEEP ? 'deep_' : 'shallow_') + (((wf >> 1) + v) & 3), px, py, 0.4); if (t === T.SHALLOW && v % 29 === 3 && T1 >= -1) P.spr('pr_lily', px - 1, py, 1); if (T1 < -1) P.spr('tb_ice_' + vb, px, py, clamp((-T1 - 1) / 3, 0, 0.9)); continue; }
       if (t === T.RIVER) { P.spr('tb_river_' + (((wf >> 1) + v) & 3), px, py, 0.85); if (T1 < -1) P.spr('tb_ice_' + vb, px, py, clamp((-T1 - 1) / 3, 0, 0.9)); continue; }
       const cr = w.crystal[i]; if (cr > 0.15 && t !== T.ROCK) P.spr('tb_crystal_' + vb, px, py, Math.min(0.95, cr / 2.2));
+      const fl = w.flood[i]; if (fl > 0.04 && t !== T.ROCK) { P.spr('tb_shallow_' + (((wf >> 1) + v) & 3), px, py, Math.min(0.9, fl * 0.95)); }
       const b = w.burnt[i]; if (b > 0.04) P.spr('tb_ash_' + vb, px, py, Math.min(1, b * 1.2)); if (w.fire[i] > 0) P.spr('tb_scorch_' + vb, px, py, Math.min(1, w.fire[i] * 2));
       if (t === T.GRASS || t === T.SAND) { const dc = w.decor[i]; if (dc >= 4 && veg[i] > 0.35 && b < 0.2 && !w.tree[i]) prop(dc === 4 ? 'pr_mushroom' : 'pr_bush_berry', px, py); }
       const sn = w.snow[i];
@@ -824,6 +944,7 @@ select{background:#0a0807;border:2px solid var(--brass-d);color:var(--ink);font:
       d.y += (snowing ? 18 : 170) * d.s * dt; d.x += (snowing ? Math.sin(tm + d.y * 0.1) * 6 : -30) * dt * d.s; if (d.y > bh) { d.y = -4; d.x = Math.random() * bw; } if (d.x < 0) d.x += bw;
       if (snowing) P.rect(d.x | 0, d.y | 0, 1, 1, 235, 245, 255, 0.9); else if (blood) P.rect(d.x | 0, d.y | 0, 1, 3, 215, 30, 45, 0.8); else P.rect(d.x | 0, d.y | 0, 1, 3, 160, 185, 225, 0.55);
     }
+    if (WW.fx) WW.fx.draw(P, this, w, ox, oy, bw, bh, tm, dt);
     // ---- selection marker
     if (this.sel) { let sx, sy, ww = TS, hh = TS; if (this.sel.org !== undefined) { const i = this.sel.org; if (!o.alive[i] || o.id[i] !== this.sel.id) { this.sel = null; } else { sx = o.x[i] * TS - ox - 9; sy = o.y[i] * TS - oy - 12; ww = 18; hh = 16; } } else { sx = this.sel.tx * TS - ox; sy = this.sel.ty * TS - oy; }
       if (this.sel) { const q = 0.5 + 0.5 * Math.sin(tm * 6); P.strokeRect(sx | 0, sy | 0, ww, hh, 232, 200, 114, 0.6 + 0.4 * q); } }
@@ -1000,6 +1121,12 @@ void main(){ o = texture(tex, vuv) * vcol; }`;
     R('family', 3, 'diamond', 'Four grazer species alive at once', 'Let drift and isolation split the herd.', (s, l, w) => s.sp === 0 && w.species.filter(x => x.sp === 0 && !x.extinct && x.count >= 6 && x.parent >= 0).length >= 4),
     R('deep', 3, 'hex', 'A lineage three branches deep', 'Let species give rise to species.', (s, l, w) => { let d = 0, p = s; while (p && p.parent >= 0 && d < 9) { p = w.species[p.parent]; d++; } return d >= 4; })
   ];
+  /* signature bounties: only offered in their own world type (sandbox), never in the Challenge pool */
+  const SIG = (world, r) => { r.world = world; WW.REQUESTS.push(r); };
+  SIG('archipelago', R('isleborn', 2, 'hex', 'A species born cut off on its own island', 'Water is a wall. Let separate islands drift apart.', (s, l) => s.iso > 0));
+  SIG('highlands', R('bothends', 2, 'hex', 'A mountain species and a valley species, side by side', 'Altitude is climate. Let the peaks and the lowlands each adapt.', (s, l, w) => s.sp === 0 && s.iso === 3 && w.species.some(x => x !== s && !x.extinct && x.sp === 0 && x.iso === 1 && x.count >= 6)));
+  SIG('frostland', R('furherd', 2, 'hex', 'A frost-born species: a white-furred grazer that branched from the ancestors', 'The cold favours fur. Let a new herd split off and turn white.', (s, l, w) => s.sp === 0 && s.parent >= 0 && l.variant === 'snow'));
+  SIG('badlands', R('scorchhunter', 2, 'hex', 'A hardened hunter of the scorched lands', 'Hunters raised on burnt ground grow thorns and armour.', (s, l) => l.form === 's_thorn' || l.form === 's_desert'));
   WW.REQ_BY_ID = {}; WW.REQUESTS.forEach(r => WW.REQ_BY_ID[r.id] = r);
   /* the species that currently satisfy a request (alive, evolved past the ancestor, at least 6 strong) */
   WW.matches = function (w, req) {
@@ -1253,16 +1380,17 @@ void main(){ o = texture(tex, vuv) * vcol; }`;
   U.closePanel = () => { $('panelx').classList.remove('on'); $('panelx').innerHTML = ''; };
 
   /* ------------------------------------------------ sandbox: soft goals, unlocks, world types, reseed */
-  const sb = { requests: null, claims: [] }, BEST_GOAL = 50, ORDER = ['spont', 'frozen', 'crystal', 'mutate', 'lowgrav', 'inverse', 'blood', 'stone', 'longnight', 'seas', 'bloom', 'plague'], TYPE_NEED = { temperate: 0, archipelago: 2, highlands: 4, frostland: 6, badlands: 8 };
+  const sb = { requests: null, claims: [] }, BEST_GOAL = 50, ORDER = ['evolve', 'frozen', 'crystal', 'mutate', 'lowgrav', 'inverse', 'blood', 'stone', 'longnight', 'seas', 'bloom', 'plague'], TYPE_NEED = { temperate: 0, archipelago: 2, highlands: 4, frostland: 6, badlands: 8 };
   let sbOffered = false, sbT = 0, sbH = 0;
   U.progress = () => Object.keys(api.save.found).length + Object.keys(api.save.claimedReq).length;
   U.typeOk = t => !!WW.WORLD_TYPES[t] && U.progress() >= TYPE_NEED[t];
   U.fillTypes = () => { const el = $('wtype'), S = api.save, p = U.progress(); el.innerHTML = Object.keys(WW.WORLD_TYPES).map(t => U.typeOk(t) ? `<option value="${t}">${WW.WORLD_TYPES[t]}</option>` : `<option value="${t}" disabled>${WW.WORLD_TYPES[t]} (${TYPE_NEED[t] - p} more discoveries)</option>`).join(''); el.value = U.typeOk(S.wtype) ? S.wtype : 'temperate'; };
-  U.afterProgress = () => { const S = api.save; S.seenTypes = S.seenTypes || { temperate: 1 }; for (const t in WW.WORLD_TYPES) if (U.typeOk(t) && !S.seenTypes[t]) { S.seenTypes[t] = 1; api.toast('law', 'NEW WORLD TYPE: ' + WW.WORLD_TYPES[t].toUpperCase(), 'Pick it from the WORLD menu, then press NEW WORLD.'); } api.persist(); U.fillTypes(); };
+  U.afterProgress = () => { const S = api.save; S.seenTypes = S.seenTypes || { temperate: 1 }; const nw = []; for (const t in WW.WORLD_TYPES) if (U.typeOk(t) && !S.seenTypes[t]) { S.seenTypes[t] = 1; nw.push(WW.WORLD_TYPES[t]); } if (nw.length) api.toast('law', nw.length === 1 ? 'NEW WORLD UNLOCKED: ' + nw[0].toUpperCase() : nw.length + ' NEW WORLDS UNLOCKED', (nw.length === 1 ? '' : nw.join(', ') + '. ') + 'Pick from the WORLD menu, then press NEW WORLD.'); api.persist(); U.fillTypes(); };
   U.sbInit = () => {
-    const S = api.save; S.claimedReq = S.claimedReq || {}; S.bounties = (S.bounties || []).filter(id => WW.REQ_BY_ID[id] && !S.claimedReq[id]); sb.claims = []; matchCache = {};
+    const S = api.save; S.claimedReq = S.claimedReq || {}; S.bounties = (S.bounties || []).filter(id => WW.REQ_BY_ID[id] && !S.claimedReq[id] && !WW.REQ_BY_ID[id].world); sb.claims = []; matchCache = {};
+    const sig = WW.REQUESTS.find(r => r.world === (S.wtype || 'temperate') && !S.claimedReq[r.id]);
     while (S.bounties.length < 3) { const id = U.nextBounty(); if (!id) break; S.bounties.push(id); }
-    sb.requests = S.bounties.map(id => ({ id, def: WW.REQ_BY_ID[id], done: false })); U.fillTypes(); $('wtype').onchange = e => { S.wtype = e.target.value; api.persist(); }; api.persist();
+    sb.requests = S.bounties.map(id => ({ id, def: WW.REQ_BY_ID[id], done: false })); if (sig) sb.requests.unshift({ id: sig.id, def: sig, done: false }); U.fillTypes(); $('wtype').onchange = e => { S.wtype = e.target.value; api.persist(); }; api.persist();
   };
   U.nextBounty = () => { const S = api.save, n = Object.keys(S.claimedReq).length, tmax = Math.min(3, 1 + Math.floor(n / 3)), pool = (WW.REACHABLE || []).filter(id => !S.claimedReq[id] && S.bounties.indexOf(id) < 0 && WW.REQ_BY_ID[id].tier <= tmax); return pool.length ? pool[(Math.random() * pool.length) | 0] : null; };
   U.sbClaim = id => {
@@ -1313,7 +1441,7 @@ void main(){ o = texture(tex, vuv) * vcol; }`;
     }
     const box = $('lawlist'), sc = l => (available(l.id) ? 2 : 0) + (G.w && G.w.law[l.id] ? 1 : 0); [...WW.LAWS].sort((x, y) => sc(y) - sc(x)).forEach(l => box.appendChild(lawEls[l.id]));
   }
-  function applyLaw(id, v, str) { G.w.law[id] = v; if (v && id === 'immortal') G.w.immAt = G.w.tick; if (G.w.lawS) G.w.lawS[id] = str || 1; WW.sim.setLawS(id, str || 1); WW.sim.setLaw(id, v); refreshLaws(); }
+  function applyLaw(id, v, str) { if (G.w.law[id] !== v && WW.fx) { const k = WW.fx.flip(id, v, G.R, G.w); if (k) WW.sim.event('kick', k); if (WW.fx.hasShake(id) && v) { const vw = $('view'); vw.classList.remove('quake'); void vw.offsetWidth; vw.classList.add('quake'); setTimeout(() => vw.classList.remove('quake'), 1400); } } G.w.law[id] = v; if (v && id === 'immortal') G.w.immAt = G.w.tick; if (G.w.lawS) G.w.lawS[id] = str || 1; WW.sim.setLawS(id, str || 1); WW.sim.setLaw(id, v); refreshLaws(); }
   function refreshLawsLite() { for (const l of WW.LAWS) { const d = lawEls[l.id]; d.classList.toggle('on', !!(available(l.id) && G.w.law[l.id])); WW.ui.decorate(d, l); } }
   function setLaw(id, v) { G.w.law[id] = v; if (v && id === 'immortal') G.w.immAt = G.w.tick; WW.sim.setLaw(id, v); refreshLaws(); }
 

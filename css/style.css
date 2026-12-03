@@ -84,3 +84,6 @@ select{background:#0a0807;border:2px solid var(--brass-d);color:var(--ink);font:
 #wtype{width:118px}
 /* compact law cards: one line each, full text on hover (title) */
 .law .d,.law .f{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.law .n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.law{padding:4px 6px}
+#view.quake{animation:quake 1.3s steps(26)}@keyframes quake{0%,100%{transform:none}10%{transform:translate(5px,-3px)}20%{transform:translate(-5px,4px)}30%{transform:translate(4px,3px)}40%{transform:translate(-4px,-4px)}50%{transform:translate(3px,2px)}60%{transform:translate(-3px,3px)}70%{transform:translate(2px,-2px)}80%{transform:translate(-2px,1px)}90%{transform:translate(1px,0)}}
+body.calm #view.quake{animation:none}
+.law .n{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.02;font-size:14px;letter-spacing:.5px;word-break:normal;overflow-wrap:anywhere}

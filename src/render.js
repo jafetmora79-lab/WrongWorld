@@ -120,6 +120,7 @@
       if (t === T.DEEP || t === T.SHALLOW) { P.spr('tb_' + (t === T.DEEP ? 'deep_' : 'shallow_') + (((wf >> 1) + v) & 3), px, py, 0.4); if (t === T.SHALLOW && v % 29 === 3 && T1 >= -1) P.spr('pr_lily', px - 1, py, 1); if (T1 < -1) P.spr('tb_ice_' + vb, px, py, clamp((-T1 - 1) / 3, 0, 0.9)); continue; }
       if (t === T.RIVER) { P.spr('tb_river_' + (((wf >> 1) + v) & 3), px, py, 0.85); if (T1 < -1) P.spr('tb_ice_' + vb, px, py, clamp((-T1 - 1) / 3, 0, 0.9)); continue; }
       const cr = w.crystal[i]; if (cr > 0.15 && t !== T.ROCK) P.spr('tb_crystal_' + vb, px, py, Math.min(0.95, cr / 2.2));
+      const fl = w.flood[i]; if (fl > 0.04 && t !== T.ROCK) { P.spr('tb_shallow_' + (((wf >> 1) + v) & 3), px, py, Math.min(0.9, fl * 0.95)); }
       const b = w.burnt[i]; if (b > 0.04) P.spr('tb_ash_' + vb, px, py, Math.min(1, b * 1.2)); if (w.fire[i] > 0) P.spr('tb_scorch_' + vb, px, py, Math.min(1, w.fire[i] * 2));
       if (t === T.GRASS || t === T.SAND) { const dc = w.decor[i]; if (dc >= 4 && veg[i] > 0.35 && b < 0.2 && !w.tree[i]) prop(dc === 4 ? 'pr_mushroom' : 'pr_bush_berry', px, py); }
       const sn = w.snow[i];
@@ -194,6 +195,7 @@
       d.y += (snowing ? 18 : 170) * d.s * dt; d.x += (snowing ? Math.sin(tm + d.y * 0.1) * 6 : -30) * dt * d.s; if (d.y > bh) { d.y = -4; d.x = Math.random() * bw; } if (d.x < 0) d.x += bw;
       if (snowing) P.rect(d.x | 0, d.y | 0, 1, 1, 235, 245, 255, 0.9); else if (blood) P.rect(d.x | 0, d.y | 0, 1, 3, 215, 30, 45, 0.8); else P.rect(d.x | 0, d.y | 0, 1, 3, 160, 185, 225, 0.55);
     }
+    if (WW.fx) WW.fx.draw(P, this, w, ox, oy, bw, bh, tm, dt);
     // ---- selection marker
     if (this.sel) { let sx, sy, ww = TS, hh = TS; if (this.sel.org !== undefined) { const i = this.sel.org; if (!o.alive[i] || o.id[i] !== this.sel.id) { this.sel = null; } else { sx = o.x[i] * TS - ox - 9; sy = o.y[i] * TS - oy - 12; ww = 18; hh = 16; } } else { sx = this.sel.tx * TS - ox; sy = this.sel.ty * TS - oy; }
       if (this.sel) { const q = 0.5 + 0.5 * Math.sin(tm * 6); P.strokeRect(sx | 0, sy | 0, ww, hh, 232, 200, 114, 0.6 + 0.4 * q); } }

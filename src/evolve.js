@@ -13,6 +13,7 @@
   function reg(w, sp, parent, tr) {
     w.species = w.species || [];
     const s = { id: w.species.length, sp, kind: KIND[sp], parent: parent ? parent.id : -1, name: name(w, parent), born: w.tick, found: tr, env: w.law ? Object.keys(w.law).filter(k => w.law[k]) : [], count: 0, peak: 0, extinct: false, extinctAt: -1 };
+    { const r = w.rnd, d = [r() * 2 - 1, r() * 2 - 1, r() * 2 - 1, r() * 2 - 1], L = Math.hypot(d[0], d[1], d[2], d[3]) || 1; s.drift = d.map(v => v / L); }
     for (let tries = 0; tries < 20 && w.species.some(x => x.name === s.name); tries++) s.name = name(w, parent);
     w.species.push(s); return s;
   }
@@ -37,12 +38,18 @@
       const thr = 1.1 + 0.1 * n; let go = cnt[l] >= 12 && w.tick - (s.lastBr || s.born) >= 1100 && dist(a, s.found) > thr;
       const env = w.law ? Object.keys(w.law).filter(k => w.law[k]) : [];
       if (go && WW.compose) { const nf = Object.assign({ set: true }, a), pk = WW.speciesLook(s), ck = WW.compose(s.sp, nf, env, false); go = pk.key !== ck.key || pk.variant !== ck.variant; }
+      let isoIsl = 0, ga = null, gsel = null;                                 // ARCHIPELAGO: a population cut off on its own island can branch by itself (allopatric speciation)
+      if (!go && w.isl && w.nIsl > 1 && cnt[l] >= 10 && w.tick - (s.lastBr || s.born) >= 1500) {
+        const gm = {}; for (let i = 0; i < o.hw; i++) if (o.alive[i] && o.lin[i] === l) { const id = w.isl[(o.y[i] | 0) * 128 + (o.x[i] | 0)] || 0; if (!id) continue; const g = gm[id] || (gm[id] = { n: 0, opt: 0, tol: 0, spd: 0, size: 0 }); g.n++; g.opt += o.opt[i]; g.tol += o.tol[i]; g.spd += o.spd[i]; g.size += o.size[i]; }
+        for (const id in gm) { const g = gm[id]; if (g.n < 8 || g.n > cnt[l] * 0.85) continue; for (const k of ['opt', 'tol', 'spd', 'size']) g[k] /= g.n; if (dist(g, s.found) > 0.9 + 0.1 * n) { const nf = Object.assign({ set: true }, g); let ok = true; if (WW.compose) { const pk = WW.speciesLook(s), ck = WW.compose(s.sp, nf, env, false); ok = pk.key !== ck.key || pk.variant !== ck.variant; } if (ok) { isoIsl = +id; ga = g; go = true; break; } } }
+        if (go) gsel = i => (w.isl[(o.y[i] | 0) * 128 + (o.x[i] | 0)] || 0) === isoIsl;
+      }
       if (go) {
-        s.lastBr = w.tick; const c = reg(w, s.sp, s, Object.assign({ set: true }, a)); c.lastBr = w.tick; events.push({ type: 'branch', s: c, parent: s });
+        s.lastBr = w.tick; const c = reg(w, s.sp, s, Object.assign({ set: true }, ga || a)); c.lastBr = w.tick; if (isoIsl) c.iso = isoIsl; events.push({ type: 'branch', s: c, parent: s });
         const cz = env.filter(k => k !== 'evolve' && WW.LAW_BY_ID[k]).map(k => WW.LAW_BY_ID[k].name); c.cause = cz.length ? cz.slice(0, 2).join(' + ') : 'natural drift';
         for (let i = 0; i < o.hw; i++) if (o.alive[i] && o.lin[i] === l) {
           const t = { opt: o.opt[i], tol: o.tol[i], spd: o.spd[i], size: o.size[i] };
-          if (dist(t, c.found) < dist(t, s.found)) o.lin[i] = c.id;
+          if (gsel ? gsel(i) : dist(t, c.found) < dist(t, s.found)) o.lin[i] = c.id;
         }
       }
     }

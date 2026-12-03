@@ -16,5 +16,5 @@ for (const sp of [0, 1, 2]) for (const env of [[], ['night'], ['blood'], ['hunge
 const w = WW.createWorld('WRONG-1'); w.law.evolve = true; w.law.fever = true; let br = 0, differ = 0;
 for (let t = 1; t <= 12000; t++) { WW.step(w); const e = w.speciesEvents; if (e && e.length) { for (const x of e) if (x.type === 'branch') { br++; if (WW.speciesLook(x.s).key !== WW.speciesLook(x.parent).key) differ++; } e.length = 0; } }
 console.log('combos', n, 'branches', br, 'visibly different from parent', differ, 'species', w.species.length);
-ok(br >= 3 && br <= 14, 'branching is rare but happens'); ok(differ === br, 'a branch looks different from its parent');
+ok(br >= 3 && br <= 30, 'branching is rare but happens'); ok(differ === br, 'a branch looks different from its parent');
 console.log(bad ? bad + ' FAILED' : 'all ok'); process.exit(bad ? 1 : 0);

@@ -6,7 +6,7 @@
  *   crystal     <- deaths (Crystal Death) -> deposits -> new organisms (Living Stone) -> deaths ...                          */
 (function (G) {
   const WW = G.WW = G.WW || {}, N = 128, NN = N * N, T = WW.T, SP = { HERB: 0, PRED: 1, CRYS: 2 };
-  WW.SP = SP; WW.TPS = 20;                                 // simulation ticks per second at 1x
+  WW.SP = SP; WW.TPS = 20; const BASEMUT = +(typeof process !== 'undefined' && process.env && process.env.BASEMUT) || 1.5, DRIFT = +(typeof process !== 'undefined' && process.env && process.env.DRIFT) || 0.15;                                 // simulation ticks per second at 1x
   const MAXO = 2600, CAP = [250, 60, 60], DAY = 480, IGN = 40, SERIES = ['herb', 'pred', 'crys', 'veg', 'fire', 'crystal'], HIST = 240;
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v, TAU = Math.PI * 2;
   const isWaterT = t => t === T.DEEP || t === T.SHALLOW || t === T.RIVER;
@@ -19,6 +19,13 @@
     w.fire = new Float32Array(NN); w.burnt = new Float32Array(NN); w.crystal = new Float32Array(NN); w.snow = new Float32Array(NN);
     w.bones = new Float32Array(NN); w.flood = new Float32Array(NN); w.flv = 0; w.lawS = {}; w.tempBias = 0; w.tempBiasEnd = 0; { const t = WW.parseSeed(seed).type; if (t === 'frostland') { w.tempBias = -7; w.tempBiasEnd = 1e9; } else if (t === 'badlands') { w.tempBias = 6; w.tempBiasEnd = 1e9; } } w.charTree = new Uint8Array(NN); w.burnCount = new Uint8Array(NN); w.treeCnt = new Uint8Array(NN); w.treeDirty = true;
     w.isWater = new Uint8Array(NN); for (let i = 0; i < NN; i++) w.isWater[i] = isWaterT(g.terrain[i]) ? 1 : 0;
+    { const wt = WW.parseSeed(seed).type; w.wtype = wt; w.fireK = wt === 'badlands' ? 2.2 : 1; w.isl = new Uint8Array(NN); w.nIsl = 0;   // island labels (connected land) for allopatric speciation
+      if (wt === 'archipelago') { const qu = new Int32Array(NN); for (let s0 = 0; s0 < NN; s0++) { if (w.isWater[s0] || w.isl[s0] || w.nIsl >= 60) continue; const id = ++w.nIsl; let qh = 0, qt = 0; qu[qt++] = s0; w.isl[s0] = id; while (qh < qt) { const i = qu[qh++], x = i % N; for (const j of [x > 0 ? i - 1 : -1, x < N - 1 ? i + 1 : -1, i - N, i + N]) if (j >= 0 && j < NN && !w.isWater[j] && !w.isl[j]) { w.isl[j] = id; qu[qt++] = j; } } if (qt < 90) { for (let k = 0; k < qt; k++) w.isl[qu[k]] = 255; w.nIsl--; } }
+        for (let i = 0; i < NN; i++) if (w.isl[i] === 255) w.isl[i] = 0; { let m = 0; const map = {}; for (let i = 0; i < NN; i++) if (w.isl[i]) { if (!map[w.isl[i]]) map[w.isl[i]] = ++m; w.isl[i] = map[w.isl[i]]; } w.nIsl = m; }
+        w.islDrift = []; for (let k = 0; k <= w.nIsl; k++) { const d = [R() * 2 - 1, R() * 2 - 1, R() * 2 - 1, R() * 2 - 1], L = Math.hypot(d[0], d[1], d[2], d[3]) || 1; w.islDrift.push(d.map(v => v / L)); } }
+      if (wt === 'frostland') { for (let i = 0; i < NN; i++) if (!w.isWater[i] && g.terrain[i] !== T.ROCK) w.snow[i] = 0.65; }
+      else if (wt === 'highlands') { for (let i = 0; i < NN; i++) if (!w.isWater[i]) w.isl[i] = g.base[i] < 2 ? 3 : g.base[i] < 8 ? 2 : 1; w.nIsl = 3; for (let i = 0; i < NN; i++) if (!w.isWater[i] && g.base[i] < -1) w.snow[i] = Math.min(0.85, 0.35 + (-1 - g.base[i]) * 0.06); }
+      else if (wt === 'badlands') { for (let i = 0; i < NN; i++) if (!w.isWater[i]) { { const x = i % N, y = (i / N) | 0; if (Math.sin(x * 0.21 + 1) + Math.sin(y * 0.17 + x * 0.05) + Math.sin((x + y) * 0.11) > -0.5) w.burnt[i] = 0.9; } w.veg[i] *= 0.45; if (w.tree[i] && R() < 0.55) w.tree[i] = 0; w.moisture0[i] *= 0.6; w.moisture[i] *= 0.55; } w.treeDirty = true; } }
     w.sun = daylight(w); w.tick = DAY / 4;                       // start in bright morning
     // organisms (structure of arrays)
     const o = w.o = { x: new Float32Array(MAXO), y: new Float32Array(MAXO), sp: new Uint8Array(MAXO), en: new Float32Array(MAXO), age: new Float32Array(MAXO), max: new Float32Array(MAXO),
@@ -51,7 +58,9 @@
     const r = w.rnd, evo = w.law.evolve, tile = (clamp(y | 0, 0, N - 1)) * N + clamp(x | 0, 0, N - 1);
     o.x[i] = x; o.y[i] = y; o.sp[i] = sp; o.en[i] = en; o.age[i] = age; o.alive[i] = 1; o.id[i] = o.nextId++; o.ang[i] = r() * TAU; o.tm[i] = (r() * 8) | 0; o.cd[i] = 100 + ((r() * 100) | 0); o.mode[i] = 0;
     if (parent !== null) {                                                    // inherit + mutate (Accelerated Evolution: bigger, more frequent changes)
-      const m = evo ? 1 + 4 * S(w, 'evolve') : w.law.mutate ? 1 + 2.5 * S(w, 'mutate') : 1; o.opt[i] = o.opt[parent] + gauss(r) * 0.45 * m; o.tol[i] = clamp(o.tol[parent] + gauss(r) * 0.25 * m, 5, 40); o.spd[i] = clamp(o.spd[parent] * (1 + gauss(r) * 0.03 * m), 0.6, 1.6); o.gen[i] = o.gen[parent] + 1; o.lin[i] = o.lin[parent]; o.size[i] = clamp(o.size[parent] * (1 + gauss(r) * 0.04 * m), 0.5, 2); o.skin[i] = o.skin[parent];
+      const m = BASEMUT * (evo ? 1 + 4 * S(w, 'evolve') : w.law.mutate ? 1 + 2.5 * S(w, 'mutate') : 1); o.opt[i] = o.opt[parent] + gauss(r) * 0.45 * m; o.tol[i] = clamp(o.tol[parent] + gauss(r) * 0.25 * m, 5, 40); o.spd[i] = clamp(o.spd[parent] * (1 + gauss(r) * 0.03 * m), 0.6, 1.6); o.gen[i] = o.gen[parent] + 1; o.lin[i] = o.lin[parent]; o.size[i] = clamp(o.size[parent] * (1 + gauss(r) * 0.04 * m), 0.5, 2); o.skin[i] = o.skin[parent];
+      { const ls = w.species && w.species[o.lin[i]], dr = ls && ls.drift; if (dr) { const k = DRIFT * (evo ? 1 + 3 * S(w, 'evolve') : w.law.mutate ? 1 + 1.5 * S(w, 'mutate') : 1); o.opt[i] += dr[0] * 6 * k; o.tol[i] = clamp(o.tol[i] + dr[1] * 8 * k, 5, 40); o.spd[i] = clamp(o.spd[i] + dr[2] * 0.3 * k, 0.6, 1.6); o.size[i] = clamp(o.size[i] + dr[3] * 0.35 * k, 0.5, 2); } }
+      if (w.isl && w.islDrift) { const id = w.isl[(clamp(y | 0, 0, N - 1)) * N + clamp(x | 0, 0, N - 1)], dd = w.islDrift[id]; if (dd) { const k = DRIFT * 0.8 * (evo ? 1 + 3 * S(w, 'evolve') : 1); o.opt[i] += dd[0] * 6 * k; o.tol[i] = clamp(o.tol[i] + dd[1] * 8 * k, 5, 40); o.spd[i] = clamp(o.spd[i] + dd[2] * 0.3 * k, 0.6, 1.6); o.size[i] = clamp(o.size[i] + dd[3] * 0.35 * k, 0.5, 2); } }
       if (evo && Math.abs(o.opt[i] - o.opt[parent]) > 1) w.ev.adapt++;
     } else { o.opt[i] = clamp(w.temp[tile] + 4 + gauss(r) * 2.5, 2, 32); o.tol[i] = 11 + r() * 5; o.spd[i] = 0.85 + r() * 0.3; o.gen[i] = 0; o.size[i] = 1; o.skin[i] = 0; o.lin[i] = WW.founderLineage(w, sp); }
     o.max[i] = sp === SP.HERB ? 1500 + r() * 700 : sp === SP.PRED ? 2000 + r() * 800 : 700 + r() * 400;
@@ -67,7 +76,18 @@
     w.tempBias = 0; w.tempBiasEnd = 0; for (let i = 0; i < NN; i++) w.fire[i] = 0; return [bx, by];
   };
   /* era disasters: pure functions on the world, run inside the Worker (or the page in local mode) */
+  /* a law flip also changes the world at once (the slow rules then carry on): snow front, fires, crystal clusters, creeping flood, rain */
+  WW.lawKick = function (w, a) {
+    const pts = a.pts || [], id = a.law, r = w.rnd;
+    if (id === 'frozen') { for (let i = 0; i < NN; i++) if (!w.isWater[i] && w.terrain[i] !== T.ROCK) w.snow[i] = Math.max(w.snow[i], 0.55); }
+    else if (id === 'spont') { for (const p of pts) { const i = p[1] * N + p[0]; if (!w.isWater[i]) { w.fire[i] = 0.9; w.ev.ignitions++; } } }
+    else if (id === 'crystal' || id === 'bloom') { for (const p of pts) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const i = (p[1] + dy) * N + p[0] + dx; if (i >= 0 && i < NN && !w.isWater[i] && w.terrain[i] !== T.ROCK) w.crystal[i] = Math.min(14, w.crystal[i] + (dx || dy ? 2.2 : 4.5)); } }
+    else if (id === 'seas') { w.flv = Math.max(w.flv, 3.2); }
+    else if (id === 'blood') { w.rain = Math.max(w.rain, 0.7); w.rainTarget = 0.8; w.stormLeft = Math.max(w.stormLeft, 500); }
+    else if (id === 'birth') { for (let k = 0; k < 40; k++) { const i = (r() * NN) | 0; if (!w.isWater[i]) w.veg[i] = Math.min(1, w.veg[i] + 0.3); } }
+  };
   WW.disaster = function (w, type, arg) {
+    if (type === 'kick') return WW.lawKick(w, arg || {});
     const r = w.rnd, o = w.o, sev = arg && arg.sev !== undefined ? arg.sev : 1, RB = 3 + 6 * sev;
     if (type === 'comet') {
       let cx = 0, cy = 0; for (let k = 0; k < 200; k++) { cx = 12 + r() * 104; cy = 12 + r() * 104; if (!w.isWater[(cy | 0) * N + (cx | 0)] && w.terrain[(cy | 0) * N + (cx | 0)] !== T.ROCK) break; }
@@ -122,7 +142,7 @@
       for (let k = 0; k < 4; k++) {
         const j = nb[k]; if (j < 0 || j >= NN || (k < 2 && (j / N | 0) !== y) || fire[j] > 0 || wat[j]) continue;
         const fj = w.veg[j] + (w.tree[j] ? 0.8 : 0); if (fj < 0.12 || w.burnt[j] > 0.4) continue;
-        if (r() < 0.07 * f * (0.35 + fj) * (1 - 0.85 * w.moisture[j])) { fire[j] = 0.55; w.ev.ignitions++; }
+        if (r() < 0.07 * (w.fireK || 1) * f * (0.35 + fj) * (1 - 0.85 * w.moisture[j])) { fire[j] = 0.55; w.ev.ignitions++; }
       }
       let nfv = f - 0.0085 - (fuel < 0.12 ? 0.05 : 0) - rn * 0.012; 
       if (nfv <= 0.02) {                                                      // fire subsides

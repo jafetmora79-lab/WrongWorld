@@ -30,7 +30,7 @@
     }
     const box = $('lawlist'), sc = l => (available(l.id) ? 2 : 0) + (G.w && G.w.law[l.id] ? 1 : 0); [...WW.LAWS].sort((x, y) => sc(y) - sc(x)).forEach(l => box.appendChild(lawEls[l.id]));
   }
-  function applyLaw(id, v, str) { G.w.law[id] = v; if (v && id === 'immortal') G.w.immAt = G.w.tick; if (G.w.lawS) G.w.lawS[id] = str || 1; WW.sim.setLawS(id, str || 1); WW.sim.setLaw(id, v); refreshLaws(); }
+  function applyLaw(id, v, str) { if (G.w.law[id] !== v && WW.fx) { const k = WW.fx.flip(id, v, G.R, G.w); if (k) WW.sim.event('kick', k); if (WW.fx.hasShake(id) && v) { const vw = $('view'); vw.classList.remove('quake'); void vw.offsetWidth; vw.classList.add('quake'); setTimeout(() => vw.classList.remove('quake'), 1400); } } G.w.law[id] = v; if (v && id === 'immortal') G.w.immAt = G.w.tick; if (G.w.lawS) G.w.lawS[id] = str || 1; WW.sim.setLawS(id, str || 1); WW.sim.setLaw(id, v); refreshLaws(); }
   function refreshLawsLite() { for (const l of WW.LAWS) { const d = lawEls[l.id]; d.classList.toggle('on', !!(available(l.id) && G.w.law[l.id])); WW.ui.decorate(d, l); } }
   function setLaw(id, v) { G.w.law[id] = v; if (v && id === 'immortal') G.w.immAt = G.w.tick; WW.sim.setLaw(id, v); refreshLaws(); }
 

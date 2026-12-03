@@ -15,7 +15,7 @@
       h[y * N + x] = WT === 'archipelago' ? (() => { let b = 0; for (const c of isl) b = Math.max(b, 1 - Math.hypot(x - c.x, y - c.y) / c.r); return b * 1.1 + nz.fbm(x / 9, y / 9, 3) * 0.35 + nz2.fbm(x / 5, y / 5, 2) * 0.12 - 0.4; })() : nz.fbm(x / 26, y / 26, 5) * 0.8 + nz2.fbm(x / 8, y / 8, 2) * 0.2 - 0.5 * d * d;
     }
     const sorted = Float32Array.from(h).sort(), q = p => sorted[Math.floor(p * (NN - 1))];
-    const arch = WT === 'archipelago', hl = WT === 'highlands', deepL = q(arch ? 0.54 : 0.30), shalL = q(arch ? 0.64 : 0.375), sandL = q(arch ? 0.70 : 0.41), mountL = q(hl ? 0.78 : 0.90);
+    const arch = WT === 'archipelago', hl = WT === 'highlands', deepL = q(arch ? 0.54 : 0.30), shalL = q(arch ? 0.64 : 0.375), sandL = q(arch ? 0.70 : 0.41), mountL = q(hl ? 0.82 : arch ? 0.985 : 0.90);
     for (let i = 0; i < NN; i++) { const v = h[i]; terrain[i] = v < deepL ? T.DEEP : v < shalL ? T.SHALLOW : v < sandL ? T.SAND : v > mountL ? T.ROCK : T.GRASS; }
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (Math.min(x, y, N - 1 - x, N - 1 - y) < 2) terrain[y * N + x] = T.DEEP;
     // rivers: steepest descent from high ground to the sea, 4-connected
@@ -42,7 +42,7 @@
       const i = y * N + x, t = terrain[i], hn = clamp((h[i] - sandL) / (mountL - sandL + 0.25), 0, 1.2), wet = Math.exp(-dist[i] / 9);
       varA[i] = (R() * 256) | 0;
       if (isW(t) || t === T.RIVER) { base[i] = 9; moisture0[i] = 1; continue; }
-      base[i] = 12 - hn * 22 + (nz3.fbm(x / 18, y / 18, 2) - 0.5) * 3;
+      base[i] = 12 - hn * (hl ? 36 : 22) + (nz3.fbm(x / 18, y / 18, 2) - 0.5) * 3;
       moisture0[i] = clamp(0.22 + 0.7 * wet + (nz3.fbm(x / 14 + 9, y / 14, 3) - 0.5) * 0.35, 0.05, 1);
       fertility[i] = clamp(nz4.fbm(x / 12, y / 12, 3) * 0.55 + wet * 0.45 + 0.08 - hn * 0.35, 0, 1);
       mineral[i] = clamp(nz2.fbm(x / 7 + 3, y / 7, 3) * 0.45 + hn * 0.7, 0, 1);

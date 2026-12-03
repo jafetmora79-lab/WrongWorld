@@ -132,16 +132,17 @@
   U.closePanel = () => { $('panelx').classList.remove('on'); $('panelx').innerHTML = ''; };
 
   /* ------------------------------------------------ sandbox: soft goals, unlocks, world types, reseed */
-  const sb = { requests: null, claims: [] }, BEST_GOAL = 50, ORDER = ['spont', 'frozen', 'crystal', 'mutate', 'lowgrav', 'inverse', 'blood', 'stone', 'longnight', 'seas', 'bloom', 'plague'], TYPE_NEED = { temperate: 0, archipelago: 2, highlands: 4, frostland: 6, badlands: 8 };
+  const sb = { requests: null, claims: [] }, BEST_GOAL = 50, ORDER = ['evolve', 'frozen', 'crystal', 'mutate', 'lowgrav', 'inverse', 'blood', 'stone', 'longnight', 'seas', 'bloom', 'plague'], TYPE_NEED = { temperate: 0, archipelago: 2, highlands: 4, frostland: 6, badlands: 8 };
   let sbOffered = false, sbT = 0, sbH = 0;
   U.progress = () => Object.keys(api.save.found).length + Object.keys(api.save.claimedReq).length;
   U.typeOk = t => !!WW.WORLD_TYPES[t] && U.progress() >= TYPE_NEED[t];
   U.fillTypes = () => { const el = $('wtype'), S = api.save, p = U.progress(); el.innerHTML = Object.keys(WW.WORLD_TYPES).map(t => U.typeOk(t) ? `<option value="${t}">${WW.WORLD_TYPES[t]}</option>` : `<option value="${t}" disabled>${WW.WORLD_TYPES[t]} (${TYPE_NEED[t] - p} more discoveries)</option>`).join(''); el.value = U.typeOk(S.wtype) ? S.wtype : 'temperate'; };
-  U.afterProgress = () => { const S = api.save; S.seenTypes = S.seenTypes || { temperate: 1 }; for (const t in WW.WORLD_TYPES) if (U.typeOk(t) && !S.seenTypes[t]) { S.seenTypes[t] = 1; api.toast('law', 'NEW WORLD TYPE: ' + WW.WORLD_TYPES[t].toUpperCase(), 'Pick it from the WORLD menu, then press NEW WORLD.'); } api.persist(); U.fillTypes(); };
+  U.afterProgress = () => { const S = api.save; S.seenTypes = S.seenTypes || { temperate: 1 }; const nw = []; for (const t in WW.WORLD_TYPES) if (U.typeOk(t) && !S.seenTypes[t]) { S.seenTypes[t] = 1; nw.push(WW.WORLD_TYPES[t]); } if (nw.length) api.toast('law', nw.length === 1 ? 'NEW WORLD UNLOCKED: ' + nw[0].toUpperCase() : nw.length + ' NEW WORLDS UNLOCKED', (nw.length === 1 ? '' : nw.join(', ') + '. ') + 'Pick from the WORLD menu, then press NEW WORLD.'); api.persist(); U.fillTypes(); };
   U.sbInit = () => {
-    const S = api.save; S.claimedReq = S.claimedReq || {}; S.bounties = (S.bounties || []).filter(id => WW.REQ_BY_ID[id] && !S.claimedReq[id]); sb.claims = []; matchCache = {};
+    const S = api.save; S.claimedReq = S.claimedReq || {}; S.bounties = (S.bounties || []).filter(id => WW.REQ_BY_ID[id] && !S.claimedReq[id] && !WW.REQ_BY_ID[id].world); sb.claims = []; matchCache = {};
+    const sig = WW.REQUESTS.find(r => r.world === (S.wtype || 'temperate') && !S.claimedReq[r.id]);
     while (S.bounties.length < 3) { const id = U.nextBounty(); if (!id) break; S.bounties.push(id); }
-    sb.requests = S.bounties.map(id => ({ id, def: WW.REQ_BY_ID[id], done: false })); U.fillTypes(); $('wtype').onchange = e => { S.wtype = e.target.value; api.persist(); }; api.persist();
+    sb.requests = S.bounties.map(id => ({ id, def: WW.REQ_BY_ID[id], done: false })); if (sig) sb.requests.unshift({ id: sig.id, def: sig, done: false }); U.fillTypes(); $('wtype').onchange = e => { S.wtype = e.target.value; api.persist(); }; api.persist();
   };
   U.nextBounty = () => { const S = api.save, n = Object.keys(S.claimedReq).length, tmax = Math.min(3, 1 + Math.floor(n / 3)), pool = (WW.REACHABLE || []).filter(id => !S.claimedReq[id] && S.bounties.indexOf(id) < 0 && WW.REQ_BY_ID[id].tier <= tmax); return pool.length ? pool[(Math.random() * pool.length) | 0] : null; };
   U.sbClaim = id => {

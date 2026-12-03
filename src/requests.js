@@ -44,6 +44,12 @@
     R('family', 3, 'diamond', 'Four grazer species alive at once', 'Let drift and isolation split the herd.', (s, l, w) => s.sp === 0 && w.species.filter(x => x.sp === 0 && !x.extinct && x.count >= 6 && x.parent >= 0).length >= 4),
     R('deep', 3, 'hex', 'A lineage three branches deep', 'Let species give rise to species.', (s, l, w) => { let d = 0, p = s; while (p && p.parent >= 0 && d < 9) { p = w.species[p.parent]; d++; } return d >= 4; })
   ];
+  /* signature bounties: only offered in their own world type (sandbox), never in the Challenge pool */
+  const SIG = (world, r) => { r.world = world; WW.REQUESTS.push(r); };
+  SIG('archipelago', R('isleborn', 2, 'hex', 'A species born cut off on its own island', 'Water is a wall. Let separate islands drift apart.', (s, l) => s.iso > 0));
+  SIG('highlands', R('bothends', 2, 'hex', 'A mountain species and a valley species, side by side', 'Altitude is climate. Let the peaks and the lowlands each adapt.', (s, l, w) => s.sp === 0 && s.iso === 3 && w.species.some(x => x !== s && !x.extinct && x.sp === 0 && x.iso === 1 && x.count >= 6)));
+  SIG('frostland', R('furherd', 2, 'hex', 'A frost-born species: a white-furred grazer that branched from the ancestors', 'The cold favours fur. Let a new herd split off and turn white.', (s, l, w) => s.sp === 0 && s.parent >= 0 && l.variant === 'snow'));
+  SIG('badlands', R('scorchhunter', 2, 'hex', 'A hardened hunter of the scorched lands', 'Hunters raised on burnt ground grow thorns and armour.', (s, l) => l.form === 's_thorn' || l.form === 's_desert'));
   WW.REQ_BY_ID = {}; WW.REQUESTS.forEach(r => WW.REQ_BY_ID[r.id] = r);
   /* the species that currently satisfy a request (alive, evolved past the ancestor, at least 6 strong) */
   WW.matches = function (w, req) {
