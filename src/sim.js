@@ -66,7 +66,7 @@
       const kind = w.crystal[t] > 0.4 ? 4 : water ? 2 : tree ? 3 : 1;
       let near = false; for (let dy = -1; dy <= 1 && !near; dy++) for (let dx = -1; dx <= 1; dx++) if (w.bld[t + dy * N + dx]) { near = true; break; }
       if (near && r() < 0.7) continue;
-      w.bld[t] = kind; w.bldL[t] = BLD_LIFE; w.bldN++; o.en[i] -= 0.8;
+      w.bld[t] = kind; w.bldL[t] = BLD_LIFE; w.bldN++; o.en[i] -= 0.3;
       if (w.bio && w.o.id[i] === w.bio.id) { w.bio.built = (w.bio.built || 0) + 1; bioLine(w, 'built', 'built ' + w.bio.built + (kind === 2 ? ' dam' : kind === 3 ? ' nest' : kind === 4 ? ' spire' : ' mound') + (w.bio.built === 1 ? '' : 's')); }
     }
   }
