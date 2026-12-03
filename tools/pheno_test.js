@@ -1,19 +1,20 @@
-// node tools/pheno_test.js  - genome -> look is deterministic; branching species get distinct looks; every part sprite named exists in the atlas.
+// node tools/pheno_test.js - the composer: deterministic, explainable, every named sprite exists in the atlas, and real runs produce visibly different branches.
 for (const f of ['rng', 'laws', 'worldgen', 'evolve', 'phenotype', 'sim']) require('../src/' + f + '.js');
 const WW = globalThis.WW, frames = JSON.parse(require('fs').readFileSync(__dirname + '/../assets/atlas.json', 'utf8'));
 let bad = 0; const ok = (c, m) => { if (!c) { bad++; console.log('FAIL', m); } };
-const mk = (sp, o) => ({ sp, found: Object.assign({ set: true, opt: 14, tol: 13, spd: 1, size: 1 }, o) });
-ok(WW.phenotype(mk(0), false).key === 'grazer:green:', 'plain grazer');
-ok(WW.phenotype(mk(0, { opt: 4 }), false).body === 'fluff', 'cold grazer is furred');
-ok(WW.phenotype(mk(0, { opt: 24 }), false).body === 'ash', 'hot grazer is armoured');
-ok(WW.phenotype(mk(0), true).body === 'glow', 'night grazer glows');
-ok(WW.phenotype(mk(1, { size: 1.4 }), false).body === 'wyvern', 'big stalker is winged');
-const big = WW.phenotype(mk(0, { size: 1.3, spd: 1.2, tol: 22 }), false); ok(big.marks.length === 3 && big.desc.includes('crested'), 'three marks');
-ok(WW.phenotype(mk(0), false).key === WW.phenotype(mk(0), false).key, 'deterministic');
-for (const p of [mk(0), mk(1, { size: 1.4 }), mk(2), big]) { const l = WW.phenotype(p, false); for (const n of [`c_${l.body}_idle_0`, `c_${l.body}_walk_5`, ...l.marks]) ok(frames[n], 'atlas has ' + n); for (const m of l.marks) ok(WW.markAnchor(l.plan, m), 'anchor ' + m); }
-// a real run: with Accelerated Evolution, branches appear and at least one differs visibly from its parent
+const g = o => Object.assign({ opt: 14, tol: 13, spd: 1, size: 1 }, o), C = (sp, o, env, anc) => WW.compose(sp, g(o), env || [], anc);
+ok(C(0, {}, [], true).frame === 'cr_b_blob', 'grazer ancestor is the blob'); ok(C(1, {}, [], true).variant === 'rose' && C(2, {}, [], true).variant === 'violet', 'ancestor variants');
+ok(C(0, { opt: 4 }).form === 'g_sand' && C(0, { opt: 4 }).variant === 'snow', 'cold grazer: white fur'); ok(C(0, { opt: 24 }).form === 'g_sand', 'hot grazer: sand');
+ok(C(0, {}, ['night']).form === 'g_glow', 'night: glow'); ok(C(1, {}, ['blood']).form === 's_blood', 'blood: red stalker'); ok(C(1, {}, ['crystal']).form === 's_crystal', 'crystal stalker');
+ok(C(1, { size: 1.5 }).plan === 'f', 'big stalker flies'); ok(C(0, {}, ['stone']).form === 'gl_golem', 'stone diet: golem'); ok(C(0, {}, ['inverse']).form === 'w_plant', 'inverse photosynthesis: walker-plant');
+ok(C(0, { size: 1.2 }).scale === 1.25 && C(0, { size: 1.7 }).scale === 2, 'size steps'); ok(C(0, {}, ['night']).why.includes('night'), 'look is explained by the law');
+ok(C(0, { opt: 4 }).key === C(0, { opt: 4 }).key, 'deterministic');
+const fx = { 0: 0, 1: 1, 2: 2 }; let n = 0;
+for (const sp of [0, 1, 2]) for (const env of [[], ['night'], ['blood'], ['hunger'], ['immortal'], ['crystal'], ['stone'], ['inverse'], ['frozen'], ['spont']]) for (const o of [{}, { opt: 4 }, { opt: 24 }, { size: 1.5 }, { size: 1.8 }, { spd: 0.8, size: 0.9 }, { spd: 1.3 }]) {
+  const l = C(sp, o, env); n++; for (const nm of [l.frame + '_idle_0', l.frame + '_idle_1', l.frame + '_walk_0', l.frame + '_walk_3']) ok(frames[nm], 'atlas has ' + nm);
+}
 const w = WW.createWorld('WRONG-1'); w.law.evolve = true; let br = 0, differ = 0;
-for (let t = 1; t <= 6000; t++) { WW.step(w); const e = w.speciesEvents; if (e && e.length) { for (const x of e) if (x.type === 'branch') { br++; if (WW.phenotype(x.s, false).key !== WW.phenotype(x.parent, false).key) differ++; } e.length = 0; } }
-console.log('branches', br, 'visibly different from parent', differ, 'species', w.species.length);
+for (let t = 1; t <= 6000; t++) { WW.step(w); const e = w.speciesEvents; if (e && e.length) { for (const x of e) if (x.type === 'branch') { br++; if (WW.speciesLook(x.s).key !== WW.speciesLook(x.parent).key) differ++; } e.length = 0; } }
+console.log('combos', n, 'branches', br, 'visibly different from parent', differ, 'species', w.species.length);
 ok(br >= 3, 'branching happens'); ok(differ >= 1, 'a branch looks different from its parent');
 console.log(bad ? bad + ' FAILED' : 'all ok'); process.exit(bad ? 1 : 0);

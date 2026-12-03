@@ -12,7 +12,7 @@
   }
   function reg(w, sp, parent, tr) {
     w.species = w.species || [];
-    const s = { id: w.species.length, sp, kind: KIND[sp], parent: parent ? parent.id : -1, name: name(w, parent), born: w.tick, found: tr, count: 0, peak: 0, extinct: false, extinctAt: -1 };
+    const s = { id: w.species.length, sp, kind: KIND[sp], parent: parent ? parent.id : -1, name: name(w, parent), born: w.tick, found: tr, env: w.law ? Object.keys(w.law).filter(k => w.law[k]) : [], count: 0, peak: 0, extinct: false, extinctAt: -1 };
     for (let tries = 0; tries < 20 && w.species.some(x => x.name === s.name); tries++) s.name = name(w, parent);
     w.species.push(s); return s;
   }

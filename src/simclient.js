@@ -6,7 +6,7 @@
   S.init = function (getW, onDisc) {
     S.getW = getW; S.onDisc = onDisc;
     if (/noworker=1/.test(location.search) || typeof Worker === 'undefined') return;
-    try { S.worker = new Worker('src/simworker.js?v=dec4'); } catch (e) { S.worker = null; return; }
+    try { S.worker = new Worker('src/simworker.js?v=dec4b'); } catch (e) { S.worker = null; return; }
     S.mode = 'worker'; S.worker.onerror = e => { console.warn('sim worker failed, falling back to the page', e.message); S.mode = 'local'; S.worker = null; };
     S.worker.onmessage = e => {
       const m = e.data; if (m.epoch !== S.epoch) return; const w = S.getW(); if (!w) return;

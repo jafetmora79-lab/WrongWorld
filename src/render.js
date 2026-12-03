@@ -13,7 +13,7 @@
         const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0);
         Art.atlas = c; Art.data = g.getImageData(0, 0, c.width, c.height).data; Art.frames = WW_ATLAS.frames;
         const m = document.createElement('canvas'); m.width = c.width; m.height = c.height; const mg = m.getContext('2d');          // mirrored copy (animals facing left)
-        for (const [n, f] of Object.entries(Art.frames)) if (n.startsWith('a_') || n.startsWith('c_') || n.startsWith('p_')) { mg.save(); mg.translate(f[0] + f[2], f[1]); mg.scale(-1, 1); mg.drawImage(c, f[0], f[1], f[2], f[3], 0, 0, f[2], f[3]); mg.restore(); }
+        for (const [n, f] of Object.entries(Art.frames)) if (n.startsWith('a_') || n.startsWith('c_') || n.startsWith('cr_') || n.startsWith('p_')) { mg.save(); mg.translate(f[0] + f[2], f[1]); mg.scale(-1, 1); mg.drawImage(c, f[0], f[1], f[2], f[3], 0, 0, f[2], f[3]); mg.restore(); }
         Art.mir = m; Art.ready = true; res();
       }; im.src = WW_ATLAS.png;
     });
@@ -80,7 +80,7 @@
   Paint2D.prototype = {
     begin(bw, bh, ox, oy) { const bc = this.bc = this.r.bctx; this.bw = bw; this.bh = bh; bc.imageSmoothingEnabled = false; bc.fillStyle = '#060f26'; bc.fillRect(0, 0, bw, bh); bc.drawImage(this.r.base, ox, oy, bw, bh, 0, 0, bw, bh); },
     spr(name, x, y, a) { spr(this.bc, name, x, y, a); },
-    frame(f, x, y, flip) { this.bc.drawImage(flip ? Art.mir : Art.atlas, f[0], f[1], f[2], f[3], x, y, f[2], f[3]); },
+    frame(f, x, y, flip, sc) { sc = sc || 1; this.bc.drawImage(flip ? Art.mir : Art.atlas, f[0], f[1], f[2], f[3], x, y, Math.round(f[2] * sc), Math.round(f[3] * sc)); },
     rect(x, y, w, h, r, g, b, a) { const bc = this.bc; bc.fillStyle = 'rgba(' + r + ',' + g + ',' + b + ',' + a + ')'; bc.fillRect(x, y, w, h); },
     additive(on) { this.bc.globalCompositeOperation = on ? 'lighter' : 'source-over'; },
     multiply(r, g, b) { const bc = this.bc; bc.globalCompositeOperation = 'multiply'; bc.fillStyle = 'rgb(' + (r | 0) + ',' + (g | 0) + ',' + (b | 0) + ')'; bc.fillRect(0, 0, this.bw, this.bh); },
@@ -91,7 +91,7 @@
 
   R.prototype.draw = function (w, dt) {
     const P = this.painter || (this.painter = new Paint2D(this)), bw = this.buf.width, bh = this.buf.height, tm = this.time += dt, ox = Math.round(this.cx - bw / 2), oy = Math.round(this.cy - bh / 2);
-    P.begin(bw, bh, ox, oy);
+    P.begin(bw, bh, ox, oy); WW.lookBegin(w);
     const x0 = clamp(Math.floor(ox / TS) - 1, 0, N - 1), x1 = clamp(Math.floor((ox + bw) / TS) + 1, 0, N - 1), y0 = clamp(Math.floor(oy / TS) - 2, 0, N - 1), y1 = clamp(Math.floor((oy + bh) / TS) + 2, 0, N - 1);
     const terrain = w.terrain, temp = w.temp, veg = w.veg, varA = w.varA, wf = (tm * 4) | 0;
     // ---- ground pass
@@ -122,23 +122,20 @@
         if (w.fire[i] > 0) { P.spr('o_fire_' + (((tm * 9) | 0) + v) % 4, px, py - 6, 1); if (Math.random() < 0.08 && this.parts.length < 400) this.parts.push({ x: x * TS + 4 + Math.random() * 8, y: y * TS + 2, vx: (Math.random() - 0.5) * 8, vy: -(10 + Math.random() * 16), life: 0.8 + Math.random() * 0.8, t: 0 }); }
       }
       for (const i of (this.show ? [] : rows[y])) {
-        const sp = o.sp[i], look = WW.lookOf && WW.lookOf(w, o.lin[i]), vr = look ? look.body : variantOf(w, o, i); if (!this.px) { this.px = new Float32Array(o.x.length); this.py = new Float32Array(o.x.length); this.mv = new Float32Array(o.x.length); }
+        const look = WW.orgLook(w, o, i); if (!this.px) { this.px = new Float32Array(o.x.length); this.py = new Float32Array(o.x.length); this.mv = new Float32Array(o.x.length); }
         if (this.px[i] && (Math.abs(o.x[i] - this.px[i]) + Math.abs(o.y[i] - this.py[i])) > 0.0004) this.mv[i] = tm; this.px[i] = o.x[i]; this.py[i] = o.y[i];
-        const moving = tm - this.mv[i] < 0.22, anim = (vr === 'green' && o.mode[i] === 1 && !moving) ? 'eat' : moving ? 'walk' : 'idle';
-        const nf = anim === 'walk' ? 6 : 4, fr = anim === 'walk' ? ((tm * 10 + i) | 0) % 6 : anim === 'eat' ? ((tm * 3 + i) | 0) % 4 : ((tm * 2.2 + i * 0.37) | 0) % 4, f = fl['c_' + vr + '_' + anim + '_' + fr % nf]; if (!f) continue;
-        const sx = Math.round(o.x[i] * TS - ox - f[2] / 2), sy = Math.round(o.y[i] * TS - oy - f[3] + 3), flip = Math.cos(o.ang[i]) < 0;
-        P.rect(sx + (f[2] >> 2), sy + f[3] - 3, f[2] >> 1, 2, 0, 0, 0, 0.28);
-        if (vr === 'glow' || vr === 'crystal') { P.additive(true); P.rect(sx + 3, sy + 3, f[2] - 6, f[3] - 6, vr === 'glow' ? 64 : 138, vr === 'glow' ? 255 : 95, vr === 'glow' ? 208 : 224, (0.10 + 0.05 * Math.sin(tm * 3 + i)) * (0.4 + night0 * 1.2)); P.additive(false); }
-        P.frame(f, sx, sy, flip);
-        if (look && look.marks.length) for (const mk of look.marks) { const mf = fl[mk], a = WW.markAnchor(look.plan, mk); if (!mf) continue; const mx = Math.round(a[0] * f[2]); P.frame(mf, flip ? sx + f[2] - mx - mf[2] : sx + mx, sy + Math.round(a[1] * f[3]) + (anim === 'walk' && (fr & 1) ? 1 : 0), flip); }
+        const moving = tm - this.mv[i] < 0.22, anim = moving ? 'walk' : 'idle', fr = anim === 'walk' ? ((tm * 8 + i) | 0) % 4 : ((tm * 1.6 + i * 0.37) | 0) % 2, f = fl[look.frame + '_' + anim + '_' + fr]; if (!f) continue;
+        const sc = look.scale, fw = Math.round(f[2] * sc), fh = Math.round(f[3] * sc), sx = Math.round(o.x[i] * TS - ox - fw / 2), sy = Math.round(o.y[i] * TS - oy - fh + 3), flip = Math.cos(o.ang[i]) < 0;
+        P.rect(sx + (fw >> 2), sy + fh - 4, fw >> 1, 3, 0, 0, 0, 0.28);
+        P.frame(f, sx, sy, flip, sc);
       }
     }
     // ---- showcase: all eight creatures parading, to inspect the art live (WW.showcase(true))
     if (this.show) for (const c of this.show) {
       if (!c.t0) c.t0 = tm; c.x += c.dir * c.sp * dt; if (c.x > c.x1) c.dir = -1; else if (c.x < c.x0) c.dir = 1; const k = ((tm * 10) | 0) % 6, id = ((tm * 2.2) | 0) % 4;
-      const anim = c.mode === 'idle' ? 'idle' : 'walk', f = fl['c_' + c.name + '_' + anim + '_' + (anim === 'walk' ? k : id)]; if (!f) continue;
+      const anim = c.mode === 'idle' ? 'idle' : 'walk', f = fl['cr_' + c.name + '_' + anim + '_' + (anim === 'walk' ? ((tm * 8) | 0) % 4 : ((tm * 1.6) | 0) % 2)]; if (!f) continue;
       const sx = Math.round(c.x * TS - ox - f[2] / 2), sy = Math.round(c.y * TS - oy - f[3] + 3);
-      P.rect(sx + (f[2] >> 2), sy + f[3] - 3, f[2] >> 1, 2, 0, 0, 0, 0.28); P.frame(f, sx, sy, c.dir < 0);
+      P.rect(sx + (f[2] >> 2), sy + f[3] - 4, f[2] >> 1, 3, 0, 0, 0, 0.28); P.frame(f, sx, sy, c.dir < 0);
     }
     // ---- embers
     P.additive(true);
@@ -180,7 +177,7 @@
     let cx = (R.cx / TS) | 0, cy = (R.cy / TS) | 0, best = null, bd = 1e9;                 // nearest wide grassy spot to the camera
     for (let y = 8; y < N - 8; y++) for (let x = 14; x < N - 14; x++) { let ok = true; for (let d = -12; d <= 12 && ok; d += 3) for (let e = -2; e <= 2 && ok; e += 2) if (w.terrain[(y + e) * N + x + d] !== T.GRASS || w.tree[(y + e) * N + x + d]) ok = false; const dd = (x - cx) ** 2 + (y - cy) ** 2; if (ok && dd < bd) { bd = dd; best = [x, y]; } }
     if (!best) best = [cx, cy]; R.scale = 2; R.resize(); R.cx = best[0] * TS; R.cy = (best[1] - 1) * TS; R.clampCam();
-    R.show = VARS.map((n, i) => ({ name: n, x: best[0] - 9 + i * 2.6, x0: best[0] - 9.6 + i * 2.6, x1: best[0] - 8.4 + i * 2.6, y: best[1] - 1.5 + (i % 2) * 2.6, dir: i % 2 ? -1 : 1, sp: 0.35, mode: i === 2 || i === 5 ? 'idle' : 'walk' }));
+    const forms = Object.keys(Art.frames).filter(k => /^cr_.+_idle_0$/.test(k) && !k.includes('__')).map(k => k.slice(3, -7)); R.scale = 1; R.resize(); R.show = forms.map((n, i) => ({ name: n, x: best[0] - 11 + (i % 8) * 3.1, x0: best[0] - 11.5 + (i % 8) * 3.1, x1: best[0] - 10.5 + (i % 8) * 3.1, y: best[1] - 4.5 + ((i / 8) | 0) * 3.2, dir: i % 2 ? -1 : 1, sp: 0.3, mode: i % 5 === 2 ? 'idle' : 'walk' }));
   };
   R.prototype.drawMinimap = function (w, target) {
     const d = new Uint32Array(this.mmData.data.buffer), o = w.o, P = { 0: pack(10, 22, 48), 1: pack(22, 70, 100), 2: pack(150, 135, 90), 3: pack(36, 70, 38), 4: pack(80, 78, 90), 5: pack(30, 90, 130) };

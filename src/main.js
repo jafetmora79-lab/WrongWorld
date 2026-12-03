@@ -88,9 +88,8 @@
   const thumbs = {};
   function thumb(look) {
     if (thumbs[look.key]) return thumbs[look.key];
-    const fl = WW.Art.frames, f = fl['c_' + look.body + '_idle_0']; if (!f) return '';
-    const c = document.createElement('canvas'); c.width = f[2]; c.height = f[3]; const g = c.getContext('2d'); g.drawImage(WW.Art.atlas, f[0], f[1], f[2], f[3], 0, 0, f[2], f[3]);
-    for (const mk of look.marks) { const m = fl[mk], a = WW.markAnchor(look.plan, mk); if (m) g.drawImage(WW.Art.atlas, m[0], m[1], m[2], m[3], Math.round(a[0] * f[2]), Math.round(a[1] * f[3]), m[2], m[3]); }
+    const f = WW.Art.frames[look.frame + '_idle_0']; if (!f) return '';
+    const c = document.createElement('canvas'); c.width = f[2]; c.height = f[3]; c.getContext('2d').drawImage(WW.Art.atlas, f[0], f[1], f[2], f[3], 0, 0, f[2], f[3]);
     return thumbs[look.key] = c.toDataURL();
   }
   function findSpecies(id) {
@@ -102,8 +101,8 @@
     for (const e of evs) {
       const s = w.species[e.id]; if (!s) continue;
       if (e.type === 'branch') {
-        const look = WW.lookOf(w, e.id), par = w.species[e.parent], d = document.createElement('div'); d.className = 'toast sp'; d.style.pointerEvents = 'auto'; d.style.cursor = 'pointer';
-        d.innerHTML = `<img src="${thumb(look)}"><div><b>NEW SPECIES</b><i>${s.name}</i><span>${look.desc.join(', ') || 'a new lineage'}. Branched from ${par ? par.name : '?'}.</span><u>click to find one</u></div>`;
+        const look = WW.speciesLook(s), par = w.species[e.parent], plook = par ? WW.speciesLook(par) : null, d = document.createElement('div'); d.className = 'toast sp'; d.style.pointerEvents = 'auto'; d.style.cursor = 'pointer';
+        d.innerHTML = `<div class="pair">${plook ? `<img src="${thumb(plook)}"><em>&rarr;</em>` : ''}<img src="${thumb(look)}"></div><div><b>NEW SPECIES</b><i>${s.name}</i><span>Adapted to: ${look.why}. From ${par ? par.name : '?'}.</span><u>click to find one</u></div>`;
         d.onclick = () => { findSpecies(e.id); d.remove(); }; const old = document.querySelectorAll('#toasts .toast.sp'); if (old.length >= 2) old[0].remove(); $('toasts').appendChild(d); setTimeout(() => { d.style.transition = 'opacity .6s'; d.style.opacity = 0; setTimeout(() => d.remove(), 700); }, 9000);
       } else if (e.type === 'extinct' && s.peak >= 10) toast('law', 'EXTINCT', s.name + ' is gone for good.');
     }
@@ -112,7 +111,7 @@
   function speciesTab() {
     const w = G.w, S = w.species || [], kids = {}; for (const s of S) (kids[s.parent] = kids[s.parent] || []).push(s);
     let h = `<h3>SPECIES ${S.filter(s => !s.extinct).length} LIVING / ${S.length} EVER</h3><div class="sp-tree">`;
-    const walk = (s, d) => { const look = WW.lookOf(w, s.id); h += `<div class="sp-row${s.extinct ? ' dead' : ''}" data-id="${s.id}" style="margin-left:${Math.min(d, 5) * 12}px"><img src="${look ? thumb(look) : ''}"><div><b>${s.name}</b><span>${s.extinct ? 'EXTINCT' : s.count + ' alive'} &middot; peak ${s.peak} &middot; ${s.kind}</span><span>${look ? look.desc.join(', ') : ''}</span></div></div>`; for (const c of kids[s.id] || []) walk(c, d + 1); };
+    const walk = (s, d) => { const look = WW.speciesLook(s); h += `<div class="sp-row${s.extinct ? ' dead' : ''}" data-id="${s.id}" style="margin-left:${Math.min(d, 5) * 12}px"><img src="${look ? thumb(look) : ''}"><div><b>${s.name}</b><span>${s.extinct ? 'EXTINCT' : s.count + ' alive'} &middot; peak ${s.peak} &middot; ${s.kind}</span><span>${look ? look.desc.join(', ') : ''}</span></div></div>`; for (const c of kids[s.id] || []) walk(c, d + 1); };
     for (const r of kids[-1] || []) walk(r, 0);
     $('tab-species').innerHTML = h + '</div>';
     for (const el of document.querySelectorAll('.sp-row:not(.dead)')) el.onclick = () => findSpecies(+el.dataset.id);
