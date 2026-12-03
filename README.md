@@ -18,6 +18,9 @@ An experimental god-game sandbox. You cannot touch the world. You can only chang
 `src/rng.js` seeded noise - `worldgen.js` terrain/rivers/climate - `laws.js` the 12 laws - `sim.js` ecosystem + law rules (pure, runs in Node) - `discoveries.js` - `render.js` sprite compositing, organic terrain transitions, lighting, weather - `main.js` UI and loop (fixed-rate simulation, free-running render).
 `assets/sprites/*.png` art, packed by `tools/pack_atlas.py`; exact list for artists in `docs/ASSET_LIST.md`. Font: Pixel Operator (CC0, `fonts/LICENSE.txt`).
 
+## Architecture (jam build)
+Simulation runs in a Web Worker (`src/simworker.js`, fixed 20 ticks/s x speed) and posts typed-array snapshots; `src/simclient.js` mirrors them into the page's world object. If a Worker can't start (some `file://` setups, or `?noworker=1`) the same sim steps in the page. Rendering is WebGL2 (`src/gl.js`: instanced quads, one atlas, one terrain texture, about 4 draw calls a frame) with the Canvas2D painter as automatic fallback (`?canvas=1` forces it). The HUD shows FPS and p95 frame time.
+
 ## Tools
 ```
 node tools/sim_test.js [seed] [natural|flame|crystal|night|inv|frozen|frozeninv|nif|imm|hungry|blood|disc]   # headless ecosystem / law / discovery checks

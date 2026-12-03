@@ -29,7 +29,7 @@
       iconInto(d.querySelector('canvas'), ok ? 'i_law_' + l.id : 'i_lock');
     }
   }
-  function setLaw(id, v) { G.w.law[id] = v; if (v && id === 'immortal') G.w.immAt = G.w.tick; refreshLaws(); }
+  function setLaw(id, v) { G.w.law[id] = v; if (v && id === 'immortal') G.w.immAt = G.w.tick; WW.sim.setLaw(id, v); refreshLaws(); }
 
   /* ---------------------------------------------------------------- UI: inspector, stats, journal */
   function bar(v, col) { return `<div class="bar"><i style="width:${clamp(v, 0, 1) * 100}%;background:${col}"></i></div>`; }
@@ -74,10 +74,10 @@
   function caption(html, ms) { const c = $('caption'); c.innerHTML = html; c.classList.add('show'); clearTimeout(caption.t); if (ms) caption.t = setTimeout(() => c.classList.remove('show'), ms); }
 
   /* ---------------------------------------------------------------- discoveries */
-  function checkDisc() {
-    const found = WW.checkDiscoveries(G.w, save.found);
+  function checkDisc() { applyFound(WW.checkDiscoveries(G.w, save.found), G.w.tick, WW.LAWS.filter(l => G.w.law[l.id]).map(l => l.name)); }
+  function applyFound(found, tick, laws) {
     for (const d of found) {
-      const laws = WW.LAWS.filter(l => G.w.law[l.id]).map(l => l.name); save.found[d.id] = { tick: G.w.tick, laws, at: Date.now() };
+      save.found[d.id] = { tick, laws, at: Date.now() };
       toast('', 'DISCOVERY: ' + d.name, d.desc);
       for (const u of d.unlocks) if (!save.unlocked[u] && !WW.LAW_BY_ID[u].start) { save.unlocked[u] = true; toast('law', 'LAW UNLOCKED: ' + WW.LAW_BY_ID[u].name, WW.LAW_BY_ID[u].desc); }
       persist(); refreshLaws(); if (G.tab === 'journal') journal();
@@ -88,14 +88,14 @@
   let R;
   function newWorld(seed, quiet) {
     seed = String(seed || 'WRONG-1').trim() || 'WRONG-1'; save.seed = seed; $('seed').value = seed; persist();
-    G.w = WW.createWorld(seed); G.acc = 0; G.sel = null; R.sel = null; R.newWorld(G.w); G.lastDisc = 0; refreshLaws(); inspect();
+    G.w = WW.createWorld(seed); WW.sim.newWorld(seed, save.found); G.acc = 0; G.sel = null; R.sel = null; R.newWorld(G.w); G.lastDisc = 0; refreshLaws(); inspect();
     // look at the most densely forested spot first
     let best = -1, bx = 64, by = 64; for (let y = 8; y < N - 8; y += 4) for (let x = 8; x < N - 8; x += 4) { let c = 0; for (let dy = -6; dy < 6; dy++) for (let dx = -6; dx < 6; dx++) c += G.w.tree[(y + dy) * N + x + dx]; if (c > best) { best = c; bx = x; by = y; } }
     G.forest = [bx, by]; R.cx = bx * TS; R.cy = by * TS; R.clampCam();
     if (!quiet) caption('Seed <b>' + seed + '</b>', 2500);
   }
-  function setSpeed(s) { G.speed = s; for (const b of document.querySelectorAll('#speeds button')) b.classList.toggle('on', +b.dataset.s === s); }
-  function setPaused(p) { G.paused = p; $('btn-pause').textContent = p ? 'RESUME' : 'PAUSE'; $('btn-pause').classList.toggle('on', p); }
+  function setSpeed(s) { G.speed = s; WW.sim.setSpeed(s); for (const b of document.querySelectorAll('#speeds button')) b.classList.toggle('on', +b.dataset.s === s); }
+  function setPaused(p) { G.paused = p; WW.sim.setPaused(p); $('btn-pause').textContent = p ? 'RESUME' : 'PAUSE'; $('btn-pause').classList.toggle('on', p); }
 
   /* ---------------------------------------------------------------- intro demonstration: three laws, one chain reaction */
   function stopDemo() { if (G.demo) { G.demo.forEach(clearTimeout); G.demo = null; } }
@@ -142,10 +142,14 @@
 
   /* ---------------------------------------------------------------- main loop: fixed-rate simulation, free-running render */
   let last = performance.now(), uiT = 0, mmT = 0, fpsA = 0, fpsN = 0;
+  const PF = WW.perf = { n: 0, dt: new Float32Array(300), cpu: new Float32Array(300), push(d, c) { const i = this.n++ % 300; this.dt[i] = d; this.cpu[i] = c; },
+    stats() { const k = Math.min(this.n, 300); if (!k) return null; const q = (a, p) => { const s = Array.from(a.subarray(0, k)).sort((x, y) => x - y); return +s[Math.min(k - 1, Math.floor(p * k))].toFixed(2); };
+      return { frames: this.n, fps: Math.round(1000 / q(this.dt, 0.5)), p50: q(this.dt, 0.5), p95: q(this.dt, 0.95), p99: q(this.dt, 0.99), max: q(this.dt, 1), cpu50: q(this.cpu, 0.5), cpu95: q(this.cpu, 0.95) }; } };
   function frame(now) {
-    const dt = Math.min(0.1, (now - last) / 1000); last = now; fpsA += dt; fpsN++;
+    const tf0 = performance.now(), raw = now - last; if (raw > 0 && raw < 1000) PF.push(raw, 0); const pfi = (PF.n - 1) % 300;
+    const dt = Math.min(0.1, raw / 1000); last = now; fpsA += dt; fpsN++;
     if (G.keys) { const sp = 140 / R.scale * dt * 2; if (G.keys.a || G.keys.arrowleft) R.cx -= sp; if (G.keys.d || G.keys.arrowright) R.cx += sp; if (G.keys.w || G.keys.arrowup) R.cy -= sp; if (G.keys.s || G.keys.arrowdown) R.cy += sp; R.clampCam(); }
-    if (!G.paused) {
+    if (!G.paused && WW.sim.mode === 'local') {
       G.acc += dt * WW.TPS * G.speed; let n = Math.min(Math.floor(G.acc), 40); G.acc -= Math.floor(G.acc); if (G.acc > 1) G.acc = 0; const t0 = performance.now();
       for (let i = 0; i < n; i++) { WW.step(G.w); G.tpsC++; if (G.w.tick % 20 === 0) checkDisc(); if (performance.now() - t0 > 11) break; }
     }
@@ -156,12 +160,13 @@
       uiT = 0; if (G.tab === 'inspect') inspect(); else if (G.tab === 'stats') stats();
       $('r-org').textContent = 'ORGS ' + WW.totalOrgs(G.w); $('clock').textContent = 'DAY ' + (Math.floor(G.w.tick / WW.DAY) + 1) + (G.w.law.night ? ' - NIGHT' : '');
     }
-    if (fpsA > 0.5) { $('r-fps').textContent = 'FPS ' + Math.round(fpsN / fpsA); $('r-tps').textContent = 'TPS ' + Math.round(G.tpsC / fpsA); fpsA = 0; fpsN = 0; G.tpsC = 0; }
-    requestAnimationFrame(frame);
+    if (fpsA > 0.5) { { const st = PF.stats(); $('r-fps').title = 'frames per second, and 95th-percentile frame time in ms'; $('r-fps').textContent = 'FPS ' + Math.round(fpsN / fpsA) + (st ? ' P95 ' + Math.round(st.p95) : ''); } $('r-tps').textContent = 'TPS ' + (WW.sim.mode === 'worker' ? WW.sim.tps : Math.round(G.tpsC / fpsA)); fpsA = 0; fpsN = 0; G.tpsC = 0; }
+    PF.cpu[pfi] = performance.now() - tf0; requestAnimationFrame(frame);
   }
 
+  WW.sim.init(() => G.w, m => applyFound(m.ids.map(id => WW.DISC_BY_ID[id]), m.tick, m.laws));
   WW.Art.load().then(() => {
-    R = new WW.Renderer($('screen')); G.R = R; buildLaws(); legend(); wire(); R.resize(); newWorld(save.seed, true); setTab('inspect');
+    R = null; if (!/canvas=1/.test(location.search) && WW.GLRenderer) { try { R = new WW.GLRenderer($('screen')); R.gl_ok = true; } catch (e) { console.warn('WebGL2 unavailable, using Canvas2D:', e.message); R = null; } } if (!R) R = new WW.Renderer($('screen')); G.R = R; WW.renderer = R.gl_ok ? 'webgl2' : 'canvas2d'; buildLaws(); legend(); wire(); R.resize(); newWorld(save.seed, true); setTab('inspect');
     if (save.introSeen) $('intro').classList.add('hide');
     if (location.search.includes('demo=1')) demo();
     if (location.search.includes('showcase=1')) setTimeout(() => { $('intro').classList.add('hide'); WW.showcase(true); }, 400);
