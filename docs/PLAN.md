@@ -21,7 +21,7 @@ You are a god who cannot touch the world, only rewrite its laws. Every creature 
 
 ## 1b. Modes (revised Dec 3: sandbox first)
 - **PLAY (sandbox, the default)**: goes straight into the world. No lineage pick, no Influence, no slots, no game over. Free laws with the `-`/`+` strength dials.
-  - Start with 6 laws (Eternal Night, Burning Birth, Fever Forest, Spontaneous Combustion, Endless Hunger, Immortality). Codex discoveries and claimed bounties unlock the rest, plus new **world types** (Archipelago, Highlands, Frostland, Badlands). All unlocks are saved.
+  - Start with 6 laws (Eternal Night, Burning Birth, Fever Forest, Endless Hunger, Immortality, Accelerated Evolution; evolution has to be there from the start or no bounty can be solved). Codex discoveries and claimed bounties unlock the rest, plus new **world types** (Archipelago, Highlands, Frostland, Badlands). All unlocks are saved.
   - **Bounties** (the specimen requests) sit in a side panel as optional goals. Each claim unlocks a law and records the species. **Bestiary completion (50 species) and the Codex (22 discoveries)** are the long-term goals.
   - If everything dies there is no game over: the game offers to reseed from the ancestor blob, keeping the laws.
 - **CHALLENGE**: the 4-era scored run (lineage pick, Influence, slots, disasters with warnings, specimen requests with hold times).

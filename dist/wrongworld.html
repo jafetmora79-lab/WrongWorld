@@ -84,6 +84,8 @@ body.calm #ripple.go,body.calm #view.nudge{animation:none}body.calm #banner.go{a
 select{background:#0a0807;border:2px solid var(--brass-d);color:var(--ink);font:inherit;padding:3px 4px;outline:none}select:focus{border-color:var(--brass-l)}
 .law:not(.locked) .dial{display:flex}
 #wtype{width:118px}
+/* compact law cards: one line each, full text on hover (title) */
+.law .d,.law .f{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.law .n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.law{padding:4px 6px}
 </style></head>
 <body>
 <div id="app">
@@ -134,12 +136,12 @@ select{background:#0a0807;border:2px solid var(--brass-d);color:var(--ink);font:
     { id: 'inverse', name: 'INVERSE PHOTOSYNTHESIS', start: false, desc: 'Vegetation grows in darkness instead of sunlight.' },
     { id: 'birth', name: 'BURNING BIRTH', start: true, desc: 'Burned terrain produces new vegetation once the fire subsides.' },
     { id: 'fever', name: 'FEVER FOREST', start: true, desc: 'Trees raise the temperature around them.' },
-    { id: 'spont', name: 'SPONTANEOUS COMBUSTION', start: true, desc: 'Terrain above the ignition temperature catches fire.' },
+    { id: 'spont', name: 'SPONTANEOUS COMBUSTION', start: false, desc: 'Terrain above the ignition temperature catches fire.' },
     { id: 'crystal', name: 'CRYSTAL DEATH', start: false, desc: 'The dead leave crystalline deposits in the soil.' },
     { id: 'stone', name: 'LIVING STONE', start: false, desc: 'Enough crystal in one place gives rise to new organisms.' },
     { id: 'hunger', name: 'ENDLESS HUNGER', start: true, desc: 'Every living thing burns resources at twice the rate.' },
     { id: 'immortal', name: 'IMMORTALITY', start: true, desc: 'Nothing dies of old age. Everything else still can.' },
-    { id: 'evolve', name: 'ACCELERATED EVOLUTION', start: false, desc: 'Organisms adapt to their environment far more often.' },
+    { id: 'evolve', name: 'ACCELERATED EVOLUTION', start: true, desc: 'Organisms adapt to their environment far more often.' },
     { id: 'blood', name: 'BLOOD RAIN', start: false, desc: 'Rain falls red, enriching soil and driving strange growth.' },
     { id: 'frozen', name: 'FROZEN SUN', start: false, desc: 'Sunlight lowers local temperature instead of raising it.' },
     { id: 'mutate', name: 'RAPID MUTATION', start: false, desc: 'Every birth is a gamble. Offspring stray far from their parents.' },
@@ -165,12 +167,13 @@ select{background:#0a0807;border:2px solid var(--brass-d);color:var(--ink);font:
     const WT = WW.parseSeed(seedStr).type; seedStr = WW.parseSeed(seedStr).name;
     const seed = WW.hashSeed(seedStr), R = WW.mulberry(seed), nz = WW.makeNoise(R), nz2 = WW.makeNoise(R), nz3 = WW.makeNoise(R), nz4 = WW.makeNoise(R);
     const h = new Float32Array(NN), terrain = new Uint8Array(NN);
+    const isl = []; if (WT === 'archipelago') { for (let k = 0; k < 80 && isl.length < 8; k++) { const ang = R() * 6.283, rad = 8 + R() * 44, c = { x: 64 + Math.cos(ang) * rad, y: 64 + Math.sin(ang) * rad, r: 11 + R() * 14 }; if (isl.every(o => Math.hypot(o.x - c.x, o.y - c.y) > (o.r + c.r) * 0.95)) isl.push(c); } }
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
       const d = Math.hypot(x - 64, y - 64) / 64;
-      h[y * N + x] = nz.fbm(x / 26, y / 26, 5) * 0.8 + nz2.fbm(x / 8, y / 8, 2) * 0.2 - 0.5 * d * d;
+      h[y * N + x] = WT === 'archipelago' ? (() => { let b = 0; for (const c of isl) b = Math.max(b, 1 - Math.hypot(x - c.x, y - c.y) / c.r); return b * 1.1 + nz.fbm(x / 9, y / 9, 3) * 0.35 + nz2.fbm(x / 5, y / 5, 2) * 0.12 - 0.4; })() : nz.fbm(x / 26, y / 26, 5) * 0.8 + nz2.fbm(x / 8, y / 8, 2) * 0.2 - 0.5 * d * d;
     }
     const sorted = Float32Array.from(h).sort(), q = p => sorted[Math.floor(p * (NN - 1))];
-    const arch = WT === 'archipelago', hl = WT === 'highlands', deepL = q(arch ? 0.42 : 0.30), shalL = q(arch ? 0.49 : 0.375), sandL = q(arch ? 0.52 : 0.41), mountL = q(hl ? 0.78 : 0.90);
+    const arch = WT === 'archipelago', hl = WT === 'highlands', deepL = q(arch ? 0.54 : 0.30), shalL = q(arch ? 0.64 : 0.375), sandL = q(arch ? 0.70 : 0.41), mountL = q(hl ? 0.78 : 0.90);
     for (let i = 0; i < NN; i++) { const v = h[i]; terrain[i] = v < deepL ? T.DEEP : v < shalL ? T.SHALLOW : v < sandL ? T.SAND : v > mountL ? T.ROCK : T.GRASS; }
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (Math.min(x, y, N - 1 - x, N - 1 - y) < 2) terrain[y * N + x] = T.DEEP;
     // rivers: steepest descent from high ground to the sea, 4-connected
@@ -1250,7 +1253,7 @@ void main(){ o = texture(tex, vuv) * vcol; }`;
   U.closePanel = () => { $('panelx').classList.remove('on'); $('panelx').innerHTML = ''; };
 
   /* ------------------------------------------------ sandbox: soft goals, unlocks, world types, reseed */
-  const sb = { requests: null, claims: [] }, BEST_GOAL = 50, ORDER = ['evolve', 'frozen', 'crystal', 'mutate', 'lowgrav', 'inverse', 'blood', 'stone', 'longnight', 'seas', 'bloom', 'plague'], TYPE_NEED = { temperate: 0, archipelago: 2, highlands: 4, frostland: 6, badlands: 8 };
+  const sb = { requests: null, claims: [] }, BEST_GOAL = 50, ORDER = ['spont', 'frozen', 'crystal', 'mutate', 'lowgrav', 'inverse', 'blood', 'stone', 'longnight', 'seas', 'bloom', 'plague'], TYPE_NEED = { temperate: 0, archipelago: 2, highlands: 4, frostland: 6, badlands: 8 };
   let sbOffered = false, sbT = 0, sbH = 0;
   U.progress = () => Object.keys(api.save.found).length + Object.keys(api.save.claimedReq).length;
   U.typeOk = t => !!WW.WORLD_TYPES[t] && U.progress() >= TYPE_NEED[t];
@@ -1305,7 +1308,7 @@ void main(){ o = texture(tex, vuv) * vcol; }`;
     for (const l of WW.LAWS) {
       const d = lawEls[l.id], ok = available(l.id), on = G.w && G.w.law[l.id];
       d.classList.toggle('locked', !ok); d.classList.toggle('on', !!(ok && on));
-      d.querySelector('.n').textContent = ok ? l.name : '? ? ? ? ?'; d.querySelector('.d').textContent = ok ? l.desc : WW.ui.lawState(l.id).why; WW.ui.decorate(d, l); d.querySelector('.f').textContent = ok && WW.LAW_FAVOURS[l.id] ? 'Favours: ' + WW.LAW_FAVOURS[l.id] : '';
+      d.querySelector('.n').textContent = ok ? l.name : '? ? ? ? ?'; d.querySelector('.d').textContent = ok ? l.desc : WW.ui.lawState(l.id).why; WW.ui.decorate(d, l); d.querySelector('.f').textContent = ok && WW.LAW_FAVOURS[l.id] ? 'Favours: ' + WW.LAW_FAVOURS[l.id] : ''; d.title = ok ? [l.name, l.desc, WW.LAW_FAVOURS[l.id] ? 'Favours: ' + WW.LAW_FAVOURS[l.id] : '', 'Cost ' + (WW.LAW_COST[l.id] || 2) + ' Influence/min in Challenge'].filter(Boolean).join(String.fromCharCode(10)) : WW.ui.lawState(l.id).why;
       iconInto(d.querySelector('canvas'), ok ? 'i_law_' + l.id : 'i_lock');
     }
     const box = $('lawlist'), sc = l => (available(l.id) ? 2 : 0) + (G.w && G.w.law[l.id] ? 1 : 0); [...WW.LAWS].sort((x, y) => sc(y) - sc(x)).forEach(l => box.appendChild(lawEls[l.id]));

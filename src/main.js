@@ -25,7 +25,7 @@
     for (const l of WW.LAWS) {
       const d = lawEls[l.id], ok = available(l.id), on = G.w && G.w.law[l.id];
       d.classList.toggle('locked', !ok); d.classList.toggle('on', !!(ok && on));
-      d.querySelector('.n').textContent = ok ? l.name : '? ? ? ? ?'; d.querySelector('.d').textContent = ok ? l.desc : WW.ui.lawState(l.id).why; WW.ui.decorate(d, l); d.querySelector('.f').textContent = ok && WW.LAW_FAVOURS[l.id] ? 'Favours: ' + WW.LAW_FAVOURS[l.id] : '';
+      d.querySelector('.n').textContent = ok ? l.name : '? ? ? ? ?'; d.querySelector('.d').textContent = ok ? l.desc : WW.ui.lawState(l.id).why; WW.ui.decorate(d, l); d.querySelector('.f').textContent = ok && WW.LAW_FAVOURS[l.id] ? 'Favours: ' + WW.LAW_FAVOURS[l.id] : ''; d.title = ok ? [l.name, l.desc, WW.LAW_FAVOURS[l.id] ? 'Favours: ' + WW.LAW_FAVOURS[l.id] : '', 'Cost ' + (WW.LAW_COST[l.id] || 2) + ' Influence/min in Challenge'].filter(Boolean).join(String.fromCharCode(10)) : WW.ui.lawState(l.id).why;
       iconInto(d.querySelector('canvas'), ok ? 'i_law_' + l.id : 'i_lock');
     }
     const box = $('lawlist'), sc = l => (available(l.id) ? 2 : 0) + (G.w && G.w.law[l.id] ? 1 : 0); [...WW.LAWS].sort((x, y) => sc(y) - sc(x)).forEach(l => box.appendChild(lawEls[l.id]));

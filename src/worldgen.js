@@ -9,12 +9,13 @@
     const WT = WW.parseSeed(seedStr).type; seedStr = WW.parseSeed(seedStr).name;
     const seed = WW.hashSeed(seedStr), R = WW.mulberry(seed), nz = WW.makeNoise(R), nz2 = WW.makeNoise(R), nz3 = WW.makeNoise(R), nz4 = WW.makeNoise(R);
     const h = new Float32Array(NN), terrain = new Uint8Array(NN);
+    const isl = []; if (WT === 'archipelago') { for (let k = 0; k < 80 && isl.length < 8; k++) { const ang = R() * 6.283, rad = 8 + R() * 44, c = { x: 64 + Math.cos(ang) * rad, y: 64 + Math.sin(ang) * rad, r: 11 + R() * 14 }; if (isl.every(o => Math.hypot(o.x - c.x, o.y - c.y) > (o.r + c.r) * 0.95)) isl.push(c); } }
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
       const d = Math.hypot(x - 64, y - 64) / 64;
-      h[y * N + x] = nz.fbm(x / 26, y / 26, 5) * 0.8 + nz2.fbm(x / 8, y / 8, 2) * 0.2 - 0.5 * d * d;
+      h[y * N + x] = WT === 'archipelago' ? (() => { let b = 0; for (const c of isl) b = Math.max(b, 1 - Math.hypot(x - c.x, y - c.y) / c.r); return b * 1.1 + nz.fbm(x / 9, y / 9, 3) * 0.35 + nz2.fbm(x / 5, y / 5, 2) * 0.12 - 0.4; })() : nz.fbm(x / 26, y / 26, 5) * 0.8 + nz2.fbm(x / 8, y / 8, 2) * 0.2 - 0.5 * d * d;
     }
     const sorted = Float32Array.from(h).sort(), q = p => sorted[Math.floor(p * (NN - 1))];
-    const arch = WT === 'archipelago', hl = WT === 'highlands', deepL = q(arch ? 0.42 : 0.30), shalL = q(arch ? 0.49 : 0.375), sandL = q(arch ? 0.52 : 0.41), mountL = q(hl ? 0.78 : 0.90);
+    const arch = WT === 'archipelago', hl = WT === 'highlands', deepL = q(arch ? 0.54 : 0.30), shalL = q(arch ? 0.64 : 0.375), sandL = q(arch ? 0.70 : 0.41), mountL = q(hl ? 0.78 : 0.90);
     for (let i = 0; i < NN; i++) { const v = h[i]; terrain[i] = v < deepL ? T.DEEP : v < shalL ? T.SHALLOW : v < sandL ? T.SAND : v > mountL ? T.ROCK : T.GRASS; }
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (Math.min(x, y, N - 1 - x, N - 1 - y) < 2) terrain[y * N + x] = T.DEEP;
     // rivers: steepest descent from high ground to the sea, 4-connected

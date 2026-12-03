@@ -132,7 +132,7 @@
   U.closePanel = () => { $('panelx').classList.remove('on'); $('panelx').innerHTML = ''; };
 
   /* ------------------------------------------------ sandbox: soft goals, unlocks, world types, reseed */
-  const sb = { requests: null, claims: [] }, BEST_GOAL = 50, ORDER = ['evolve', 'frozen', 'crystal', 'mutate', 'lowgrav', 'inverse', 'blood', 'stone', 'longnight', 'seas', 'bloom', 'plague'], TYPE_NEED = { temperate: 0, archipelago: 2, highlands: 4, frostland: 6, badlands: 8 };
+  const sb = { requests: null, claims: [] }, BEST_GOAL = 50, ORDER = ['spont', 'frozen', 'crystal', 'mutate', 'lowgrav', 'inverse', 'blood', 'stone', 'longnight', 'seas', 'bloom', 'plague'], TYPE_NEED = { temperate: 0, archipelago: 2, highlands: 4, frostland: 6, badlands: 8 };
   let sbOffered = false, sbT = 0, sbH = 0;
   U.progress = () => Object.keys(api.save.found).length + Object.keys(api.save.claimedReq).length;
   U.typeOk = t => !!WW.WORLD_TYPES[t] && U.progress() >= TYPE_NEED[t];

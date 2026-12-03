@@ -82,3 +82,5 @@ body.calm #ripple.go,body.calm #view.nudge{animation:none}body.calm #banner.go{a
 select{background:#0a0807;border:2px solid var(--brass-d);color:var(--ink);font:inherit;padding:3px 4px;outline:none}select:focus{border-color:var(--brass-l)}
 .law:not(.locked) .dial{display:flex}
 #wtype{width:118px}
+/* compact law cards: one line each, full text on hover (title) */
+.law .d,.law .f{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.law .n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.law{padding:4px 6px}
