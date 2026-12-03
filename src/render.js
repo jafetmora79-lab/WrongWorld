@@ -13,7 +13,7 @@
         const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0);
         Art.atlas = c; Art.data = g.getImageData(0, 0, c.width, c.height).data; Art.frames = WW_ATLAS.frames;
         const m = document.createElement('canvas'); m.width = c.width; m.height = c.height; const mg = m.getContext('2d');          // mirrored copy (animals facing left)
-        for (const [n, f] of Object.entries(Art.frames)) if (n.startsWith('a_') || n.startsWith('c_')) { mg.save(); mg.translate(f[0] + f[2], f[1]); mg.scale(-1, 1); mg.drawImage(c, f[0], f[1], f[2], f[3], 0, 0, f[2], f[3]); mg.restore(); }
+        for (const [n, f] of Object.entries(Art.frames)) if (n.startsWith('a_') || n.startsWith('c_') || n.startsWith('p_')) { mg.save(); mg.translate(f[0] + f[2], f[1]); mg.scale(-1, 1); mg.drawImage(c, f[0], f[1], f[2], f[3], 0, 0, f[2], f[3]); mg.restore(); }
         Art.mir = m; Art.ready = true; res();
       }; im.src = WW_ATLAS.png;
     });
@@ -122,7 +122,7 @@
         if (w.fire[i] > 0) { P.spr('o_fire_' + (((tm * 9) | 0) + v) % 4, px, py - 6, 1); if (Math.random() < 0.08 && this.parts.length < 400) this.parts.push({ x: x * TS + 4 + Math.random() * 8, y: y * TS + 2, vx: (Math.random() - 0.5) * 8, vy: -(10 + Math.random() * 16), life: 0.8 + Math.random() * 0.8, t: 0 }); }
       }
       for (const i of (this.show ? [] : rows[y])) {
-        const sp = o.sp[i], vr = variantOf(w, o, i); if (!this.px) { this.px = new Float32Array(o.x.length); this.py = new Float32Array(o.x.length); this.mv = new Float32Array(o.x.length); }
+        const sp = o.sp[i], look = WW.lookOf && WW.lookOf(w, o.lin[i]), vr = look ? look.body : variantOf(w, o, i); if (!this.px) { this.px = new Float32Array(o.x.length); this.py = new Float32Array(o.x.length); this.mv = new Float32Array(o.x.length); }
         if (this.px[i] && (Math.abs(o.x[i] - this.px[i]) + Math.abs(o.y[i] - this.py[i])) > 0.0004) this.mv[i] = tm; this.px[i] = o.x[i]; this.py[i] = o.y[i];
         const moving = tm - this.mv[i] < 0.22, anim = (vr === 'green' && o.mode[i] === 1 && !moving) ? 'eat' : moving ? 'walk' : 'idle';
         const nf = anim === 'walk' ? 6 : 4, fr = anim === 'walk' ? ((tm * 10 + i) | 0) % 6 : anim === 'eat' ? ((tm * 3 + i) | 0) % 4 : ((tm * 2.2 + i * 0.37) | 0) % 4, f = fl['c_' + vr + '_' + anim + '_' + fr % nf]; if (!f) continue;
@@ -130,6 +130,7 @@
         P.rect(sx + (f[2] >> 2), sy + f[3] - 3, f[2] >> 1, 2, 0, 0, 0, 0.28);
         if (vr === 'glow' || vr === 'crystal') { P.additive(true); P.rect(sx + 3, sy + 3, f[2] - 6, f[3] - 6, vr === 'glow' ? 64 : 138, vr === 'glow' ? 255 : 95, vr === 'glow' ? 208 : 224, (0.10 + 0.05 * Math.sin(tm * 3 + i)) * (0.4 + night0 * 1.2)); P.additive(false); }
         P.frame(f, sx, sy, flip);
+        if (look && look.marks.length) for (const mk of look.marks) { const mf = fl[mk], a = WW.markAnchor(look.plan, mk); if (!mf) continue; const mx = Math.round(a[0] * f[2]); P.frame(mf, flip ? sx + f[2] - mx - mf[2] : sx + mx, sy + Math.round(a[1] * f[3]) + (anim === 'walk' && (fr & 1) ? 1 : 0), flip); }
       }
     }
     // ---- showcase: all eight creatures parading, to inspect the art live (WW.showcase(true))

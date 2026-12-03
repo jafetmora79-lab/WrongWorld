@@ -68,7 +68,7 @@
     }
     h += '<div class="hint"><button id="btn-reset">RESET JOURNAL</button></div>'; el.innerHTML = h; const b = $('btn-reset'); if (b) b.onclick = () => { if (!b.dataset.arm) { b.dataset.arm = 1; b.textContent = 'CLICK AGAIN TO ERASE'; setTimeout(() => { b.dataset.arm = ''; b.textContent = 'RESET JOURNAL'; }, 3000); return; } save.found = {}; save.unlocked = {}; persist(); refreshLaws(); journal(); };
   }
-  function setTab(t) { G.tab = t; for (const b of document.querySelectorAll('#tabs button')) b.classList.toggle('on', b.dataset.t === t); for (const id of ['inspect', 'stats', 'journal']) $('tab-' + id).classList.toggle('on', id === t); if (t === 'journal') journal(); if (t === 'stats') stats(); if (t === 'inspect') inspect(); }
+  function setTab(t) { G.tab = t; for (const b of document.querySelectorAll('#tabs button')) b.classList.toggle('on', b.dataset.t === t); for (const id of ['inspect', 'stats', 'journal', 'species']) $('tab-' + id).classList.toggle('on', id === t); if (t === 'journal') journal(); if (t === 'species') speciesTab(); if (t === 'stats') stats(); if (t === 'inspect') inspect(); }
 
   function toast(kind, title, text) { const d = document.createElement('div'); d.className = 'toast ' + kind; d.innerHTML = `<b>${title}</b><span>${text}</span>`; $('toasts').appendChild(d); setTimeout(() => { d.style.transition = 'opacity .6s'; d.style.opacity = 0; setTimeout(() => d.remove(), 700); }, 6500); }
   function caption(html, ms) { const c = $('caption'); c.innerHTML = html; c.classList.add('show'); clearTimeout(caption.t); if (ms) caption.t = setTimeout(() => c.classList.remove('show'), ms); }
@@ -84,11 +84,46 @@
     }
   }
 
+  /* ---------------------------------------------------------------- species: thumbnails, branch toasts, the SPECIES tab */
+  const thumbs = {};
+  function thumb(look) {
+    if (thumbs[look.key]) return thumbs[look.key];
+    const fl = WW.Art.frames, f = fl['c_' + look.body + '_idle_0']; if (!f) return '';
+    const c = document.createElement('canvas'); c.width = f[2]; c.height = f[3]; const g = c.getContext('2d'); g.drawImage(WW.Art.atlas, f[0], f[1], f[2], f[3], 0, 0, f[2], f[3]);
+    for (const mk of look.marks) { const m = fl[mk], a = WW.markAnchor(look.plan, mk); if (m) g.drawImage(WW.Art.atlas, m[0], m[1], m[2], m[3], Math.round(a[0] * f[2]), Math.round(a[1] * f[3]), m[2], m[3]); }
+    return thumbs[look.key] = c.toDataURL();
+  }
+  function findSpecies(id) {
+    const o = G.w.o; for (let i = 0; i < o.hw; i++) if (o.alive[i] && o.lin[i] === id) { R.cx = o.x[i] * TS; R.cy = o.y[i] * TS; R.clampCam(); G.sel = R.sel = { org: i, id: o.id[i] }; setTab('inspect'); return true; }
+    return false;
+  }
+  function speciesEvents(evs) {
+    const w = G.w; if (!w || !w.species) return;
+    for (const e of evs) {
+      const s = w.species[e.id]; if (!s) continue;
+      if (e.type === 'branch') {
+        const look = WW.lookOf(w, e.id), par = w.species[e.parent], d = document.createElement('div'); d.className = 'toast sp'; d.style.pointerEvents = 'auto'; d.style.cursor = 'pointer';
+        d.innerHTML = `<img src="${thumb(look)}"><div><b>NEW SPECIES</b><i>${s.name}</i><span>${look.desc.join(', ') || 'a new lineage'}. Branched from ${par ? par.name : '?'}.</span><u>click to find one</u></div>`;
+        d.onclick = () => { findSpecies(e.id); d.remove(); }; const old = document.querySelectorAll('#toasts .toast.sp'); if (old.length >= 2) old[0].remove(); $('toasts').appendChild(d); setTimeout(() => { d.style.transition = 'opacity .6s'; d.style.opacity = 0; setTimeout(() => d.remove(), 700); }, 9000);
+      } else if (e.type === 'extinct' && s.peak >= 10) toast('law', 'EXTINCT', s.name + ' is gone for good.');
+    }
+    if (G.tab === 'species') speciesTab();
+  }
+  function speciesTab() {
+    const w = G.w, S = w.species || [], kids = {}; for (const s of S) (kids[s.parent] = kids[s.parent] || []).push(s);
+    let h = `<h3>SPECIES ${S.filter(s => !s.extinct).length} LIVING / ${S.length} EVER</h3><div class="sp-tree">`;
+    const walk = (s, d) => { const look = WW.lookOf(w, s.id); h += `<div class="sp-row${s.extinct ? ' dead' : ''}" data-id="${s.id}" style="margin-left:${Math.min(d, 5) * 12}px"><img src="${look ? thumb(look) : ''}"><div><b>${s.name}</b><span>${s.extinct ? 'EXTINCT' : s.count + ' alive'} &middot; peak ${s.peak} &middot; ${s.kind}</span><span>${look ? look.desc.join(', ') : ''}</span></div></div>`; for (const c of kids[s.id] || []) walk(c, d + 1); };
+    for (const r of kids[-1] || []) walk(r, 0);
+    $('tab-species').innerHTML = h + '</div>';
+    for (const el of document.querySelectorAll('.sp-row:not(.dead)')) el.onclick = () => findSpecies(+el.dataset.id);
+  }
+  WW.speciesTab = speciesTab;
+
   /* ---------------------------------------------------------------- world lifecycle */
   let R;
   function newWorld(seed, quiet) {
     seed = String(seed || 'WRONG-1').trim() || 'WRONG-1'; save.seed = seed; $('seed').value = seed; persist();
-    G.w = WW.createWorld(seed); WW.sim.newWorld(seed, save.found); G.acc = 0; G.sel = null; R.sel = null; R.newWorld(G.w); G.lastDisc = 0; refreshLaws(); inspect();
+    G.w = WW.createWorld(seed); WW.lookReset(); WW.sim.newWorld(seed, save.found); G.acc = 0; G.sel = null; R.sel = null; R.newWorld(G.w); G.lastDisc = 0; refreshLaws(); inspect();
     // look at the most densely forested spot first
     let best = -1, bx = 64, by = 64; for (let y = 8; y < N - 8; y += 4) for (let x = 8; x < N - 8; x += 4) { let c = 0; for (let dy = -6; dy < 6; dy++) for (let dx = -6; dx < 6; dx++) c += G.w.tree[(y + dy) * N + x + dx]; if (c > best) { best = c; bx = x; by = y; } }
     G.forest = [bx, by]; R.cx = bx * TS; R.cy = by * TS; R.clampCam();
@@ -152,19 +187,20 @@
     if (!G.paused && WW.sim.mode === 'local') {
       G.acc += dt * WW.TPS * G.speed; let n = Math.min(Math.floor(G.acc), 40); G.acc -= Math.floor(G.acc); if (G.acc > 1) G.acc = 0; const t0 = performance.now();
       for (let i = 0; i < n; i++) { WW.step(G.w); G.tpsC++; if (G.w.tick % 20 === 0) checkDisc(); if (performance.now() - t0 > 11) break; }
+      const ev = G.w.speciesEvents; if (ev && ev.length) { speciesEvents(ev.map(x => ({ type: x.type, id: x.s.id, parent: x.parent ? x.parent.id : -1 }))); ev.length = 0; }
     }
     R.draw(G.w, G.paused ? 0 : dt);
     uiT += dt; mmT += dt;
     if (mmT > 0.25) { mmT = 0; R.drawMinimap(G.w, $('minimap')); }
     if (uiT > 0.25) {
-      uiT = 0; if (G.tab === 'inspect') inspect(); else if (G.tab === 'stats') stats();
+      uiT = 0; if (G.tab === 'inspect') inspect(); else if (G.tab === 'stats') stats(); else if (G.tab === 'species') speciesTab();
       $('r-org').textContent = 'ORGS ' + WW.totalOrgs(G.w); $('clock').textContent = 'DAY ' + (Math.floor(G.w.tick / WW.DAY) + 1) + (G.w.law.night ? ' - NIGHT' : '');
     }
     if (fpsA > 0.5) { { const st = PF.stats(); $('r-fps').title = 'frames per second, and 95th-percentile frame time in ms'; $('r-fps').textContent = 'FPS ' + Math.round(fpsN / fpsA) + (st ? ' P95 ' + Math.round(st.p95) : ''); } $('r-tps').textContent = 'TPS ' + (WW.sim.mode === 'worker' ? WW.sim.tps : Math.round(G.tpsC / fpsA)); fpsA = 0; fpsN = 0; G.tpsC = 0; }
     PF.cpu[pfi] = performance.now() - tf0; requestAnimationFrame(frame);
   }
 
-  WW.sim.init(() => G.w, m => applyFound(m.ids.map(id => WW.DISC_BY_ID[id]), m.tick, m.laws));
+  WW.sim.init(() => G.w, m => applyFound(m.ids.map(id => WW.DISC_BY_ID[id]), m.tick, m.laws)); WW.sim.onSpecies = speciesEvents;
   WW.Art.load().then(() => {
     R = null; if (!/canvas=1/.test(location.search) && WW.GLRenderer) { try { R = new WW.GLRenderer($('screen')); R.gl_ok = true; } catch (e) { console.warn('WebGL2 unavailable, using Canvas2D:', e.message); R = null; } } if (!R) R = new WW.Renderer($('screen')); G.R = R; WW.renderer = R.gl_ok ? 'webgl2' : 'canvas2d'; buildLaws(); legend(); wire(); R.resize(); newWorld(save.seed, true); setTab('inspect');
     if (save.introSeen) $('intro').classList.add('hide');

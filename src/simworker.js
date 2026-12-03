@@ -6,10 +6,11 @@ const TILE = ['fertility', 'veg', 'tree', 'temp', 'moisture', 'fire', 'burnt', '
 const ORG = ['x', 'y', 'sp', 'en', 'age', 'max', 'opt', 'tol', 'spd', 'ang', 'tm', 'cd', 'mode', 'gen', 'lin', 'size', 'skin', 'alive', 'id'];
 let w = null, epoch = 0, speed = 1, paused = false, acc = 0, last = 0, lastPost = 0, lastTile = 0, found = {}, tpsC = 0, tpsT = 0, tps = 0, stepMs = 0;
 
+function drainEvents() { const e = w.speciesEvents; if (!e || !e.length) return []; const out = e.map(x => ({ type: x.type, id: x.s.id, parent: x.parent ? x.parent.id : -1, tick: w.tick })); e.length = 0; return out; }
 function post(withTiles) {
   const o = w.o, tr = [], msg = {
     t: 'snap', epoch, tick: w.tick, sun: w.sun, rain: w.rain, rainTarget: w.rainTarget, stormLeft: w.stormLeft, rainTimer: w.rainTimer, cnt: w.cnt, deaths: w.deaths, ev: w.ev, histN: w.histN,
-    species: w.species, law: w.law, immAt: w.immAt, tps, stepMs, hw: o.hw, nextId: o.nextId, org: {}, hist: {}, tiles: null
+    species: w.species, spEv: drainEvents(), law: w.law, immAt: w.immAt, tps, stepMs, hw: o.hw, nextId: o.nextId, org: {}, hist: {}, tiles: null
   };
   for (const k of ORG) { const a = o[k].slice(0, o.hw); msg.org[k] = a; tr.push(a.buffer); }
   for (const k in w.hist) { const a = w.hist[k].slice(); msg.hist[k] = a; tr.push(a.buffer); }
