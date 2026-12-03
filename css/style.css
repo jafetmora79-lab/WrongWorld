@@ -16,7 +16,7 @@ button:hover{border-color:var(--brass-l);color:#fff}button:active{transform:tran
 #readout{margin-left:auto;display:flex;gap:8px;color:var(--teal)}#readout span{min-width:56px}
 .chk{display:flex;align-items:center;gap:4px;cursor:pointer}.chk input{accent-color:#b08d4a}
 main{flex:1;display:flex;gap:6px;min-height:0}
-#laws{width:272px;padding:8px;display:flex;flex-direction:column;min-height:0}#side{width:264px;padding:8px;overflow-y:auto;min-height:0}
+#laws{width:304px;padding:8px;display:flex;flex-direction:column;min-height:0}#side{width:264px;padding:8px;overflow-y:auto;min-height:0}
 h2,h3{margin:0 0 6px;font-weight:700;letter-spacing:3px;color:var(--brass-l);font-size:16px;border-bottom:2px solid var(--brass-d);padding-bottom:3px}h3{font-size:16px;margin-top:8px}
 #lawlist{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:5px;padding-right:2px}
 .law{display:flex;gap:8px;align-items:center;padding:5px 6px;background:var(--panel2);border:2px solid #3a2d16;cursor:pointer;position:relative}
@@ -79,3 +79,6 @@ body.calm #ripple.go,body.calm #view.nudge{animation:none}body.calm #banner.go{a
 .pick small{color:var(--dim)}
 .law .dial{display:none;align-items:center;gap:2px;flex:none;margin-right:2px}body.inrun .law:not(.locked) .dial,.law.on .dial{display:flex}
 .law .dial b{font-size:14px;border:1px solid var(--brass-d);min-width:16px;text-align:center;padding:0 3px;line-height:15px}.law .dial .dm,.law .dial .dp{cursor:pointer;color:var(--brass-l)}.law .dial .dm:hover,.law .dial .dp:hover{border-color:var(--brass-l);color:#fff;background:#2a1d10}.law .dial .str{display:block;border:0;cursor:default;min-width:26px}
+select{background:#0a0807;border:2px solid var(--brass-d);color:var(--ink);font:inherit;padding:3px 4px;outline:none}select:focus{border-color:var(--brass-l)}
+.law:not(.locked) .dial{display:flex}
+#wtype{width:118px}

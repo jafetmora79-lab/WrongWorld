@@ -17,7 +17,7 @@
     for (const l of WW.LAWS) w.law[l.id] = false;
     w.temp = Float32Array.from(g.base); w.moisture = Float32Array.from(g.moisture0);
     w.fire = new Float32Array(NN); w.burnt = new Float32Array(NN); w.crystal = new Float32Array(NN); w.snow = new Float32Array(NN);
-    w.bones = new Float32Array(NN); w.flood = new Float32Array(NN); w.flv = 0; w.lawS = {}; w.tempBias = 0; w.tempBiasEnd = 0; w.charTree = new Uint8Array(NN); w.burnCount = new Uint8Array(NN); w.treeCnt = new Uint8Array(NN); w.treeDirty = true;
+    w.bones = new Float32Array(NN); w.flood = new Float32Array(NN); w.flv = 0; w.lawS = {}; w.tempBias = 0; w.tempBiasEnd = 0; { const t = WW.parseSeed(seed).type; if (t === 'frostland') { w.tempBias = -7; w.tempBiasEnd = 1e9; } else if (t === 'badlands') { w.tempBias = 6; w.tempBiasEnd = 1e9; } } w.charTree = new Uint8Array(NN); w.burnCount = new Uint8Array(NN); w.treeCnt = new Uint8Array(NN); w.treeDirty = true;
     w.isWater = new Uint8Array(NN); for (let i = 0; i < NN; i++) w.isWater[i] = isWaterT(g.terrain[i]) ? 1 : 0;
     w.sun = daylight(w); w.tick = DAY / 4;                       // start in bright morning
     // organisms (structure of arrays)
@@ -58,6 +58,14 @@
     w.cnt[sp]++; w.ev.births[sp]++; return i;
   }
   WW.spawnOrganism = spawn;
+  /* everything died: restart life from the ancestor blobs (the founder lineages are revived and lose their evolved traits) */
+  WW.reseed = function (w) {
+    const r = w.rnd; let bx = 64, by = 64, bf = -1; for (let k = 0; k < 400; k++) { const x = 8 + (r() * 112 | 0), y = 8 + (r() * 112 | 0), i = y * N + x; if (!w.isWater[i] && w.terrain[i] !== T.ROCK && w.fertility[i] + w.veg[i] > bf) { bf = w.fertility[i] + w.veg[i]; bx = x; by = y; } }
+    for (let sp = 0; sp < 2; sp++) { const id = WW.founderLineage(w, sp), s = w.species[id]; s.extinct = false; s.extinctAt = -1; s.found = { opt: 0, tol: 0, spd: 1, size: 1, set: false }; s.born = w.tick; s.count = 0; s.env = Object.keys(w.law).filter(k => w.law[k]); }
+    for (let k = 0; k < 60 && w.cnt[0] < 28; k++) { const x = bx + (r() - 0.5) * 12, y = by + (r() - 0.5) * 12; if (x < 2 || y < 2 || x > 125 || y > 125 || w.isWater[(y | 0) * N + (x | 0)]) continue; spawn(w, 0, x, y, 6, 0, null); }
+    for (let k = 0; k < 40 && w.cnt[1] < 6; k++) { const x = bx + (r() - 0.5) * 14, y = by + (r() - 0.5) * 14; if (x < 2 || y < 2 || x > 125 || y > 125 || w.isWater[(y | 0) * N + (x | 0)]) continue; spawn(w, 1, x, y, 7, 0, null); }
+    w.tempBias = 0; w.tempBiasEnd = 0; for (let i = 0; i < NN; i++) w.fire[i] = 0; return [bx, by];
+  };
   /* era disasters: pure functions on the world, run inside the Worker (or the page in local mode) */
   WW.disaster = function (w, type, arg) {
     const r = w.rnd, o = w.o, sev = arg && arg.sev !== undefined ? arg.sev : 1, RB = 3 + 6 * sev;

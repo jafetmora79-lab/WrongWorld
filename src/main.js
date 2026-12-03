@@ -83,7 +83,7 @@
       save.found[d.id] = { tick, laws, at: Date.now() };
       toast('', 'DISCOVERY: ' + d.name, d.desc);
       for (const u of d.unlocks) if (!save.unlocked[u] && !WW.LAW_BY_ID[u].start) { save.unlocked[u] = true; toast('law', 'LAW UNLOCKED: ' + WW.LAW_BY_ID[u].name, WW.LAW_BY_ID[u].desc); }
-      persist(); refreshLaws(); if (G.tab === 'journal') journal();
+      persist(); refreshLaws(); WW.ui.afterProgress(); if (G.tab === 'journal') journal();
     }
   }
 
@@ -125,7 +125,7 @@
   /* ---------------------------------------------------------------- world lifecycle */
   let R;
   function newWorld(seed, quiet) {
-    seed = String(seed || 'WRONG-1').trim() || 'WRONG-1'; save.seed = seed; $('seed').value = seed; persist();
+    seed = String(seed || 'WRONG-1').trim() || 'WRONG-1'; save.seed = seed; $('seed').value = WW.parseSeed(seed).name; persist();
     G.w = WW.createWorld(seed); WW.lookReset(); WW.sim.newWorld(seed, save.found); G.acc = 0; G.sel = null; R.sel = null; R.newWorld(G.w); G.lastDisc = 0; refreshLaws(); inspect();
     // look at the most densely forested spot first
     let best = -1, bx = 64, by = 64; for (let y = 8; y < N - 8; y += 4) for (let x = 8; x < N - 8; x += 4) { let c = 0; for (let dy = -6; dy < 6; dy++) for (let dx = -6; dx < 6; dx++) c += G.w.tree[(y + dy) * N + x + dx]; if (c > best) { best = c; bx = x; by = y; } }
@@ -161,7 +161,7 @@
       setTab('inspect');
     }
     const mm = $('minimap'); mm.addEventListener('pointerdown', e => { const r = mm.getBoundingClientRect(); R.cx = (e.clientX - r.left) / r.width * N * TS; R.cy = (e.clientY - r.top) / r.height * N * TS; R.clampCam(); });
-    $('btn-new').onclick = () => { stopDemo(); newWorld($('seed').value); }; $('seed').addEventListener('keydown', e => { if (e.key === 'Enter') $('btn-new').click(); e.stopPropagation(); });
+    $('btn-new').onclick = () => { stopDemo(); WW.ui.start('sandbox', $('seed').value); }; $('seed').addEventListener('keydown', e => { if (e.key === 'Enter') $('btn-new').click(); e.stopPropagation(); });
     $('btn-rand').onclick = () => { const W = ['EMBER', 'MOSS', 'HOLLOW', 'AMBER', 'THORN', 'GLASS', 'RIVEN', 'ASH', 'LUMEN', 'SALT']; $('seed').value = W[(Math.random() * W.length) | 0] + '-' + ((Math.random() * 900 + 100) | 0); $('btn-new').click(); };
     $('btn-pause').onclick = () => setPaused(!G.paused);
     for (const b of document.querySelectorAll('#speeds button')) b.onclick = () => setSpeed(+b.dataset.s);
@@ -207,7 +207,7 @@
   WW.Art.load().then(() => {
     R = null; if (!/canvas=1/.test(location.search) && WW.GLRenderer) { try { R = new WW.GLRenderer($('screen')); R.gl_ok = true; } catch (e) { console.warn('WebGL2 unavailable, using Canvas2D:', e.message); R = null; } } if (!R) R = new WW.Renderer($('screen')); G.R = R; WW.renderer = R.gl_ok ? 'webgl2' : 'canvas2d'; buildLaws(); legend(); wire(); WW.ui.init({ G, save, persist, newWorld, setPaused, setSpeed, refreshLaws, refreshLawsLite, caption, toast, findSpecies, thumb, applyLaw }); WW.og.init(); R.resize(); newWorld(save.seed, true); setTab('inspect');
     
-    if (location.search.includes('demo=1')) demo(); if (location.search.includes('start=')) WW.ui.start(/start=(\w+)/.exec(location.search)[1]);
+    if (location.search.includes('demo=1')) demo(); WW.ui.afterProgress(); if (location.search.includes('start=')) WW.ui.start(/start=(\w+)/.exec(location.search)[1]);
     if (location.search.includes('showcase=1')) setTimeout(() => { $('intro').classList.add('hide'); WW.showcase(true); }, 400);
     $('btn-show').onclick = () => WW.showcase(!WW.game.R.show);
     addEventListener('keydown', e => { if (e.key === 'c' && !/INPUT|TEXTAREA/.test((e.target || {}).tagName || '')) WW.showcase(!WW.game.R.show); });

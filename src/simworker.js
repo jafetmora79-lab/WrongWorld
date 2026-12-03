@@ -25,6 +25,7 @@ onmessage = e => {
   else if (m.t === 'law') { w.law[m.id] = m.v; if (m.v && m.id === 'immortal') w.immAt = w.tick; }
   else if (m.t === 'lawS') w.lawS[m.id] = m.v;
   else if (m.t === 'event') WW.disaster(w, m.type, m.arg);
+  else if (m.t === 'reseed') WW.reseed(w);
   else if (m.t === 'speed') speed = m.v;
   else if (m.t === 'pause') paused = m.v;
   else if (m.t === 'found') Object.assign(found, m.found);

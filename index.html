@@ -5,7 +5,7 @@
 <div id="app">
   <header id="bar">
     <div id="logo">WRONG<span>WORLD</span></div>
-    <div class="grp"><label>SEED</label><input id="seed" value="WRONG-1" maxlength="24" spellcheck="false"><button id="btn-new" title="Generate a world from this seed">NEW WORLD</button><button id="btn-rand" title="Random seed">RANDOM</button></div>
+    <div class="grp"><label>WORLD</label><select id="wtype" title="World type: more unlock as you discover things"></select><label>SEED</label><input id="seed" value="WRONG-1" maxlength="24" spellcheck="false"><button id="btn-new" title="Generate a world from this seed">NEW WORLD</button><button id="btn-rand" title="Random seed">RANDOM</button></div>
     <div class="grp"><button id="btn-pause">PAUSE</button><button id="btn-show" title="Parade of all 8 creatures (key C)">CREATURES</button><div id="speeds"><button data-s="1" class="on">1x</button><button data-s="2">2x</button><button data-s="5">5x</button><button data-s="10">10x</button></div></div>
     <div id="clock">DAY 1</div>
     <div id="readout"><span id="r-fps">FPS --</span><span id="r-tps">TPS --</span><span id="r-org">ORGS --</span></div>
@@ -14,7 +14,7 @@
   <main>
     <aside id="laws" class="panel"><div id="reqbox"></div><h2>NATURAL LAWS</h2><div id="lawlist"></div><div id="lawfoot">Change the laws. Watch what happens.</div></aside>
     <section id="view"><canvas id="screen"></canvas><div id="caption"></div><div id="hud"></div><div id="banner"></div><div id="ripple"></div><div id="panelx"></div><div id="toasts"></div>
-      <div id="intro"><div class="card"><h1>WRONG WORLD</h1><p>You cannot touch this world.<br>You can only rewrite <b>the laws it lives by</b>.</p><p class="dim">Evolution does the rest. Make what the world asks for.</p><div class="menu"><button id="m-run" class="big">NEW RUN</button><button id="m-daily" class="big">DAILY WORLD</button><button id="m-sand" class="big">SANDBOX</button><button id="m-best" class="big">BESTIARY</button><button id="intro-go">DEMO</button></div><div id="m-info" class="dim"></div><div id="m-set"><label class="chk"><input type="checkbox" id="o-mute"><span>MUTE</span></label><label class="chk"><input type="checkbox" id="o-motion"><span>REDUCED MOTION</span></label></div></div></div>
+      <div id="intro"><div class="card"><h1>WRONG WORLD</h1><p>You cannot touch this world.<br>You can only rewrite <b>the laws it lives by</b>.</p><p class="dim">Evolution does the rest. Make what the world asks for.</p><div class="menu"><button id="m-sand" class="big">PLAY</button><button id="m-run" class="big">CHALLENGE</button><button id="m-daily" class="big">DAILY WORLD</button><button id="m-best" class="big">BESTIARY</button><button id="intro-go">DEMO</button></div><div id="m-info" class="dim"></div><div id="m-set"><label class="chk"><input type="checkbox" id="o-mute"><span>MUTE</span></label><label class="chk"><input type="checkbox" id="o-motion"><span>REDUCED MOTION</span></label></div></div></div>
     </section>
     <aside id="side" class="panel"><canvas id="minimap" width="192" height="192" title="Click to move the view"></canvas>
       <nav id="tabs"><button data-t="inspect" class="on">INSPECT</button><button data-t="stats">STATS</button><button data-t="species">SPECIES</button><button data-t="journal">JOURNAL</button></nav>

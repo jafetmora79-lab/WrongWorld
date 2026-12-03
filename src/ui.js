@@ -15,7 +15,7 @@
   U.run = () => run; U.mode = () => mode;
   U.init = a => {
     api = a; G0 = a.G; const S = a.save; S.best = S.best || {}; S.bestiary = S.bestiary || {}; S.runs = S.runs || 0; S.keys = Object.assign({ pause: ' ', s1: '1', s2: '2', s3: '3', s4: '4', up: 'w', down: 's', left: 'a', right: 'd', bestiary: 'b' }, S.keys || {}); S.mute = !!S.mute; S.motion = !!S.motion;
-    $('m-run').onclick = () => U.start('run'); $('m-daily').onclick = () => U.start('daily'); $('m-sand').onclick = () => U.start('sandbox'); $('m-best').onclick = () => U.bestiary();
+    $('m-run').onclick = () => U.start('run'); $('m-daily').onclick = () => U.start('daily'); $('m-sand').onclick = () => U.start('sandbox'); S.claimedReq = S.claimedReq || {}; S.found = S.found || {}; U.fillTypes(); $('m-best').onclick = () => U.bestiary();
     $('o-mute').checked = S.mute; $('o-motion').checked = S.motion; WW.audio.mute(S.mute); document.body.classList.toggle('calm', S.motion);
     $('o-mute').onchange = e => { S.mute = e.target.checked; WW.audio.mute(S.mute); a.persist(); }; $('o-motion').onchange = e => { S.motion = e.target.checked; document.body.classList.toggle('calm', S.motion); a.persist(); };
     WW.og.onName = n => { const el = $('m-info'); if (el) U.menuInfo(); }; U.menuInfo(); U.titleBtns();
@@ -27,9 +27,9 @@
   U.hide = () => { $('intro').classList.add('hide'); };
 
   /* ------------------------------------------------ starting a run */
-  U.start = kind => {
-    const S = api.save; U.hide(); U.closePanel(); mode = kind; run = null; matchCache = {}; lowWarned = false; $('reqbox').innerHTML = ''; $('hud').innerHTML = ''; document.body.classList.toggle('inrun', kind !== 'sandbox');
-    if (kind === 'sandbox') { api.newWorld(S.seed || 'WRONG-1', true); api.setPaused(false); api.setSpeed(1); api.refreshLaws(); api.caption('Sandbox: every law you have found, no limits.', 3500); return; }
+  U.start = (kind, seedName) => {
+    const S = api.save; U.hide(); U.closePanel(); mode = kind; run = null; matchCache = {}; lowWarned = false; $('reqbox').innerHTML = ''; $('hud').innerHTML = ''; document.body.classList.toggle('inrun', kind !== 'sandbox'); G0.run = null; if ($('trend')) $('trend').style.display = 'none'; sbOffered = false;
+    if (kind === 'sandbox') { const nm = WW.parseSeed(seedName || S.seed || 'WRONG-1').name, ty = U.typeOk(S.wtype) ? S.wtype : 'temperate'; S.wtype = ty; $('wtype').value = ty; api.newWorld(nm + (ty === 'temperate' ? '' : '|' + ty), true); api.setPaused(false); api.setSpeed(1); U.sbInit(); api.refreshLaws(); U.renderReqs(); U.renderHud(); api.caption(S.introSeen ? 'Your world. Switch laws on and off, and watch what evolves.' : 'This world is yours. <b>Switch a law on</b> and watch what it does.', 4500); S.introSeen = true; api.persist(); return; }
     const daily = kind === 'daily', seed = daily ? WW.dailySeed() : (S.runs === 0 ? 'WRONG-1' : 'RUN-' + ((Math.random() * 90000 + 10000) | 0)), first = !daily && S.runs === 0;
     api.newWorld(seed, true); run = new WW.Run(seed, { daily, tutorial: first }); run.lastTick = 0; G0.run = run; api.setPaused(false); api.setSpeed(1); WW.og.event('run_start', { daily, seed });
     if (first) { U.hook(l => l, 'frozen', true); U.hook(null, 'evolve', true); api.caption("It's cold up north. <b>Make it warmer?</b>", 0); const el = document.querySelector('.law[data-id=frozen]'); if (el) el.classList.add('pulse'); setTimeout(() => api.caption('', 1), 14000); }
@@ -60,25 +60,27 @@
   /* ------------------------------------------------ HUD, requests, banner */
   U.banner = (t, sub) => { const b = $('banner'); b.innerHTML = '<b>' + esc(t) + '</b><span>' + esc(sub || '') + '</span>'; b.classList.remove('go'); void b.offsetWidth; b.classList.add('go'); };
   U.renderHud = () => {
-    if (!run) { $('hud').style.display = 'none'; return; } $('hud').style.display = 'block'; const w = G0.w, ERA = WW.ERA_LEN, inEra = Math.max(0, Math.min(1, (w.tick - run.eraStart) / ERA)), slots = run.slots(), used = run.activeLaws(w).length;
+    if (!run) { if (mode !== 'sandbox') { $('hud').style.display = 'none'; return; } const S = api.save; $('hud').style.display = 'block'; $('hud').innerHTML = `<div class="hrow"><b>SANDBOX</b><span>DAY ${Math.floor(G0.w.tick / WW.DAY) + 1}</span></div><div class="hrow small"><span>BESTIARY</span><span>${Object.keys(S.bestiary).length} / ${BEST_GOAL}</span></div><div class="meter"><i style="width:${Math.min(100, Object.keys(S.bestiary).length / BEST_GOAL * 100)}%"></i></div><div class="hrow small"><span>CODEX</span><span>${Object.keys(S.found).length} / ${WW.DISCOVERIES.length}</span></div><div class="hrow small"><span>BOUNTIES</span><span>${Object.keys(S.claimedReq).length} claimed</span></div>`; return; } $('hud').style.display = 'block'; const w = G0.w, ERA = WW.ERA_LEN, inEra = Math.max(0, Math.min(1, (w.tick - run.eraStart) / ERA)), slots = run.slots(), used = run.activeLaws(w).length;
     let pips = ''; for (let i = 0; i < slots; i++) pips += '<i class="' + (i < used ? 'full' : '') + '"></i>';
     $('hud').innerHTML = `<div class="hrow"><b>ERA ${run.era + 1}/4</b><span>${fmt(w.tick)}</span><span class="sc">SCORE ${run.result(w).total}</span></div><div class="meter"><i style="width:${(inEra * 100).toFixed(1)}%"></i></div><div class="hrow"><span>INFLUENCE</span><span class="slots" title="Law slots">${pips}</span></div><div class="meter inf ${run.influence < 15 ? 'low' : ''}"><i style="width:${run.influence}%"></i></div>${run.warned && !run.disasterDone ? '<div class="warn">' + (run.disasters[run.era] === 'rival' ? "RIVAL GOD'S LAW" : WW.DNAME[run.disasters[run.era]]) + ' IN ' + fmt(run.countdown(w)) + '<small>Soften: ' + (WW.SOFT[run.disasters[run.era]].map(i => WW.LAW_BY_ID[i].name).join(', ') || 'keep a slot free') + '</small></div>' : ''}<div class="hrow small"><span>${run.daily ? 'DAILY WORLD ' + run.seed.slice(6) : 'RUN'}</span><span>cost ${(run.costPerMin(w)).toFixed(0)}/min &middot; regen ${run.regenPerMin()}</span></div>`;
   };
   U.renderReqs = () => {
-    if (!run) return; const el = $('reqbox'); let h = '<h2>SPECIMENS</h2>';
-    for (const q of run.requests) { const m = matchCache[q.id]; h += `<div class="req ${q.done ? 'done' : m ? 'ready' : ''}" data-id="${q.id}" title="${esc(q.def.hint)}"><i class="shp" style="${SHAPES[q.def.shape] || ''}"></i><div class="t"><b>${esc(q.def.text)}</b><small>${q.done ? 'Claimed: ' + esc(run.claims.find(c => c.req === q.id).name) : m ? 'Found: ' + esc(m.name) : q.prog ? 'Holding ' + esc(q.prog.name) + ': keep it alive ' + fmt(q.def.hold - q.held) : esc(q.def.hint)}</small></div>${q.done ? '<em>OK</em>' : m ? '<button class="claim">CLAIM</button>' : ''}</div>`; }
+    const cur = run ? run.requests : sb.requests; if (!cur) return; const el = $('reqbox'); let h = run ? '<h2>SPECIMENS</h2>' : '<h2>BOUNTIES</h2>';
+    for (const q of cur) { const m = matchCache[q.id]; h += `<div class="req ${q.done ? 'done' : m ? 'ready' : ''}" data-id="${q.id}" title="${esc(q.def.hint)}"><i class="shp" style="${SHAPES[q.def.shape] || ''}"></i><div class="t"><b>${esc(q.def.text)}</b><small>${q.done ? 'Claimed: ' + esc(run ? run.claims.find(c => c.req === q.id).name : '') : m ? 'Found: ' + esc(m.name) : q.prog ? 'Holding ' + esc(q.prog.name) + ': keep it alive ' + fmt(q.def.hold - q.held) : esc(q.def.hint)}</small></div>${q.done ? '<em>OK</em>' : m ? '<button class="claim">CLAIM</button>' : ''}</div>`; }
     el.innerHTML = h; for (const b of el.querySelectorAll('.claim')) b.onclick = e => { e.stopPropagation(); U.claim(b.closest('.req').dataset.id); };
     for (const r of el.querySelectorAll('.req.ready')) r.onclick = () => { const m = matchCache[r.dataset.id]; if (m) api.findSpecies(m.id); };
   };
   U.claim = id => {
+    if (!run) return U.sbClaim(id);
     const q = run.requests.find(x => x.id === id), s = matchCache[id]; if (!q || !s) return; const r = run.claim(G0.w, q, s, hooks); if (!r) return; WW.audio.claim(); WW.og.event('claim', { req: id }); WW.og.achieve('claim_1'); if (run.claims.length >= 5) WW.og.achieve('claim_5');
     api.toast('', 'SPECIMEN CLAIMED +' + r.claim.points, esc(s.name) + ' is recorded in the Bestiary.'); if (r.unlocked) api.toast('law', 'LAW UNLOCKED: ' + r.unlocked.name, r.unlocked.desc); U.bestRecord(s, true); matchCache = {}; api.refreshLaws(); U.renderReqs();
   };
-  U.updateMatches = () => { let ch = false; for (const q of run.requests) { if (q.done) continue; let m = null; try { m = WW.matches(G0.w, q.def).filter(s => !run.claims.some(c => c.species === s.id))[0] || null; } catch (e) { } const tk = G0.w.tick; if (m && m.id === q.mid) { q.held = tk - q.since; } else { q.mid = m ? m.id : null; q.since = tk; q.held = 0; } if (m && q.held < q.def.hold) { q.prog = m; m = null; } else q.prog = null; if ((m && m.id) !== (matchCache[q.id] && matchCache[q.id].id)) { if (m) { WW.audio.species(); api.toast('', 'SPECIMEN FOUND', esc(m.name) + ' fits "' + esc(q.def.text) + '". Claim it!'); } matchCache[q.id] = m; ch = true; } } if (ch) U.renderReqs(); };
+  U.updateMatches = () => { let ch = false; const claims = run ? run.claims : sb.claims; for (const q of (run ? run.requests : sb.requests) || []) { if (q.done) continue; let m = null; try { m = WW.matches(G0.w, q.def).filter(s => !claims.some(c => c.species === s.id))[0] || null; } catch (e) { } const tk = G0.w.tick; if (m && m.id === q.mid) { q.held = tk - q.since; } else { q.mid = m ? m.id : null; q.since = tk; q.held = 0; } if (m && q.held < q.def.hold) { q.prog = m; m = null; } else q.prog = null; if ((m && m.id) !== (matchCache[q.id] && matchCache[q.id].id)) { if (m) { WW.audio.species(); api.toast('', 'SPECIMEN FOUND', esc(m.name) + ' fits "' + esc(q.def.text) + '". Claim it!'); } matchCache[q.id] = m; ch = true; } } if (ch) U.renderReqs(); };
 
   /* ------------------------------------------------ per-frame tick */
   U.tick = dt => {
     if (G0.paused || !G0.w) return; document.body.classList.toggle('night', !!G0.w.law.night); WW.audio.setNight(!!G0.w.law.night);
+    if (!run) { if (mode === 'sandbox') U.sbTick(dt); return; }
     if (!run || run.finished) return; hudT += dt; reqT += dt;
     if (hudT > 0.25) { hudT = 0; for (const e of run.update(G0.w, hooks)) U.onEvent(e); U.renderHud(); api.refreshLawsLite(); if (run.influence < 15 && !lowWarned) { lowWarned = true; WW.audio.warn(); api.toast('law', 'INFLUENCE RUNNING LOW', 'Switch off an expensive law, or claim a specimen.'); } if (run.influence > 30) lowWarned = false; }
     if (reqT > 1) { reqT = 0; if (!run.finished) { U.updateMatches(); if (G0.w.tick > 500) { if (WW.totalOrgs(G0.w) === 0) U.over('EVERYTHING DIED', 'Nothing is left alive in this world.'); else if (run.chosen !== undefined && !U.lineageAlive()) U.over('LINEAGE LOST', 'Your ' + (run.chosen ? 'stalkers' : 'grazers') + ' and all their descendants are gone.'); } if (G0.w.tick - trend.tk >= 100) { trend.tk = G0.w.tick; U.trendSample(); } } }
@@ -128,4 +130,33 @@
   U.init2 = () => { api.save.keys = { pause: ' ', s1: '1', s2: '2', s3: '3', s4: '4', up: 'w', down: 's', left: 'a', right: 'd', bestiary: 'b' }; api.persist(); };
   U.panel = html => { const p = $('panelx'); p.innerHTML = '<div class="card wide">' + html + '</div>'; p.classList.add('on'); return p; };
   U.closePanel = () => { $('panelx').classList.remove('on'); $('panelx').innerHTML = ''; };
+
+  /* ------------------------------------------------ sandbox: soft goals, unlocks, world types, reseed */
+  const sb = { requests: null, claims: [] }, BEST_GOAL = 50, ORDER = ['evolve', 'frozen', 'crystal', 'mutate', 'lowgrav', 'inverse', 'blood', 'stone', 'longnight', 'seas', 'bloom', 'plague'], TYPE_NEED = { temperate: 0, archipelago: 2, highlands: 4, frostland: 6, badlands: 8 };
+  let sbOffered = false, sbT = 0, sbH = 0;
+  U.progress = () => Object.keys(api.save.found).length + Object.keys(api.save.claimedReq).length;
+  U.typeOk = t => !!WW.WORLD_TYPES[t] && U.progress() >= TYPE_NEED[t];
+  U.fillTypes = () => { const el = $('wtype'), S = api.save, p = U.progress(); el.innerHTML = Object.keys(WW.WORLD_TYPES).map(t => U.typeOk(t) ? `<option value="${t}">${WW.WORLD_TYPES[t]}</option>` : `<option value="${t}" disabled>${WW.WORLD_TYPES[t]} (${TYPE_NEED[t] - p} more discoveries)</option>`).join(''); el.value = U.typeOk(S.wtype) ? S.wtype : 'temperate'; };
+  U.afterProgress = () => { const S = api.save; S.seenTypes = S.seenTypes || { temperate: 1 }; for (const t in WW.WORLD_TYPES) if (U.typeOk(t) && !S.seenTypes[t]) { S.seenTypes[t] = 1; api.toast('law', 'NEW WORLD TYPE: ' + WW.WORLD_TYPES[t].toUpperCase(), 'Pick it from the WORLD menu, then press NEW WORLD.'); } api.persist(); U.fillTypes(); };
+  U.sbInit = () => {
+    const S = api.save; S.claimedReq = S.claimedReq || {}; S.bounties = (S.bounties || []).filter(id => WW.REQ_BY_ID[id] && !S.claimedReq[id]); sb.claims = []; matchCache = {};
+    while (S.bounties.length < 3) { const id = U.nextBounty(); if (!id) break; S.bounties.push(id); }
+    sb.requests = S.bounties.map(id => ({ id, def: WW.REQ_BY_ID[id], done: false })); U.fillTypes(); $('wtype').onchange = e => { S.wtype = e.target.value; api.persist(); }; api.persist();
+  };
+  U.nextBounty = () => { const S = api.save, n = Object.keys(S.claimedReq).length, tmax = Math.min(3, 1 + Math.floor(n / 3)), pool = (WW.REACHABLE || []).filter(id => !S.claimedReq[id] && S.bounties.indexOf(id) < 0 && WW.REQ_BY_ID[id].tier <= tmax); return pool.length ? pool[(Math.random() * pool.length) | 0] : null; };
+  U.sbClaim = id => {
+    const S = api.save, q = sb.requests.find(x => x.id === id), s = matchCache[id]; if (!q || !s) return; sb.claims.push({ species: s.id }); S.claimedReq[id] = 1; S.bounties = S.bounties.filter(x => x !== id);
+    WW.audio.claim(); WW.og.event('claim', { req: id }); WW.og.achieve('claim_1'); if (Object.keys(S.claimedReq).length >= 5) WW.og.achieve('claim_5');
+    api.toast('', 'BOUNTY CLAIMED', esc(s.name) + ' is recorded in the Bestiary.'); const u = ORDER.find(l => !S.unlocked[l] && !WW.LAW_BY_ID[l].start); if (u) { S.unlocked[u] = true; api.toast('law', 'LAW UNLOCKED: ' + WW.LAW_BY_ID[u].name, WW.LAW_BY_ID[u].desc); }
+    U.bestRecord(s, true); matchCache = {}; U.sbInit(); api.refreshLaws(); U.renderReqs(); U.afterProgress();
+  };
+  U.sbTick = dt => {
+    sbT += dt; sbH += dt; if (sbH > 1) { sbH = 0; U.renderHud(); }
+    if (sbT > 1) { sbT = 0; if (sb.requests) U.updateMatches(); if (!sbOffered && G0.w.tick > 300 && WW.totalOrgs(G0.w) === 0) { sbOffered = true; U.offerReseed(); } if (WW.totalOrgs(G0.w) > 0) sbOffered = false; }
+  };
+  U.offerReseed = () => {
+    const p = U.panel('<h1>EVERYTHING HAS DIED</h1><p>The world is silent. Life can begin again from the ancestor blob, with your laws still in place.</p><div class="row"><button class="big" id="rs-go">RESEED FROM THE ANCESTOR BLOB</button><button id="rs-no">KEEP WATCHING</button></div>');
+    $('rs-go').onclick = () => { const r = WW.sim.reseed(); if (r && G0.R) { G0.R.cx = r[0] * 16; G0.R.cy = r[1] * 16; G0.R.clampCam(); } U.closePanel(); api.setPaused(false); WW.audio.species(); api.caption('Life begins again.', 3000); };
+    $('rs-no').onclick = U.closePanel;
+  };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

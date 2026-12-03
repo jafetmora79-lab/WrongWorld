@@ -3,7 +3,10 @@
   const WW = G.WW = G.WW || {}, N = 128, NN = N * N, T = { DEEP: 0, SHALLOW: 1, SAND: 2, GRASS: 3, ROCK: 4, RIVER: 5 };
   WW.N = N; WW.NN = NN; WW.T = T;
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+  WW.WORLD_TYPES = { temperate: 'Temperate', archipelago: 'Archipelago', highlands: 'Highlands', frostland: 'Frostland', badlands: 'Badlands' };
+  WW.parseSeed = s => { const p = String(s).split('|'); return { name: p[0], type: WW.WORLD_TYPES[p[1]] ? p[1] : 'temperate' }; };
   WW.generate = function (seedStr) {
+    const WT = WW.parseSeed(seedStr).type; seedStr = WW.parseSeed(seedStr).name;
     const seed = WW.hashSeed(seedStr), R = WW.mulberry(seed), nz = WW.makeNoise(R), nz2 = WW.makeNoise(R), nz3 = WW.makeNoise(R), nz4 = WW.makeNoise(R);
     const h = new Float32Array(NN), terrain = new Uint8Array(NN);
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
@@ -11,7 +14,7 @@
       h[y * N + x] = nz.fbm(x / 26, y / 26, 5) * 0.8 + nz2.fbm(x / 8, y / 8, 2) * 0.2 - 0.5 * d * d;
     }
     const sorted = Float32Array.from(h).sort(), q = p => sorted[Math.floor(p * (NN - 1))];
-    const deepL = q(0.30), shalL = q(0.375), sandL = q(0.41), mountL = q(0.90);
+    const arch = WT === 'archipelago', hl = WT === 'highlands', deepL = q(arch ? 0.42 : 0.30), shalL = q(arch ? 0.49 : 0.375), sandL = q(arch ? 0.52 : 0.41), mountL = q(hl ? 0.78 : 0.90);
     for (let i = 0; i < NN; i++) { const v = h[i]; terrain[i] = v < deepL ? T.DEEP : v < shalL ? T.SHALLOW : v < sandL ? T.SAND : v > mountL ? T.ROCK : T.GRASS; }
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (Math.min(x, y, N - 1 - x, N - 1 - y) < 2) terrain[y * N + x] = T.DEEP;
     // rivers: steepest descent from high ground to the sea, 4-connected
