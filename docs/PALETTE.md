@@ -1,6 +1,6 @@
 # WRONG WORLD palette (32 colours)
 
-**Status: PROPOSED. Not locked until Jafet approves.** Derived by hand from the two style references (`island.png`, `creatures.png`) and tested by remapping both: every creature and the whole island keep their identity.
+**Status: LOCKED (approved by Jafet, 2026-12-03). Changing a colour needs his OK.** Derived by hand from the two style references (`island.png`, `creatures.png`) and tested by remapping both: every creature and the whole island keep their identity.
 
 Rules: every sprite uses only these colours; light from the upper-left; 1px outline in `00`; no anti-aliasing. Recolouring creature parts is a swap between ramps below, never tinting.
 
