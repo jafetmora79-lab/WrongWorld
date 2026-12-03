@@ -1,0 +1,14 @@
+// node tools/probe.js - which genome extremes / forms are ever reached by living species (>=6) under 2-law schedules; guides request thresholds
+const cp = require('child_process'); const shard = process.env.SHARD;
+function load() { for (const f of ['rng', 'laws', 'worldgen', 'evolve', 'phenotype', 'sim', 'requests']) require('../src/' + f + '.js'); return globalThis.WW; }
+const POOL = ['fever', 'frozen', 'hunger', 'night', 'crystal', 'stone', 'blood', 'lowgrav', 'immortal', 'mutate', 'inverse', 'bloom', 'seas'];
+if (shard === undefined) { let out = [], n = 0; for (let s = 0; s < 4; s++) { const c = cp.spawn(process.execPath, [__filename], { env: Object.assign({}, process.env, { SHARD: s }), stdio: ['ignore', 'pipe', 'inherit'] }); let b = ''; c.stdout.on('data', d => b += d); c.on('close', () => { out.push(...b.split('\n').filter(Boolean).map(JSON.parse)); if (++n === 4) report(out); }); }
+  function report(o) { const M = {}; const upd = (k, v, laws, mx) => { if (!M[k] || (mx ? v > M[k].v : v < M[k].v)) M[k] = { v: +v.toFixed(2), laws }; }; const forms = {};
+    for (const r of o) { upd('size max', r.size, r.laws, 1); upd('size min', r.sizeMin, r.laws, 0); upd('spd max', r.spd, r.laws, 1); upd('tol max', r.tol, r.laws, 1); upd('opt max', r.opt, r.laws, 1); upd('opt min', r.optMin, r.laws, 0); upd('depth max', r.depth, r.laws, 1); upd('grazer species max', r.fam, r.laws, 1); for (const f of r.forms) (forms[f] = forms[f] || []).push(r.laws); }
+    console.log(JSON.stringify(M, null, 1)); console.log('forms reached:', Object.keys(forms).sort().map(f => f + '(' + forms[f].length + ')').join(' ')); } }
+else { const WW = load(), ids = WW.LAWS.map(l => l.id), P = [];
+  for (let a = 0; a < POOL.length; a++) for (let b = a + 1; b < POOL.length; b++) P.push(['evolve', POOL[a], POOL[b]]);
+  for (let i = +shard; i < P.length; i += 4) { const A = P[i], w = WW.createWorld(['WRONG-1', 'EMBER-212'][i % 2]); for (const id of ids) { w.law[id] = A.includes(id); w.lawS[id] = 1.5; }
+    const r = { laws: A.join('+'), size: 0, sizeMin: 9, spd: 0, tol: 0, opt: 0, optMin: 99, depth: 0, fam: 0, forms: [] }, fs = new Set();
+    for (let t = 0; t < 12000; t++) { WW.step(w); if (t % 200 === 199) { let fam = 0; for (const s of w.species) { if (s.extinct || s.count < 6 || !s.found.set) continue; const f = s.found; r.size = Math.max(r.size, f.size); r.sizeMin = Math.min(r.sizeMin, f.size); r.spd = Math.max(r.spd, f.spd); r.tol = Math.max(r.tol, f.tol); r.opt = Math.max(r.opt, f.opt); r.optMin = Math.min(r.optMin, f.opt); fs.add(WW.speciesLook(s).form); if (s.sp === 0 && s.parent >= 0) fam++; let d = 0, p = s; while (p && p.parent >= 0 && d < 9) { p = w.species[p.parent]; d++; } r.depth = Math.max(r.depth, d); } r.fam = Math.max(r.fam, fam); } if (WW.totalOrgs(w) === 0 && t > 500) break; }
+    r.forms = [...fs]; console.log(JSON.stringify(r)); } }
