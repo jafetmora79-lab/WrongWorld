@@ -1,0 +1,206 @@
+{
+  "title": "Wrong World",
+  "tagline": "You cannot touch the world. Rewrite its laws and let evolution answer.",
+  "description": "A god-game where you only change the laws of nature. Creatures evolve under your rules, branch into new species with their own names and sprites, and each world asks for specimens you must coax into existence. Four eras, four disasters, a Bestiary and a daily seed.",
+  "kind": "game",
+  "controls": [
+    "keyboard",
+    "mouse"
+  ],
+  "players": "single",
+  "build": {
+    "output": "."
+  },
+  "leaderboards": [
+    {
+      "key": "daily",
+      "order": "desc",
+      "label": "Daily World score",
+      "min": 0,
+      "max": 5000
+    },
+    {
+      "key": "best_run",
+      "order": "desc",
+      "label": "Best run",
+      "min": 0,
+      "max": 5000
+    }
+  ],
+  "achievements": [
+    {
+      "id": "species_1",
+      "title": "First of a Kind",
+      "description": "Watch a new species evolve."
+    },
+    {
+      "id": "species_10",
+      "title": "Ten Branches",
+      "description": "Discover 10 species."
+    },
+    {
+      "id": "species_25",
+      "title": "Twenty-Five Kinds",
+      "description": "Discover 25 species."
+    },
+    {
+      "id": "species_50",
+      "title": "A Whole Bestiary",
+      "description": "Discover 50 species."
+    },
+    {
+      "id": "claim_1",
+      "title": "Specimen Delivered",
+      "description": "Claim your first specimen request."
+    },
+    {
+      "id": "claim_5",
+      "title": "Collector",
+      "description": "Claim 5 specimens in total."
+    },
+    {
+      "id": "claim_3_run",
+      "title": "Hat Trick",
+      "description": "Claim 3 specimens in one run."
+    },
+    {
+      "id": "finish_run",
+      "title": "Survivor",
+      "description": "Finish a full 4-era run."
+    },
+    {
+      "id": "survive_comet",
+      "title": "Comet Survivor",
+      "description": "Survive the comet era."
+    },
+    {
+      "id": "survive_iceage",
+      "title": "Ice Age Survivor",
+      "description": "Survive the ice age."
+    },
+    {
+      "id": "survive_plague",
+      "title": "Plague Survivor",
+      "description": "Survive the great plague."
+    },
+    {
+      "id": "survive_rival",
+      "title": "Rival Outlasted",
+      "description": "Survive a rival god's law."
+    },
+    {
+      "id": "codex_wildfire",
+      "title": "WILDFIRE",
+      "description": "A hundred tiles burn at once. The land remembers fire."
+    },
+    {
+      "id": "codex_eternal_flame",
+      "title": "ETERNAL FLAME",
+      "description": "Forest ignites, ash gives birth to forest, and the forest ignites again. The fire never ends."
+    },
+    {
+      "id": "codex_long_dark",
+      "title": "THE LONG DARK",
+      "description": "The sun has been gone long enough that the green is dying away."
+    },
+    {
+      "id": "codex_extinction",
+      "title": "EXTINCTION",
+      "description": "Nothing moves. The world is quiet and empty."
+    },
+    {
+      "id": "codex_crystal_graveyard",
+      "title": "CRYSTAL GRAVEYARD",
+      "description": "The soil glitters with the remains of the dead."
+    },
+    {
+      "id": "codex_crystal_genesis",
+      "title": "CRYSTAL GENESIS",
+      "description": "Living things have risen out of the crystal itself."
+    },
+    {
+      "id": "codex_mineral_ecosystem",
+      "title": "MINERAL ECOSYSTEM",
+      "description": "Stone creatures die into the crystal that gives birth to more stone creatures. A closed loop with no flesh in it."
+    },
+    {
+      "id": "codex_life_without_light",
+      "title": "LIFE WITHOUT LIGHT",
+      "description": "Green things persist in permanent darkness. They have learned to grow without the sun."
+    },
+    {
+      "id": "codex_endless_generation",
+      "title": "THE ENDLESS GENERATION",
+      "description": "The old never die and the young keep coming. The world fills with the ancient."
+    },
+    {
+      "id": "codex_frozen_paradise",
+      "title": "FROZEN PARADISE",
+      "description": "Under a sun that only chills, an ecosystem thrives in the cold."
+    },
+    {
+      "id": "codex_hunger_spiral",
+      "title": "HUNGER SPIRAL",
+      "description": "Everything eats twice as much. The hunters starved first, or the whole population fell with them."
+    },
+    {
+      "id": "codex_red_bloom",
+      "title": "RED BLOOM",
+      "description": "Crimson rain has fed the soil until everything overflows with growth."
+    },
+    {
+      "id": "codex_rising_tide",
+      "title": "THE RISING TIDE",
+      "description": "The sea has climbed the shore and the low ground is gone."
+    },
+    {
+      "id": "codex_crystal_bloom",
+      "title": "CRYSTAL BLOOM",
+      "description": "Crystal erupts from bare ground, and keeps growing."
+    },
+    {
+      "id": "codex_great_plague",
+      "title": "THE GREAT PLAGUE",
+      "description": "Sickness has taken a whole generation of the herds."
+    },
+    {
+      "id": "codex_drowned_world",
+      "title": "THE DROWNED WORLD",
+      "description": "Creatures were caught by water they could not cross."
+    },
+    {
+      "id": "codex_gentle_giants",
+      "title": "GENTLE GIANTS",
+      "description": "In weak gravity, the grazers grew vast."
+    },
+    {
+      "id": "codex_winged_ones",
+      "title": "THE WINGED ONES",
+      "description": "A hunter has left the ground."
+    },
+    {
+      "id": "codex_speciation_burst",
+      "title": "ADAPTIVE RADIATION",
+      "description": "Life has split into many new kinds."
+    },
+    {
+      "id": "codex_deep_lineage",
+      "title": "DEEP LINEAGE",
+      "description": "Species have given rise to species, three generations deep."
+    },
+    {
+      "id": "codex_mutant_swarm",
+      "title": "THE MUTANT SWARM",
+      "description": "Wild variation fills the world with strange new bodies."
+    },
+    {
+      "id": "codex_longest_night",
+      "title": "THE LONGEST NIGHT",
+      "description": "Dark for ages, and still things live and glow."
+    }
+  ],
+  "requires": {
+    "renderer": "webgl2"
+  },
+  "genre": "simulation-management"
+}

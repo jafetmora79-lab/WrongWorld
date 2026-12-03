@@ -1,0 +1,9 @@
+tools/
+docs/
+dist/
+node_modules/
+.claude/
+*.md
+!README.md
+assets/sprites/
+assets/staging/
