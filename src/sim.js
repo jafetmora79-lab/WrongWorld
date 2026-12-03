@@ -6,7 +6,7 @@
  *   crystal     <- deaths (Crystal Death) -> deposits -> new organisms (Living Stone) -> deaths ...                          */
 (function (G) {
   const WW = G.WW = G.WW || {}, N = 128, NN = N * N, T = WW.T, SP = { HERB: 0, PRED: 1, CRYS: 2 };
-  WW.SP = SP; WW.TPS = 20; const PBR = (typeof process !== 'undefined' && process.env && process.env.PBR ? process.env.PBR.split(',').map(Number) : [260, 700, 38, 10.5, 11, 0.0065, 9]); const BASEMUT = +(typeof process !== 'undefined' && process.env && process.env.BASEMUT) || 1.5, DRIFT = +(typeof process !== 'undefined' && process.env && process.env.DRIFT) || 0.15;                                 // simulation ticks per second at 1x
+  WW.SP = SP; WW.TPS = 20; const EGG_T = WW.EGG_T = 180; const PBR = (typeof process !== 'undefined' && process.env && process.env.PBR ? process.env.PBR.split(',').map(Number) : [260, 700, 38, 10.5, 11, 0.0065, 9]); const BASEMUT = +(typeof process !== 'undefined' && process.env && process.env.BASEMUT) || 1.5, DRIFT = +(typeof process !== 'undefined' && process.env && process.env.DRIFT) || 0.15;                                 // simulation ticks per second at 1x
   const MAXO = 2600, CAP = [250, 60, 60], DAY = 480, IGN = 40, SERIES = ['herb', 'pred', 'crys', 'veg', 'fire', 'crystal'], HIST = 240;
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v, TAU = Math.PI * 2;
   const isWaterT = t => t === T.DEEP || t === T.SHALLOW || t === T.RIVER;
@@ -241,7 +241,8 @@
       if (!o.alive[i]) continue;
       const sp = o.sp[i], tx = clamp(o.x[i] | 0, 0, N - 1), ty = clamp(o.y[i] | 0, 0, N - 1), tile = ty * N + tx, Tt = T0[tile];
       o.age[i]++; o.cd[i]--;
-      o.en[i] -= (sp === SP.HERB ? 0.016 : sp === SP.PRED ? PBR[5] * (w.cnt[1] <= 10 ? 0.5 + 0.05 * w.cnt[1] : 1) : 0.009) * hunger * (0.8 + 0.2 * o.spd[i]) * (0.7 + 0.3 * o.size[i]);
+      if (o.gen[i] > 0 && o.age[i] < EGG_T && sp !== SP.CRYS) continue;       // an egg: it sits in its nest until it hatches
+      o.en[i] -= (sp === SP.HERB ? (o.mode[i] === 4 ? 0.007 : 0.016) : sp === SP.PRED ? PBR[5] * (w.cnt[1] <= 10 ? 0.5 + 0.05 * w.cnt[1] : 1) : 0.009) * hunger * (0.8 + 0.2 * o.spd[i]) * (0.7 + 0.3 * o.size[i]);
       // thermal stress + adaptation
       const dev = Math.abs(Tt - o.opt[i]) - o.tol[i];
       if (dev > 0) { o.en[i] -= dev * 0.004; if (r() < dev * 0.0007) { kill(w, i, 'heat'); continue; } }
@@ -255,14 +256,20 @@
           let fx = 0, fy = 0, n = 0; const px = o.x[i], py = o.y[i];
           nearby(w, px, py, 7, j => { if (o.sp[j] === SP.PRED && o.alive[j]) { const dx = px - o.x[j], dy = py - o.y[j], d2 = dx * dx + dy * dy; if (d2 < 49) { fx += dx / (d2 + 0.5); fy += dy / (d2 + 0.5); n++; } } return false; });
           if (n) { o.ang[i] = Math.atan2(fy, fx); o.mode[i] = 2; o.tm[i] = 3; if (w.bio) bioHit(w, i, 'fled'); }
+          else if (!law.night && w.sun < 0.22 && o.en[i] > 5 && ((o.id[i] * 2654435761) >>> 0) % 100 < 70) { o.mode[i] = 4; o.tm[i] = 12; }   // night: most grazers curl up and sleep
           else if (o.en[i] < 6.5) {
             if (w.veg[tile] > 0.3) { o.mode[i] = 1; o.tm[i] = 6; }
             else { let best = -1, bs = -1; for (let k = 0; k < 10; k++) { const a = r() * TAU, d = 1.5 + r() * 4, bx = (px + Math.cos(a) * d) | 0, by = (py + Math.sin(a) * d) | 0; if (!passable(w, sp, bx, by)) continue; const b = by * N + bx; if (w.fire[b] > 0) continue; const s = w.veg[b] - d * 0.02 + (w.isWater[b] ? -1 : 0); if (s > bs) { bs = s; best = a; } } if (best >= 0) o.ang[i] = best; o.mode[i] = 0; o.tm[i] = 8 + (r() * 8 | 0); }
-          } else { o.ang[i] += (r() - 0.5) * 1.4; o.mode[i] = r() < 0.3 ? 1 : 0; o.tm[i] = 8 + (r() * 14 | 0); }
+          } else {
+            const wd = w.wdist ? w.wdist[tile] : 255;
+            if (wd === 1 && r() < 0.28) { let bx = 0, by = 0; for (let k = 0; k < 8; k++) { const a2 = k * TAU / 8, qx = clamp((px + Math.cos(a2) * 1.2) | 0, 0, N - 1), qy = clamp((py + Math.sin(a2) * 1.2) | 0, 0, N - 1); if (w.isWater[qy * N + qx]) { bx = Math.cos(a2); by = Math.sin(a2); break; } } o.ang[i] = Math.atan2(by, bx); o.mode[i] = 3; o.tm[i] = 40 + (r() * 30 | 0); }   // drink at the water's edge
+            else if (wd > 1 && wd <= 7 && r() < 0.09) { let bd2 = wd, ba = -1; for (let k = 0; k < 8; k++) { const a2 = k * TAU / 8, qx = clamp((px + Math.cos(a2) * 1.6) | 0, 0, N - 1), qy = clamp((py + Math.sin(a2) * 1.6) | 0, 0, N - 1), d2 = w.wdist[qy * N + qx]; if (d2 < bd2) { bd2 = d2; ba = a2; } } if (ba >= 0) { o.ang[i] = ba; o.mode[i] = 0; o.tm[i] = 14; } else { o.ang[i] += (r() - 0.5) * 1.4; o.mode[i] = 0; o.tm[i] = 10; } }
+            else { o.ang[i] += (r() - 0.5) * 1.4; o.mode[i] = r() < 0.3 ? 1 : 0; o.tm[i] = 8 + (r() * 14 | 0); }
+          }
         }
         const md = o.mode[i];
-        if (o.en[i] < 8.5 && w.veg[tile] > 0.12 && md !== 2) { const e = Math.min(w.veg[tile], 0.1); w.veg[tile] -= e; o.en[i] += e * 2.4; if (w.bio && w.bio.id === o.id[i]) { if (!w.bio.eatT || w.tick - w.bio.eatT > 30) bioHit(w, i, 'ate'); w.bio.eatT = w.tick; } }
-        speed = md === 2 ? 0.1 : md === 1 ? 0.0 : 0.045; speed *= o.spd[i] * lg * (law.hunger && o.en[i] < 6.5 ? 1.6 : 1);
+        if (o.en[i] < 8.5 && w.veg[tile] > 0.12 && md !== 2 && md !== 4) { const e = Math.min(w.veg[tile], 0.1); w.veg[tile] -= e; o.en[i] += e * 2.4; if (w.bio && w.bio.id === o.id[i]) { if (!w.bio.eatT || w.tick - w.bio.eatT > 30) bioHit(w, i, 'ate'); w.bio.eatT = w.tick; } }
+        speed = md === 2 ? 0.1 : (md === 1 || md === 3 || md === 4) ? 0.0 : 0.045; speed *= o.spd[i] * lg * (law.hunger && o.en[i] < 6.5 ? 1.6 : 1);
         if (o.cd[i] <= 0 && o.en[i] > 7.2 && o.age[i] > 120) { let crowd = 0; const qx = o.x[i], qy = o.y[i]; nearby(w, qx, qy, 3, j => { if (o.sp[j] === SP.HERB && o.alive[j] && j !== i) { const dx = o.x[j] - qx, dy = o.y[j] - qy; if (dx * dx + dy * dy < 9) crowd++; } return crowd >= 5; }); if (crowd >= 5) { o.cd[i] = 40; } else if (spawn(w, SP.HERB, o.x[i], o.y[i], 3, 0, i) >= 0) { o.en[i] -= 3.4; o.cd[i] = 380; } else o.cd[i] = 60; }
       } else if (sp === SP.PRED) {
         if (--o.tm[i] <= 0) {

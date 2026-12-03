@@ -88,5 +88,6 @@
     P.additive(false);
   };
   const x0r = (ox, bw) => Math.floor(ox / TS), y0r = (oy, bh) => Math.floor(oy / TS);
+  F.add = spawn;
   F.hasShake = id => !!(FX[id] && FX[id].shake);
 })(typeof globalThis !== 'undefined' ? globalThis : window);

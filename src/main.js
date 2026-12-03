@@ -71,6 +71,37 @@
     }
     h += '<div class="hint"><button id="btn-reset">RESET JOURNAL</button></div>'; el.innerHTML = h; const b = $('btn-reset'); if (b) b.onclick = () => { if (!b.dataset.arm) { b.dataset.arm = 1; b.textContent = 'CLICK AGAIN TO ERASE'; setTimeout(() => { b.dataset.arm = ''; b.textContent = 'RESET JOURNAL'; }, 3000); return; } save.found = {}; save.unlocked = {}; persist(); refreshLaws(); journal(); };
   }
+  /* ---------------------------------------------------------------- hatch cinematic: a new species hatches on screen (full the first time a body plan or skin appears, 2 s after that) */
+  const POD_PLANS = ['j', 'w', 'gl', 'gh', 'sw', 'b'];
+  function hatchShow(s, par, look) {
+    if (G.cine || save.hatch === false || G.paused || !$('intro').classList.contains('hide') || G.demo) return false;
+    const o = G.w.o; let idx = -1; for (let i = 0; i < o.hw; i++) if (o.alive[i] && o.lin[i] === s.id && !(o.gen[i] > 0 && o.age[i] < WW.EGG_T)) { idx = i; break; } if (idx < 0) return false;
+    save.seenForms = save.seenForms || {}; const kp = 'p:' + look.plan, kv = look.variant ? 'v:' + look.variant : null, full = !save.seenForms[kp] || (kv && !save.seenForms[kv]); save.seenForms[kp] = 1; if (kv) save.seenForms[kv] = 1; persist();
+    unfollow(); const T = full ? { tWobble: 1.6, tCrack: 3.6, tEmerge: 4.8, tEnd: 5.6 } : { tWobble: 0.5, tCrack: 1.0, tEmerge: 1.5, tEnd: 2.0 };
+    WW.anim.cine = Object.assign({ id: o.id[idx], x: o.x[idx], y: o.y[idx], kind: POD_PLANS.indexOf(look.plan) >= 0 ? 'pod' : 'egg', t: 0 }, T);
+    G.cine = { idx, id: o.id[idx], s, par, look, full, carded: false, zoomed: false, prev: { cx: R.cx, cy: R.cy, scale: R.scale, speed: G.speed } }; G.speed = 0.08; WW.sim.setSpeed(0.08); return full ? 'full' : 'short';
+  }
+  function cineTick(dt) {
+    const c = G.cine; if (c) {
+      const a = WW.anim.cine, o = G.w.o, i = orgIndex(c.id, c.idx);
+      if (i >= 0) { c.idx = i; a.x = o.x[i]; a.y = o.y[i]; } a.t += dt; const k = 1 - Math.exp(-dt * 3.2); R.cx += (a.x * TS - R.cx) * k; R.cy += (a.y * TS - 6 - R.cy) * k; R.clampCam();
+      if (!c.zoomed && a.t > 0.25) { c.zoomed = true; R.setScale(c.full ? 6 : 4, R.canvas.width / 2, R.canvas.height / 2); }
+      if (a.t >= a.tEnd) { if (c.full) { if (!c.carded) hatchCard(); } else cineEnd(false); }
+    }
+    const b = G.back; if (b) { b.t += dt; const k = 1 - Math.exp(-dt * 4); R.cx += (b.cx - R.cx) * k; R.cy += (b.cy - R.cy) * k; R.clampCam(); if (b.t > 1.1) G.back = null; }
+  }
+  function cineSkip() { const c = G.cine; if (!c) return; if (c.full && !c.carded) { WW.anim.cine.t = WW.anim.cine.tEmerge + 0.7; hatchCard(); } else if (!c.full) cineEnd(false); }
+  function cineEnd(follow) {
+    const c = G.cine; if (!c) return; $('hcard').classList.remove('on'); G.speed = c.prev.speed; WW.sim.setSpeed(c.prev.speed); WW.anim.cine = null; G.cine = null;
+    if (follow) { const i = orgIndex(c.id, c.idx); if (i >= 0) startFollow(i); return; }
+    R.setScale(c.prev.scale, R.canvas.width / 2, R.canvas.height / 2); G.back = { t: 0, cx: c.prev.cx, cy: c.prev.cy };
+    if (!c.full) { const old = c.toast; if (old) old(); }
+  }
+  function hatchCard() {
+    const c = G.cine, s = c.s, par = c.par, look = c.look, f = s.found || {}, bar = (n, v) => `<div class="hb"><span>${n}</span><div><i style="width:${clamp(v, 0.06, 1) * 100}%"></i></div></div>`, why = look.why || 'its home range';
+    c.carded = true; $('hcard').innerHTML = `<div class="hc"><img class="hp" src="${thumb(look)}"><div class="hk">NEW SPECIES</div><b class="hn">${esc(s.name)}</b><div class="hf">evolved from ${par ? esc(par.name) : 'the ancestors'}</div><div class="hcause">Adapted to: ${esc(s.cause || why)}</div>${bar('SIZE', ((f.size || 1) - 0.5) / 1.5)}${bar('SPEED', ((f.spd || 1) - 0.6) / 1.0)}${bar('WARMTH', (f.opt || 10) / 32)}${bar('HARDINESS', ((f.tol || 12) - 5) / 35)}<div class="hg">Good at: ${esc(why)}.</div><div class="hbtn"><button id="hc-go">CONTINUE</button><button id="hc-fl" class="big">FOLLOW</button></div></div>`;
+    $('hcard').classList.add('on'); $('hc-go').onclick = () => cineEnd(false); $('hc-fl').onclick = () => cineEnd(true);
+  }
   /* ---------------------------------------------------------------- follow cam: click a creature, the camera trails it, a card keeps its biography */
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const GIVEN = ['Pim', 'Tosk', 'Velu', 'Mira', 'Dax', 'Orrin', 'Bel', 'Quill', 'Nym', 'Sora', 'Tamsin', 'Ruck', 'Ilo', 'Fenn', 'Zara', 'Kip', 'Oda', 'Brim', 'Lux', 'Yarn'];
@@ -89,7 +120,7 @@
     const f = G.follow, el = $('fcard'); if (!f) return; const w = G.w, o = w.o, bio = w.bio && w.bio.id === f.id ? w.bio : null, i = f.dead ? -1 : orgIndex(f.id, f.i);
     const sp = w.species && w.species[f.lin], look = sp ? WW.speciesLook(sp) : null, img = look ? thumb(look) : '';
     const kid = bio && bio.kids ? bio.kids.map(id => orgIndex(id)).find(j => j >= 0) : undefined, dead = f.dead || (bio && bio.dead);
-    let h = `<div class="fh">${img ? `<img src="${img}" width="${look ? Math.min(48, (WW.Art.frames[look.frame + '_idle_0'] || [0, 0, 32])[2]) : 32}">` : ''}<div class="ft"><b>${f.name}</b><span>${sp ? esc(sp.name) : ''} · ${KINDS[f.sp] || ''}</span></div><button id="fx" title="Release (Esc)">X</button></div>`;
+    let h = `<div class="fh">${img ? `<img src="${img}" width="${look ? Math.min(48, (WW.Art.big[look.frame + '_idle_0'] || [0, 0, 32])[2]) : 32}">` : ''}<div class="ft"><b>${f.name}</b><span>${sp ? esc(sp.name) : ''} · ${KINDS[f.sp] || ''}</span></div><button id="fx" title="Release (Esc)">X</button></div>`;
     if (i >= 0) h += `<div class="fk"><span>AGE ${(o.age[i] / WW.DAY).toFixed(1)} DAYS</span><span>GEN ${o.gen[i]}</span><span class="fe"><i style="width:${clamp(o.en[i] / 13 * 100, 3, 100)}%"></i></span></div>`;
     else h += `<div class="fk dead"><span>${bio && bio.cause ? esc(bio.cause.toUpperCase()) : 'GONE'}</span></div>`;
     h += '<div class="flog">' + (bio ? bio.lines.map(l => `<div><i>DAY ${l.day}</i> ${esc(l.txt)}</div>`).join('') : '<div><i>...</i> listening</div>') + '</div>';
@@ -116,7 +147,7 @@
   const thumbs = {};
   function thumb(look) {
     if (thumbs[look.key]) return thumbs[look.key];
-    const f = WW.Art.frames[look.frame + '_idle_0']; if (!f) return '';
+    const f = WW.Art.big[look.frame + '_idle_0'] || WW.Art.frames[look.frame + '_idle_0']; if (!f) return '';
     const c = document.createElement('canvas'); c.width = f[2]; c.height = f[3]; c.getContext('2d').drawImage(WW.Art.atlas, f[0], f[1], f[2], f[3], 0, 0, f[2], f[3]);
     return thumbs[look.key] = c.toDataURL();
   }
@@ -130,7 +161,7 @@
       const s = w.species[e.id]; if (!s) continue;
       if (e.type === 'branch') {
         WW.ui.onBranch(s); if (WW.ui.quiet(s)) continue;
-        const look = WW.speciesLook(s), par = w.species[e.parent], plook = par ? WW.speciesLook(par) : null, d = document.createElement('div'); d.className = 'toast sp'; d.style.pointerEvents = 'auto'; d.style.cursor = 'pointer';
+        const look = WW.speciesLook(s), par = w.species[e.parent], plook = par ? WW.speciesLook(par) : null, hs = hatchShow(s, par, look); if (hs === 'full') continue; const d = document.createElement('div'); d.className = 'toast sp'; d.style.pointerEvents = 'auto'; d.style.cursor = 'pointer';
         d.innerHTML = `<div class="pair">${plook ? `<img src="${thumb(plook)}"><em>&rarr;</em>` : ''}<img src="${thumb(look)}"></div><div><b>NEW SPECIES</b><i>${s.name}</i><span>Adapted to: ${s.cause || look.why}. From ${par ? par.name : '?'}.</span><u>click to find one</u></div>`;
         WW.ui.onBranch(s); d.onclick = () => { findSpecies(e.id); d.remove(); }; const old = document.querySelectorAll('#toasts .toast.sp'); if (old.length >= 1) old[0].remove(); $('toasts').appendChild(d); setTimeout(() => { d.style.transition = 'opacity .6s'; d.style.opacity = 0; setTimeout(() => d.remove(), 700); }, 9000);
       } else if (e.type === 'extinct' && s.peak >= 10 && WW.ui.inLineage(s)) toast('law', 'EXTINCT', s.name + ' is gone for good.');
@@ -151,7 +182,7 @@
   let R;
   function newWorld(seed, quiet) {
     seed = String(seed || 'WRONG-1').trim() || 'WRONG-1'; save.seed = seed; $('seed').value = WW.parseSeed(seed).name; persist();
-    G.w = WW.createWorld(seed); WW.lookReset(); WW.sim.newWorld(seed, save.found); G.acc = 0; unfollow(); G.sel = null; R.sel = null; R.newWorld(G.w); G.lastDisc = 0; refreshLaws(); inspect();
+    G.w = WW.createWorld(seed); WW.lookReset(); WW.sim.newWorld(seed, save.found); G.acc = 0; unfollow(); if (G.cine) { WW.anim.cine = null; G.cine = null; $('hcard').classList.remove('on'); } G.sel = null; R.sel = null; R.newWorld(G.w); G.lastDisc = 0; refreshLaws(); inspect();
     // look at the most densely forested spot first
     let best = -1, bx = 64, by = 64; for (let y = 8; y < N - 8; y += 4) for (let x = 8; x < N - 8; x += 4) { let c = 0; for (let dy = -6; dy < 6; dy++) for (let dx = -6; dx < 6; dx++) c += G.w.tree[(y + dy) * N + x + dx]; if (c > best) { best = c; bx = x; by = y; } }
     G.forest = [bx, by]; R.cx = bx * TS; R.cy = by * TS; R.clampCam();
@@ -180,6 +211,7 @@
     cv.addEventListener('pointerup', e => { cv.classList.remove('drag'); if (drag && drag.moved < 5) pick(e); drag = null; });
     cv.addEventListener('wheel', e => { e.preventDefault(); const i = SCALES.indexOf(R.scale), j = clamp(i + (e.deltaY < 0 ? 1 : -1), 0, SCALES.length - 1), r = cv.getBoundingClientRect(); R.setScale(SCALES[j], (e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height); }, { passive: false });
     function pick(e) {
+      if (G.cine) { cineSkip(); return; }
       const r = cv.getBoundingClientRect(), [tx, ty] = R.screenToTile((e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height), o = G.w.o; let b = -1, bd = 1.2;
       for (let i = 0; i < o.hw; i++) if (o.alive[i]) { const d = Math.hypot(o.x[i] - tx, o.y[i] - 0.4 - ty); if (d < bd) { bd = d; b = i; } }
       if (b >= 0) { G.sel = R.sel = { org: b, id: o.id[b] }; startFollow(b); } else if (tx >= 0 && ty >= 0 && tx < N && ty < N) G.sel = R.sel = { tx: tx | 0, ty: ty | 0 }; else G.sel = R.sel = null;
@@ -193,7 +225,7 @@
     for (const b of document.querySelectorAll('#tabs button')) b.onclick = () => setTab(b.dataset.t);
     $('dev').checked = !!save.dev; $('dev').onchange = e => { save.dev = e.target.checked; persist(); refreshLaws(); };
     $('btn-demo').onclick = demo; $('intro-go').onclick = demo; 
-    window.addEventListener('keydown', e => { if (e.key === 'Escape' && G.follow) { unfollow(); return; } });
+    window.addEventListener('keydown', e => { if ((e.key === 'Escape' || e.key === ' ') && G.cine) { cineSkip(); e.preventDefault(); e.stopImmediatePropagation(); return; } if (e.key === 'Escape' && G.follow) { unfollow(); return; } }, true);
     window.addEventListener('keydown', e => {
       if (e.target.tagName === 'INPUT') return; const k = e.key.toLowerCase();
       const K = save.keys || {}; if (k === (K.pause || ' ')) { setPaused(!G.paused); e.preventDefault(); } else if ([K.s1, K.s2, K.s3, K.s4].includes(e.key.toLowerCase())) setSpeed([1, 2, 5, 10][[K.s1, K.s2, K.s3, K.s4].indexOf(e.key.toLowerCase())]);
@@ -218,7 +250,7 @@
       for (let i = 0; i < n; i++) { WW.step(G.w); G.tpsC++; if (G.w.tick % 20 === 0) checkDisc(); if (performance.now() - t0 > 11) break; }
       const ev = G.w.speciesEvents; if (ev && ev.length) { speciesEvents(ev.map(x => ({ type: x.type, id: x.s.id, parent: x.parent ? x.parent.id : -1 }))); ev.length = 0; }
     }
-    WW.ui.tick(dt); followTick(dt); R.draw(G.w, G.paused ? 0 : dt);
+    WW.ui.tick(dt); followTick(dt); cineTick(dt); R.draw(G.w, G.paused ? 0 : dt);
     uiT += dt; mmT += dt; fcT += dt; if (fcT > 0.2) { fcT = 0; if (G.follow) fcard(); }
     if (mmT > 0.25) { mmT = 0; R.drawMinimap(G.w, $('minimap')); }
     if (uiT > 0.25) {

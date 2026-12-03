@@ -17,6 +17,7 @@
     api = a; G0 = a.G; const S = a.save; S.best = S.best || {}; S.bestiary = S.bestiary || {}; S.runs = S.runs || 0; S.keys = Object.assign({ pause: ' ', s1: '1', s2: '2', s3: '3', s4: '4', up: 'w', down: 's', left: 'a', right: 'd', bestiary: 'b' }, S.keys || {}); S.mute = !!S.mute; S.motion = !!S.motion;
     $('m-run').onclick = () => U.start('run'); $('m-daily').onclick = () => U.start('daily'); $('m-sand').onclick = () => U.start('sandbox'); S.claimedReq = S.claimedReq || {}; S.found = S.found || {}; U.fillTypes(); $('m-best').onclick = () => U.bestiary();
     $('o-mute').checked = S.mute; $('o-motion').checked = S.motion; WW.audio.mute(S.mute); document.body.classList.toggle('calm', S.motion);
+    $('o-hatch').checked = S.hatch !== false; $('o-hatch').onchange = e => { S.hatch = e.target.checked; a.persist(); };
     $('o-mute').onchange = e => { S.mute = e.target.checked; WW.audio.mute(S.mute); a.persist(); }; $('o-motion').onchange = e => { S.motion = e.target.checked; document.body.classList.toggle('calm', S.motion); a.persist(); };
     WW.og.onName = n => { const el = $('m-info'); if (el) U.menuInfo(); }; U.menuInfo(); U.titleBtns();
     addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; if (e.key.toLowerCase() === S.keys.bestiary) U.bestiary(); if (e.key === 'Escape') { U.closePanel(); } });

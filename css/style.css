@@ -96,3 +96,10 @@ body.calm #view.quake{animation:none}
 #fcard .fe{flex:1;height:8px;background:#000;border:1px solid var(--brass-d);display:block}#fcard .fe i{display:block;height:100%;background:#7fcf5a}
 #fcard .flog{max-height:150px;overflow-y:auto;border-top:1px solid var(--brass-d);padding-top:4px;font-size:15px;line-height:1.15}#fcard .flog div{margin:2px 0}#fcard .flog i{font-style:normal;color:var(--brass);font-size:13px;margin-right:6px}
 #fcard .fhint{margin-top:6px;color:var(--dim);font-size:13px;letter-spacing:1px}#fcard button.big{width:100%;margin-top:6px}
+#hcard{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:290px;background:rgba(18,12,8,.96);border:2px solid var(--brass);box-shadow:inset 0 0 0 2px #0a0706,0 0 30px #000;padding:12px;display:none;z-index:8;text-align:center}
+#hcard.on{display:block}
+#hcard .hp{image-rendering:pixelated;width:96px;background:#1a2a1a;border:1px solid var(--brass-d);padding:6px}
+#hcard .hk{margin-top:6px;color:var(--brass);letter-spacing:3px;font-size:14px}#hcard .hn{display:block;font-size:22px;color:var(--brass-l);letter-spacing:1px}
+#hcard .hf{color:var(--dim);font-size:15px}#hcard .hcause{font-size:15px;margin:6px 0}
+#hcard .hb{display:flex;align-items:center;gap:8px;margin:3px 0;font-size:13px;letter-spacing:1px;color:var(--dim)}#hcard .hb span{width:78px;text-align:left}#hcard .hb div{flex:1;height:8px;background:#000;border:1px solid var(--brass-d)}#hcard .hb i{display:block;height:100%;background:#d7b25a}
+#hcard .hg{margin:8px 0;font-size:16px;color:var(--ink)}#hcard .hbtn{display:flex;gap:8px}#hcard .hbtn button{flex:1}

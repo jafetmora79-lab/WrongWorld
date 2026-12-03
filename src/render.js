@@ -10,8 +10,24 @@
   Art.load = function () {
     return new Promise(res => {
       const im = new Image(); im.onload = () => {
-        const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0);
-        Art.atlas = c; Art.data = g.getImageData(0, 0, c.width, c.height).data; Art.frames = WW_ATLAS.frames;
+        let c = document.createElement('canvas'); c.width = im.width; c.height = im.height; let g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0);
+        Art.frames = WW_ATLAS.frames; Art.big = {};
+        /* SCALE: the creature art was drawn ~3 tiles wide next to 1.5-tile trees. Shrink every creature frame by CK with a "dominant colour, outline wins" filter (keeps the pixel-art look),
+           append the small frames below the atlas and repoint the frame table; the full-size originals stay in the atlas for the UI (Art.big). */
+        { const CK = WW.CREATURE_K = 0.3, d0 = g.getImageData(0, 0, c.width, c.height).data, W0 = c.width, jobs = []; let ex = 0, ey = c.height, rowH = 0;
+          for (const n of Object.keys(Art.frames)) if (n.startsWith('cr_')) {
+            const f = Art.frames[n], nw = Math.max(1, Math.round(f[2] * CK)), nh = Math.max(1, Math.round(f[3] * CK)), im = new ImageData(nw, nh), o = im.data;
+            for (let y = 0; y < nh; y++) for (let x = 0; x < nw; x++) {
+              const x0 = Math.floor(x / CK), x1 = Math.min(f[2], Math.floor((x + 1) / CK) + 1), y0 = Math.floor(y / CK), y1 = Math.min(f[3], Math.floor((y + 1) / CK) + 1), cnt = new Map(); let a = 0, nn = 0, dn = 0, bd = -1, bdc = 0, bm = -1, bmc = 0;
+              for (let yy = y0; yy < y1; yy++) for (let xx = x0; xx < x1; xx++) { nn++; const q = ((f[1] + yy) * W0 + f[0] + xx) * 4; if (d0[q + 3] > 128) { a++; const k = (d0[q] << 16) | (d0[q + 1] << 8) | d0[q + 2], v = (cnt.get(k) || 0) + 1; cnt.set(k, v); if (d0[q] + d0[q + 1] + d0[q + 2] < 150) { dn++; if (v > bdc) { bdc = v; bd = k; } } if (v > bmc) { bmc = v; bm = k; } } }
+              if (a * 2 >= nn && a) { const k = dn * 100 >= a * 45 ? bd : bm, i = (y * nw + x) * 4; o[i] = k >> 16; o[i + 1] = (k >> 8) & 255; o[i + 2] = k & 255; o[i + 3] = 255; }
+            }
+            if (ex + nw > W0) { ex = 0; ey += rowH + 1; rowH = 0; } jobs.push([n, ex, ey, im]); Art.big[n] = f.slice(); ex += nw + 1; rowH = Math.max(rowH, nh);
+          }
+          const c2 = document.createElement('canvas'); c2.width = W0; c2.height = ey + rowH + 1; const g2 = c2.getContext('2d', { willReadFrequently: true }); g2.drawImage(c, 0, 0);
+          for (const [n, x, y, im] of jobs) { g2.putImageData(im, x, y); Art.frames[n] = [x, y, im.width, im.height]; }
+          c = c2; g = g2; }
+        Art.atlas = c; Art.data = g.getImageData(0, 0, c.width, c.height).data;
         const m = document.createElement('canvas'); m.width = c.width; m.height = c.height; const mg = m.getContext('2d');          // mirrored copy (animals facing left)
         for (const [n, f] of Object.entries(Art.frames)) if (n.startsWith('a_') || n.startsWith('c_') || n.startsWith('cr_') || n.startsWith('p_')) { mg.save(); mg.translate(f[0] + f[2], f[1]); mg.scale(-1, 1); mg.drawImage(c, f[0], f[1], f[2], f[3], 0, 0, f[2], f[3]); mg.restore(); }
         Art.mir = m; Art.ready = true; res();
@@ -91,7 +107,7 @@
   };
   R.prototype.clampCam = function () { const hw = this.buf.width / 2, hh = this.buf.height / 2; this.cx = clamp(this.cx, Math.min(hw - 6, WORLD / 2), Math.max(WORLD - hw + 6, WORLD / 2)); this.cy = clamp(this.cy, Math.min(hh - 6, WORLD / 2), Math.max(WORLD - hh + 6, WORLD / 2)); };
   R.prototype.screenToTile = function (sx, sy) { const wx = this.cx + (sx - this.canvas.width / 2) / this.scale, wy = this.cy + (sy - this.canvas.height / 2) / this.scale; return [wx / TS, wy / TS]; };
-  R.prototype.newWorld = function (w) { this.base = WW.buildBase(w); this.parts.length = 0; this.mmFrame = 0; };
+  R.prototype.newWorld = function (w) { WW.anim.reset(); this.px = null; this.base = WW.buildBase(w); this.parts.length = 0; this.mmFrame = 0; };
 
   /* painters: the scene is described once (draw) and rendered either by Canvas2D (fallback) or WebGL2 instanced quads (gl.js) */
   function Paint2D(r) { this.r = r; }
@@ -99,6 +115,8 @@
     begin(bw, bh, ox, oy) { const bc = this.bc = this.r.bctx; this.bw = bw; this.bh = bh; bc.imageSmoothingEnabled = false; bc.fillStyle = '#060f26'; bc.fillRect(0, 0, bw, bh); bc.drawImage(this.r.base, ox, oy, bw, bh, 0, 0, bw, bh); },
     spr(name, x, y, a) { spr(this.bc, name, x, y, a); },
     frame(f, x, y, flip, sc, sw) { sc = sc || 1; this.bc.drawImage(flip ? Art.mir : Art.atlas, f[0], f[1], f[2], f[3], x, y, Math.round(f[2] * sc * (sw || 1)), Math.round(f[3] * sc)); },
+    frameX(f, x, y, o) { const sc = o.sc || 1, w = Math.round(f[2] * sc * (o.sw || 1)), h = Math.round(f[3] * sc * (o.sh || 1)), bc = this.bc, src = o.flip ? Art.mir : Art.atlas; if (o.al !== undefined && o.al < 1) bc.globalAlpha = o.al;
+      if (o.vflip) { bc.save(); bc.translate(x, y + h); bc.scale(1, -1); bc.drawImage(src, f[0], f[1], f[2], f[3], 0, 0, w, h); bc.restore(); } else bc.drawImage(src, f[0], f[1], f[2], f[3], x, y, w, h); if (o.al !== undefined && o.al < 1) bc.globalAlpha = 1; },
     invert(x, y, w, h, a) { const bc = this.bc; bc.globalCompositeOperation = 'difference'; bc.fillStyle = 'rgba(255,255,255,' + a + ')'; bc.fillRect(x, y, w, h); bc.globalCompositeOperation = 'source-over'; },
     rect(x, y, w, h, r, g, b, a) { const bc = this.bc; bc.fillStyle = 'rgba(' + r + ',' + g + ',' + b + ',' + a + ')'; bc.fillRect(x, y, w, h); },
     additive(on) { this.bc.globalCompositeOperation = on ? 'lighter' : 'source-over'; },
@@ -134,7 +152,7 @@
       } else if (T1 < 2 && t !== T.ROCK) P.spr('tb_snow_' + vb, px, py, clamp((2 - T1) / 5, 0, 0.9) * 0.3);
     }
     // ---- organisms bucketed by tile row
-    const night0 = clamp(1 - w.sun * 1.25, 0, 1), o = w.o, rows = this.rowLists || (this.rowLists = []); for (let r = 0; r < N; r++) { if (rows[r]) rows[r].length = 0; else rows[r] = []; }
+    const night0 = clamp(1 - w.sun * 1.25, 0, 1), o = w.o, A0 = WW.anim.update(this, w, tm, dt), rows = this.rowLists || (this.rowLists = []); for (let r = 0; r < N; r++) { if (rows[r]) rows[r].length = 0; else rows[r] = []; }
     for (let i = 0; i < o.hw; i++) if (o.alive[i]) { const ty = o.y[i] | 0; if (ty >= y0 && ty <= y1) rows[ty].push(i); }
     // ---- tall pass (row by row: later rows overlap earlier ones)
     const fl = Art.frames;
@@ -153,24 +171,33 @@
         if (w.fire[i] > 0) { prop('pr_fire_' + ((((tm * 9) | 0) + v) % 4), px, py, 1); if (Math.random() < 0.08 && this.parts.length < 400) this.parts.push({ x: x * TS + 4 + Math.random() * 8, y: y * TS + 2, vx: (Math.random() - 0.5) * 8, vy: -(10 + Math.random() * 16), life: 0.8 + Math.random() * 0.8, t: 0 }); }
       }
       for (const i of (this.show ? [] : rows[y])) {
-        if (o.gen[i] > 0 && o.age[i] < 60) { const ex = Math.round(o.x[i] * TS - ox), ey = Math.round(o.y[i] * TS - oy), fn = FR.pr_nest, fe = FR.pr_egg; if (fn && fe) { P.spr('pr_nest', ex - (fn[2] >> 1), ey - fn[3] + 3); P.spr('pr_egg', ex - (fe[2] >> 1), ey - fn[3] - fe[3] + 6, Math.min(1, (60 - o.age[i]) / 15)); } continue; }
-        const look = WW.orgLook(w, o, i); if (!this.px) { this.px = new Float32Array(o.x.length); this.py = new Float32Array(o.x.length); this.mv = new Float32Array(o.x.length); }
+        if (!this.px) { this.px = new Float32Array(o.x.length); this.py = new Float32Array(o.x.length); this.mv = new Float32Array(o.x.length); }
+        if (o.gen[i] > 0 && o.age[i] < WW.EGG_T) {                                    // egg stage: a nest and an egg that wobbles, then hatches
+          const ex = Math.round(o.x[i] * TS - ox), ey = Math.round(o.y[i] * TS - oy), fn = FR.pr_nest, fe = FR.pr_egg, left = WW.EGG_T - o.age[i], wob = left < 50 ? Math.round(Math.sin(tm * (left < 20 ? 40 : 18) + i) * (left < 20 ? 2 : 1)) : 0;
+          if (fn && fe) { const nw = Math.round(fn[2] * 0.6), nh = Math.round(fn[3] * 0.6), ew = Math.round(fe[2] * 0.6), eh = Math.round(fe[3] * 0.6); P.frameX(fn, ex - (nw >> 1), ey - nh + 2, { sc: 0.6 }); P.frameX(fe, ex - (ew >> 1) + wob, ey - nh - eh + 4, { sc: 0.6 }); if (left < 8) { P.additive(true); P.rect(ex - 3, ey - 9, 6, 6, 255, 245, 200, 0.5 * (1 - left / 8)); P.additive(false); } }
+          continue;
+        }
+        if (WW.anim.hides(o.id[i])) continue;
+        const look = WW.orgLook(w, o, i);
         if (this.px[i] && (Math.abs(o.x[i] - this.px[i]) + Math.abs(o.y[i] - this.py[i])) > 0.0004) this.mv[i] = tm; this.px[i] = o.x[i]; this.py[i] = o.y[i];
-        const moving = tm - this.mv[i] < 0.22, anim = moving ? 'walk' : 'idle', fr = anim === 'walk' ? ((tm * 8 + i) | 0) % 4 : ((tm * 1.6 + i * 0.37) | 0) % 2, f = fl[look.frame + '_' + anim + '_' + fr]; if (!f) continue;
-        let sc = look.scale, sw = 1, odd = 0;
-        if (w.law.hunger && o.sp[i] === 0) sw = 0.8;                                  // ENDLESS HUNGER: thin, gaunt grazers
+        const pose = WW.anim.pose(this, w, i, tm), flipB = Math.cos(o.ang[i]) < 0, flip = pose.flipOv ? !flipB : flipB, nm = pose.anim, fr = ((tm * pose.rate + i * 0.37) | 0) % (nm === 'walk' ? 4 : 2), f = fl[look.frame + '_' + nm + '_' + fr]; if (!f) continue;
+        let sc = look.scale, sw = pose.sw, odd = 0;
+        if (w.law.hunger && o.sp[i] === 0) sw *= 0.8;                                  // ENDLESS HUNGER: thin, gaunt grazers
         if (w.law.mutate) { const hh = ((o.id[i] * 2654435761) >>> 0) % 100; if (hh < 12) { odd = hh < 6 ? 1 : 2; const k = Math.min(1, this.mutT / 1.5); if (odd === 1) { sc *= 1 + 0.6 * k; sw *= 1 + 0.5 * k; } else { sc *= 1 + 0.4 * k; sw *= 1 - 0.45 * k; } } }   // RAPID MUTATION: visibly odd individuals
-        const fw = Math.round(f[2] * sc * sw), fh = Math.round(f[3] * sc), sx = Math.round(o.x[i] * TS - ox - fw / 2), sy = Math.round(o.y[i] * TS - oy - fh + 3), flip = Math.cos(o.ang[i]) < 0;
-        P.rect(sx + (fw >> 2), sy + fh - 4, fw >> 1, 3, 0, 0, 0, 0.28);
-        P.frame(f, sx, sy, flip, sc, sw);
+        const sh = pose.sh, fw = Math.round(f[2] * sc * sw), fh = Math.round(f[3] * sc * sh), sx = Math.round(o.x[i] * TS - ox - fw / 2) + pose.dx, sy = Math.round(o.y[i] * TS - oy - fh + 3) + pose.dy;
+        P.rect(sx + (fw >> 2), sy + fh - 2, fw >> 1, 2, 0, 0, 0, 0.28);
+        P.frameX(f, sx, sy, { flip, sc, sw, sh });
+        { const st = WW.anim.st; if (st) { st.lastF[i] = look.frame + '_' + nm + '_' + fr; st.lastFlip[i] = flip ? 1 : 0; st.lastSc[i] = sc; st.vis[i] = 1; } }
+        if (pose.flash || pose.tint) { P.additive(true); P.frameX(f, sx, sy, { flip, sc, sw, sh, al: pose.flash ? 1 : 0.6 }); P.additive(false); }
         if (odd) { const q = 0.5 + 0.5 * Math.sin(tm * 9 + i); P.additive(true); P.rect(sx - 1, sy - 1, fw + 2, 1, 255, 80, 240, 0.5 * q); P.rect(sx - 1, sy + fh, fw + 2, 1, 120, 255, 120, 0.5 * q); P.rect(sx - 1, sy, 1, fh, 255, 80, 240, 0.4 * q); P.rect(sx + fw, sy, 1, fh, 120, 255, 120, 0.4 * q); P.additive(false); }
         if (w.law.evolve || w.law.mutate) {                                          // DNA shimmer: a wave of light rolls over the herds
           const per = 380, ph = (tm * 110) % per, d = ((sx + ox + (sy + oy) * 0.6 - ph) % per + per) % per;
-          if (d < 100) { const a = Math.sin(d / 100 * Math.PI); P.additive(true); const c1 = w.law.mutate && !w.law.evolve ? [255, 90, 240] : [90, 255, 225], c2 = w.law.mutate && !w.law.evolve ? [150, 255, 120] : [255, 225, 110]; P.frame(f, sx, sy, flip, sc, sw); if (a > 0.5) P.frame(f, sx, sy, flip, sc, sw); P.rect(sx + (fw >> 1) - 1, sy + fh - 2, 3, 2, c1[0], c1[1], c1[2], 0.8 * a); for (let q = 0; q < 2; q++) { const yy = sy - 3 - ((tm * 18 + q * 7) % 12), xx = sx + (fw >> 1) + Math.round(Math.sin(tm * 8 + q * 3.1 + i) * 4) * (q ? 1 : -1); P.rect(xx, yy | 0, 2, 2, (q ? c2 : c1)[0], (q ? c2 : c1)[1], (q ? c2 : c1)[2], 0.9 * a); } P.additive(false); }
+          if (d < 100) { const a = Math.sin(d / 100 * Math.PI); P.additive(true); const c1 = w.law.mutate && !w.law.evolve ? [255, 90, 240] : [90, 255, 225], c2 = w.law.mutate && !w.law.evolve ? [150, 255, 120] : [255, 225, 110]; P.frameX(f, sx, sy, { flip, sc, sw, sh }); if (a > 0.5) P.frameX(f, sx, sy, { flip, sc, sw, sh }); for (let q = 0; q < 2; q++) { const yy = sy - 3 - ((tm * 18 + q * 7) % 12), xx = sx + (fw >> 1) + Math.round(Math.sin(tm * 8 + q * 3.1 + i) * 4) * (q ? 1 : -1); P.rect(xx, yy | 0, 2, 2, (q ? c2 : c1)[0], (q ? c2 : c1)[1], (q ? c2 : c1)[2], 0.9 * a); } P.additive(false); }
         }
-        if (w.law.hunger && o.sp[i] === 0 && o.en[i] < 7.2) { const by = Math.round(Math.abs(Math.sin(tm * 9 + i)) * 2), ex = sx + (fw >> 1) - 1, ey = sy - 9 - by; ey -= 3; P.rect(ex - 2, ey - 1, 6, 13, 30, 10, 10, 0.95); P.rect(ex - 1, ey, 4, 7, 255, 225, 80, 1); P.rect(ex - 1, ey + 9, 4, 2, 255, 70, 50, 1); }   // "!" over starving grazers
+        { const em = pose.emote || (w.law.hunger && o.sp[i] === 0 && o.en[i] < 7.2 ? 'ui_emote_alert' : null), ef = em && FR[em]; if (ef) { const ew = Math.round(ef[2] * 0.7), eh = Math.round(ef[3] * 0.7); P.frameX(ef, sx + (fw >> 1) - (ew >> 1), sy - eh + 2 - Math.round(Math.abs(Math.sin(tm * 6 + i)) * 2), { sc: 0.7 }); } }
       }
     }
+    WW.anim.drawAfter(P, this, w, ox, oy, tm, dt);
     // ---- showcase: all eight creatures parading, to inspect the art live (WW.showcase(true))
     if (this.show) for (const c of this.show) {
       if (!c.t0) c.t0 = tm; c.x += c.dir * c.sp * dt; if (c.x > c.x1) c.dir = -1; else if (c.x < c.x0) c.dir = 1; const k = ((tm * 10) | 0) % 6, id = ((tm * 2.2) | 0) % 4;
