@@ -17,11 +17,16 @@ NAMES = {
  'creatures_adapt': 'g_sand g_moss g_red g_golem  g_flower g_bone g_crystal g_glow  s_snow s_night s_lava s_desert  s_thorn s_ribbed s_crystal s_blood'.split(),
  'creatures_new': 'c_beetle c_glowbeetle c_snail j_jelly  f_bird f_phoenix w_plant gl_golem  sw_ice f_firebird sw_swamp t_turtle  gl_mammoth c_crab gh_ghoul b_blob'.split(),
 }
-PX = {'props': 11.3, 'terrain_tiles': 0, 'ui_icons': 11.1, 'creatures_adapt': 8.6, 'creatures_new': 10.3}   # art-pixel size on the sheet; 0 = tiles forced to 16x16
+PX = {'props': 11.3, 'terrain_tiles': 0, 'ui_icons': 11.1, 'creatures_adapt': float(os.environ.get('PXA', 6.9)), 'creatures_new': float(os.environ.get('PXN', 8.2))}   # art-pixel size on the sheet; 0 = tiles forced to 16x16
 RING = {'props', 'creatures_adapt', 'creatures_new'}
 
+def lab(rgb):
+    c = np.asarray(rgb, float) / 255; c = np.where(c > 0.04045, ((c + 0.055) / 1.055) ** 2.4, c / 12.92)
+    xyz = c @ np.array([[0.4124, 0.2126, 0.0193], [0.3576, 0.7152, 0.1192], [0.1805, 0.0722, 0.9505]]) / np.array([0.95047, 1.0, 1.08883])
+    f = np.where(xyz > 0.008856, np.cbrt(xyz), 7.787 * xyz + 16 / 116); return np.stack([116 * f[..., 1] - 16, 500 * (f[..., 0] - f[..., 1]), 200 * (f[..., 1] - f[..., 2])], -1)
+PAL_LAB = lab(PAL)
 def snap(rgb):
-    d = (((rgb[..., None, :] - PAL[None, None]) * W) ** 2).sum(-1); return d.argmin(-1)
+    L = lab(rgb); d = ((L[..., None, :] - PAL_LAB[None, None]) ** 2 * np.array([0.7, 1.4, 1.4])).sum(-1); return d.argmin(-1)
 
 def blobs(a, bg, expect):
     m = np.abs(a - bg).sum(2) > 60
@@ -53,7 +58,7 @@ def cut(a, m, box, px, ring, tile):
         for i in range(cw):
             ya, yb, xa, xb = int(j * px_h), int((j + 1) * px_h), int(i * px_w), int((i + 1) * px_w)
             mm = mk[ya:yb, xa:xb]
-            if mm.size == 0 or mm.mean() < 0.45: continue
+            if mm.size == 0 or mm.mean() < 0.4: continue
             cnt = Counter(idx[ya:yb, xa:xb][mm].tolist()); tot = sum(cnt.values()); c = cnt.most_common(1)[0][0]
             feat = [k for k, v in cnt.items() if v / tot >= 0.3 and k != c and (PAL[k].sum() < 150 or (PAL[k].max() > 215 and PAL[k].min() < 110))]
             if feat: c = max(feat, key=lambda k: cnt[k])
