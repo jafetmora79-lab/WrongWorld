@@ -1,0 +1,169 @@
+/* main.js - UI, input, main loop (simulation and rendering are decoupled), persistence, intro demonstration. */
+(function () {
+  const WW = globalThis.WW, N = 128, TS = 16, $ = id => document.getElementById(id), clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+  const KEY = 'wrongworld.v1', SCALES = [1, 2, 3, 4, 6, 8], TNAME = ['Deep water', 'Shallows', 'Sand', 'Grassland', 'Mountain rock', 'River'], SPN = ['Herbivore', 'Predator', 'Stone creature'];
+  const save = { found: {}, unlocked: {}, dev: false, introSeen: false, seed: 'WRONG-1' };
+  try { Object.assign(save, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { }
+  const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) { } };
+  const G = { w: null, speed: 1, paused: false, acc: 0, tab: 'inspect', demo: null, sel: null, fps: 60, tps: 0, tpsC: 0, tpsT: 0, lastDisc: 0, drawn: {} };
+  window.WW.game = G;
+  const available = id => save.dev || WW.LAW_BY_ID[id].start || save.unlocked[id];
+
+  /* ---------------------------------------------------------------- UI: laws */
+  const lawEls = {};
+  function buildLaws() {
+    const box = $('lawlist'); box.innerHTML = '';
+    for (const l of WW.LAWS) {
+      const d = document.createElement('div'); d.className = 'law'; d.dataset.id = l.id;
+      d.innerHTML = '<canvas width="16" height="16"></canvas><div class="t"><div class="n"></div><div class="d"></div></div><div class="sw"></div>'; box.appendChild(d); lawEls[l.id] = d;
+      d.onclick = () => { if (!available(l.id)) return; setLaw(l.id, !G.w.law[l.id]); };
+    }
+    refreshLaws();
+  }
+  function iconInto(cv, name) { const g = cv.getContext('2d'); g.clearRect(0, 0, 16, 16); WW.spr(g, name, 0, 0); }
+  function refreshLaws() {
+    for (const l of WW.LAWS) {
+      const d = lawEls[l.id], ok = available(l.id), on = G.w && G.w.law[l.id];
+      d.classList.toggle('locked', !ok); d.classList.toggle('on', !!(ok && on));
+      d.querySelector('.n').textContent = ok ? l.name : '? ? ? ? ?'; d.querySelector('.d').textContent = ok ? l.desc : 'Locked. Made available by a discovery.';
+      iconInto(d.querySelector('canvas'), ok ? 'i_law_' + l.id : 'i_lock');
+    }
+  }
+  function setLaw(id, v) { G.w.law[id] = v; if (v && id === 'immortal') G.w.immAt = G.w.tick; refreshLaws(); }
+
+  /* ---------------------------------------------------------------- UI: inspector, stats, journal */
+  function bar(v, col) { return `<div class="bar"><i style="width:${clamp(v, 0, 1) * 100}%;background:${col}"></i></div>`; }
+  function inspect() {
+    const w = G.w, el = $('tab-inspect'), s = G.sel;
+    if (!s) { el.innerHTML = '<div class="hint">Click a tile or a creature to inspect it. Drag to pan, wheel to zoom.</div>'; return; }
+    if (s.org !== undefined) {
+      const o = w.o, i = s.org; if (!o.alive[i] || o.id[i] !== s.id) { el.innerHTML = '<div class="hint">That creature is gone.</div>'; return; }
+      const tile = (o.y[i] | 0) * N + (o.x[i] | 0), T = w.temp[tile];
+      el.innerHTML = `<h3>${SPN[o.sp[i]].toUpperCase()}</h3><div class="kv"><div>Age</div><div>${o.age[i] | 0} ticks${w.law.immortal ? ' (no end)' : ''}</div><div>Generation</div><div>${o.gen[i]}</div><div>Energy</div><div>${o.en[i].toFixed(1)}</div><div>Preferred temp</div><div>${o.opt[i].toFixed(1)}°</div><div>Tolerance</div><div>±${o.tol[i].toFixed(1)}°</div><div>Speed trait</div><div>${o.spd[i].toFixed(2)}</div><div>Here now</div><div>${T.toFixed(1)}°</div></div>${bar(o.en[i] / 10, '#7bc95e')}<div class="hint">${Math.abs(T - o.opt[i]) > o.tol[i] ? 'Suffering from the temperature.' : 'Comfortable.'}</div>`;
+      return;
+    }
+    const i = s.ty * N + s.tx;
+    el.innerHTML = `<h3>TILE ${s.tx}, ${s.ty}</h3><div class="kv"><div>Terrain</div><div>${TNAME[w.terrain[i]]}${w.tree[i] ? ' + trees' : ''}</div><div>Temperature</div><div>${w.temp[i].toFixed(1)}°</div><div>Moisture</div><div>${(w.moisture[i] * 100) | 0}%</div><div>Fertility</div><div>${(w.fertility[i] * 100) | 0}%</div><div>Vegetation</div><div>${(w.veg[i] * 100) | 0}%</div><div>Fire</div><div>${w.fire[i] > 0 ? ((w.fire[i] * 100) | 0) + '%' : 'none'}</div><div>Minerals</div><div>${(w.mineral[i] * 100) | 0}%</div><div>Crystal</div><div>${w.crystal[i].toFixed(1)}</div><div>Snow</div><div>${(w.snow[i] * 100) | 0}%</div><div>Ash</div><div>${(w.burnt[i] * 100) | 0}%</div></div>${bar(w.veg[i], '#4fa047')}${bar(clamp((w.temp[i] + 10) / 60, 0, 1), w.temp[i] > 38 ? '#e2561a' : '#7fd0e8')}`;
+  }
+  const COL = { herb: '#d9bd8a', pred: '#e0402a', crys: '#7fffe0', veg: '#7bc95e', fire: '#ff9a2a', crystal: '#9a6fe8' };
+  function chart(cv, keys, mx) {
+    const g = cv.getContext('2d'), W = cv.width, H = cv.height, h = G.w.hist, n = Math.min(G.w.histN, WW.HIST), st = G.w.histN - n; g.fillStyle = '#0a0807'; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#2a2014'; for (let y = 0; y < H; y += 24) g.fillRect(0, y, W, 1);
+    let m = mx || 10; if (!mx) for (const k of keys) for (let i = 0; i < n; i++) m = Math.max(m, h[k][(st + i) % WW.HIST]); m *= 1.1;
+    for (const k of keys) { g.fillStyle = COL[k]; let py = -1; for (let i = 0; i < n; i++) { const x = Math.floor(i * (W - 1) / (WW.HIST - 1)), y = Math.round(H - 2 - h[k][(st + i) % WW.HIST] / m * (H - 4)); if (py >= 0 && Math.abs(y - py) > 1) g.fillRect(x, Math.min(y, py), 1, Math.abs(y - py)); g.fillRect(x, y, 1, 1); py = y; } }
+    cv.dataset.max = m | 0;
+  }
+  function stats() {
+    const w = G.w; chart($('g-pop'), ['herb', 'pred', 'crys']); chart($('g-env'), ['veg', 'fire', 'crystal']);
+    const dth = w.deaths, ev = w.ev; let tt = 0, k = 0; for (let i = 0; i < N * N; i++) if (!w.isWater[i]) { tt += w.temp[i]; k++; }
+    $('stat-nums').innerHTML = `<h3>WORLD</h3><div class="kv"><div>Herbivores</div><div>${w.cnt[0]}</div><div>Predators</div><div>${w.cnt[1]}</div><div>Stone creatures</div><div>${w.cnt[2]}</div><div>Vegetation</div><div>${(WW.avgVeg(w) * 100) | 0}%</div><div>Burning tiles</div><div>${ev.fireTiles}</div><div>Crystal total</div><div>${WW.crystalTotal(w) | 0}</div><div>Land temp</div><div>${(tt / k).toFixed(1)}°</div><div>Rain</div><div>${(w.rain * 100) | 0}%</div></div><h3>DEATHS</h3><div class="kv"><div>Old age</div><div>${dth.age}</div><div>Starvation</div><div>${dth.starve}</div><div>Temperature</div><div>${dth.heat}</div><div>Fire</div><div>${dth.fire}</div><div>Predation</div><div>${dth.predation}</div></div>`;
+  }
+  function legend() { $('lg-pop').innerHTML = ['herb', 'pred', 'crys'].map(k => `<span><i style="background:${COL[k]}"></i>${{ herb: 'herbivores', pred: 'predators', crys: 'stone creatures' }[k]}</span>`).join(''); $('lg-env').innerHTML = ['veg', 'fire', 'crystal'].map(k => `<span><i style="background:${COL[k]}"></i>${{ veg: 'vegetation %', fire: 'burning tiles', crystal: 'crystal' }[k]}</span>`).join(''); }
+  function journal() {
+    const el = $('tab-journal'), f = save.found, n = Object.keys(f).length; let h = `<h3>DISCOVERIES ${n}/${WW.DISCOVERIES.length}</h3>`;
+    for (const d of WW.DISCOVERIES) {
+      const r = f[d.id];
+      if (r) h += `<div class="j"><b>${d.name}</b><p>${d.desc}</p><small>Laws: ${r.laws.length ? r.laws.join(', ') : 'none'}${d.unlocks.length ? '<br>Unlocked: ' + d.unlocks.map(u => WW.LAW_BY_ID[u].name).join(', ') : ''}</small></div>`;
+      else h += `<div class="j q"><b>? ? ? ? ?</b><small>${d.hint}</small></div>`;
+    }
+    h += '<div class="hint"><button id="btn-reset">RESET JOURNAL</button></div>'; el.innerHTML = h; const b = $('btn-reset'); if (b) b.onclick = () => { if (confirm('Erase all discoveries and re-lock the laws?')) { save.found = {}; save.unlocked = {}; persist(); refreshLaws(); journal(); } };
+  }
+  function setTab(t) { G.tab = t; for (const b of document.querySelectorAll('#tabs button')) b.classList.toggle('on', b.dataset.t === t); for (const id of ['inspect', 'stats', 'journal']) $('tab-' + id).classList.toggle('on', id === t); if (t === 'journal') journal(); if (t === 'stats') stats(); if (t === 'inspect') inspect(); }
+
+  function toast(kind, title, text) { const d = document.createElement('div'); d.className = 'toast ' + kind; d.innerHTML = `<b>${title}</b><span>${text}</span>`; $('toasts').appendChild(d); setTimeout(() => { d.style.transition = 'opacity .6s'; d.style.opacity = 0; setTimeout(() => d.remove(), 700); }, 6500); }
+  function caption(html, ms) { const c = $('caption'); c.innerHTML = html; c.classList.add('show'); clearTimeout(caption.t); if (ms) caption.t = setTimeout(() => c.classList.remove('show'), ms); }
+
+  /* ---------------------------------------------------------------- discoveries */
+  function checkDisc() {
+    const found = WW.checkDiscoveries(G.w, save.found);
+    for (const d of found) {
+      const laws = WW.LAWS.filter(l => G.w.law[l.id]).map(l => l.name); save.found[d.id] = { tick: G.w.tick, laws, at: Date.now() };
+      toast('', 'DISCOVERY: ' + d.name, d.desc);
+      for (const u of d.unlocks) if (!save.unlocked[u] && !WW.LAW_BY_ID[u].start) { save.unlocked[u] = true; toast('law', 'LAW UNLOCKED: ' + WW.LAW_BY_ID[u].name, WW.LAW_BY_ID[u].desc); }
+      persist(); refreshLaws(); if (G.tab === 'journal') journal();
+    }
+  }
+
+  /* ---------------------------------------------------------------- world lifecycle */
+  let R;
+  function newWorld(seed, quiet) {
+    seed = String(seed || 'WRONG-1').trim() || 'WRONG-1'; save.seed = seed; $('seed').value = seed; persist();
+    G.w = WW.createWorld(seed); G.acc = 0; G.sel = null; R.sel = null; R.newWorld(G.w); G.lastDisc = 0; refreshLaws(); inspect();
+    // look at the most densely forested spot first
+    let best = -1, bx = 64, by = 64; for (let y = 8; y < N - 8; y += 4) for (let x = 8; x < N - 8; x += 4) { let c = 0; for (let dy = -6; dy < 6; dy++) for (let dx = -6; dx < 6; dx++) c += G.w.tree[(y + dy) * N + x + dx]; if (c > best) { best = c; bx = x; by = y; } }
+    G.forest = [bx, by]; R.cx = bx * TS; R.cy = by * TS; R.clampCam();
+    if (!quiet) caption('Seed <b>' + seed + '</b>', 2500);
+  }
+  function setSpeed(s) { G.speed = s; for (const b of document.querySelectorAll('#speeds button')) b.classList.toggle('on', +b.dataset.s === s); }
+  function setPaused(p) { G.paused = p; $('btn-pause').textContent = p ? 'RESUME' : 'PAUSE'; $('btn-pause').classList.toggle('on', p); }
+
+  /* ---------------------------------------------------------------- intro demonstration: three laws, one chain reaction */
+  function stopDemo() { if (G.demo) { G.demo.forEach(clearTimeout); G.demo = null; } }
+  function demo() {
+    stopDemo(); $('intro').classList.add('hide'); newWorld(save.seed === '' ? 'WRONG-1' : save.seed, true); setPaused(false); setSpeed(2); R.setScale(2, R.canvas.width / 2, R.canvas.height / 2); R.cx = G.forest[0] * TS; R.cy = G.forest[1] * TS; R.clampCam();
+    const at = (ms, fn) => G.demo.push(setTimeout(fn, ms)); G.demo = [];
+    caption('Here is a quiet forest.', 0);
+    at(2200, () => { setLaw('fever', true); caption('<b>FEVER FOREST</b><br>Trees warm the air around them.', 0); });
+    at(8500, () => { setLaw('spont', true); caption('<b>SPONTANEOUS COMBUSTION</b><br>Anything hot enough catches fire.', 0); });
+    at(15500, () => { setLaw('birth', true); caption('<b>BURNING BIRTH</b><br>Where a fire dies, new life begins.<br>But new trees are hot again...', 0); });
+    at(25000, () => { caption('Now the world is yours.<br>Change the laws and see what happens.', 6000); save.introSeen = true; persist(); G.demo = null; });
+  }
+
+  /* ---------------------------------------------------------------- input */
+  function wire() {
+    const cv = $('screen'); let drag = null;
+    cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); drag = { x: e.clientX, y: e.clientY, moved: 0 }; cv.classList.add('drag'); });
+    cv.addEventListener('pointermove', e => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.moved += Math.abs(dx) + Math.abs(dy); drag.x = e.clientX; drag.y = e.clientY; R.cx -= dx / R.scale; R.cy -= dy / R.scale; R.clampCam(); });
+    cv.addEventListener('pointerup', e => { cv.classList.remove('drag'); if (drag && drag.moved < 5) pick(e); drag = null; });
+    cv.addEventListener('wheel', e => { e.preventDefault(); const i = SCALES.indexOf(R.scale), j = clamp(i + (e.deltaY < 0 ? 1 : -1), 0, SCALES.length - 1), r = cv.getBoundingClientRect(); R.setScale(SCALES[j], (e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height); }, { passive: false });
+    function pick(e) {
+      const r = cv.getBoundingClientRect(), [tx, ty] = R.screenToTile((e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height), o = G.w.o; let b = -1, bd = 1.2;
+      for (let i = 0; i < o.hw; i++) if (o.alive[i]) { const d = Math.hypot(o.x[i] - tx, o.y[i] - 0.4 - ty); if (d < bd) { bd = d; b = i; } }
+      if (b >= 0) G.sel = R.sel = { org: b, id: o.id[b] }; else if (tx >= 0 && ty >= 0 && tx < N && ty < N) G.sel = R.sel = { tx: tx | 0, ty: ty | 0 }; else G.sel = R.sel = null;
+      setTab('inspect');
+    }
+    const mm = $('minimap'); mm.addEventListener('pointerdown', e => { const r = mm.getBoundingClientRect(); R.cx = (e.clientX - r.left) / r.width * N * TS; R.cy = (e.clientY - r.top) / r.height * N * TS; R.clampCam(); });
+    $('btn-new').onclick = () => { stopDemo(); newWorld($('seed').value); }; $('seed').addEventListener('keydown', e => { if (e.key === 'Enter') $('btn-new').click(); e.stopPropagation(); });
+    $('btn-rand').onclick = () => { const W = ['EMBER', 'MOSS', 'HOLLOW', 'AMBER', 'THORN', 'GLASS', 'RIVEN', 'ASH', 'LUMEN', 'SALT']; $('seed').value = W[(Math.random() * W.length) | 0] + '-' + ((Math.random() * 900 + 100) | 0); $('btn-new').click(); };
+    $('btn-pause').onclick = () => setPaused(!G.paused);
+    for (const b of document.querySelectorAll('#speeds button')) b.onclick = () => setSpeed(+b.dataset.s);
+    for (const b of document.querySelectorAll('#tabs button')) b.onclick = () => setTab(b.dataset.t);
+    $('dev').checked = !!save.dev; $('dev').onchange = e => { save.dev = e.target.checked; persist(); refreshLaws(); };
+    $('btn-demo').onclick = demo; $('intro-go').onclick = demo; $('intro-skip').onclick = () => { $('intro').classList.add('hide'); save.introSeen = true; persist(); };
+    window.addEventListener('keydown', e => {
+      if (e.target.tagName === 'INPUT') return; const k = e.key.toLowerCase();
+      if (k === ' ') { setPaused(!G.paused); e.preventDefault(); } else if ('1234'.includes(k) && k) setSpeed([1, 2, 5, 10]['1234'.indexOf(k)]);
+      else if (k === '+' || k === '=') R.setScale(SCALES[Math.min(SCALES.length - 1, SCALES.indexOf(R.scale) + 1)], R.canvas.width / 2, R.canvas.height / 2); else if (k === '-') R.setScale(SCALES[Math.max(0, SCALES.indexOf(R.scale) - 1)], R.canvas.width / 2, R.canvas.height / 2);
+      G.keys = G.keys || {}; G.keys[k] = true;
+    });
+    window.addEventListener('keyup', e => { if (G.keys) G.keys[e.key.toLowerCase()] = false; });
+    window.addEventListener('resize', () => R.resize());
+  }
+
+  /* ---------------------------------------------------------------- main loop: fixed-rate simulation, free-running render */
+  let last = performance.now(), uiT = 0, mmT = 0, fpsA = 0, fpsN = 0;
+  function frame(now) {
+    const dt = Math.min(0.1, (now - last) / 1000); last = now; fpsA += dt; fpsN++;
+    if (G.keys) { const sp = 140 / R.scale * dt * 2; if (G.keys.a || G.keys.arrowleft) R.cx -= sp; if (G.keys.d || G.keys.arrowright) R.cx += sp; if (G.keys.w || G.keys.arrowup) R.cy -= sp; if (G.keys.s || G.keys.arrowdown) R.cy += sp; R.clampCam(); }
+    if (!G.paused) {
+      G.acc += dt * WW.TPS * G.speed; let n = Math.min(Math.floor(G.acc), 40); G.acc -= Math.floor(G.acc); if (G.acc > 1) G.acc = 0; const t0 = performance.now();
+      for (let i = 0; i < n; i++) { WW.step(G.w); G.tpsC++; if (G.w.tick % 20 === 0) checkDisc(); if (performance.now() - t0 > 11) break; }
+    }
+    R.draw(G.w, G.paused ? 0 : dt);
+    uiT += dt; mmT += dt;
+    if (mmT > 0.25) { mmT = 0; R.drawMinimap(G.w, $('minimap')); }
+    if (uiT > 0.25) {
+      uiT = 0; if (G.tab === 'inspect') inspect(); else if (G.tab === 'stats') stats();
+      $('r-org').textContent = 'ORGS ' + WW.totalOrgs(G.w); $('clock').textContent = 'DAY ' + (Math.floor(G.w.tick / WW.DAY) + 1) + (G.w.law.night ? ' - NIGHT' : '');
+    }
+    if (fpsA > 0.5) { $('r-fps').textContent = 'FPS ' + Math.round(fpsN / fpsA); $('r-tps').textContent = 'TPS ' + Math.round(G.tpsC / fpsA); fpsA = 0; fpsN = 0; G.tpsC = 0; }
+    requestAnimationFrame(frame);
+  }
+
+  WW.Art.load().then(() => {
+    R = new WW.Renderer($('screen')); G.R = R; buildLaws(); legend(); wire(); R.resize(); newWorld(save.seed, true); setTab('inspect');
+    if (save.introSeen) $('intro').classList.add('hide');
+    if (location.search.includes('demo=1')) demo();
+    requestAnimationFrame(t => { last = t; frame(t); });
+  });
+})();
