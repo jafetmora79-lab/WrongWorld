@@ -7,7 +7,7 @@
   const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) { } };
   const G = { w: null, speed: 1, paused: false, acc: 0, tab: 'inspect', demo: null, sel: null, fps: 60, tps: 0, tpsC: 0, tpsT: 0, lastDisc: 0, drawn: {} };
   window.WW.game = G;
-  const available = id => save.dev || WW.LAW_BY_ID[id].start || save.unlocked[id];
+  const available = id => WW.ui && WW.ui.run() ? WW.ui.lawState(id).ok : (save.dev || WW.LAW_BY_ID[id].start || save.unlocked[id]);
 
   /* ---------------------------------------------------------------- UI: laws */
   const lawEls = {};
@@ -15,8 +15,8 @@
     const box = $('lawlist'); box.innerHTML = '';
     for (const l of WW.LAWS) {
       const d = document.createElement('div'); d.className = 'law'; d.dataset.id = l.id;
-      d.innerHTML = '<canvas width="16" height="16"></canvas><div class="t"><div class="n"></div><div class="d"></div></div><div class="sw"></div>'; box.appendChild(d); lawEls[l.id] = d;
-      d.onclick = () => { if (!available(l.id)) return; setLaw(l.id, !G.w.law[l.id]); };
+      d.innerHTML = '<canvas width="16" height="16"></canvas><div class="t"><div class="n"></div><div class="d"></div></div><b class="str" title="Strength dial: click to raise, shift-click to lower">x1</b><div class="sw"></div>'; box.appendChild(d); lawEls[l.id] = d;
+      d.onclick = e => { if (e.target.classList.contains('str')) { if (available(l.id)) WW.ui.dial(l.id, e.shiftKey ? -1 : 1); return; } if (!available(l.id)) { WW.audio.deny(); return; } WW.ui.toggle(l.id); refreshLaws(); };
     }
     refreshLaws();
   }
@@ -25,10 +25,13 @@
     for (const l of WW.LAWS) {
       const d = lawEls[l.id], ok = available(l.id), on = G.w && G.w.law[l.id];
       d.classList.toggle('locked', !ok); d.classList.toggle('on', !!(ok && on));
-      d.querySelector('.n').textContent = ok ? l.name : '? ? ? ? ?'; d.querySelector('.d').textContent = ok ? l.desc : 'Locked. Made available by a discovery.';
+      d.querySelector('.n').textContent = ok ? l.name : '? ? ? ? ?'; d.querySelector('.d').textContent = ok ? l.desc : WW.ui.lawState(l.id).why; WW.ui.decorate(d, l);
       iconInto(d.querySelector('canvas'), ok ? 'i_law_' + l.id : 'i_lock');
     }
+    const box = $('lawlist'), sc = l => (available(l.id) ? 2 : 0) + (G.w && G.w.law[l.id] ? 1 : 0); [...WW.LAWS].sort((x, y) => sc(y) - sc(x)).forEach(l => box.appendChild(lawEls[l.id]));
   }
+  function applyLaw(id, v, str) { G.w.law[id] = v; if (v && id === 'immortal') G.w.immAt = G.w.tick; if (G.w.lawS) G.w.lawS[id] = str || 1; WW.sim.setLawS(id, str || 1); WW.sim.setLaw(id, v); refreshLaws(); }
+  function refreshLawsLite() { for (const l of WW.LAWS) { const d = lawEls[l.id]; d.classList.toggle('on', !!(available(l.id) && G.w.law[l.id])); WW.ui.decorate(d, l); } }
   function setLaw(id, v) { G.w.law[id] = v; if (v && id === 'immortal') G.w.immAt = G.w.tick; WW.sim.setLaw(id, v); refreshLaws(); }
 
   /* ---------------------------------------------------------------- UI: inspector, stats, journal */
@@ -76,7 +79,7 @@
   /* ---------------------------------------------------------------- discoveries */
   function checkDisc() { applyFound(WW.checkDiscoveries(G.w, save.found), G.w.tick, WW.LAWS.filter(l => G.w.law[l.id]).map(l => l.name)); }
   function applyFound(found, tick, laws) {
-    for (const d of found) {
+    for (const d of found) { WW.og.achieve('codex_' + d.id);
       save.found[d.id] = { tick, laws, at: Date.now() };
       toast('', 'DISCOVERY: ' + d.name, d.desc);
       for (const u of d.unlocks) if (!save.unlocked[u] && !WW.LAW_BY_ID[u].start) { save.unlocked[u] = true; toast('law', 'LAW UNLOCKED: ' + WW.LAW_BY_ID[u].name, WW.LAW_BY_ID[u].desc); }
@@ -103,7 +106,7 @@
       if (e.type === 'branch') {
         const look = WW.speciesLook(s), par = w.species[e.parent], plook = par ? WW.speciesLook(par) : null, d = document.createElement('div'); d.className = 'toast sp'; d.style.pointerEvents = 'auto'; d.style.cursor = 'pointer';
         d.innerHTML = `<div class="pair">${plook ? `<img src="${thumb(plook)}"><em>&rarr;</em>` : ''}<img src="${thumb(look)}"></div><div><b>NEW SPECIES</b><i>${s.name}</i><span>Adapted to: ${look.why}. From ${par ? par.name : '?'}.</span><u>click to find one</u></div>`;
-        d.onclick = () => { findSpecies(e.id); d.remove(); }; const old = document.querySelectorAll('#toasts .toast.sp'); if (old.length >= 2) old[0].remove(); $('toasts').appendChild(d); setTimeout(() => { d.style.transition = 'opacity .6s'; d.style.opacity = 0; setTimeout(() => d.remove(), 700); }, 9000);
+        WW.ui.onBranch(s); d.onclick = () => { findSpecies(e.id); d.remove(); }; const old = document.querySelectorAll('#toasts .toast.sp'); if (old.length >= 2) old[0].remove(); $('toasts').appendChild(d); setTimeout(() => { d.style.transition = 'opacity .6s'; d.style.opacity = 0; setTimeout(() => d.remove(), 700); }, 9000);
       } else if (e.type === 'extinct' && s.peak >= 10) toast('law', 'EXTINCT', s.name + ' is gone for good.');
     }
     if (G.tab === 'species') speciesTab();
@@ -134,7 +137,7 @@
   /* ---------------------------------------------------------------- intro demonstration: three laws, one chain reaction */
   function stopDemo() { if (G.demo) { G.demo.forEach(clearTimeout); G.demo = null; } }
   function demo() {
-    stopDemo(); $('intro').classList.add('hide'); newWorld(save.seed === '' ? 'WRONG-1' : save.seed, true); setPaused(false); setSpeed(2); R.setScale(2, R.canvas.width / 2, R.canvas.height / 2); R.cx = G.forest[0] * TS; R.cy = G.forest[1] * TS; R.clampCam();
+    stopDemo(); WW.ui.stopRun(); $('intro').classList.add('hide'); newWorld(save.seed === '' ? 'WRONG-1' : save.seed, true); setPaused(false); setSpeed(2); R.setScale(2, R.canvas.width / 2, R.canvas.height / 2); R.cx = G.forest[0] * TS; R.cy = G.forest[1] * TS; R.clampCam();
     const at = (ms, fn) => G.demo.push(setTimeout(fn, ms)); G.demo = [];
     caption('Here is a quiet forest.', 0);
     at(2200, () => { setLaw('fever', true); caption('<b>FEVER FOREST</b><br>Trees warm the air around them.', 0); });
@@ -163,10 +166,10 @@
     for (const b of document.querySelectorAll('#speeds button')) b.onclick = () => setSpeed(+b.dataset.s);
     for (const b of document.querySelectorAll('#tabs button')) b.onclick = () => setTab(b.dataset.t);
     $('dev').checked = !!save.dev; $('dev').onchange = e => { save.dev = e.target.checked; persist(); refreshLaws(); };
-    $('btn-demo').onclick = demo; $('intro-go').onclick = demo; $('intro-skip').onclick = () => { $('intro').classList.add('hide'); save.introSeen = true; persist(); };
+    $('btn-demo').onclick = demo; $('intro-go').onclick = demo; 
     window.addEventListener('keydown', e => {
       if (e.target.tagName === 'INPUT') return; const k = e.key.toLowerCase();
-      if (k === ' ') { setPaused(!G.paused); e.preventDefault(); } else if ('1234'.includes(k) && k) setSpeed([1, 2, 5, 10]['1234'.indexOf(k)]);
+      const K = save.keys || {}; if (k === (K.pause || ' ')) { setPaused(!G.paused); e.preventDefault(); } else if ([K.s1, K.s2, K.s3, K.s4].includes(e.key.toLowerCase())) setSpeed([1, 2, 5, 10][[K.s1, K.s2, K.s3, K.s4].indexOf(e.key.toLowerCase())]);
       else if (k === '+' || k === '=') R.setScale(SCALES[Math.min(SCALES.length - 1, SCALES.indexOf(R.scale) + 1)], R.canvas.width / 2, R.canvas.height / 2); else if (k === '-') R.setScale(SCALES[Math.max(0, SCALES.indexOf(R.scale) - 1)], R.canvas.width / 2, R.canvas.height / 2);
       G.keys = G.keys || {}; G.keys[k] = true;
     });
@@ -182,13 +185,13 @@
   function frame(now) {
     const tf0 = performance.now(), raw = now - last; if (raw > 0 && raw < 1000) PF.push(raw, 0); const pfi = (PF.n - 1) % 300;
     const dt = Math.min(0.1, raw / 1000); last = now; fpsA += dt; fpsN++;
-    if (G.keys) { const sp = 140 / R.scale * dt * 2; if (G.keys.a || G.keys.arrowleft) R.cx -= sp; if (G.keys.d || G.keys.arrowright) R.cx += sp; if (G.keys.w || G.keys.arrowup) R.cy -= sp; if (G.keys.s || G.keys.arrowdown) R.cy += sp; R.clampCam(); }
+    if (G.keys) { const sp = 140 / R.scale * dt * 2; const K = save.keys || {}; if (G.keys[K.left || 'a'] || G.keys.arrowleft) R.cx -= sp; if (G.keys[K.right || 'd'] || G.keys.arrowright) R.cx += sp; if (G.keys[K.up || 'w'] || G.keys.arrowup) R.cy -= sp; if (G.keys[K.down || 's'] || G.keys.arrowdown) R.cy += sp; R.clampCam(); }
     if (!G.paused && WW.sim.mode === 'local') {
       G.acc += dt * WW.TPS * G.speed; let n = Math.min(Math.floor(G.acc), 40); G.acc -= Math.floor(G.acc); if (G.acc > 1) G.acc = 0; const t0 = performance.now();
       for (let i = 0; i < n; i++) { WW.step(G.w); G.tpsC++; if (G.w.tick % 20 === 0) checkDisc(); if (performance.now() - t0 > 11) break; }
       const ev = G.w.speciesEvents; if (ev && ev.length) { speciesEvents(ev.map(x => ({ type: x.type, id: x.s.id, parent: x.parent ? x.parent.id : -1 }))); ev.length = 0; }
     }
-    R.draw(G.w, G.paused ? 0 : dt);
+    WW.ui.tick(dt); R.draw(G.w, G.paused ? 0 : dt);
     uiT += dt; mmT += dt;
     if (mmT > 0.25) { mmT = 0; R.drawMinimap(G.w, $('minimap')); }
     if (uiT > 0.25) {
@@ -201,9 +204,9 @@
 
   WW.sim.init(() => G.w, m => applyFound(m.ids.map(id => WW.DISC_BY_ID[id]), m.tick, m.laws)); WW.sim.onSpecies = speciesEvents;
   WW.Art.load().then(() => {
-    R = null; if (!/canvas=1/.test(location.search) && WW.GLRenderer) { try { R = new WW.GLRenderer($('screen')); R.gl_ok = true; } catch (e) { console.warn('WebGL2 unavailable, using Canvas2D:', e.message); R = null; } } if (!R) R = new WW.Renderer($('screen')); G.R = R; WW.renderer = R.gl_ok ? 'webgl2' : 'canvas2d'; buildLaws(); legend(); wire(); R.resize(); newWorld(save.seed, true); setTab('inspect');
-    if (save.introSeen) $('intro').classList.add('hide');
-    if (location.search.includes('demo=1')) demo();
+    R = null; if (!/canvas=1/.test(location.search) && WW.GLRenderer) { try { R = new WW.GLRenderer($('screen')); R.gl_ok = true; } catch (e) { console.warn('WebGL2 unavailable, using Canvas2D:', e.message); R = null; } } if (!R) R = new WW.Renderer($('screen')); G.R = R; WW.renderer = R.gl_ok ? 'webgl2' : 'canvas2d'; buildLaws(); legend(); wire(); WW.ui.init({ G, save, persist, newWorld, setPaused, setSpeed, refreshLaws, refreshLawsLite, caption, toast, findSpecies, thumb, applyLaw }); WW.og.init(); R.resize(); newWorld(save.seed, true); setTab('inspect');
+    
+    if (location.search.includes('demo=1')) demo(); if (location.search.includes('start=')) WW.ui.start(/start=(\w+)/.exec(location.search)[1]);
     if (location.search.includes('showcase=1')) setTimeout(() => { $('intro').classList.add('hide'); WW.showcase(true); }, 400);
     $('btn-show').onclick = () => WW.showcase(!WW.game.R.show);
     addEventListener('keydown', e => { if (e.key === 'c' && !/INPUT|TEXTAREA/.test((e.target || {}).tagName || '')) WW.showcase(!WW.game.R.show); });
