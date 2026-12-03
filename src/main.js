@@ -15,7 +15,8 @@
     const box = $('lawlist'); box.innerHTML = '';
     for (const l of WW.LAWS) {
       const d = document.createElement('div'); d.className = 'law'; d.dataset.id = l.id;
-      d.innerHTML = '<canvas width="16" height="16"></canvas><div class="t"><div class="n"></div><div class="d"></div><div class="f"></div></div><b class="str" title="Strength dial: click to raise, shift-click to lower">x1</b><div class="sw"></div>'; box.appendChild(d); lawEls[l.id] = d;
+      d.innerHTML = '<canvas width="16" height="16"></canvas><div class="t"><div class="n"></div><div class="d"></div><div class="f"></div></div><b class="str" title="Strength dial: click to cycle x0.5 / x1 / x1.5 / x2, shift-click or right-click to go back">x1</b><div class="sw"></div>'; box.appendChild(d); lawEls[l.id] = d;
+      d.oncontextmenu = e => { if (e.target.classList.contains('str')) { e.preventDefault(); if (available(l.id)) WW.ui.dial(l.id, -1); } };
       d.onclick = e => { if (e.target.classList.contains('str')) { if (available(l.id)) WW.ui.dial(l.id, e.shiftKey ? -1 : 1); return; } if (!available(l.id)) { WW.audio.deny(); return; } WW.ui.toggle(l.id); refreshLaws(); };
     }
     refreshLaws();
