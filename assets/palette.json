@@ -1,0 +1,162 @@
+[
+ {
+  "i": 0,
+  "name": "outline",
+  "hex": "#151728"
+ },
+ {
+  "i": 1,
+  "name": "deep sea",
+  "hex": "#222648"
+ },
+ {
+  "i": 2,
+  "name": "rock dark",
+  "hex": "#483f61"
+ },
+ {
+  "i": 3,
+  "name": "rock mid",
+  "hex": "#6e6485"
+ },
+ {
+  "i": 4,
+  "name": "rock light",
+  "hex": "#a89cb0"
+ },
+ {
+  "i": 5,
+  "name": "snow/fur",
+  "hex": "#f1efe0"
+ },
+ {
+  "i": 6,
+  "name": "sea",
+  "hex": "#1a517c"
+ },
+ {
+  "i": 7,
+  "name": "teal",
+  "hex": "#1d8495"
+ },
+ {
+  "i": 8,
+  "name": "shallow",
+  "hex": "#38a8b4"
+ },
+ {
+  "i": 9,
+  "name": "foam teal",
+  "hex": "#6fd0c0"
+ },
+ {
+  "i": 10,
+  "name": "conifer dark",
+  "hex": "#18514f"
+ },
+ {
+  "i": 11,
+  "name": "conifer",
+  "hex": "#2f6558"
+ },
+ {
+  "i": 12,
+  "name": "grey green",
+  "hex": "#4f7468"
+ },
+ {
+  "i": 13,
+  "name": "olive",
+  "hex": "#65883c"
+ },
+ {
+  "i": 14,
+  "name": "grass",
+  "hex": "#82a936"
+ },
+ {
+  "i": 15,
+  "name": "grass light",
+  "hex": "#aac847"
+ },
+ {
+  "i": 16,
+  "name": "lime glow",
+  "hex": "#d5f966"
+ },
+ {
+  "i": 17,
+  "name": "sand",
+  "hex": "#c29150"
+ },
+ {
+  "i": 18,
+  "name": "sand light",
+  "hex": "#dccb92"
+ },
+ {
+  "i": 19,
+  "name": "earth dark",
+  "hex": "#5b4333"
+ },
+ {
+  "i": 20,
+  "name": "earth",
+  "hex": "#8f5a3c"
+ },
+ {
+  "i": 21,
+  "name": "earth light",
+  "hex": "#b8763f"
+ },
+ {
+  "i": 22,
+  "name": "fire",
+  "hex": "#e76824"
+ },
+ {
+  "i": 23,
+  "name": "flame core",
+  "hex": "#ffd86b"
+ },
+ {
+  "i": 24,
+  "name": "rose",
+  "hex": "#a5435b"
+ },
+ {
+  "i": 25,
+  "name": "rose dark",
+  "hex": "#803846"
+ },
+ {
+  "i": 26,
+  "name": "rose light",
+  "hex": "#e8949a"
+ },
+ {
+  "i": 27,
+  "name": "crystal deep",
+  "hex": "#392160"
+ },
+ {
+  "i": 28,
+  "name": "crystal",
+  "hex": "#7a4a9c"
+ },
+ {
+  "i": 29,
+  "name": "crystal mid",
+  "hex": "#b866b0"
+ },
+ {
+  "i": 30,
+  "name": "crystal light",
+  "hex": "#e4bdea"
+ },
+ {
+  "i": 31,
+  "name": "cream skin",
+  "hex": "#f6d8a9"
+ }
+]
