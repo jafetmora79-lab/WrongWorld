@@ -23,7 +23,7 @@
     // organisms (structure of arrays)
     const o = w.o = { x: new Float32Array(MAXO), y: new Float32Array(MAXO), sp: new Uint8Array(MAXO), en: new Float32Array(MAXO), age: new Float32Array(MAXO), max: new Float32Array(MAXO),
       opt: new Float32Array(MAXO), tol: new Float32Array(MAXO), spd: new Float32Array(MAXO), ang: new Float32Array(MAXO), tm: new Int16Array(MAXO), cd: new Int16Array(MAXO), mode: new Uint8Array(MAXO),
-      gen: new Uint16Array(MAXO), alive: new Uint8Array(MAXO), id: new Uint32Array(MAXO), hw: 0, free: [], nextId: 1 };
+      gen: new Uint16Array(MAXO), lin: new Uint16Array(MAXO), size: new Float32Array(MAXO), skin: new Uint8Array(MAXO), alive: new Uint8Array(MAXO), id: new Uint32Array(MAXO), hw: 0, free: [], nextId: 1 };
     w.cnt = [0, 0, 0]; w.deaths = { age: 0, starve: 0, heat: 0, fire: 0, predation: 0 };
     w.ev = { regrow: 0, reignite: 0, ignitions: 0, genesis: 0, births: [0, 0, 0], adapt: 0, fireTiles: 0 };
     w.hist = {}; for (const s of SERIES) w.hist[s] = new Float32Array(HIST); w.histN = 0;
@@ -50,9 +50,9 @@
     const r = w.rnd, evo = w.law.evolve, tile = (clamp(y | 0, 0, N - 1)) * N + clamp(x | 0, 0, N - 1);
     o.x[i] = x; o.y[i] = y; o.sp[i] = sp; o.en[i] = en; o.age[i] = age; o.alive[i] = 1; o.id[i] = o.nextId++; o.ang[i] = r() * TAU; o.tm[i] = (r() * 8) | 0; o.cd[i] = 100 + ((r() * 100) | 0); o.mode[i] = 0;
     if (parent !== null) {                                                    // inherit + mutate (Accelerated Evolution: bigger, more frequent changes)
-      const m = evo ? 5 : 1; o.opt[i] = o.opt[parent] + gauss(r) * 0.45 * m; o.tol[i] = clamp(o.tol[parent] + gauss(r) * 0.25 * m, 5, 40); o.spd[i] = clamp(o.spd[parent] * (1 + gauss(r) * 0.03 * m), 0.6, 1.6); o.gen[i] = o.gen[parent] + 1;
+      const m = evo ? 5 : 1; o.opt[i] = o.opt[parent] + gauss(r) * 0.45 * m; o.tol[i] = clamp(o.tol[parent] + gauss(r) * 0.25 * m, 5, 40); o.spd[i] = clamp(o.spd[parent] * (1 + gauss(r) * 0.03 * m), 0.6, 1.6); o.gen[i] = o.gen[parent] + 1; o.lin[i] = o.lin[parent]; o.size[i] = clamp(o.size[parent] * (1 + gauss(r) * 0.04 * m), 0.5, 2); o.skin[i] = o.skin[parent];
       if (evo && Math.abs(o.opt[i] - o.opt[parent]) > 1) w.ev.adapt++;
-    } else { o.opt[i] = clamp(w.temp[tile] + 4 + gauss(r) * 2.5, 2, 32); o.tol[i] = 11 + r() * 5; o.spd[i] = 0.85 + r() * 0.3; o.gen[i] = 0; }
+    } else { o.opt[i] = clamp(w.temp[tile] + 4 + gauss(r) * 2.5, 2, 32); o.tol[i] = 11 + r() * 5; o.spd[i] = 0.85 + r() * 0.3; o.gen[i] = 0; o.size[i] = 1; o.skin[i] = 0; o.lin[i] = WW.founderLineage(w, sp); }
     o.max[i] = sp === SP.HERB ? 1500 + r() * 700 : sp === SP.PRED ? 2000 + r() * 800 : 700 + r() * 400;
     w.cnt[sp]++; w.ev.births[sp]++; return i;
   }
@@ -149,6 +149,7 @@
     if (tk % 400 === 0 && w.cnt[1] === 0 && w.cnt[0] > 250) { for (let k = 0; k < 3; k++) { const x = 4 + r() * 120, y = 4 + r() * 120, t = w.terrain[(y | 0) * N + (x | 0)]; if (t === T.GRASS) spawn(w, SP.PRED, x, y, 8, 300, null); } }
     // bookkeeping
     if ((tk % 10) === 0) record(w);
+    if ((tk % 40) === 0) { const ev = WW.speciesUpdate(w); if (ev.length) (w.speciesEvents = w.speciesEvents || []).push(...ev); }
   };
 
   function nearby(w, x, y, rad, cb) {          // visit organisms in cells around (x,y); cb returns true to stop
@@ -162,7 +163,7 @@
       if (!o.alive[i]) continue;
       const sp = o.sp[i], tx = clamp(o.x[i] | 0, 0, N - 1), ty = clamp(o.y[i] | 0, 0, N - 1), tile = ty * N + tx, Tt = T0[tile];
       o.age[i]++; o.cd[i]--;
-      o.en[i] -= (sp === SP.HERB ? 0.016 : sp === SP.PRED ? 0.009 : 0.009) * hunger * (0.8 + 0.2 * o.spd[i]);
+      o.en[i] -= (sp === SP.HERB ? 0.016 : sp === SP.PRED ? 0.009 : 0.009) * hunger * (0.8 + 0.2 * o.spd[i]) * (0.7 + 0.3 * o.size[i]);
       // thermal stress + adaptation
       const dev = Math.abs(Tt - o.opt[i]) - o.tol[i];
       if (dev > 0) { o.en[i] -= dev * 0.004; if (r() < dev * 0.0007) { kill(w, i, 'heat'); continue; } }

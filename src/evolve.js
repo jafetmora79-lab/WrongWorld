@@ -1,0 +1,46 @@
+/* evolve.js - species registry, drift detection, branching into new species with generated Latin-style names. */
+(function (G) {
+  const WW = G.WW = G.WW || {};
+  const GEN = ['Vel', 'Mor', 'Thal', 'Cor', 'Ner', 'Lum', 'Pyr', 'Gla', 'Umb', 'Sel', 'Kra', 'Dra', 'Ost', 'Fen', 'Ari', 'Zen'];
+  const GEN2 = ['ax', 'ora', 'ium', 'ensis', 'odon', 'aris', 'ella', 'us', 'ia', 'ys'];
+  const EPI = ['gracilis', 'magnus', 'minor', 'velox', 'lentus', 'glacialis', 'ignis', 'nocturnus', 'umbrosus', 'crystallinus', 'aquaticus', 'robustus', 'pallidus', 'ferox', 'mirabilis'];
+  const KIND = ['herbivore', 'predator', 'crystal'];
+  function name(w, parent) {
+    const r = w.rnd;
+    if (parent && r() < 0.6) { const g = parent.name.split(' ')[0]; return g + ' ' + EPI[(r() * EPI.length) | 0]; }
+    return GEN[(r() * GEN.length) | 0] + GEN2[(r() * GEN2.length) | 0] + ' ' + EPI[(r() * EPI.length) | 0];
+  }
+  function reg(w, sp, parent, tr) {
+    w.species = w.species || [];
+    const s = { id: w.species.length, sp, kind: KIND[sp], parent: parent ? parent.id : -1, name: name(w, parent), born: w.tick, found: tr, count: 0, peak: 0, extinct: false, extinctAt: -1 };
+    for (let tries = 0; tries < 20 && w.species.some(x => x.name === s.name); tries++) s.name = name(w, parent);
+    w.species.push(s); return s;
+  }
+  WW.founderLineage = function (w, sp) {
+    w.founders = w.founders || [];
+    if (!w.founders[sp]) w.founders[sp] = reg(w, sp, null, { opt: 0, tol: 0, spd: 1, size: 1, set: false });
+    return w.founders[sp].id;
+  };
+  const dist = (a, b) => Math.abs(a.opt - b.opt) / 6 + Math.abs(a.tol - b.tol) / 8 + Math.abs(a.spd - b.spd) / 0.3 + Math.abs(a.size - b.size) / 0.35;
+  /* call every ~40 ticks: updates counts, sets founder centroids, branches drifted lineages, marks extinctions */
+  WW.speciesUpdate = function (w) {
+    const o = w.o, S = w.species; if (!S) return [];
+    const n = S.length, cnt = new Array(n).fill(0), m = S.map(() => ({ opt: 0, tol: 0, spd: 0, size: 0 }));
+    for (let i = 0; i < o.hw; i++) if (o.alive[i]) { const l = o.lin[i]; cnt[l]++; const a = m[l]; a.opt += o.opt[i]; a.tol += o.tol[i]; a.spd += o.spd[i]; a.size += o.size[i]; }
+    const events = [];
+    for (let l = 0; l < n; l++) {
+      const s = S[l]; s.count = cnt[l]; s.peak = Math.max(s.peak, cnt[l]);
+      if (!cnt[l]) { if (!s.extinct && s.born < w.tick - 40) { s.extinct = true; s.extinctAt = w.tick; events.push({ type: 'extinct', s }); } continue; }
+      const a = m[l]; for (const k in a) a[k] /= cnt[l];
+      if (!s.found.set) { s.found = Object.assign({ set: true }, a); continue; }
+      if (cnt[l] >= 8 && dist(a, s.found) > 1) {
+        const c = reg(w, s.sp, s, Object.assign({ set: true }, a)); events.push({ type: 'branch', s: c, parent: s });
+        for (let i = 0; i < o.hw; i++) if (o.alive[i] && o.lin[i] === l) {
+          const t = { opt: o.opt[i], tol: o.tol[i], spd: o.spd[i], size: o.size[i] };
+          if (dist(t, c.found) < dist(t, s.found)) o.lin[i] = c.id;
+        }
+      }
+    }
+    return events;
+  };
+})(typeof globalThis !== 'undefined' ? globalThis : window);

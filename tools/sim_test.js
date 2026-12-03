@@ -1,5 +1,5 @@
 // Headless ecosystem + law test:  node tools/sim_test.js [seed]
-require('../src/rng.js'); require('../src/laws.js'); require('../src/worldgen.js'); require('../src/sim.js');
+require('../src/rng.js'); require('../src/laws.js'); require('../src/worldgen.js'); require('../src/evolve.js'); require('../src/sim.js');
 const WW = globalThis.WW, seed = process.argv[2] || 'WRONG-1';
 function run(name, laws, ticks, at = {}, report = 500) {
   const w = WW.createWorld(seed); const t0 = Date.now(); const out = [];
@@ -33,3 +33,5 @@ if (which === 'disc') {
     console.log(n.padEnd(9), found.join(', ') || '-');
   }
 }
+
+if (which === 'evo') { const w = run('evolve', ['evolve'], 6000, {}, 1500); console.log(w.species.map(s => `${s.id} ${s.name} ${s.kind} p${s.parent} n${s.count}${s.extinct ? ' EXT' : ''}`).join('\n')); }
