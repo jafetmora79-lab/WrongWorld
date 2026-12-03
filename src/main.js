@@ -165,6 +165,7 @@
     if (save.introSeen) $('intro').classList.add('hide');
     if (location.search.includes('demo=1')) demo();
     if (location.search.includes('showcase=1')) setTimeout(() => { $('intro').classList.add('hide'); WW.showcase(true); }, 400);
+    $('btn-show').onclick = () => WW.showcase(!WW.game.R.show);
     addEventListener('keydown', e => { if (e.key === 'c' && !/INPUT|TEXTAREA/.test((e.target || {}).tagName || '')) WW.showcase(!WW.game.R.show); });
     requestAnimationFrame(t => { last = t; frame(t); });
   });
