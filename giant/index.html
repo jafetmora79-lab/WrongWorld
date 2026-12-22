@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Don't Wake Him</title>
-<meta name="claude:search" content="A small first-person incremental game. Walk on a sleeping stone giant's hand, pluck moss, barnacles and mushrooms, sell them for better tools, and try not to wake him. Low-poly 3D prototype in a misty valley.">
+<meta name="claude:search" content="A small first-person incremental game. Walk on a sleeping stone giant's hand, arm and chest, pluck moss, barnacles, mushrooms and crystals, sell them for better tools, and try not to wake him. Low-poly 3D prototype in a misty valley.">
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#8b9bb0;font-family:system-ui,sans-serif;color:#fff;touch-action:none;user-select:none;-webkit-user-select:none}
   canvas{display:block}
@@ -38,7 +38,7 @@
 <div id="fade"></div>
 <div id="start"><div>
   <h1>Don't Wake Him</h1>
-  <p>The village wants what grows on the sleeping giant. Pluck it, fill your sack, and empty it at the basket by his fingertips.</p>
+  <p>The village wants what grows on the sleeping giant. Pluck it, fill your sack, and empty it at a basket: one by his fingertips, one beside his elbow. Climb the arm to reach his chest, where the crystals grow.</p>
   <p><b>WASD</b> walk &nbsp; <b>Space</b> jump &nbsp; <b>Mouse</b> look (drag if the pointer won't lock)<br>
   <b>Hold click</b> or <b>E</b> to pluck &nbsp; <b>1 2 3</b> buy or switch tools<br>
   On a phone: left thumb walks, right thumb looks.</p>
@@ -62,7 +62,7 @@ renderer.shadowMap.enabled = true;
 document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9aabc0);
-scene.fog = new THREE.Fog(0x9aabc0, 30, 150);
+scene.fog = new THREE.Fog(0x9aabc0, 40, 210);
 const camera = new THREE.PerspectiveCamera(72, innerWidth/innerHeight, .1, 400);
 camera.rotation.order = 'YXZ';
 addEventListener('resize', () => {
@@ -74,7 +74,7 @@ const sun = new THREE.DirectionalLight(0xffd9a8, 2.2);
 sun.position.set(-30, 45, -20); sun.castShadow = true;
 Object.assign(sun.shadow.camera, {left:-40, right:40, top:45, bottom:-45, near:1, far:140});
 sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.001; sun.shadow.normalBias = .05;
-scene.add(sun);
+scene.add(sun, sun.target);
 
 const mat = c => new THREE.MeshStandardMaterial({color:c, flatShading:true, roughness:.95});
 const skin = [mat(0x8f8478), mat(0x978b7d), mat(0x857a70)];
@@ -111,7 +111,7 @@ const ground = solid(new THREE.PlaneGeometry(400,400,60,60).rotateX(-Math.PI/2),
 ground.castShadow = false;
 for (let i=0;i<140;i++){
   const x=(rnd()-.5)*180, z=(rnd()-.5)*180;
-  if (Math.abs(x)<19 && z>-30 && z<45) continue;
+  if (Math.abs(x+2)<28 && z>-30 && z<118) continue;
   if (rnd()<.5){ const s=.5+rnd()*2.2; blob(s,s*.7,s,rockMat,scene,true,1).position.set(x,s*.2,z); }
   else { const h=2+rnd()*5; solid(new THREE.ConeGeometry(h*.3,h,6), mat(0x3f5a47), scene, false).position.set(x,h/2,z); }
 }
@@ -143,17 +143,23 @@ const fingers = [
   finger(V( 6.4, .9, -2.4),  -.13,[5,3.6,2.8],   1.85,0),
   finger(V( 9, .7, 2.5),     -.95,[5,4],         2.3, 1)
 ];
-/* wrist and forearm */
+/* wrist (part of the hand), then forearm, shoulder and chest, each a rigid piece */
 blob(7, 3, 6, skin[2], hand).position.set(-.5, .9, 13);
-const arm = blob(6, 4, 17, skin[0], scene); arm.position.set(-2, .6, 33);
+const arm = new THREE.Group(); arm.position.set(-2, .6, 33); scene.add(arm);
+blob(6, 4, 17, skin[0], arm, true, 3);
+const shoulder = new THREE.Group(); shoulder.position.set(-3, 2.6, 52); scene.add(shoulder);
+blob(7.5, 5.6, 14, skin[1], shoulder, true, 3);
+// skin folds that serve as steps between the pieces
+blob(5, 1.3, 2.6, skin[1], arm).position.set(0, 3.7, 6.2);
+blob(5, 1.2, 2.4, skin[2], shoulder).position.set(0, 5.1, 5.2);
+const chestPiece = new THREE.Group(); chestPiece.position.set(-4, 0, 73); scene.add(chestPiece);
+const chest = blob(19, 13, 19, skin[2], chestPiece, true, 4);
 // steps up from the ground
 [[-11.5,.2,3,1.7],[-10,.5,5.5,2],[-8,.9,8,2.2],[-1,0,-21,1.1]].forEach(([x,y,z,s]) => blob(s,s*.7,s,rockMat,scene,true,1).position.set(x,y,z));
 
 
-/* the sleeper in the distance */
-const sleeper = new THREE.Group(); scene.add(sleeper);
-const chest = blob(24, 14, 17, skin[2], sleeper, false, 3); chest.position.set(-22, 0, 66);
-const head = new THREE.Group(); head.position.set(13, 9, 62); head.rotation.set(.12, .25, -.1); sleeper.add(head);
+/* his head, beyond the chest */
+const head = new THREE.Group(); head.position.set(3, 12, 103); head.rotation.set(.12, .08, -.1); scene.add(head);
 blob(11, 12, 10, skin[1], head, false, 3);
 const dark = mat(0x3d3833);
 [-4.2, 4.2].forEach(x => {
@@ -164,16 +170,21 @@ blob(1.8, 3.2, 2.4, skin[0], head, false).position.set(0, -.6, -10);
 solid(new THREE.BoxGeometry(5,.45,.6), dark, head, false).position.set(0, -5.4, -9);
 for (let i=0;i<26;i++) blob(2+rnd()*2, 1.5+rnd(), 2+rnd()*2, mat(0x52663c), head, false, 1)
   .position.set((rnd()-.5)*17, 8+rnd()*4, (rnd()-.3)*13);
-const basket = new THREE.Group(); basket.position.set(-7, 0, -25); scene.add(basket);
-solid(new THREE.CylinderGeometry(1.6,1.2,1.6,10), mat(0x9a6b3a), basket, false).position.y = .8;
-const flag = solid(new THREE.ConeGeometry(.5,1,4), mat(0xffd66b), basket, false); flag.position.y = 4;
-solid(new THREE.CylinderGeometry(.08,.08,3,5), mat(0x5a4030), basket, false).position.set(0,2.5,0);
+const flags = [];
+const baskets = [[-7,-25], [-17,38]].map(([x,z]) => {
+  const g = new THREE.Group(); g.position.set(x, 0, z); scene.add(g);
+  solid(new THREE.CylinderGeometry(1.6,1.2,1.6,10), mat(0x9a6b3a), g, false).position.y = .8;
+  const flag = solid(new THREE.ConeGeometry(.5,1,4), mat(0xffd66b), g, false); flag.position.y = 4; flags.push(flag);
+  solid(new THREE.CylinderGeometry(.08,.08,3,5), mat(0x5a4030), g, false).position.set(0,2.5,0);
+  return g;
+});
 
 /* ---------- crops ---------- */
 const kinds = {
   moss:    {value:1, plucks:1, color:0x6f9e45, geo:lumpy(new THREE.IcosahedronGeometry(.38,1),.5).scale(1,.55,1)},
   barnacle:{value:3, plucks:2, color:0xe4dccb, geo:new THREE.ConeGeometry(.32,.36,7)},
-  mushroom:{value:6, plucks:3, color:0xd8573f, geo:new THREE.SphereGeometry(.34,8,5,0,Math.PI*2,0,Math.PI/2)}
+  mushroom:{value:6, plucks:3, color:0xd8573f, geo:new THREE.SphereGeometry(.34,8,5,0,Math.PI*2,0,Math.PI/2)},
+  crystal:  {value:20, plucks:2, color:0x7fe3e8, hard:true, geo:new THREE.OctahedronGeometry(.34).scale(1,2,1)}
 };
 for (const k of Object.values(kinds)) k.mat = mat(k.color);
 const crops = [];
@@ -185,26 +196,32 @@ function surface(x, z, list=walkable){
 function plantCrops(){
   scene.updateMatrixWorld(true);
   const skinMeshes = walkable.filter(m => skin.includes(m.material));
-  let tries = 0;
-  while (crops.length < 320 && tries++ < 4000){
-    const hit = surface((rnd()-.5)*28, -18 + rnd()*40);
-    if (!hit || !skinMeshes.includes(hit.object) || hit.point.y < .8) continue;
-    const roll = rnd(), type = roll < .72 ? 'moss' : roll < .93 ? 'barnacle' : 'mushroom';
-    const mesh = new THREE.Mesh(kinds[type].geo, kinds[type].mat);
-    mesh.castShadow = true;
-    mesh.position.copy(hit.point).y += .1;
-    mesh.rotation.y = rnd()*6;
-    scene.add(mesh);
-    hit.object.attach(mesh); // rides whatever piece it grows on
-    crops.push({mesh, type, left:kinds[type].plucks, respawn:0});
-  }
+  // region, how many, area to scatter over, chances of [barnacle, mushroom, crystal]
+  [['hand', 260, -14,14, -18,18, [.21,.07,0]],
+   ['arm',  160, -10,6,   18,54, [.25,.20,0]],
+   ['chest',200, -20,12,  55,86, [.15,.15,.14]]].forEach(([region,count,x0,x1,z0,z1,[b,m,c]]) => {
+    let made = 0, tries = 0;
+    while (made < count && tries++ < count*12){
+      const hit = surface(x0 + rnd()*(x1-x0), z0 + rnd()*(z1-z0));
+      if (!hit || !skinMeshes.includes(hit.object) || hit.point.y < .8) continue;
+      const roll = rnd(), type = roll < c ? 'crystal' : roll < c+m ? 'mushroom' : roll < c+m+b ? 'barnacle' : 'moss';
+      const mesh = new THREE.Mesh(kinds[type].geo, kinds[type].mat);
+      mesh.receiveShadow = true;
+      mesh.position.copy(hit.point).y += type === 'crystal' ? .45 : .1;
+      mesh.rotation.y = rnd()*6;
+      scene.add(mesh);
+      hit.object.attach(mesh); // rides whatever piece it grows on
+      crops.push({mesh, type, region, left:kinds[type].plucks, respawn:0});
+      made++;
+    }
+  });
 }
 
 /* ---------- state ---------- */
 const S = {coins:0, sack:0, sackValue:0, cap:25, stir:0, total:0, scraper:false, goats:0, tool:'hand'};
 const P = {pos:V(-2.5, 0, -30), vel:V(), yaw:Math.PI, pitch:.02, on:null, local:V(), grounded:true};
 const drops = [], goats = [];
-let started = false, clock = 0, cooldown = 0, shake = 0, twitchIn = 0, twitchFinger = null, heave = -1, msgT = 0, fadeV = 0, nextTwitch = 0;
+let started = false, clock = 0, cooldown = 0, shake = 0, twitchIn = 0, twitchFinger = null, fit = null, fitT = 0, heave = -1, msgT = 0, fadeV = 0, nextTwitch = 0;
 
 function say(t, secs=2.5){ $('msg').textContent = t; msgT = secs; }
 
@@ -239,7 +256,7 @@ function addGoat(){
 }
 
 /* ---------- harvesting ---------- */
-function removeCrop(c){ c.mesh.visible = false; c.respawn = 45; }
+function removeCrop(c){ c.mesh.visible = false; c.respawn = 150; }
 function gain(value){ S.sack++; S.sackValue += value; S.total++; }
 const wp = V(), aim = V();
 function pluck(){
@@ -254,22 +271,23 @@ function pluck(){
     const dot = wp.normalize().dot(aim);
     const score = dot - d*.012; if (score > bestScore){ best = c; bestScore = score; }
   }
-  const loose = drops.find(d => d.mesh.position.distanceTo(P.pos) < 2.5);
-  if (!best && loose){ S.sack += loose.n; S.sackValue += loose.v; scene.remove(loose.mesh); drops.splice(drops.indexOf(loose),1); cooldown = .3; return; }
+  const loose = drops.find(d => d.mesh.getWorldPosition(wp).distanceTo(P.pos) < 2.5);
+  if (!best && loose){ S.sack += loose.n; S.sackValue += loose.v; loose.mesh.removeFromParent(); drops.splice(drops.indexOf(loose),1); cooldown = .3; return; }
   if (!best) return;
+  if (kinds[best.type].hard && S.tool !== 'scraper'){ cooldown = .8; return say('Too hard for fingers. Use the scraper.', 1.2); }
   if (S.tool === 'scraper'){
     cooldown = .55;
     const center = best.mesh.getWorldPosition(V());
     for (const c of crops){
       if (S.sack >= S.cap) break;
-      if (c.mesh.visible && c.mesh.getWorldPosition(wp).distanceTo(center) < 2.2){ gain(kinds[c.type].value); removeCrop(c); }
+      if (c.mesh.visible && c.mesh.getWorldPosition(wp).distanceTo(center) < 2.2 && (!kinds[c.type].hard || c === best)){ gain(kinds[c.type].value); removeCrop(c); }
     }
-    S.stir += 7;
+    S.stir += best.region === 'chest' ? 11 : 7;
   } else {
     cooldown = .28;
     best.mesh.scale.multiplyScalar(.82);
     if (--best.left <= 0){ gain(kinds[best.type].value); removeCrop(best); }
-    S.stir += 1.6;
+    S.stir += best.region === 'chest' ? 2.6 : 1.6;
   }
 }
 function updateCrops(dt){
@@ -282,7 +300,7 @@ function updateGoats(dt){
     if (!g.target || !g.target.mesh.visible){
       let bd = 1e9; g.target = null;
       for (const c of crops){
-        if (!c.mesh.visible || rnd() > .3) continue;
+        if (!c.mesh.visible || kinds[c.type].hard || rnd() > .15) continue;
         c.mesh.getWorldPosition(wp);
         const d = (wp.x-g.x)**2 + (wp.z-g.z)**2; if (d < bd){ bd = d; g.target = c; }
       }
@@ -312,23 +330,44 @@ function thrown(){
     S.sack -= n; S.sackValue -= v;
     const x = P.pos.x*.5, z = P.pos.z - 4, h = surface(x,z);
     const mesh = new THREE.Mesh(lumpy(new THREE.IcosahedronGeometry(.6,1),.6), mat(0xb8c65a));
-    mesh.position.set(x, (h ? h.point.y : 0) + .4, z); scene.add(mesh);
+    mesh.position.set(x, (h ? h.point.y : 0) + .4, z); scene.add(mesh); if (h) h.object.attach(mesh); // the bundle rides too
     drops.push({mesh, n, v});
   }
 }
-const onFinger = f => { for (let o = P.on; o; o = o.parent) if (o === f.root) return true; return false; };
+const standingOn = group => { for (let o = P.on; o; o = o.parent) if (o === group) return true; return false; };
+const onFinger = f => standingOn(f.root);
+const fits = [
+  {part:arm,       warn:'His arm is itching…',        time:1.6},
+  {part:shoulder,  warn:'He is about to shrug…',      time:1.6},
+  {part:chestPiece,warn:'He is drawing a big breath… A cough is coming!', time:2.2}
+];
 function updateGiant(dt){
   clock += dt; nextTwitch -= dt;
   if (heave < 0) S.stir = Math.max(0, S.stir - 2.2*dt);
   const breath = Math.sin(clock*.9);
   hand.position.y = breath*.22; hand.position.x = 0; hand.rotation.set(0,0,breath*.006);
-  arm.position.y = .6 + breath*.18;
-  chest.scale.setScalar(1 + breath*.025); head.position.y = 9 + breath*.5;
+  arm.position.y = .6 + breath*.18; arm.rotation.set(0,0,0);
+  shoulder.position.y = 2.6 + breath*.3;
+  chest.scale.set(1, 1 + breath*.045, 1); head.position.y = 12 + breath*.6;
 
-  if (S.stir >= 99 && heave < 0){ heave = 0; say('HE IS ROLLING HIS HAND. HOLD ON!'); }
-  else if (S.stir >= 55 && twitchIn <= 0 && !twitchFinger && nextTwitch <= 0 && heave < 0){
+  if (S.stir >= 99 && heave < 0){ heave = 0; fit = null; say('HE IS ROLLING OVER. HOLD ON!'); }
+  else if (S.stir >= 55 && twitchIn <= 0 && !twitchFinger && !fit && nextTwitch <= 0 && heave < 0 && fits.some(f => standingOn(f.part))){
+    fit = fits.find(f => standingOn(f.part)); fitT = 0; say(fit.warn, fit.time);
+  }
+  else if (S.stir >= 55 && twitchIn <= 0 && !twitchFinger && !fit && nextTwitch <= 0 && heave < 0){
     twitchFinger = fingers.find(onFinger) || fingers[Math.floor(rnd()*fingers.length)];
     twitchIn = 1.4; say('A finger is about to twitch…', 1.4);
+  }
+  if (fit){
+    const before = fitT; fitT += dt;
+    const k = Math.max(0, Math.sin(Math.min(1, (fitT - fit.time)/1.2)*Math.PI));
+    const jolt = fitT > fit.time ? k : 0;
+    shake = Math.max(shake, fitT > fit.time ? .3 : .1);
+    if (fit.part === arm){ arm.position.y += jolt*1.8; arm.rotation.z = jolt*.22; }
+    else if (fit.part === shoulder) shoulder.position.y += jolt*2.6;
+    else chest.scale.y += fitT < fit.time ? .14*fitT/fit.time : .14*(1 - Math.min(1,(fitT-fit.time)*4));
+    if (before < fit.time && fitT >= fit.time && standingOn(fit.part)) thrown();
+    if (fitT > fit.time + 1.2){ fit = null; nextTwitch = 9; }
   }
   if (twitchIn > 0){
     shake = Math.max(shake, .12);
@@ -349,6 +388,8 @@ function updateGiant(dt){
     const lift = Math.max(0, Math.sin(Math.min(1, Math.max(0,(heave-1.6)/2.6))*Math.PI));
     hand.position.y += lift*5; hand.rotation.z += lift*.28; hand.rotation.x = lift*.1;
     head.rotation.z = -.1 + lift*.12;
+    arm.position.y += lift*2.5; arm.rotation.z = lift*.2;
+    shoulder.position.y += lift*3; chest.scale.y += lift*.12;
     if (before < 1.9 && heave >= 1.9 && P.pos.y > .5) thrown();
     if (heave > 4.4){ heave = -1; S.stir = 20; head.rotation.z = -.1; say('He settles back to sleep.'); }
   }
@@ -379,7 +420,7 @@ function updatePlayer(dt){
     P.pos[axis] += step;
   }
   P.pos.x = THREE.MathUtils.clamp(P.pos.x, -45, 45);
-  P.pos.z = THREE.MathUtils.clamp(P.pos.z, -48, 45);
+  P.pos.z = THREE.MathUtils.clamp(P.pos.z, -48, 89);
 
   P.vel.y -= 22*dt;
   P.pos.y += P.vel.y*dt;
@@ -393,7 +434,7 @@ function updatePlayer(dt){
   if (P.on){ P.on.updateWorldMatrix(true,false); P.local.copy(P.on.worldToLocal(P.pos.clone())); }
 
   // the basket
-  if (S.sack && Math.hypot(P.pos.x-basket.position.x, P.pos.z-basket.position.z) < 3.4){
+  if (S.sack && baskets.some(b => Math.hypot(P.pos.x-b.position.x, P.pos.z-b.position.z) < 3.4)){
     S.coins += S.sackValue; say(`Sold ${S.sack} for ${S.sackValue} coins`); S.sack = 0; S.sackValue = 0;
   }
 }
@@ -443,8 +484,13 @@ for (const [id, on, off] of [['tJump', ()=>keys.Space=true, ()=>keys.Space=false
 }
 
 /* ---------- loop ---------- */
+function bare(region){
+  let all = 0, gone = 0;
+  for (const c of crops) if (c.region === region){ all++; if (!c.mesh.visible) gone++; }
+  return all ? Math.round(gone/all*100) : 0;
+}
 function hud(){
-  $('stats').innerHTML = `<b>${S.coins}</b> coins<br>Sack ${S.sack}/${S.cap}<br>Harvested ${S.total}`;
+  $('stats').innerHTML = `<b>${S.coins}</b> coins<br>Sack ${S.sack}/${S.cap}<br>Harvested ${S.total}<br>${['hand','arm','chest'].map(r => `${r} ${bare(r)}%`).join(' · ')} clean`;
   const s = Math.min(100, S.stir);
   $('fill').style.width = s + '%';
   $('fill').style.background = s < 55 ? '#7fd18b' : s < 80 ? '#ffc857' : '#ff6b5e';
@@ -473,7 +519,8 @@ function step(dt){
   camera.position.x += (Math.random()-.5)*shake*.5;
   camera.position.y += (Math.random()-.5)*shake*.5;
   camera.rotation.set(P.pitch, P.yaw, 0);
-  flag.rotation.y += dt*2;
+  for (const f of flags) f.rotation.y += dt*2;
+  sun.target.position.set(P.pos.x, 0, P.pos.z); sun.position.set(P.pos.x-30, 45, P.pos.z-20);
   camera.updateMatrixWorld();
   hud();
 }
@@ -483,7 +530,7 @@ renderer.setAnimationLoop(now => {
   step(Math.min(.05, (now-last)/1000)); last = now;
   renderer.render(scene, camera);
 });
-window.game = {S, P, crops, step, purchase, pluck, camera, start:() => $('go')?.click()};
+window.game = {surface, S, P, crops, step, purchase, pluck, camera, start:() => $('go')?.click()};
 </script>
 </body>
 </html>
