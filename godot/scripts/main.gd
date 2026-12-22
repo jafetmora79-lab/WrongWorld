@@ -25,7 +25,18 @@ var player: CharacterBody3D
 var scenery: Node3D
 var sfx: Node
 
+const CLEAN_TO_TURN := 0.75
+const TURN_SECONDS := 5.0
+
 var magic := 0
+var power := 0          # for the wizard; tools never spend it
+var menu_open := false
+var turning := -1       # which part is rolling
+var turn_time := 0.0
+var awake := false
+var wizard: Node3D
+var _menu := Label.new()
+var _eyes: Array[MeshInstance3D] = []
 var tool := 0
 var sack := 0
 var heaps: Array = []   # {at, count, node}
@@ -60,6 +71,8 @@ func _ready() -> void:
 	player.rotation.y = PI - 0.22
 	add_child(player)
 	_build_tools()
+	wizard = scenery.wizard
+	_build_eyes()
 	_build_hud()
 	say("Click to start. Pull the cursed moss and feed it to a cauldron.", 7.0)
 
@@ -91,6 +104,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		match event.physical_keycode:
 			KEY_ESCAPE: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 			KEY_E: _clicked = true
+			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8:
+				if menu_open:
+					ask(event.physical_keycode - KEY_1)
 			KEY_F: upgrade()
 			KEY_T: _test_skip()
 
@@ -121,9 +137,16 @@ func _process(delta: float) -> void:
 	var held := Input.is_physical_key_pressed(KEY_E) \
 		or (_tried_capture and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT))
 	var use := _clicked or (held and tool >= 1)
+	var talk := _clicked and near_wizard()
 	_clicked = false
 	_spray.emitting = false
-	if tool == 8:
+	_update_wizard()
+	_update_turn(delta)
+	if talk:
+		menu_open = not menu_open
+	if turning >= 0 or near_wizard():
+		pass  # no tools while talking to him or while the giant moves
+	elif tool == 8:
 		if held or use:
 			wash()
 	elif raking():
@@ -161,10 +184,14 @@ func pull() -> void:
 	sack += taken.size()
 	sfx.play("pull")
 
+func gain(amount: int) -> void:
+	magic += amount
+	power += amount
+
 func _feed_from_sack() -> void:
 	if sack > 0 and _at_cauldron(player.global_position, 4.8):
 		say("+%d magic" % sack)
-		magic += sack
+		gain(sack)
 		sack = 0
 		sfx.play("cauldron")
 
@@ -291,7 +318,7 @@ func _update_heaps() -> void:
 		heap.node.global_position = heap.node.global_position.lerp(at, 0.3) if heap.node.global_position != Vector3.ZERO else at
 		if _at_cauldron(at, 4.2):
 			say("The cauldron swallows the heap: +%d magic" % heap.count)
-			magic += heap.count
+			gain(heap.count)
 			sfx.play("cauldron", 0.8)
 			heap.node.queue_free()
 			heaps.erase(heap)
@@ -326,7 +353,7 @@ func _update_pixies(delta: float) -> void:
 				pixie.work = 0.0
 				for i in giant.nearest(giant.positions[pixie.target], 2.0, 3):
 					giant.remove(i)
-					magic += 1
+					gain(1)
 				pixie.target = -1
 
 func wash() -> void:
@@ -343,7 +370,7 @@ func wash() -> void:
 		var away: Vector3 = giant.positions[i] - camera.global_position
 		_fly(giant.positions[i], giant.positions[i] + away.normalized() * 2.0 + Vector3(0, 2.0, 0), 0.4)
 		giant.remove(i)
-		magic += 1
+		gain(1)
 
 ## A tuft hops from one place to another and vanishes.
 var _flying := 0
@@ -362,6 +389,137 @@ func _fly(from: Vector3, to: Vector3, seconds: float) -> void:
 	tween.chain().tween_callback(func():
 		_flying -= 1
 		bit.queue_free())
+
+# ---------- the wizard and the turning ----------
+
+func near_wizard() -> bool:
+	return player.global_position.distance_to(wizard.global_position) < 4.5
+
+## He walks by magic: whenever you are far off, he is waiting at the closest cauldron.
+func _update_wizard() -> void:
+	if not near_wizard():
+		menu_open = false
+	if player.global_position.distance_to(wizard.global_position) < 22.0 or turning >= 0:
+		return
+	var best: Vector3 = Scenery.CAULDRONS[0]
+	for c in Scenery.CAULDRONS:
+		if player.global_position.distance_to(c) < player.global_position.distance_to(best):
+			best = c
+	wizard.global_position = best + Vector3(3.6 if best.x <= 0 else -3.6, 0, 1.0)
+
+## Bigger parts need more of the wizard's power.
+func turn_cost(p: int) -> int:
+	var all := 0
+	for i in giant.positions.size():
+		if giant.part_of[i] == p and giant.coat_of[i] == 0:
+			all += 1
+	return roundi(all * 0.45 / 10.0) * 10
+
+func turnable() -> Array:
+	return range(giant.parts.size()).filter(func(p): return giant.parts[p].turnable)
+
+func clean_share(p: int) -> float:
+	var count: Array = giant.side_count(p)
+	return 1.0 - float(count[0]) / maxi(count[1], 1)
+
+func ready_to_wake() -> bool:
+	return turnable().all(func(p): return giant.parts[p].turned and clean_share(p) >= CLEAN_TO_TURN)
+
+## Choice number `n` in the wizard's list.
+func ask(n: int) -> void:
+	if turning >= 0 or awake:
+		return
+	var list := turnable()
+	if n == list.size() and ready_to_wake():
+		_wake()
+		return
+	if n < 0 or n >= list.size():
+		return
+	var p: int = list[n]
+	var part: Dictionary = giant.parts[p]
+	if part.turned:
+		say("Wizard: He has already turned that way.", 3.0)
+	elif clean_share(p) < CLEAN_TO_TURN:
+		say("Wizard: Clean more of it first. He cannot feel me through the curse.", 3.5)
+	elif power < turn_cost(p):
+		say("Wizard: I need %d more power. Bring me moss." % (turn_cost(p) - power), 3.0)
+	else:
+		power -= turn_cost(p)
+		turning = p
+		turn_time = 0.0
+		menu_open = false
+		say("Wizard: \"Old friend, hear me in your dream. Turn %s, with all your strength...\"" % part.name.to_lower(), TURN_SECONDS)
+		_watch(p)
+		sfx.play("cauldron", 0.5)
+
+## Stand back where the whole part can be seen, keeping what was gathered.
+func _watch(p: int) -> void:
+	gain(sack)
+	sack = 0
+	for heap in heaps.duplicate():
+		gain(heap.count)
+		heap.node.queue_free()
+		heaps.erase(heap)
+	var part: Dictionary = giant.parts[p]
+	var middle: Vector2 = (part.from + part.to) / 2.0
+	var out := -1.0 if middle.x <= 0.0 else 1.0
+	var reach: float = 24.0 + part.from.distance_to(part.to) * 0.35
+	var spot := Vector3(middle.x + out * reach, 0.1, middle.y - 8.0)
+	player.global_position = spot
+	player.velocity = Vector3.ZERO
+	player.rotation.y = atan2(-(middle.x - spot.x), -(middle.y - spot.z))
+	player.camera.rotation.x = 0.1
+	wizard.global_position = spot - player.global_basis.z * 3.5 + player.global_basis.x * 2.0
+
+func _update_turn(delta: float) -> void:
+	if turning < 0:
+		return
+	turn_time += delta
+	# he gathers himself, then rolls
+	var f := clampf((turn_time - 1.5) / (TURN_SECONDS - 1.5), 0.0, 1.0)
+	giant.roll(turning, smoothstep(0.0, 1.0, f))
+	var shake := 0.06 if turn_time < TURN_SECONDS else 0.0
+	player.camera.h_offset = randf_range(-shake, shake)
+	player.camera.v_offset = randf_range(-shake, shake)
+	if turn_time >= TURN_SECONDS:
+		giant.finish_roll(turning)
+		say("%s has turned. A fresh side to clean!" % giant.parts[turning].name, 4.0)
+		turning = -1
+
+func _build_eyes() -> void:
+	for side in [-1.0, 1.0]:
+		var eye: MeshInstance3D = scenery.part(scenery.ball(1.0), scenery._mat(Color("ffe08a"), 0.3, 2.5),
+			Vector3(side * 5.0, giant.height(side * 5.0, 121.0) + 0.1, 121.0), self)
+		eye.scale = Vector3(2.2, 0.35, 0.05)
+		eye.visible = false
+		_eyes.append(eye)
+
+func _wake() -> void:
+	awake = true
+	menu_open = false
+	say("He opens his eyes. The curse is broken, and the town has its guardian back!", 30.0)
+	sfx.play("buy", 0.6)
+	for eye in _eyes:
+		eye.visible = true
+		create_tween().tween_property(eye, "scale", Vector3(2.2, 0.5, 1.4), 3.0)
+	player.global_position = Vector3(0, giant.height(0, 96) + 0.3, 96)
+	player.velocity = Vector3.ZERO
+	player.rotation.y = PI
+	player.camera.rotation.x = -0.05
+
+func _update_menu() -> void:
+	_menu.visible = menu_open and turning < 0
+	if not _menu.visible:
+		return
+	var lines := ["The wizard: which part shall he turn?", "Your power: %d    (a part must be %d%% clean)" % [power, CLEAN_TO_TURN * 100], ""]
+	var list := turnable()
+	for n in list.size():
+		var p: int = list[n]
+		var state := "turned" if giant.parts[p].turned else "%d power" % turn_cost(p)
+		lines.append("[%d]  %s  -  %s  -  %d%% clean" % [n + 1, giant.parts[p].name, state, int(clean_share(p) * 100)])
+	if ready_to_wake():
+		lines.append("[%d]  WAKE HIM" % (list.size() + 1))
+	_menu.text = "\n".join(lines)
 
 # ---------- tools in view and HUD ----------
 
@@ -396,7 +554,7 @@ func _build_tools() -> void:
 func _build_hud() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
-	for label: Label in [_stats, _next, _message]:
+	for label: Label in [_stats, _next, _message, _menu]:
 		label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
 		label.add_theme_constant_override("outline_size", 6)
 		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -420,6 +578,16 @@ func _build_hud() -> void:
 	_message.offset_top = 120
 	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_message.add_theme_font_size_override("font_size", 26)
+	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_menu.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_menu.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_menu.grow_vertical = Control.GROW_DIRECTION_BOTH
+	_menu.add_theme_font_size_override("font_size", 22)
+	var back := StyleBoxFlat.new()
+	back.bg_color = Color(0.07, 0.08, 0.16, 0.85)
+	back.set_content_margin_all(18)
+	back.set_corner_radius_all(12)
+	_menu.add_theme_stylebox_override("normal", back)
 	var cross := ColorRect.new()
 	cross.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cross.set_anchors_preset(Control.PRESET_CENTER)
@@ -433,6 +601,10 @@ func _update_hud() -> void:
 	var lines := ["%d magic" % magic, TOOLS[tool].name]
 	if tool < 4:
 		lines.append("Carrying %d/%d" % [sack, sack_capacity()])
+	lines.append("Wizard's power %d" % power)
+	if near_wizard() and not menu_open and turning < 0 and not awake:
+		lines.append("Click to speak to the wizard")
+	_update_menu()
 	lines.append("Giant %.1f%% clean" % (giant.clean_fraction() * 100.0))
 	_stats.text = "\n".join(lines)
 	if tool + 1 < TOOLS.size():

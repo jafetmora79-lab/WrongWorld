@@ -4,6 +4,7 @@ extends Node3D
 const CAULDRONS := [Vector3(-38, 0, -4), Vector3(-43, 0, 55), Vector3(-30, 0, 108), Vector3(38, 0, -4), Vector3(43, 0, 55), Vector3(30, 0, 108), Vector3(0, 0, -30)]
 
 var ground_material: ShaderMaterial
+var wizard := Node3D.new()
 
 func _ready() -> void:
 	_sky_and_light()
@@ -266,17 +267,19 @@ func _cauldron(at: Vector3) -> void:
 	add_child(glow)
 	_solid(at, 1.7, 3.0)
 
+## Built around his own origin, so that he can move from cauldron to cauldron.
 func _wizard(at: Vector3) -> void:
+	wizard.position = at
+	add_child(wizard)
 	var robe := _mat(Color("31479c"))
-	part(cylinder(0.3, 0.85, 1.9), robe, at + Vector3(0, 0.95, 0))
-	part(ball(0.33), _mat(Color("dca884")), at + Vector3(0, 2.15, 0))
-	var beard := part(cylinder(0.26, 0.0, 0.9, 12), _mat(Color("e8e6df")), at + Vector3(0, 1.7, -0.26))
+	part(cylinder(0.3, 0.85, 1.9), robe, Vector3(0, 0.95, 0), wizard)
+	part(ball(0.33), _mat(Color("dca884")), Vector3(0, 2.15, 0), wizard)
+	var beard := part(cylinder(0.26, 0.0, 0.9, 12), _mat(Color("e8e6df")), Vector3(0, 1.7, -0.26), wizard)
 	beard.rotation_degrees.x = 8
-	part(cylinder(0.75, 0.75, 0.07), robe, at + Vector3(0, 2.38, 0))
-	part(cylinder(0.0, 0.45, 1.3), robe, at + Vector3(0, 3.0, 0))
-	part(cylinder(0.05, 0.07, 3.0, 8), _mat(Color("5a3d28")), at + Vector3(0.8, 1.5, 0))
-	part(ball(0.2), _mat(Color("8fe8ff"), 0.2, 3.0), at + Vector3(0.8, 3.15, 0))
-	_solid(at, 0.6, 2.4)
+	part(cylinder(0.75, 0.75, 0.07), robe, Vector3(0, 2.38, 0), wizard)
+	part(cylinder(0.0, 0.45, 1.3), robe, Vector3(0, 3.0, 0), wizard)
+	part(cylinder(0.05, 0.07, 3.0, 8), _mat(Color("5a3d28")), Vector3(0.8, 1.5, 0), wizard)
+	part(ball(0.2), _mat(Color("8fe8ff"), 0.2, 3.0), Vector3(0.8, 3.15, 0), wizard)
 
 ## Little houses by his feet: they show how big he is.
 func _village() -> void:

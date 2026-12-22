@@ -79,4 +79,30 @@ func _initialize() -> void:
 		game.wash()
 		await seconds(0.12)
 	check(left - giant.remaining > 40, "the washer blasted %d" % (left - giant.remaining))
+	# the wizard turns a hand
+	var list: Array = game.turnable()
+	check(list.size() == 7, "seven parts can be turned")
+	var hand: int = list[0]
+	var arm_cost: int = game.turn_cost(list[1])
+	check(game.turn_cost(list[6]) > arm_cost and arm_cost > game.turn_cost(hand), "bigger parts need more power")
+	game.power = 100000
+	game.ask(0)
+	check(game.turning < 0, "a mossy hand will not turn")
+	for i in giant.positions.size():
+		if giant.part_of[i] == hand and giant.coat_of[i] == 0:
+			giant.remove(i)
+	game.ask(0)
+	check(game.turning == hand, "a clean hand starts to turn")
+	await seconds(5.6)
+	var side: Array = giant.side_count(hand)
+	check(giant.parts[hand].turned and side[0] == side[1] and side[1] > 100, "it shows a fresh coat of %d" % side[0])
+	for p in list:
+		if not giant.parts[p].turned:
+			giant.finish_roll(p)
+	for i in giant.positions.size():
+		if giant.showing(i):
+			giant.remove(i)
+	check(game.ready_to_wake(), "then he can be woken")
+	game.ask(7)
+	check(game.awake, "he wakes")
 	quit(1 if failures else 0)

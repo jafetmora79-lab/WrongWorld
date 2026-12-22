@@ -11,7 +11,9 @@ Click the game to capture the mouse (Esc releases it). WASD walk, Shift run, Spa
 
 Tools, each replacing the last: bare hand, quick hands, handfuls, armfuls, wooden rake, iron rake, pixies, bright pixies, power washer.
 
-Not in this version yet: the wizard turning the giant, the ending and saving.
+**The wizard.** Click next to him, then press a number to choose which part the giant turns: a hand, arm, leg, or chest and belly. The part must be 75% clean, and bigger parts need more power (every tuft you feed a cauldron gives 1 power; tools never spend it). Turning shows a fresh coat. Turn and clean all seven, then ask him to wake the giant.
+
+Not in this version yet: saving.
 
 Self-test: `godot --headless --path godot --import`, then `godot --headless --path godot -s res://tests/selftest.gd`
 
