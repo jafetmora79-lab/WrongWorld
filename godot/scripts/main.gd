@@ -26,6 +26,7 @@ var heap_size := 0
 
 var _cooldown := 0.0
 var _clicked := false
+var _tried_capture := false  # some browsers refuse to lock the mouse
 var _message_time := 0.0
 var _heap := MeshInstance3D.new()
 var _rake_model := Node3D.new()
@@ -57,6 +58,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
 		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+			_clicked = _tried_capture
+			_tried_capture = true
 		else:
 			_clicked = true
 	elif event is InputEventKey and event.pressed and not event.echo:
@@ -73,7 +76,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	_cooldown -= delta
 	var held := Input.is_physical_key_pressed(KEY_E) \
-		or (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT))
+		or (_tried_capture and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT))
 	if raking:
 		if held or _clicked:
 			rake()
