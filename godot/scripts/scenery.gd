@@ -3,6 +3,8 @@ extends Node3D
 
 const CAULDRONS := [Vector3(-38, 0, -4), Vector3(-43, 0, 55), Vector3(-30, 0, 108), Vector3(38, 0, -4), Vector3(43, 0, 55), Vector3(30, 0, 108), Vector3(0, 0, -30)]
 
+const CAULDRON_SIZE := 0.48
+
 var ground_material: ShaderMaterial
 var wizard := Node3D.new()
 
@@ -11,7 +13,7 @@ func _ready() -> void:
 	_land()
 	for at in CAULDRONS:
 		_cauldron(at)
-	_wizard(CAULDRONS[0] + Vector3(3.6, 0, 1.0))
+	_wizard(CAULDRONS[0] + Vector3(2.4, 0, 0.6))
 	_village()
 	_forest()
 
@@ -225,26 +227,31 @@ func _meadow(giant: Node3D) -> void:
 
 func _near_cauldron(at: Vector3) -> bool:
 	for c in CAULDRONS:
-		if at.distance_to(c) < 2.6:
+		if at.distance_to(c) < 1.4:
 			return true
 	return false
 
 func _cauldron(at: Vector3) -> void:
+	# modelled at full size, then shrunk to about waist height
+	var pot_root := Node3D.new()
+	pot_root.position = at
+	pot_root.scale = Vector3.ONE * CAULDRON_SIZE
+	add_child(pot_root)
 	var iron := _mat(Color("23222b"), 0.35)
 	iron.metallic = 0.6
-	var pot := part(ball(1.7), iron, at + Vector3(0, 1.75, 0))
+	var pot := part(ball(1.7), iron, Vector3(0, 1.75, 0), pot_root)
 	pot.scale.y = 0.85
 	var rim := TorusMesh.new()
 	rim.inner_radius = 1.05
 	rim.outer_radius = 1.5
-	part(rim, iron, at + Vector3(0, 2.95, 0))
+	part(rim, iron, Vector3(0, 2.95, 0), pot_root)
 	var brew := _mat(Color("b07cff"), 0.3, 2.2)
-	part(cylinder(1.1, 1.1, 0.12), brew, at + Vector3(0, 3.0, 0))
+	part(cylinder(1.1, 1.1, 0.12), brew, Vector3(0, 3.0, 0), pot_root)
 	for n in 3:
 		var angle := n / 3.0 * TAU
-		part(cylinder(0.2, 0.1, 0.8, 8), iron, at + Vector3(cos(angle) * 0.9, 0.35, sin(angle) * 0.9))
+		part(cylinder(0.2, 0.1, 0.8, 8), iron, Vector3(cos(angle) * 0.9, 0.35, sin(angle) * 0.9), pot_root)
 	var bubbles := CPUParticles3D.new()
-	bubbles.position = at + Vector3(0, 3.1, 0)
+	bubbles.position = Vector3(0, 3.1, 0)
 	bubbles.amount = 18
 	bubbles.lifetime = 2.4
 	bubbles.mesh = ball(0.14)
@@ -258,18 +265,19 @@ func _cauldron(at: Vector3) -> void:
 	bubbles.initial_velocity_max = 1.1
 	bubbles.scale_amount_min = 0.4
 	bubbles.scale_amount_max = 1.2
-	add_child(bubbles)
+	pot_root.add_child(bubbles)
 	var glow := OmniLight3D.new()
-	glow.position = at + Vector3(0, 4.2, 0)
+	glow.position = at + Vector3(0, 2.2, 0)
 	glow.light_color = Color("b98cff")
 	glow.light_energy = 1.6
-	glow.omni_range = 9.0
+	glow.omni_range = 5.0
 	add_child(glow)
-	_solid(at, 1.7, 3.0)
+	_solid(at, 1.7 * CAULDRON_SIZE, 3.0 * CAULDRON_SIZE)
 
 ## Built around his own origin, so that he can move from cauldron to cauldron.
 func _wizard(at: Vector3) -> void:
 	wizard.position = at
+	wizard.scale = Vector3.ONE * 0.7
 	add_child(wizard)
 	var robe := _mat(Color("31479c"))
 	part(cylinder(0.3, 0.85, 1.9), robe, Vector3(0, 0.95, 0), wizard)

@@ -79,6 +79,29 @@ func _initialize() -> void:
 		game.wash()
 		await seconds(0.12)
 	check(left - giant.remaining > 40, "the washer blasted %d" % (left - giant.remaining))
+	# aiming: look straight at tufts from a few steps away
+	var tried := 0
+	var good := 0
+	for i in range(0, giant.positions.size(), 97):
+		if not giant.here[i] or not giant.showing(i):
+			continue
+		var target: Vector3 = giant.centre_of(i)
+		var eye: Vector3 = target + giant.normal(target.x, target.z) * 3.0 + Vector3(0.3, 0.8, -0.6)
+		var direction: Vector3 = eye.direction_to(target)
+		var got: int = giant.aimed(eye, direction, 8.0)
+		tried += 1
+		if got >= 0:
+			var to: Vector3 = giant.centre_of(got) - eye
+			if (to - direction * to.dot(direction)).length() < 0.5:
+				good += 1
+	check(good >= tried * 0.98, "what you aim at is what you get (%d of %d)" % [good, tried])
+
+	# with an unlocked mouse, the cursor decides
+	var motion := InputEventMouseMotion.new()
+	motion.position = Vector2(100, 100)
+	game._input(motion)
+	check(game.aim_direction().angle_to(-player.camera.global_basis.z) > 0.2, "an unlocked mouse aims where the cursor is")
+
 	# the wizard turns a hand
 	var list: Array = game.turnable()
 	check(list.size() == 7, "seven parts can be turned")

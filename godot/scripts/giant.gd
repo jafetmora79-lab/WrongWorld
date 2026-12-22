@@ -418,18 +418,63 @@ func nearest(centre: Vector3, radius: float, limit: int) -> Array:
 	found.sort_custom(func(a, b): return a[0] < b[0])
 	return found.slice(0, maxi(limit, 0)).map(func(f): return f[1])
 
-## The tuft closest to the middle of the view, or -1.
+## The first tuft the line of sight touches, or -1.
 func aimed(eye: Vector3, direction: Vector3, reach: float) -> int:
+	# the stone hides whatever is behind it
+	var limit := reach
+	var t := 0.3
+	while t < reach:
+		var point := eye + direction * t
+		if point.y < height(point.x, point.z) - 0.1:
+			limit = t + 0.6
+			break
+		t += 0.25
 	var best := -1
-	var best_score := 0.86
-	for i in nearest(eye, reach, 400):
-		var to: Vector3 = positions[i] - eye
-		var d := to.length()
-		var score := to.dot(direction) / d - d * 0.01
-		if score > best_score:
-			best = i
-			best_score = score
-	return best
+	var best_t := INF
+	var near := -1          # second choice: just beside the crosshair
+	var near_miss := 0.035  # about two degrees
+	var seen := {}
+	t = 0.0
+	while t <= limit + BUCKET:
+		var point := eye + direction * minf(t, limit)
+		t += BUCKET * 0.5
+		var cell := Vector2i(floori(point.x / BUCKET), floori(point.z / BUCKET))
+		for bx in range(cell.x - 1, cell.x + 2):
+			for bz in range(cell.y - 1, cell.y + 2):
+				var bucket := Vector2i(bx, bz)
+				if seen.has(bucket):
+					continue
+				seen[bucket] = true
+				for i in _buckets.get(bucket, []):
+					if not here[i] or not showing(i):
+						continue
+					var to := centre_of(i) - eye
+					var along := to.dot(direction)
+					if along <= 0.0 or along > limit:
+						continue
+					var miss := sqrt(maxf(to.length_squared() - along * along, 0.0))
+					if miss < 0.5:
+						if along < best_t:
+							best = i
+							best_t = along
+					elif (miss - 0.5) / along < near_miss:
+						near = i
+						near_miss = (miss - 0.5) / along
+	return best if best >= 0 else near
+
+## Where a line of sight meets the stone or ground, or its far end.
+func hit_point(eye: Vector3, direction: Vector3, reach: float) -> Vector3:
+	var t := 0.3
+	while t < reach:
+		var point := eye + direction * t
+		if point.y < maxf(height(point.x, point.z), 0.0):
+			return point
+		t += 0.25
+	return eye + direction * reach
+
+## The middle of the cushion you see, a little above where it is rooted.
+func centre_of(i: int) -> Vector3:
+	return positions[i] + normal(positions[i].x, positions[i].z) * 0.18
 
 func remove(i: int) -> void:
 	if here[i]:

@@ -57,6 +57,8 @@ var _stats := Label.new()
 var _next := Label.new()
 var _message := Label.new()
 var _bar := ProgressBar.new()
+var _cross := ColorRect.new()
+var _cursor := Vector2(-1, -1)  # where the mouse was last seen
 
 func _ready() -> void:
 	scenery = Scenery.new()
@@ -91,6 +93,10 @@ func rake_reach() -> float:
 
 func rake_width() -> float:
 	return 1.6 if tool == 4 else 2.6
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventMouse:
+		_cursor = event.position
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
@@ -162,7 +168,15 @@ func _process(delta: float) -> void:
 	_message_time -= delta
 	if _message_time <= 0.0:
 		_message.text = ""
+	_cross.visible = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	_update_hud()
+
+## Where the player is pointing: the crosshair, or the cursor if the mouse is not locked.
+func aim_direction() -> Vector3:
+	var camera: Camera3D = player.camera
+	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or _cursor.x < 0:
+		return -camera.global_basis.z
+	return camera.project_ray_normal(_cursor)
 
 # ---------- hands ----------
 
@@ -173,7 +187,7 @@ func pull() -> void:
 		say("Your arms are full. Go to a cauldron.", 1.0)
 		return
 	var camera: Camera3D = player.camera
-	var target: int = giant.aimed(camera.global_position, -camera.global_basis.z, 5.0)
+	var target: int = giant.aimed(camera.global_position, aim_direction(), 5.5)
 	if target < 0:
 		return
 	_cooldown = 0.16
@@ -189,7 +203,7 @@ func gain(amount: int) -> void:
 	power += amount
 
 func _feed_from_sack() -> void:
-	if sack > 0 and _at_cauldron(player.global_position, 4.8):
+	if sack > 0 and _at_cauldron(player.global_position, 3.0):
 		say("+%d magic" % sack)
 		gain(sack)
 		sack = 0
@@ -316,7 +330,7 @@ func _update_heaps() -> void:
 		var at: Vector3 = heap.at
 		at.y = _ground(at.x, at.z)
 		heap.node.global_position = heap.node.global_position.lerp(at, 0.3) if heap.node.global_position != Vector3.ZERO else at
-		if _at_cauldron(at, 4.2):
+		if _at_cauldron(at, 3.0):
 			say("The cauldron swallows the heap: +%d magic" % heap.count)
 			gain(heap.count)
 			sfx.play("cauldron", 0.8)
@@ -362,11 +376,12 @@ func wash() -> void:
 		return
 	_cooldown = 0.09
 	var camera: Camera3D = player.camera
-	var target: int = giant.aimed(camera.global_position, -camera.global_basis.z, 16.0)
-	if target < 0:
-		return
+	var target: int = giant.aimed(camera.global_position, aim_direction(), 16.0)
+	# the water lands on the moss you point at, or on bare stone and splashes around
+	var where: Vector3 = giant.positions[target] if target >= 0 \
+		else giant.hit_point(camera.global_position, aim_direction(), 16.0)
 	sfx.play("spray")
-	for i in giant.nearest(giant.positions[target], 2.6, 16):
+	for i in giant.nearest(where, 3.0, 16):
 		var away: Vector3 = giant.positions[i] - camera.global_position
 		_fly(giant.positions[i], giant.positions[i] + away.normalized() * 2.0 + Vector3(0, 2.0, 0), 0.4)
 		giant.remove(i)
@@ -405,7 +420,7 @@ func _update_wizard() -> void:
 	for c in Scenery.CAULDRONS:
 		if player.global_position.distance_to(c) < player.global_position.distance_to(best):
 			best = c
-	wizard.global_position = best + Vector3(3.6 if best.x <= 0 else -3.6, 0, 1.0)
+	wizard.global_position = best + Vector3(2.4 if best.x <= 0 else -2.4, 0, 0.6)
 
 ## Bigger parts need more of the wizard's power.
 func turn_cost(p: int) -> int:
@@ -588,7 +603,7 @@ func _build_hud() -> void:
 	back.set_content_margin_all(18)
 	back.set_corner_radius_all(12)
 	_menu.add_theme_stylebox_override("normal", back)
-	var cross := ColorRect.new()
+	var cross := _cross
 	cross.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cross.set_anchors_preset(Control.PRESET_CENTER)
 	cross.offset_left = -3

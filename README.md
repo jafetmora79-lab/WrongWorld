@@ -2,7 +2,7 @@
 
 A first-person incremental cleaning game. An evil wizard filled the town's guardian giant with cursed moss. Pull it off, feed it to the cauldron, make better tools, and have the town wizard ask the sleeping giant to turn over.
 
-The full game is being built in Godot in [`godot/`](godot). The plan is in [PLAN.md](PLAN.md).
+The full game is being built in Godot in [`godot/`](godot). What the game is and where it is going: [GAME_BIBLE.md](GAME_BIBLE.md).
 
 ## Godot version
 Install Godot 4.7, choose **Import**, pick `godot/project.godot`, then press **F5**.
