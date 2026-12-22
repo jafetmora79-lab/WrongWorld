@@ -1,0 +1,41 @@
+extends CharacterBody3D
+## First-person walking and looking.
+
+const SPEED := 6.5
+const JUMP := 7.0
+const GRAVITY := 20.0
+
+var camera := Camera3D.new()
+
+func _ready() -> void:
+	var shape := CollisionShape3D.new()
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = 0.35
+	capsule.height = 1.7
+	shape.shape = capsule
+	shape.position.y = 0.85
+	add_child(shape)
+	camera.position.y = 1.6
+	camera.fov = 75.0
+	add_child(camera)
+	floor_max_angle = deg_to_rad(62.0)
+	floor_snap_length = 0.5
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		rotate_y(-event.relative.x * 0.0025)
+		camera.rotation.x = clampf(camera.rotation.x - event.relative.y * 0.0025, -1.45, 1.45)
+
+func _physics_process(delta: float) -> void:
+	var input := Vector2(
+		float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A)),
+		float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W))
+	).limit_length(1.0)
+	var wish := transform.basis * Vector3(input.x, 0.0, input.y) * SPEED
+	velocity.x = wish.x
+	velocity.z = wish.z
+	if not is_on_floor():
+		velocity.y -= GRAVITY * delta
+	elif Input.is_physical_key_pressed(KEY_SPACE):
+		velocity.y = JUMP
+	move_and_slide()

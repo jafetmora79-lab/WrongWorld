@@ -1,0 +1,56 @@
+extends Node
+## Placeholder sounds, synthesised at start so the project needs no audio files yet.
+
+const RATE := 22050
+var _players: Array[AudioStreamPlayer] = []
+var _sounds := {}
+var _next := 0
+
+func _ready() -> void:
+	for i in 8:
+		var p := AudioStreamPlayer.new()
+		add_child(p)
+		_players.append(p)
+	_sounds["pull"] = _noise(0.13, 0.35, 0.5)
+	_sounds["rake"] = _noise(0.28, 0.12, 0.35)
+	_sounds["cauldron"] = _tones([180.0, 240.0, 320.0, 260.0, 420.0], 0.09)
+	_sounds["buy"] = _tones([520.0, 660.0, 880.0], 0.08)
+
+func play(sound: String, pitch := 1.0) -> void:
+	var p := _players[_next]
+	_next = (_next + 1) % _players.size()
+	p.stream = _sounds[sound]
+	p.pitch_scale = pitch * randf_range(0.9, 1.1)
+	p.play()
+
+## Filtered noise with a fast fade: a soft tearing or scraping sound.
+func _noise(length: float, brightness: float, volume: float) -> AudioStreamWAV:
+	var samples := PackedFloat32Array()
+	var last := 0.0
+	var count := int(length * RATE)
+	for i in count:
+		last = lerpf(last, randf_range(-1.0, 1.0), brightness)
+		var t := float(i) / count
+		samples.append(last * volume * minf(t * 12.0, 1.0) * pow(1.0 - t, 2.0))
+	return _wav(samples)
+
+## A quick run of rising notes.
+func _tones(notes: Array, length: float) -> AudioStreamWAV:
+	var samples := PackedFloat32Array()
+	for freq in notes:
+		var count := int(length * RATE)
+		for i in count:
+			var t := float(i) / count
+			samples.append(sin(TAU * freq * i / RATE) * 0.3 * sin(PI * t))
+	return _wav(samples)
+
+func _wav(samples: PackedFloat32Array) -> AudioStreamWAV:
+	var bytes := PackedByteArray()
+	bytes.resize(samples.size() * 2)
+	for i in samples.size():
+		bytes.encode_s16(i * 2, int(clampf(samples[i], -1.0, 1.0) * 32767.0))
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = RATE
+	wav.data = bytes
+	return wav

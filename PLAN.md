@@ -46,7 +46,7 @@ Seen from the giant, and visibly recovering as areas are cleaned: lights come on
 ## Look and sound
 Chunky low-poly. Sound matters most: pulling, raking, the heap growing, the cauldron, snoring, the groan of a turn.
 
-## Tech (recommended)
+## Tech
 - **Godot 4**, released on PC (Steam). Free, no royalties, and its scene and script files are text.
 - Moss drawn with MultiMesh, in chunks per body part.
 - Giant built from rigid pieces, as in the prototype.
@@ -69,8 +69,9 @@ Each one ends with something you play and judge.
 - **Art** is the part code alone won't solve, mainly the face.
 - **Originality:** two quick web searches found no Steam game with this premise. Cleaning incrementals are a busy genre. Check the name and premise again before making a store page.
 
+## Decided
+Godot 4 for PC. The game replaces Wrong World in this repository.
+
 ## To decide
-1. Godot and PC first?
-2. Length: a short game of a few hours, or longer?
-3. Art: who makes the giant's face and the characters?
-4. New repository, or replace Wrong World in this one?
+1. Length: a short game of a few hours, or longer?
+2. Art: who makes the giant's face and the characters?

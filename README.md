@@ -2,9 +2,17 @@
 
 A first-person incremental cleaning game. An evil wizard filled the town's guardian giant with cursed moss. Pull it off, feed it to the cauldron, make better tools, and have the town wizard ask the sleeping giant to turn over.
 
-This is a browser prototype. The plan for the full game is in [PLAN.md](PLAN.md).
+The full game is being built in Godot in [`godot/`](godot). The plan is in [PLAN.md](PLAN.md).
 
-## Play
+## Godot version (milestone 1: pulling and raking)
+Install Godot 4.7, choose **Import**, pick `godot/project.godot`, then press **F5**.
+
+Click the game to capture the mouse (Esc releases it). WASD walk, Space jump, click or E pull, 1 to 4 buy, Q switch between hands and rake, R regrow and restart.
+
+Self-test: `godot --headless --path godot --import`, then `godot --headless --path godot -s res://tests/selftest.gd`
+
+## Browser prototype
+
 Open `index.html` in a browser. It needs an internet connection to load three.js.
 
 - WASD to walk, Space to jump, mouse to look
