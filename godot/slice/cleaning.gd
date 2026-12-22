@@ -1,0 +1,327 @@
+extends Node3D
+## The tool in your hands. Each kind of tool has its own way of taking moss off:
+## grab, scraper, brush, rotary, vacuum, sprayer and staff.
+
+const Upgrades := preload("res://slice/upgrades.gd")
+
+var game: Node
+var held := Node3D.new()          # what you see in your hands (child of the camera)
+var stream := CPUParticles3D.new()
+var cooldown := 0.0
+var _anim := 0.0                  # 1 just after a use, falling to 0
+var _spin := 0.0                  # where the rotary head is in its circle
+var _stroke := {}                 # a scraper stroke in progress
+var _waves: Array = []
+var _clicked := false
+
+func setup(owner_game: Node) -> void:
+	game = owner_game
+	game.player.camera.add_child(held)
+	stream.emitting = false
+	stream.amount = 110
+	stream.lifetime = 0.4
+	stream.local_coords = false
+	stream.mesh = game.scenery.ball(0.08)
+	var wet: StandardMaterial3D = game.scenery._mat(Color.WHITE, 0.3, 0.4)
+	wet.vertex_color_use_as_albedo = true
+	stream.material_override = wet
+	stream.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	stream.emission_sphere_radius = 0.15
+	stream.spread = 5.0
+	stream.gravity = Vector3.ZERO
+	add_child(stream)
+
+func spec() -> Dictionary:
+	return Upgrades.EQUIPMENT[game.tool]
+
+## How long between uses, after the player's hand upgrades.
+func wait_time() -> float:
+	var t: float = spec().cooldown
+	if spec().kind == "grab":
+		t *= 0.5 if game.owned.has("quick2") else 0.7 if game.owned.has("quick1") else 1.0
+	if game.owned.has("dexterity"):
+		t /= 1.3
+	return t
+
+## `pressed` is a fresh click; `down` means the button is being held.
+func update(delta: float, pressed: bool, down: bool, can_use: bool) -> void:
+	cooldown -= delta
+	_clicked = _clicked or pressed
+	stream.emitting = false
+	_anim = maxf(_anim - delta * 4.0, 0.0)
+	if not can_use:
+		_clicked = false
+		_stroke = {}
+	else:
+		var kind: String = spec().kind
+		# bare hands must click every patch until you have quick hands
+		var use: bool = _clicked or (down and (kind != "grab" or game.owned.has("quick1")))
+		if use and game.bag_room() <= 0.0:
+			if _clicked or cooldown <= 0.0:
+				game.say("Your bag is full. Feed a cauldron.", 1.5)
+				cooldown = maxf(cooldown, 0.5)
+			use = false
+		if use:
+			match kind:
+				"grab": _grab()
+				"scraper": _start_stroke()
+				"brush": _brush()
+				"rotary": _rotary()
+				"vacuum": _vacuum()
+				"sprayer": _spray()
+				"staff": _wave()
+		if cooldown <= 0.0:
+			_clicked = false
+	_update_stroke(delta)
+	_update_waves(delta)
+	_update_held(delta, down and can_use)
+
+# ---------- the tools ----------
+
+func _grab() -> void:
+	if cooldown > 0.0:
+		return
+	var hit: Dictionary = game.look_at_point(spec().reach)
+	if hit.is_empty():
+		return
+	var got: Dictionary = game.scrape(hit.position, spec().radius, hit.normal)
+	cooldown = wait_time()
+	_anim = 1.0
+	_take(got, hit.position, game.player.camera.global_position - hit.position)
+	if got.area > 0.0:
+		game.sfx.play("pull", 1.0 if game.tool == 0 else 0.8)
+
+## A scraper lays its blade where you aim and draws a strip back toward you.
+func _start_stroke() -> void:
+	if cooldown > 0.0 or not _stroke.is_empty():
+		return
+	var hit: Dictionary = game.look_at_point(spec().reach)
+	if hit.is_empty():
+		return
+	var toward: Vector3 = game.player.camera.global_position - hit.position
+	var along: Vector3 = toward - hit.normal * toward.dot(hit.normal)
+	if along.length() < 0.3:  # looking straight down on it: pull toward your feet
+		along = game.player.global_basis.z - hit.normal * game.player.global_basis.z.dot(hit.normal)
+	along = along.normalized()
+	_stroke = {"from": hit.position - along * 0.8, "along": along, "normal": hit.normal, "across": along.cross(hit.normal).normalized(), "age": 0.0}
+	cooldown = wait_time()
+	game.sfx.play("scrape", 1.0 if spec().width < 2.0 else 0.75)
+
+func _update_stroke(delta: float) -> void:
+	if _stroke.is_empty():
+		return
+	_stroke.age += delta
+	var t := clampf(_stroke.age / (wait_time() * 0.8), 0.0, 1.0)
+	var length: float = spec().length
+	var half: float = spec().width * 0.5
+	var from: Vector3 = _stroke.from
+	var along: Vector3 = _stroke.along
+	var across: Vector3 = _stroke.across
+	var normal: Vector3 = _stroke.normal
+	var done := length * t
+	var strip := func(p: Vector3) -> bool:
+		var d := p - from
+		var a := d.dot(along)
+		return a >= -0.4 and a <= done and absf(d.dot(across)) <= half and absf(d.dot(normal)) < 1.6
+	var got: Dictionary = game.scrape(from + along * done * 0.5, maxf(done * 0.5, half) + 1.4, normal, strip)
+	_take(got, from + along * done, along)
+	_anim = 1.0 - t
+	if t >= 1.0:
+		_stroke = {}
+
+## Scrubbing: cleans wherever the bristles touch, for as long as you hold.
+func _brush() -> void:
+	var hit: Dictionary = game.look_at_point(spec().reach)
+	if hit.is_empty():
+		return
+	_anim = 1.0
+	if cooldown > 0.0:
+		return
+	cooldown = wait_time()
+	_take(game.scrape(hit.position, spec().radius, hit.normal), hit.position, hit.normal)
+	game.sfx.play("brush")
+
+## The spinning head travels in a circle around the point you aim at.
+func _rotary() -> void:
+	var hit: Dictionary = game.look_at_point(spec().reach)
+	if hit.is_empty():
+		return
+	_anim = 1.0
+	if cooldown > 0.0:
+		return
+	cooldown = wait_time()
+	_spin += 1.3
+	var side: Vector3 = hit.normal.cross(Vector3.UP if absf(hit.normal.y) < 0.9 else Vector3.RIGHT).normalized()
+	var other: Vector3 = hit.normal.cross(side)
+	var reach: float = spec().radius
+	var got := {"area": 0.0, "colours": []}
+	for k in 2:  # the two sides of the disc
+		var at: Vector3 = hit.position + (side * cos(_spin + k * PI) + other * sin(_spin + k * PI)) * reach * 0.55
+		var part: Dictionary = game.scrape(at, reach * 0.62, hit.normal)
+		got.area += part.area
+		got.colours.append_array(part.colours)
+	_take(got, hit.position, hit.normal)
+	game.sfx.play("whirr", 1.0 if game.tool == 5 else 1.35)
+
+## A cone of suction: a wider bite the further away it reaches.
+func _vacuum() -> void:
+	var hit: Dictionary = game.look_at_point(spec().reach)
+	_anim = 1.0
+	if hit.is_empty():
+		return
+	var muzzle: Vector3 = game.muzzle()
+	stream.global_position = hit.position
+	stream.direction = (muzzle - hit.position).normalized()
+	var speed: float = hit.position.distance_to(muzzle) / stream.lifetime
+	stream.initial_velocity_min = speed
+	stream.initial_velocity_max = speed
+	stream.color = Color(0.45, 0.62, 0.1)
+	stream.emitting = true
+	if cooldown > 0.0:
+		return
+	cooldown = wait_time()
+	game.sfx.play("vacuum", 1.4 if game.tool == 7 else 1.1)
+	var far: float = game.player.camera.global_position.distance_to(hit.position)
+	var radius := clampf(far * tan(deg_to_rad(spec().angle)), spec().radius, 6.0)
+	_take(game.scrape(hit.position, radius, hit.normal), hit.position, muzzle - hit.position)
+
+func _spray() -> void:
+	var hit: Dictionary = game.look_at_point(spec().reach)
+	var camera: Camera3D = game.player.camera
+	var at: Vector3 = hit.position if not hit.is_empty() else camera.global_position + game.aim_direction() * spec().reach
+	var muzzle: Vector3 = game.muzzle()
+	_anim = 1.0
+	stream.global_position = muzzle
+	stream.direction = (at - muzzle).normalized()
+	var speed: float = at.distance_to(muzzle) / stream.lifetime
+	stream.initial_velocity_min = speed
+	stream.initial_velocity_max = speed
+	stream.color = Color(0.75, 0.93, 1.0) if game.tool == 9 else Color(0.6, 0.85, 1.0)
+	stream.emitting = true
+	if cooldown > 0.0 or hit.is_empty():
+		return
+	cooldown = wait_time()
+	game.sfx.play("spray", 1.0 if game.tool == 9 else 0.8)
+	_take(game.scrape(hit.position, spec().radius, hit.normal), hit.position, hit.position - camera.global_position)
+
+## A front of wind that rolls outward, cleaning what it can see as it goes.
+func _wave() -> void:
+	if cooldown > 0.0:
+		return
+	cooldown = wait_time()
+	_anim = 1.0
+	var radius: float = spec().radius
+	var aim: Vector3 = game.aim_direction()
+	var side := aim.cross(Vector3.UP).normalized()
+	var from: Vector3 = game.player.camera.global_position
+	var got := {"area": 0.0, "colours": []}
+	var last := Vector3.ZERO
+	for s in int(spec().reach / radius) + 1:
+		var far: float = radius * (0.7 + s)
+		var wide: float = radius * 0.8 * minf(s * 0.5, 2.0)
+		for offset: float in [-wide, 0.0, wide]:
+			var to: Vector3 = from + aim * far + side * offset
+			var hit: Dictionary = game.ray(from, to + (to - from).normalized() * radius)
+			if hit.is_empty():
+				continue
+			var part: Dictionary = game.scrape(hit.position, radius, hit.normal)
+			if part.area > 0.0:
+				got.area += part.area
+				got.colours.append_array(part.colours)
+				last = hit.position
+	_take(got, last, aim)
+	var ring := TorusMesh.new()
+	ring.inner_radius = 0.85
+	ring.outer_radius = 1.0
+	var colour := Color("ffe9a8") if spec().id == "ancient_staff" else Color("cfeeff")
+	var node: MeshInstance3D = game.scenery.part(ring, game.scenery._mat(colour, 0.2, 1.6), from + aim * 2.0, self)
+	node.basis = Basis(Quaternion(Vector3.UP, aim))
+	_waves.append({"node": node, "age": 0.0, "dir": aim, "reach": spec().reach, "radius": radius})
+	game.sfx.play("wave", 1.0 if spec().id == "wind_staff" else 0.65)
+
+func _update_waves(delta: float) -> void:
+	for w in _waves.duplicate():
+		w.age += delta
+		var node: MeshInstance3D = w.node
+		node.position += w.dir * w.reach * delta * 1.4
+		var size: float = 0.5 + w.age * w.radius * 2.0
+		node.scale = Vector3(size, 1.0, size)
+		if w.age > 0.7:
+			node.queue_free()
+			_waves.erase(w)
+
+func _take(got: Dictionary, at: Vector3, toward: Vector3) -> void:
+	if got.area <= 0.0:
+		return
+	game.collect(game.units(got.area))
+	game.throw_bits(at, toward.normalized(), got)
+
+# ---------- what you see ----------
+
+func model(n: int) -> Node3D:
+	var id: String = Upgrades.EQUIPMENT[n].id
+	if id != "hands":
+		return load("res://assets/items/%s.glb" % id).instantiate()
+	# bare hands: the giant's own anatomy, very small, makes a fine pair
+	var root := Node3D.new()
+	var skin: StandardMaterial3D = game.scenery._mat(Color("c98f6b"), 0.7)
+	var scene: Node = load("res://assets/giant/hand_r.glb").instantiate()
+	var mesh: MeshInstance3D = scene.find_children("*", "MeshInstance3D", true, false)[0]
+	var wrist: Vector3 = game.hand.joints.wrist_r
+	var turn := Basis(Vector3.FORWARD, PI) * Basis(Quaternion((wrist - game.hand.joints.elbow_r).normalized(), Vector3.FORWARD))
+	var small := turn.scaled(Vector3.ONE * 0.0095)
+	var copy: MeshInstance3D = game.scenery.part(mesh.mesh, skin, Vector3.ZERO, root)
+	copy.transform = Transform3D(small, -(small * wrist))
+	scene.free()
+	return root
+
+func show_tool() -> void:
+	_stroke = {}
+	_clicked = false
+	for node in held.get_children():
+		held.remove_child(node)
+		node.queue_free()
+	if spec().kind == "grab":
+		for side: float in [-1.0, 1.0]:
+			var one := model(game.tool)
+			one.scale.x = side  # right hand, mirrored for the left
+			held.add_child(one)
+	else:
+		held.add_child(model(game.tool))
+	_update_held(0.0, false)
+
+func _update_held(delta: float, _down: bool) -> void:
+	if held.get_child_count() == 0:
+		return
+	var kind: String = spec().kind
+	var t := Time.get_ticks_msec() * 0.001
+	var a := _anim
+	var one: Node3D = held.get_child(0)
+	match kind:
+		"grab":
+			for i in held.get_child_count():
+				var side := -1.0 if i == 0 else 1.0
+				var glove: Node3D = held.get_child(i)
+				var lunge := sin(a * PI) if i == 1 else 0.0
+				glove.position = Vector3(side * (0.36 - lunge * 0.18), -0.34 + lunge * 0.1, -0.62 - lunge * 0.28)
+				glove.rotation = Vector3(0.25, side * 0.25, 0)
+		"scraper":
+			# the blade goes out and comes back with the stroke
+			one.position = Vector3(0.22, -0.3, -0.55 - a * 0.3)
+			one.rotation = Vector3(-0.2 - a * 0.15, 0.12, 0)
+		"brush":
+			one.position = Vector3(0.24 + sin(t * 17.0) * 0.07 * a, -0.28, -0.62 + cos(t * 17.0) * 0.05 * a)
+			one.rotation = Vector3(0.25, sin(t * 17.0) * 0.12 * a, 0)
+		"rotary":
+			one.position = Vector3(0.24 + cos(t * 26.0) * 0.015 * a, -0.3 + sin(t * 26.0) * 0.015 * a, -0.6)
+			one.rotation = Vector3(0.35, 0.1, sin(t * 26.0) * 0.08 * a)
+		"vacuum":
+			one.position = Vector3(0.3, -0.28, -0.55) + Vector3(sin(t * 61.0), sin(t * 47.0), 0) * 0.006 * a
+			one.rotation = Vector3(0.05, 0.08, 0)
+		"sprayer":
+			one.position = Vector3(0.28, -0.27, -0.5 + 0.04 * a)
+			one.rotation = Vector3(0.05 + sin(t * 40.0) * 0.008 * a, 0.08, 0)
+		"staff":
+			var swing := sin(a * PI)
+			one.position = Vector3(0.38 - swing * 0.15, -0.3 + swing * 0.08, -0.7 - swing * 0.2)
+			one.rotation = Vector3(-0.15 - swing * 0.8, 0.1, swing * 0.3)

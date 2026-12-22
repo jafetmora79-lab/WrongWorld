@@ -1,3 +1,25 @@
+# Phase 2 checklist (climbing and progression)
+
+Branch `claude/phase2-climbing`. The phase 1 build is tagged `phase1-complete`.
+
+| Item | Status | Notes |
+|---|---|---|
+| Ladders removed | done | The scaffold and its progression are gone |
+| Surface climbing | done | On his real geometry, all areas. `tests/climb_probe.gd`. Two spots in 40 can wedge briefly; Space or S gets out |
+| Starting abilities | done | Walk, hop, pick, 30 pouch |
+| Equipment, 13 tiers | done | Blender models and icons; grab, scraper, brush, rotary, vacuum, sprayer and staff patterns. Sounds are synthesised |
+| Abilities, 15 | partial | All work. Only sprint, quick hands, climbing and grapple are tested by input; glide, levitation, spider gloves, wind boots are untested |
+| Collection, 9 | done | Overflow drops as heaps |
+| Pixies, 6 | done | Visible flight and scrubbing, line of sight |
+| Upgrade menu | done | Four tabs, previews, remote after the workshop |
+| Early pacing | done | Bot: climbing 5.3 min, scraper 8.0 min. No human timing yet |
+| Late pacing | open | Not tuned; whole game is likely well under 3 to 5 hours |
+| Save migration | done | Old tools refunded, movement kept, moss untouched |
+
+Known limitations: wizard, village and bench are still placeholder shapes; no settings menu; frame rate on a real GPU unmeasured; nobody has played it by hand.
+
+---
+
 # Overhaul checklist
 
 Branch `claude/overhaul-hand-slice`. Nothing here goes to `main` until approved.
@@ -17,7 +39,7 @@ The hand slice and its moss were approved, and the rest followed.
 | 7 Giant movement | partial | Hands, forearms and legs turn, turning back is free. No finger, torso or shoulder movement. Joints open a little while lifted |
 | 8 Full giant | partial | Eight areas, head last. Areas differ in shape and size, not in moss rules |
 | 9 Village and discoveries | partial | Eight finds, villagers appear. No lighting change, no paths or new buildings |
-| 10 Pacing | partial | `tools/balance.py`. Estimate is 0.5 to 1.5 hours, **short of the 3 to 5 hour target** |
+| 10 Pacing | partial | Estimate was 0.5 to 1.5 hours, **short of the 3 to 5 hour target** |
 | 11 Interface | partial | Panels, body map, next tool. No settings menu or shake option |
 | 12 Sound and feel | open | Synthesised placeholders only, no music or ambience |
 | 13 Saving | done | Autosave, F5, backup; an unreadable save is never overwritten |

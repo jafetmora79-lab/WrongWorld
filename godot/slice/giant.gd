@@ -134,8 +134,11 @@ func _add_part(label: String, area_index: int) -> void:
 	var concave := ConcavePolygonShape3D.new()
 	concave.set_faces(faces)
 	shape.shape = concave
+	body.collision_layer = 2
 	body.add_child(shape)
 	node.add_child(body)
+	_close_holes(part, node, faces)
+	concave.set_faces(faces)
 
 	# how much surface each point stands for
 	var share := PackedFloat32Array()
@@ -272,6 +275,67 @@ func _add_sprigs(part: Dictionary, data: PackedColorArray) -> void:
 	part.node.add_child(node)
 	part.multimesh = mm
 
+## Where a turning part was cut free and not capped in the model, close the hole,
+## so nobody can see or climb inside him once it moves.
+func _close_holes(part: Dictionary, node: Node3D, faces: PackedVector3Array) -> void:
+	if part.rig.is_empty() or part.name in ["hand_r", "forearm_r"]:
+		return
+	var ids := {}
+	var at: Array[Vector3] = []
+	var edges := {}
+	for t in range(0, faces.size(), 3):
+		var tri := []
+		for k in 3:
+			var v := faces[t + k]
+			var key := Vector3i((v * 1000.0).round())
+			if not ids.has(key):
+				ids[key] = at.size()
+				at.append(v)
+			tri.append(ids[key])
+		for k in 3:
+			edges[Vector2i(tri[k], tri[(k + 1) % 3])] = true
+	var after := {}
+	for edge: Vector2i in edges:
+		if not edges.has(Vector2i(edge.y, edge.x)):
+			after[edge.y] = after.get(edge.y, []) + [edge.x]
+	var cap := PackedVector3Array()
+	while not after.is_empty():
+		var start: int = after.keys()[0]
+		var loop := [start]
+		var here := start
+		while after.has(here):
+			var next: int = after[here].pop_back()
+			if after[here].is_empty():
+				after.erase(here)
+			here = next
+			if here == start:
+				break
+			loop.append(here)
+		if loop.size() < 3:
+			continue
+		var middle := Vector3.ZERO
+		for i in loop:
+			middle += at[i]
+		middle /= loop.size()
+		for i in loop.size():
+			# the same winding as the surface it closes
+			cap.append_array([at[loop[(i + 1) % loop.size()]], at[loop[i]], middle])
+	if cap.is_empty():
+		return
+	faces.append_array(cap)
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	tool.set_smooth_group(-1)
+	for v in cap:
+		tool.set_color(Color(1.0, 0.6, 0.0, 0.0))
+		tool.set_uv(Vector2.ZERO)
+		tool.add_vertex(v)
+	tool.generate_normals()
+	var lid := MeshInstance3D.new()
+	lid.mesh = tool.commit()
+	lid.material_override = _rock
+	node.add_child(lid)
+
 # ---------- posing ----------
 
 func can_turn(a: int) -> bool:
@@ -304,7 +368,8 @@ func pose(a: int, f: float, rise := 0.0, twitch := 0.0) -> void:
 
 ## Removes the coat around `centre` on surfaces facing like `facing`.
 ## Returns {area, points, colours} for what actually came off.
-func scrape(centre: Vector3, radius: float, facing: Vector3, allowed := Callable()) -> Dictionary:
+## `inside` can narrow the shape: it gets a world position and says yes or no.
+func scrape(centre: Vector3, radius: float, facing: Vector3, allowed := Callable(), inside := Callable()) -> Dictionary:
 	var result := {"area": 0.0, "points": [], "colours": []}
 	for part in parts.values():
 		if allowed.is_valid() and not allowed.call(part.area_index):
@@ -326,7 +391,7 @@ func scrape(centre: Vector3, radius: float, facing: Vector3, allowed := Callable
 						if v.distance_to(here) > radius or part.normals[i].dot(turn) < 0.1:
 							continue
 						var world: Vector3 = space * v
-						if not reachable(world, space.basis * part.normals[i]):
+						if not reachable(world, space.basis * part.normals[i]) or (inside.is_valid() and not inside.call(world)):
 							continue
 						_clear(part, i)
 						result.area += part.share[i]

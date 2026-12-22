@@ -8,13 +8,17 @@ Open `godot/` in Godot 4.7 and press play.
 
 | | |
 |---|---|
-| WASD, Shift, Space | walk, run, jump |
-| Mouse, left click | look, pull or rake |
+| WASD, Space | walk, jump |
+| Mouse, left click | look, use your tool |
+| Walk into his stone | climb (once you have gloves). Space jumps off |
+| Shift | run (once bought) |
+| Tab | upgrades (after you have found the workshop) |
 | E | use the workshop bench, speak to the wizard |
-| F | buy the next tool (after the first one) |
-| Q | grappling rune (after your first restored part) |
-| Space while falling | glide (later) |
-| 1 to 9 at a cauldron | rune travel (later) |
+| Mouse wheel | switch between tools you own |
+| C | portable cauldron (once bought) |
+| Q | grappling hook (once bought) |
+| Space in the air | glide or levitate (once bought) |
+| 1 to 9 at a cauldron | rune travel (after three restored parts) |
 | Right drag | look, if the mouse does not lock |
 | R | return to the start |
 | F5 | save now (it also saves by itself) |
@@ -22,8 +26,10 @@ Open `godot/` in Godot 4.7 and press play.
 ## Develop
 ```bash
 godot --headless --path godot --import
-godot --headless --path godot -s res://tests/game_test.gd
-python3 tools/balance.py
+godot --headless --path godot --fixed-fps 60 -s res://tests/game_test.gd
+godot --headless --path godot --fixed-fps 60 -s res://tests/climb_probe.gd     # climbing all round him
+godot --headless --path godot --fixed-fps 60 -s res://tests/playthrough.gd -- 45  # a bot plays with no cheats
+python3 godot/assets/blender_items.py   # equipment models and icons (pip install bpy, Python 3.13)
 ```
 `godot/assets/prep_giant.py` rebuilds the giant's regions from `source_assets/` (needs numpy).
 The previous version of the game is still in `godot/main.tscn`.
