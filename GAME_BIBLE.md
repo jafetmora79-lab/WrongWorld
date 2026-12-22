@@ -60,32 +60,24 @@ Prices are first guesses and have not been balanced by play.
 **Carrying:** by hand you carry an armload to a cauldron. With a rake you walk the pile there, raking as you go.
 
 ## The giant
-He lies on his back, about 150 m from feet to head. Seven parts can turn: each hand, each arm, each leg, and the chest and belly. His head does not turn.
+An ancient stone golem about 150 m long, asleep on his back and partly sunk into the earth. Modelled in Meshy (`source_assets/`), cut into regions by script: hands, forearms, upper arms, legs, torso, head.
 
-- A part must be **75% clean** before he can turn it.
-- Bigger parts need more power.
-- The player chooses the order.
-- Turning shows a fresh coat on the other side.
-- When all seven are turned and cleaned, the wizard can wake him.
+- The coat of moss follows every stone, thinner in the joints so his shape still reads. Purple cursed growth sits in the hollows.
+- The wizard asks him to turn a part. The first turn needs most of the side clean and costs power; **turning back is always free**.
+- A side that is nearly clean sheds its last scraps by itself.
 
 ## Look and sound
-- **Look:** bright, soft, storybook valley. Thick velvety moss (green, with purple cursed patches), warm rocky skin, a face that reads as peacefully asleep, village, forests, mountains, a moving sky.
-- **Scale:** small houses and trees next to him should always remind you how big he is.
-- **Target quality:** clearly better than the current build. Shapes made in code are near their limit; the giant, wizard, houses and tools want real 3D models from an artist or an asset store.
-- **Sound:** matters as much as the look. Pulling, raking, the pile growing, cauldrons, snoring, the groan of a turn, the waking. Today's sounds are synthesised placeholders.
+- **Look:** warm weathered sandstone, soft velvety moss, a peaceful face, storybook valley. Small houses, trees, cauldrons and the wizard keep his size in view.
+- **Still placeholders:** wizard, houses, bench, trees, tool models and all sound.
+- **Sound:** matters as much as the look. Pulling, raking, piles, cauldrons, snoring, the groan of a turn, the waking.
 
 ## Technology
-- **Godot 4.7**, aimed at PC (Steam). Project in [`godot/`](godot). See [README.md](README.md) to run and test it.
-- `index.html` is the earlier browser prototype, kept as a reference for feel and story beats. It is not developed further.
-- The giant is a set of height fields, one per part, so everything is walkable and a part can roll over. The moss is drawn with MultiMesh.
-- The renderer is set to Compatibility so the same build also runs in a browser.
+- **Godot 4.7**, aimed at PC (Steam). Project in [`godot/`](godot). See [README.md](README.md).
+- The moss is the region's own surface redrawn in layers, hidden by a per-vertex mask, plus small leaf sprigs.
+- Progress and what is left: [OVERHAUL_CHECKLIST.md](OVERHAUL_CHECKLIST.md).
 
 ## Where it stands
-**Working:** walking the giant, the nine tools, cauldrons, choosing and turning parts, waking him.
-
-**Missing:** saving, title screen, menus and settings, proper sound and music, the story told in the game, balance.
-
-`T` skips to the next tool. It is for testing and must be removed before release.
+The overhaul is at its first vertical slice: **the right hand**, on the new giant, with five tools and one wrist turn. The earlier nine-tool game is kept in `godot/main.tscn`. The rest of the plan (more tools, movement unlocks, the other regions, ending) is not built yet.
 
 ## Future development
 Order matters: each step should be played and judged before the next.

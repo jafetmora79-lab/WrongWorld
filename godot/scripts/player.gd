@@ -7,6 +7,7 @@ const JUMP := 8.0
 const GRAVITY := 21.0
 
 var camera := Camera3D.new()
+var boost := 1.0  # raised by movement rewards
 
 func _ready() -> void:
 	var shape := CollisionShape3D.new()
@@ -36,8 +37,10 @@ func _physics_process(delta: float) -> void:
 	).limit_length(1.0)
 	var speed := RUN if Input.is_physical_key_pressed(KEY_SHIFT) else SPEED
 	var wish := transform.basis * Vector3(input.x, 0.0, input.y) * speed
-	velocity.x = wish.x
-	velocity.z = wish.z
+	# quick to start and stop, a little less steerable in the air
+	var grip := 60.0 if is_on_floor() else 18.0
+	velocity.x = move_toward(velocity.x, wish.x * boost, grip * delta)
+	velocity.z = move_toward(velocity.z, wish.z * boost, grip * delta)
 	if not is_on_floor():
 		velocity.y -= GRAVITY * delta
 	elif Input.is_physical_key_pressed(KEY_SPACE):

@@ -7,13 +7,19 @@ const CAULDRON_SIZE := 0.48
 
 var ground_material: ShaderMaterial
 var wizard := Node3D.new()
+# set these before adding the node, to lay out a smaller scene
+var cauldrons: Array = CAULDRONS
+var wizard_home := CAULDRONS[0] + Vector3(2.4, 0, 0.6)
+var clearing := Rect2(-58, -100, 116, 258)  # no forest inside this
+var village_offset := Vector3.ZERO
+var meadow := Rect2i(-5, -4, 10, 15)         # in 16 m blocks
 
 func _ready() -> void:
 	_sky_and_light()
 	_land()
-	for at in CAULDRONS:
+	for at in cauldrons:
 		_cauldron(at)
-	_wizard(CAULDRONS[0] + Vector3(2.4, 0, 0.6))
+	_wizard(wizard_home)
 	_village()
 	_forest()
 
@@ -189,8 +195,8 @@ func _meadow(giant: Node3D) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 12
 	var patch := 16.0
-	for bx in range(-5, 5):
-		for bz in range(-4, 11):
+	for bx in range(meadow.position.x, meadow.end.x):
+		for bz in range(meadow.position.y, meadow.end.y):
 			var lists := [[], [], [], []]
 			var x := bx * patch
 			while x < (bx + 1) * patch:
@@ -226,7 +232,7 @@ func _meadow(giant: Node3D) -> void:
 				add_child(node)
 
 func _near_cauldron(at: Vector3) -> bool:
-	for c in CAULDRONS:
+	for c in cauldrons:
 		if at.distance_to(c) < 1.4:
 			return true
 	return false
@@ -296,7 +302,7 @@ func _village() -> void:
 	var walls := [_mat(Color("e4d2b0")), _mat(Color("cdb693")), _mat(Color("d9c7bd"))]
 	var roofs := [_mat(Color("a4432f")), _mat(Color("7d3b4e")), _mat(Color("4d5d73"))]
 	for n in 26:
-		var at := Vector3(rng.randf_range(-48, 48), 0, rng.randf_range(-92, -46))
+		var at := village_offset + Vector3(rng.randf_range(-48, 48), 0, rng.randf_range(-92, -46))
 		var house := Node3D.new()
 		house.position = at
 		house.rotation.y = rng.randf_range(-0.5, 0.5)
@@ -371,7 +377,7 @@ func _forest() -> void:
 	clumps.frequency = 0.02
 	while total < 700:
 		var at := Vector3(rng.randf_range(-200, 200), 0, rng.randf_range(-150, 270))
-		if (absf(at.x) < 58 and at.z > -100 and at.z < 158) or clumps.get_noise_2d(at.x, at.z) < -0.05:
+		if clearing.has_point(Vector2(at.x, at.z)) or clumps.get_noise_2d(at.x, at.z) < -0.05:
 			continue
 		spots[2 if clumps.get_noise_2d(at.z, at.x) > 0.2 else rng.randi() % 2].append(at)
 		total += 1
