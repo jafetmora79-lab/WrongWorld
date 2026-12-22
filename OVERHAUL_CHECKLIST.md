@@ -1,52 +1,45 @@
 # Overhaul checklist
 
 Branch `claude/overhaul-hand-slice`. Nothing here goes to `main` until approved.
-Status: **done** = built, tested and looked at. **partial** = works, with gaps listed. **open** = not started.
+**done** = built and covered by the tests. **partial** = works, with gaps listed. **open** = not started.
+The hand slice and its moss were approved, and the rest followed.
 
-## Vertical slice: the right hand
+## Phases of the brief
 
-| Item | Status | Notes |
+| Phase | Status | Notes |
 |---|---|---|
-| Meshy giant imported, 150 m, cut into 10 regions | done | `godot/assets/prep_giant.py`, deterministic |
-| Continuous moss coat with fibres and purple growth | partial | Whole giant wears it; only the right hand can be cleaned |
-| Stone under the moss | partial | Recoloured from the model's texture; normal map not used |
-| Walkable collision, scaffold up onto the hand | done | Input-driven test walks up |
-| Bare hands, quick hands, gloves | done | |
-| Wooden and iron rake, piles | partial | Piles do not roll off edges naturally |
-| Cauldrons, workshop bench, buy with E / F | done | Bench and wizard are placeholder shapes |
-| Wrist turn with forearm lift, both sides cleanable | partial | Forearm joint shows a gap while lifted |
-| Save and load (autosave, F5, backup file) | done | Moss on both sides survives |
-| Sound | open | Still the synthesised placeholders |
-| Moss compressing / tearing animation | open | Scraps fly off; the coat itself does not bend |
-| 15 to 20 minutes of play | open | Never timed by a person |
+| 1 Giant anatomy and scale | done | Meshy model, 150 m, cut into regions (`godot/assets/prep_giant.py`). No separate finger, knee or neck joints |
+| 2 Moss | partial | Layered coat, fibres, purple growth, per-point persistence. It does not compress or tear; scraps fly off |
+| 3 Hand slice | done | Approved |
+| 4 Tools | partial | All 14 tiers work. Models are simple shapes; vacuum, washers and staffs share one particle style |
+| 5 Collection and economy | partial | Sack, piles, tank, then automatic. Workshop, cauldrons and wizard are placeholder shapes. No wizard animation |
+| 6 Movement | partial | Speed, grapple, climbing, high jump, glider, cauldron travel. No landing feedback; grapple has no marked anchors |
+| 7 Giant movement | partial | Hands, forearms and legs turn, turning back is free. No finger, torso or shoulder movement. Joints open a little while lifted |
+| 8 Full giant | partial | Eight areas, head last. Areas differ in shape and size, not in moss rules |
+| 9 Village and discoveries | partial | Eight finds, villagers appear. No lighting change, no paths or new buildings |
+| 10 Pacing | partial | `tools/balance.py`. Estimate is 0.5 to 1.5 hours, **short of the 3 to 5 hour target** |
+| 11 Interface | partial | Panels, body map, next tool. No settings menu or shake option |
+| 12 Sound and feel | open | Synthesised placeholders only, no music or ambience |
+| 13 Saving | done | Autosave, F5, backup; an unreadable save is never overwritten |
+| 14 Awakening | partial | Eyes open, camera, completion card, free roam. He does not sit up |
+| 15 Testing and delivery | partial | See below. Nobody has played it through by hand |
 
-## Later phases (none started)
+## Choices made (change any of these)
 
-- [ ] Tool ladder tiers 7 to 14 (vacuum, collector, pixies, washers, staffs)
-- [ ] Movement unlocks (boots, climbing, jump, grapple, glider, fast travel)
-- [ ] Turning other regions; torso roll
-- [ ] Village life, restoration milestones, discoveries
-- [ ] Balancing script and pacing
-- [ ] Fantasy HUD with giant diagram, settings, reduced shake
-- [ ] Music and audio pass
-- [ ] Awakening ending
-- [ ] Performance profiling on real hardware
-
-## Choices made
-
-- **Turning is never a trap.** First turn needs 70% of the side clean and 600 power; turning back is free.
-- **No hunting for scraps.** At 93% a side sheds the rest.
-- **He is sunk into the earth** so that his hands rest on the ground.
-- The stand-in hand built from code was dropped in favour of the Meshy giant.
+- Turning is never a trap: the first turn needs 70% of the side clean and costs power; turning back is free.
+- At 93% a side sheds its last scraps, and a column of light marks them from 70%.
+- The grappling rune comes after the first restored part, not after a leg, because without it much of him cannot be reached.
+- The head can only be cleaned once everything else is.
+- Tool prices total about 64% of all the moss, so the game cannot soft-lock.
 
 ## Known issues
 
-- The moss is drawn in 8 layers over the whole giant: several million triangles. Frame rate on a real GPU is unknown.
-- Moss coverage is stored per model vertex (about 0.6 m apart), so cleaned edges are soft at that size.
-- `main.tscn` (the previous game) still runs and passes `tests/selftest.gd`; it is no longer the start scene.
+- Frame rate on a real GPU is unmeasured, and the moss is heavy to draw.
+- Cleaned edges are soft: coverage is stored per model vertex, about 0.6 m apart.
+- `main.tscn` (the previous game) still runs; it is no longer the start scene.
 
 ## Tests
 
-- `tests/slice_test.gd`: 26 checks driven by key and mouse events (some cleaning is done directly to save time). All pass.
-- `tests/selftest.gd`: the previous game. All pass.
+- `godot/tests/game_test.gd`: the whole game, with real key and mouse input for the actions; much of the cleaning is done directly to save time.
+- `godot/tests/selftest.gd`: the previous game.
 - Screenshots: `godot -s res://slice/shots.gd` with `OUT` set.

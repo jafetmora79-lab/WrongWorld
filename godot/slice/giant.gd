@@ -1,54 +1,75 @@
 extends Node3D
 ## The sleeping giant: stone regions cut from the Meshy model, the moss coat over
-## them, and how his right hand turns. Moss state is kept per surface point, in each
-## region's own space, so it stays put whatever pose he is in.
-## Only the right hand can be cleaned in this slice; the rest wears its coat.
+## them, and how his hands, arms and legs turn. Moss state is kept per surface
+## point, in each region's own space, so it stays put whatever pose he is in.
 
-const REGIONS := ["hand_r", "hand_l", "forearm_r", "forearm_l", "upperarm_r", "upperarm_l", "leg_r", "leg_l", "torso", "head"]
-const PLAYABLE := "hand_r"
+signal found(area: int, at: Vector3)  # something lay under the moss here
+
 const SHELLS := 8
 const UNIT_AREA := 0.25          # square metres of coat in one "moss"
-const BUCKET := 0.8
+const BUCKET := 1.5
 const WIDTH := 256
 const FROM := Vector2(-70, -90)  # footprint, for the ground shading
 const TO := Vector2(70, 90)
 const CELLS := Vector2i(281, 361)
 
-var parts: Array = []
-var turned := 0.0                 # 0 palm up, 1 back of the hand up
-var total := [0.0, 0.0]           # coat area on the palm and on the back
-var left := [0.0, 0.0]
-var wrist := Vector3.ZERO
-var elbow := Vector3.ZERO
-var _axis := Vector3.FORWARD      # from elbow to wrist
-var _forearm := Node3D.new()      # pitches about the elbow
-var _turner := Node3D.new()       # rolls about the wrist
-var _rest_lift := 0.0             # keeps the turned hand from sinking
+const AREAS := [
+	{"name": "Right hand", "parts": ["hand_r"], "turns": "hand_r"},
+	{"name": "Left hand", "parts": ["hand_l"], "turns": "hand_l"},
+	{"name": "Right arm", "parts": ["forearm_r", "upperarm_r"], "turns": "forearm_r"},
+	{"name": "Left arm", "parts": ["forearm_l", "upperarm_l"], "turns": "forearm_l"},
+	{"name": "Right leg", "parts": ["leg_r"], "turns": "leg_r"},
+	{"name": "Left leg", "parts": ["leg_l"], "turns": "leg_l"},
+	{"name": "Chest and belly", "parts": ["torso"], "turns": ""},
+	{"name": "Head", "parts": ["head"], "turns": ""},
+]
+const HEAD := 7
+
+var parts := {}                  # name -> Dictionary
+var total: Array = []            # per area: [coat area on side 0, on side 1]
+var left: Array = []
+var turns: Array = []            # per area: how often it has turned
+var joints := {}
 var _foot := PackedFloat32Array()
 var _sprig: ArrayMesh
 var _rock: ShaderMaterial
+var _finds := {}                 # part name -> vertex hiding something
 
 func _ready() -> void:
 	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/giant/giant.json"))
-	wrist = Vector3(info.joints_right.wrist[0], info.joints_right.wrist[1], info.joints_right.wrist[2])
-	elbow = Vector3(info.joints_right.elbow[0], info.joints_right.elbow[1], info.joints_right.elbow[2])
-	_axis = (wrist - elbow).normalized()
-	_forearm.position = elbow
-	add_child(_forearm)
-	_turner.position = wrist - elbow
-	_forearm.add_child(_turner)
+	for key in ["wrist", "elbow"]:
+		var at: Array = info.joints_right[key]
+		joints[key + "_r"] = Vector3(at[0], at[1], at[2])
+		joints[key + "_l"] = Vector3(-at[0], at[1], at[2])
 	_sprig = _make_sprig()
 	_rock = ShaderMaterial.new()
 	_rock.shader = load("res://slice/rock.gdshader")
 	_rock.set_shader_parameter("stone", load("res://assets/giant/stone.jpg"))
 	_foot.resize(CELLS.x * CELLS.y)
 	_foot.fill(-1.0)
-	for label in REGIONS:
-		_add_part(label)
+	for a in AREAS.size():
+		total.append([0.0, 0.0])
+		turns.append(0)
+		for label in AREAS[a].parts:
+			_add_part(label, a)
+	left = total.duplicate(true)
 	_close_gaps()
-	pose(0.0)
 
-func _add_part(label: String) -> void:
+# ---------- building ----------
+
+## Which joint a turning part pivots on, or an empty dictionary if it lies still.
+func _rig(label: String) -> Dictionary:
+	var side := label.right(1)
+	if label.begins_with("hand") or label.begins_with("forearm"):
+		var elbow: Vector3 = joints["elbow_" + side]
+		var wrist: Vector3 = joints["wrist_" + side]
+		return {"base": elbow, "pivot": wrist if label.begins_with("hand") else elbow, "axis": (wrist - elbow).normalized(), "rise": 0.4}
+	if label.begins_with("leg"):
+		var hip := Vector3(14.0 if side == "r" else -14.0, 4.0, -13.0)
+		return {"base": hip, "pivot": hip, "axis": Vector3.FORWARD, "rise": 0.2}
+	return {}
+
+func _add_part(label: String, area_index: int) -> void:
 	var scene: Node = load("res://assets/giant/%s.glb" % label).instantiate()
 	var source: MeshInstance3D = scene.find_children("*", "MeshInstance3D", true, false)[0]
 	var arrays := source.mesh.surface_get_arrays(0)
@@ -62,21 +83,36 @@ func _add_part(label: String) -> void:
 	for c in data:
 		coat.append(Vector2(c.b, c.a))  # thickness, cursed
 
-	# the hand and forearm hang from their joints; everything else lies still
+	var part := {"name": label, "area_index": area_index, "has": PackedByteArray(), "side": PackedByteArray(),
+		"buckets": {}, "dirty": false, "sprigs": {}, "origin": Vector3.ZERO, "rig": _rig(label)}
 	var node := Node3D.new()
-	var origin := Vector3.ZERO
-	if label == "hand_r":
-		origin = wrist
-		_turner.add_child(node)
-	elif label == "forearm_r":
-		origin = elbow
-		_forearm.add_child(node)
-	else:
+	var flip := Basis.IDENTITY
+	var rest := 0.0
+	if part.rig.is_empty():
 		add_child(node)
-	if origin != Vector3.ZERO:
+	else:
+		# lifter (swings up about the near joint) > rest (keeps it out of the ground) > roll
+		var rig: Dictionary = part.rig
+		part.origin = rig.pivot
+		part.lifter = Node3D.new()
+		part.lifter.position = rig.base
+		add_child(part.lifter)
+		part.roll = Node3D.new()
+		part.roll.position = rig.pivot - rig.base
+		part.lifter.add_child(part.roll)
+		part.roll.add_child(node)
+		flip = Basis(rig.axis, PI)
+		var lowest := INF
+		var turned_lowest := INF
+		for v in vertices:
+			lowest = minf(lowest, v.y)
+			turned_lowest = minf(turned_lowest, (flip * (v - rig.pivot)).y + rig.pivot.y)
+		rest = maxf(lowest - turned_lowest, 0.0)
+		part.rest = rest
 		for i in count:
-			vertices[i] -= origin
+			vertices[i] -= part.origin
 		arrays[Mesh.ARRAY_VERTEX] = vertices
+	part.node = node
 
 	var stone := ArrayMesh.new()
 	stone.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
@@ -86,8 +122,13 @@ func _add_part(label: String) -> void:
 	node.add_child(body_mesh)
 
 	var faces := PackedVector3Array()
+	var low := Vector3.ONE * INF
+	var high := -low
 	for i in indices:
 		faces.append(vertices[i])
+		low = low.min(vertices[i])
+		high = high.max(vertices[i])
+	part.box = AABB(low, high - low)
 	var body := StaticBody3D.new()
 	var shape := CollisionShape3D.new()
 	var concave := ConcavePolygonShape3D.new()
@@ -97,65 +138,58 @@ func _add_part(label: String) -> void:
 	node.add_child(body)
 
 	# how much surface each point stands for
-	var area := PackedFloat32Array()
-	area.resize(count)
+	var share := PackedFloat32Array()
+	share.resize(count)
 	for t in range(0, indices.size(), 3):
 		var a := vertices[indices[t]]
-		var share := (vertices[indices[t + 1]] - a).cross(vertices[indices[t + 2]] - a).length() / 6.0
+		var piece := (vertices[indices[t + 1]] - a).cross(vertices[indices[t + 2]] - a).length() / 6.0
 		for k in 3:
-			area[indices[t + k]] += share
+			share[indices[t + k]] += piece
 
-	# how far to raise the turned hand so that it does not sink
-	if label == PLAYABLE:
-		var flipped := Basis(_axis, PI)
-		var lowest := INF
-		for v in vertices:
-			lowest = minf(lowest, (flipped * v).y + wrist.y)
-		_rest_lift = maxf(-1.2 - lowest, 0.0)
-
-	var part := {"name": label, "node": node, "origin": origin, "vertices": vertices, "normals": normals,
-		"area": area, "coat": coat, "has": PackedByteArray(), "side": PackedByteArray(), "buckets": {},
-		"dirty": false, "sprigs": {}}
+	part.vertices = vertices
+	part.normals = normals
+	part.share = share
+	part.coat = coat
 	part.has.resize(count)
 	part.side.resize(count)
 	var pixels := PackedByteArray()
 	pixels.resize(WIDTH * ceili(count / float(WIDTH)))
+	var find_vertex := -1
 	for i in count:
-		var at := vertices[i] + origin
+		var at: Vector3 = vertices[i] + part.origin
 		var n := normals[i]
 		_stamp(at)
 		# no moss on the cut faces or deep in the earth
 		if data[i].r > 0.5 or at.y < -1.0:
 			continue
-		part.has[i] = 1
-		pixels[i] = 255
-		if label != PLAYABLE:
-			continue
 		# count it on the side where it can actually be reached
-		var flipped := Basis(_axis, PI)
-		var over := flipped * (at - wrist) + wrist + Vector3(0, _rest_lift, 0)
-		var over_n := flipped * n
 		var first := reachable(at, n)
-		var second := reachable(over, over_n)
+		var second := false
+		var over_n := Vector3.DOWN
+		if not part.rig.is_empty():
+			over_n = flip * n
+			second = reachable(flip * vertices[i] + part.origin + Vector3(0, rest, 0), over_n)
 		if not first and not second:
-			part.has[i] = 0
-			pixels[i] = 0
 			continue
 		var side := 0 if first and (not second or n.y >= over_n.y) else 1
+		part.has[i] = 1
+		pixels[i] = 255
 		part.side[i] = side
-		total[side] += area[i]
+		total[area_index][side] += share[i]
 		var cell := Vector3i((vertices[i] / BUCKET).floor())
 		if not part.buckets.has(cell):
 			part.buckets[cell] = PackedInt32Array()
 		part.buckets[cell].append(i)
-	left = total.duplicate()
+		if find_vertex < 0 and side == 0 and n.y > 0.9 and i > count / 3 and at.y > 2.0:
+			find_vertex = i
+	if find_vertex >= 0 and not _finds.values().any(func(f): return f[0] == area_index):
+		_finds[label] = [area_index, find_vertex]
 	part.image = Image.create_from_data(WIDTH, pixels.size() / WIDTH, false, Image.FORMAT_R8, pixels)
 	part.texture = ImageTexture.create_from_image(part.image)
 	part.pixels = pixels
-
 	_add_coat(part, arrays)
 	_add_sprigs(part, data)
-	parts.append(part)
+	parts[label] = part
 
 ## The same surface again, several times, each a little further out.
 func _add_coat(part: Dictionary, arrays: Array) -> void:
@@ -209,7 +243,7 @@ func _make_sprig() -> ArrayMesh:
 
 func _add_sprigs(part: Dictionary, data: PackedColorArray) -> void:
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 100 + parts.size()
+	rng.seed = hash(part.name)
 	var chosen: Array[int] = []
 	for i in part.vertices.size():
 		# thicker in crevices, sparse on open stone
@@ -234,35 +268,51 @@ func _add_sprigs(part: Dictionary, data: PackedColorArray) -> void:
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = mm
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	node.visibility_range_end = 110.0
+	node.visibility_range_end = 130.0
 	part.node.add_child(node)
 	part.multimesh = mm
 
 # ---------- posing ----------
 
-## 0 is how he lies, 1 is turned over. `rise` 0..1 lifts the forearm off the ground.
-func pose(f: float, rise := 0.0, twitch := 0.0) -> void:
-	turned = f
-	var out := _axis.cross(Vector3.UP).normalized()
-	_forearm.basis = Basis(out, rise * 0.4)
-	var roll := PI * f + twitch * sin(Time.get_ticks_msec() * 0.02) * 0.06
-	_turner.basis = Basis(_axis, roll)
-	_turner.position = wrist - elbow + Vector3(0, _rest_lift * smoothstep(0.0, 1.0, f), 0)
+func can_turn(a: int) -> bool:
+	return AREAS[a].turns != "" and total[a][1] > total[a][0] * 0.1
 
-func settled_side() -> int:
-	return 1 if turned > 0.5 else 0
+func settled_side(a: int) -> int:
+	return turns[a] % 2 if can_turn(a) else 0
+
+## `f` rolls the area's turning part from 0 to 1, `rise` swings the limb up.
+func pose(a: int, f: float, rise := 0.0, twitch := 0.0) -> void:
+	var label: String = AREAS[a].turns
+	if label == "":
+		return
+	var moving: Array = [label]
+	# hand and forearm swing up together so the wrist stays joined
+	if label.begins_with("hand"):
+		moving.append(label.replace("hand", "forearm"))
+	elif label.begins_with("forearm"):
+		moving.append(label.replace("forearm", "hand"))
+	for name_ in moving:
+		var part: Dictionary = parts[name_]
+		var rig: Dictionary = part.rig
+		part.lifter.basis = Basis(rig.axis.cross(Vector3.UP).normalized(), rise * rig.rise)
+	var part: Dictionary = parts[label]
+	var rig: Dictionary = part.rig
+	part.roll.basis = Basis(rig.axis, PI * f + twitch * sin(Time.get_ticks_msec() * 0.02) * 0.06)
+	part.roll.position = rig.pivot - rig.base + Vector3(0, part.rest * smoothstep(0.0, 1.0, f), 0)
 
 # ---------- cleaning ----------
 
 ## Removes the coat around `centre` on surfaces facing like `facing`.
-## Returns {area, points} for what actually came off. Nothing comes off through stone.
-func scrape(centre: Vector3, radius: float, facing: Vector3, limit_area := INF) -> Dictionary:
+## Returns {area, points, colours} for what actually came off.
+func scrape(centre: Vector3, radius: float, facing: Vector3, allowed := Callable()) -> Dictionary:
 	var result := {"area": 0.0, "points": [], "colours": []}
-	for part in parts:
-		if part.name != PLAYABLE:
+	for part in parts.values():
+		if allowed.is_valid() and not allowed.call(part.area_index):
 			continue
 		var space: Transform3D = part.node.global_transform
 		var here: Vector3 = space.affine_inverse() * centre
+		if not part.box.grow(radius).has_point(here):
+			continue
 		var turn: Vector3 = space.basis.inverse() * facing
 		var low := Vector3i(((here - Vector3.ONE * radius) / BUCKET).floor())
 		var high := Vector3i(((here + Vector3.ONE * radius) / BUCKET).floor())
@@ -270,7 +320,7 @@ func scrape(centre: Vector3, radius: float, facing: Vector3, limit_area := INF) 
 			for y in range(low.y, high.y + 1):
 				for z in range(low.z, high.z + 1):
 					for i in part.buckets.get(Vector3i(x, y, z), []):
-						if not part.has[i] or result.area >= limit_area:
+						if not part.has[i]:
 							continue
 						var v: Vector3 = part.vertices[i]
 						if v.distance_to(here) > radius or part.normals[i].dot(turn) < 0.1:
@@ -279,7 +329,7 @@ func scrape(centre: Vector3, radius: float, facing: Vector3, limit_area := INF) 
 						if not reachable(world, space.basis * part.normals[i]):
 							continue
 						_clear(part, i)
-						result.area += part.area[i]
+						result.area += part.share[i]
 						if result.points.size() < 12 and i % 5 == 0:
 							result.points.append(world)
 							result.colours.append(part.coat[i].y > 0.5)
@@ -289,45 +339,56 @@ func scrape(centre: Vector3, radius: float, facing: Vector3, limit_area := INF) 
 func reachable(world: Vector3, normal: Vector3) -> bool:
 	return world.y > 0.2 and normal.y > -0.45
 
-func _clear(part: Dictionary, i: int) -> void:
+func _clear(part: Dictionary, i: int, quiet := false) -> void:
 	part.has[i] = 0
 	part.pixels[i] = 0
 	part.dirty = true
-	if part.name != PLAYABLE:
-		return
+	var a: int = part.area_index
 	var side: int = part.side[i]
-	left[side] = maxf(left[side] - part.area[i], 0.0)
+	left[a][side] = maxf(left[a][side] - part.share[i], 0.0)
 	if part.sprigs.has(i):
 		part.multimesh.set_instance_transform(part.sprigs[i], Transform3D(Basis().scaled(Vector3.ZERO), part.vertices[i]))
+	if not quiet and _finds.has(part.name) and _finds[part.name][1] == i:
+		found.emit(a, part.node.global_transform * part.vertices[i])
 
 func _process(_delta: float) -> void:
-	for part in parts:
+	for part in parts.values():
 		if part.dirty:
 			part.dirty = false
 			part.image.set_data(WIDTH, part.image.get_height(), false, Image.FORMAT_R8, part.pixels)
 			part.texture.update(part.image)
 
-func clean_share(side: int) -> float:
-	return 1.0 - left[side] / maxf(total[side], 0.001)
+func clean_share(a: int, side: int) -> float:
+	return 1.0 - left[a][side] / maxf(total[a][side], 0.001)
+
+## Restored share of one area, both sides.
+func area_share(a: int) -> float:
+	return 1.0 - (left[a][0] + left[a][1]) / maxf(total[a][0] + total[a][1], 0.001)
+
+func overall() -> float:
+	var all := 0.0
+	var remaining := 0.0
+	for a in AREAS.size():
+		all += total[a][0] + total[a][1]
+		remaining += left[a][0] + left[a][1]
+	return 1.0 - remaining / all
 
 ## The last scraps drop off by themselves, so nobody has to hunt for them.
-func shed(side: int) -> float:
-	var area: float = left[side]
-	for part in parts:
-		if part.name != PLAYABLE:
-			continue
+func shed(a: int, side: int) -> float:
+	var area: float = left[a][side]
+	for label in AREAS[a].parts:
+		var part: Dictionary = parts[label]
 		for i in part.vertices.size():
 			if part.has[i] and part.side[i] == side:
 				_clear(part, i)
-	left[side] = 0.0
+	left[a][side] = 0.0
 	return area
 
-## The nearest spot still mossy on the side that is up, for pointing the way.
-func find_moss(from: Vector3) -> Vector3:
+## The nearest mossy spot of an area that can be worked right now.
+func find_moss(a: int, from: Vector3) -> Vector3:
 	var best := Vector3.INF
-	for part in parts:
-		if part.name != PLAYABLE:
-			continue
+	for label in AREAS[a].parts:
+		var part: Dictionary = parts[label]
 		var space: Transform3D = part.node.global_transform
 		for i in range(0, part.vertices.size(), 3):
 			if part.has[i]:
@@ -336,25 +397,37 @@ func find_moss(from: Vector3) -> Vector3:
 					best = world
 	return best
 
+func centre(a: int) -> Vector3:
+	var sum := Vector3.ZERO
+	for label in AREAS[a].parts:
+		var part: Dictionary = parts[label]
+		sum += part.node.global_transform * part.box.get_center()
+	return sum / AREAS[a].parts.size()
+
 # ---------- saving ----------
 
-func _playable() -> Dictionary:
-	return parts[REGIONS.find(PLAYABLE)]
-
 func save_state() -> Dictionary:
-	return {PLAYABLE: Marshalls.raw_to_base64(_playable().has.compress(FileAccess.COMPRESSION_DEFLATE))}
+	var data := {}
+	for label in parts:
+		data[label] = Marshalls.raw_to_base64(parts[label].has.compress(FileAccess.COMPRESSION_DEFLATE))
+	return data
 
+## All or nothing: a damaged save changes nothing.
 func load_state(data: Dictionary) -> bool:
-	var part := _playable()
-	var packed := Marshalls.base64_to_raw(data.get(PLAYABLE, ""))
-	if packed.is_empty():
-		return false
-	var has := packed.decompress(part.has.size(), FileAccess.COMPRESSION_DEFLATE)
-	if has.size() != part.has.size():
-		return false
-	for i in part.vertices.size():
-		if part.has[i] and not has[i]:
-			_clear(part, i)
+	var stored := {}
+	for label in parts:
+		var packed := Marshalls.base64_to_raw(data.get(label, ""))
+		if packed.is_empty():
+			return false
+		var has := packed.decompress(parts[label].has.size(), FileAccess.COMPRESSION_DEFLATE)
+		if has.size() != parts[label].has.size():
+			return false
+		stored[label] = has
+	for label in parts:
+		var part: Dictionary = parts[label]
+		for i in part.vertices.size():
+			if part.has[i] and not stored[label][i]:
+				_clear(part, i, true)
 	return true
 
 # ---------- ground contact ----------

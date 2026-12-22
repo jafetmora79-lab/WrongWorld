@@ -16,6 +16,11 @@ func _ready() -> void:
 	_sounds["cauldron"] = _tones([180.0, 240.0, 320.0, 260.0, 420.0], 0.09)
 	_sounds["buy"] = _tones([520.0, 660.0, 880.0], 0.08)
 	_sounds["spray"] = _noise(0.2, 0.8, 0.22)
+	_sounds["vacuum"] = _noise(0.25, 0.18, 0.25)
+	_sounds["wave"] = _noise(0.8, 0.06, 0.6)
+	_sounds["rumble"] = _noise(2.5, 0.015, 1.0)
+	_sounds["breath"] = _noise(3.2, 0.03, 0.55)
+	_sounds["chime"] = _tones([392.0, 523.0, 659.0, 784.0, 1046.0], 0.14)
 
 func play(sound: String, pitch := 1.0) -> void:
 	var p := _players[_next]

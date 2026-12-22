@@ -42,23 +42,6 @@ Pull moss → feed a cauldron → get **magic** and **power** → buy the next t
 - **Magic** buys tools.
 - **Power** is what the wizard uses. Tools never spend it, so shopping can never block the story.
 
-## Tool ladder
-| Step | Tool | What it does | Price (current) |
-|------|------|--------------|-------|
-| 1 | Bare hand | Click for one tuft | start |
-| 2 | Quick hands | Hold to keep picking | 25 |
-| 3 | Handfuls | 4 per grab | 70 |
-| 4 | Armfuls | 9 per grab | 160 |
-| 5 | Wooden rake | Reaches out, drags moss back into a pile | 320 |
-| 6 | Iron rake | Longer and wider | 700 |
-| 7 | Pixies | Three helpers clean beside you | 1,300 |
-| 8 | Bright pixies | Eight faster helpers | 2,200 |
-| 9 | Power washer | Blasts moss off from far away | 3,400 |
-
-Prices are first guesses and have not been balanced by play.
-
-**Carrying:** by hand you carry an armload to a cauldron. With a rake you walk the pile there, raking as you go.
-
 ## The giant
 An ancient stone golem about 150 m long, asleep on his back and partly sunk into the earth. Modelled in Meshy (`source_assets/`), cut into regions by script: hands, forearms, upper arms, legs, torso, head.
 
@@ -77,7 +60,10 @@ An ancient stone golem about 150 m long, asleep on his back and partly sunk into
 - Progress and what is left: [OVERHAUL_CHECKLIST.md](OVERHAUL_CHECKLIST.md).
 
 ## Where it stands
-The overhaul is at its first vertical slice: **the right hand**, on the new giant, with five tools and one wrist turn. The earlier nine-tool game is kept in `godot/main.tscn`. The rest of the plan (more tools, movement unlocks, the other regions, ending) is not built yet.
+The whole loop runs on the new giant: eight areas, fourteen tools, turning hands, forearms and legs, movement rewards and the awakening. Art for the props, sound and pacing are the weak parts. The earlier nine-tool game is kept in `godot/main.tscn`.
+
+## Tool ladder (current)
+Bare hands, quick hands, reinforced gloves, wooden rake, iron rake, enchanted rake, moss vacuum, enchanted collector, pixie companions, pixie swarm, rune washer, wide rune washer, storm staff, ancient cleansing staff. Numbers live in `godot/slice/tools.gd`.
 
 ## Future development
 Order matters: each step should be played and judged before the next.
