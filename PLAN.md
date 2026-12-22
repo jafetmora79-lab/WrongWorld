@@ -38,6 +38,8 @@ Later areas can be chosen in any order, with bigger parts needing more power.
 | 8 | Wind staff | Blows moss off edges to the ground |
 | 9 | Cauldron upgrades | Pulls in nearby heaps, more magic per tuft |
 
+The Godot version uses a single ladder, each step replacing the one before: hand, quick hands, handfuls, armfuls, rake, iron rake, pixies, bright pixies, power washer. It replaces the table above.
+
 Two currencies, as in the prototype: **magic** is spent on tools, **power** only grows and moves the giant.
 
 ## The town

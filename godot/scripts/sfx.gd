@@ -15,6 +15,7 @@ func _ready() -> void:
 	_sounds["rake"] = _noise(0.28, 0.12, 0.35)
 	_sounds["cauldron"] = _tones([180.0, 240.0, 320.0, 260.0, 420.0], 0.09)
 	_sounds["buy"] = _tones([520.0, 660.0, 880.0], 0.08)
+	_sounds["spray"] = _noise(0.2, 0.8, 0.22)
 
 func play(sound: String, pitch := 1.0) -> void:
 	var p := _players[_next]

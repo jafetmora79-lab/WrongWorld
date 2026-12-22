@@ -10,7 +10,7 @@ wasm = out / "index.wasm"
 (out / "index.wasm.gz").write_bytes(gzip.compress(wasm.read_bytes(), 9))
 wasm.unlink()
 
-SHIM = """<meta name="claude:search" content="Godot build of Don't Wake Him, a first-person incremental cleaning game. Pull or rake cursed moss off one patch of a sleeping stone giant and feed it to a cauldron to buy better tools. Low-poly 3D, first milestone.">
+SHIM = """<meta name="claude:search" content="Godot build of Don't Wake Him, a first-person incremental cleaning game. Pull, rake or wash cursed moss off a huge sleeping stone giant and feed it to cauldrons to buy better tools, in a mountain valley. Stylised 3D, early version.">
 <script>
 // The engine is stored gzipped; unpack it as Godot asks for it.
 const realFetch = window.fetch.bind(window);

@@ -12,49 +12,71 @@ func wait(frames: int) -> void:
 	for i in frames:
 		await physics_frame
 
+func seconds(t: float) -> void:
+	await create_timer(t).timeout
+
+func key(code: Key, down: bool) -> void:
+	var event := InputEventKey.new()
+	event.physical_keycode = code
+	event.pressed = down
+	Input.parse_input_event(event)
+
 func _initialize() -> void:
+	var started := Time.get_ticks_msec()
 	var game: Node = load("res://main.tscn").instantiate()
 	root.add_child(game)
 	await wait(20)
-	var mound = game.mound
+	var giant = game.giant
 	var player = game.player
-	check(mound.positions.size() > 1000, "moss coat has %d tufts" % mound.positions.size())
+	check(true, "built in %.1f s" % ((Time.get_ticks_msec() - started) / 1000.0))
+	check(giant.positions.size() > 8000, "the giant wears %d tufts" % giant.positions.size())
 
-	# walk onto the mound
-	player.position = Vector3(0, 0.1, 17.0 - 2.5)
-	var walk := InputEventKey.new()
-	walk.physical_keycode = KEY_W
-	walk.pressed = true
-	Input.parse_input_event(walk)
-	await wait(90)
-	walk = walk.duplicate()
-	walk.pressed = false
-	Input.parse_input_event(walk)
+	# walk up a finger onto the palm
+	player.position = Vector3(-31, 0.1, -8)
+	player.rotation.y = PI
+	key(KEY_W, true)
+	await seconds(4.0)
+	key(KEY_W, false)
 	await wait(20)
-	check(player.position.y > 2.0, "walked up the mound to height %.1f" % player.position.y)
+	check(player.position.y > 2.0, "walked onto the hand, height %.1f at z %.0f" % [player.position.y, player.position.z])
 
-	player.camera.rotation.x = -0.8
+	player.camera.rotation.x = -0.75
 	await wait(2)
 	game.pull()
-	check(game.sack == 1, "one pull takes one tuft (%d)" % game.sack)
-	game.magic = 2000
-	game.buy(0)
-	await wait(20)
+	check(game.sack == 1, "bare hand takes one (%d)" % game.sack)
+	game.magic = 100000
+	game.upgrade()
+	game.upgrade()
+	await seconds(0.3)
 	game.pull()
-	check(game.sack == 4, "grip takes three (%d)" % game.sack)
-	game.buy(2)
-	check(game.raking, "buying the rake equips it")
-	await wait(20)
-	game.rake()
-	check(game.heap_size > 0, "rake builds a heap (%d)" % game.heap_size)
+	check(game.sack == 5, "handfuls take four (%d)" % game.sack)
+	game.upgrade()
+	game.upgrade()
+	check(game.raking(), "the wooden rake follows the armfuls")
+	await wait(5)
+	game.stroke()
+	await seconds(1.0)
+	check(game.heaps.size() == 1 and game.heaps[0].count > 5, "a stroke leaves a heap of %d" % (game.heaps[0].count if game.heaps.size() else 0))
+	var gap: float = game.heaps[0].at.distance_to(player.global_position)
+	check(gap < 2.6, "the heap ends at your feet (%.1f m)" % gap)
 
+	var carried: int = game.heaps[0].count
 	var before: int = game.magic
-	player.position = game.CAULDRON_AT + Vector3(0, 0.1, 2.5)
-	await wait(3)
-	check(game.sack == 0 and game.magic == before + 4, "the cauldron takes the sack")
-	before = game.magic
-	var carried: int = game.heap_size
-	game._heap.position = game.CAULDRON_AT + Vector3(1, 0, 0)
-	await wait(3)
-	check(game.heap_size == 0 and game.magic == before + carried, "the cauldron takes the heap")
+	game.heaps[0].at = game.Scenery.CAULDRONS[0] + Vector3(2, 0, 0)
+	await wait(5)
+	check(game.heaps.is_empty() and game.magic == before + carried, "a cauldron takes the heap")
+
+	game.upgrade()
+	game.upgrade()
+	var left: int = giant.remaining
+	await seconds(4.0)
+	check(game.pixies.size() == 3 and giant.remaining < left, "pixies cleaned %d" % (left - giant.remaining))
+	game.upgrade()
+	game.upgrade()
+	check(game.tool == 8, "the washer is last")
+	left = giant.remaining
+	for n in 10:
+		game.wash()
+		await seconds(0.12)
+	check(left - giant.remaining > 40, "the washer blasted %d" % (left - giant.remaining))
 	quit(1 if failures else 0)

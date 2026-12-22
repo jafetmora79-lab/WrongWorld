@@ -1,9 +1,10 @@
 extends CharacterBody3D
 ## First-person walking and looking.
 
-const SPEED := 6.5
-const JUMP := 7.0
-const GRAVITY := 20.0
+const SPEED := 7.0
+const RUN := 13.0
+const JUMP := 8.0
+const GRAVITY := 21.0
 
 var camera := Camera3D.new()
 
@@ -15,11 +16,12 @@ func _ready() -> void:
 	shape.shape = capsule
 	shape.position.y = 0.85
 	add_child(shape)
-	camera.position.y = 1.6
+	camera.position.y = 1.65
 	camera.fov = 75.0
+	camera.far = 900.0
 	add_child(camera)
-	floor_max_angle = deg_to_rad(62.0)
-	floor_snap_length = 0.5
+	floor_max_angle = deg_to_rad(70.0)
+	floor_snap_length = 0.6
 
 func _unhandled_input(event: InputEvent) -> void:
 	# Captured mouse looks freely; without capture, drag to look.
@@ -32,7 +34,8 @@ func _physics_process(delta: float) -> void:
 		float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A)),
 		float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W))
 	).limit_length(1.0)
-	var wish := transform.basis * Vector3(input.x, 0.0, input.y) * SPEED
+	var speed := RUN if Input.is_physical_key_pressed(KEY_SHIFT) else SPEED
+	var wish := transform.basis * Vector3(input.x, 0.0, input.y) * speed
 	velocity.x = wish.x
 	velocity.z = wish.z
 	if not is_on_floor():

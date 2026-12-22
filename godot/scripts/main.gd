@@ -1,58 +1,83 @@
 extends Node3D
-## Milestone 1: does pulling and raking moss feel good?
+## One ladder of tools, each better than the one before.
 
-const Mound := preload("res://scripts/mound.gd")
+const Giant := preload("res://scripts/giant.gd")
 const Player := preload("res://scripts/player.gd")
 const Sfx := preload("res://scripts/sfx.gd")
+const Scenery := preload("res://scripts/scenery.gd")
 
-const PER_CLICK := [1, 3, 6, 12]
-const GRIP_PRICES := [15, 80, 300]
-const HOLD_PRICE := 120
-const RAKE_PRICES := [200, 500]
-const CAULDRON_AT := Vector3(0, 0, 17)
+const TOOLS := [
+	{"name": "Bare hand", "price": 0, "about": "Click to pull one tuft."},
+	{"name": "Quick hands", "price": 25, "about": "Hold the button to keep picking."},
+	{"name": "Handfuls", "price": 70, "about": "4 tufts every grab."},
+	{"name": "Armfuls", "price": 160, "about": "9 tufts every grab."},
+	{"name": "Wooden rake", "price": 320, "about": "Reaches out and drags moss back into a pile."},
+	{"name": "Iron rake", "price": 700, "about": "Reaches further and sweeps wider."},
+	{"name": "Pixies", "price": 1300, "about": "Three pixies clean beside you."},
+	{"name": "Bright pixies", "price": 2200, "about": "Eight faster pixies."},
+	{"name": "Power washer", "price": 3400, "about": "Blasts the moss off from far away."},
+]
+const HAND_COUNT := [1, 1, 4, 9]
+const SACK := [30, 40, 80, 160]
 
-var mound: Node3D
+var giant: Node3D
 var player: CharacterBody3D
+var scenery: Node3D
 var sfx: Node
 
 var magic := 0
+var tool := 0
 var sack := 0
-var sack_upgrades := 0
-var grip := 0
-var can_hold := false
-var rake_level := 0
-var raking := false
-var heap_size := 0
+var heaps: Array = []   # {at, count, node}
+var pixies: Array = []  # {node, target, work}
 
 var _cooldown := 0.0
 var _clicked := false
 var _tried_capture := false  # some browsers refuse to lock the mouse
 var _message_time := 0.0
-var _heap := MeshInstance3D.new()
-var _rake_model := Node3D.new()
+var _stroke := -1.0          # 0 to 1 while the rake is moving
+var _stroke_dir := Vector3.FORWARD
+var _rake := Node3D.new()
+var _rake_handle: MeshInstance3D
+var _rake_head := Node3D.new()
+var _washer := Node3D.new()
+var _spray := CPUParticles3D.new()
 var _stats := Label.new()
-var _shop := Label.new()
+var _next := Label.new()
 var _message := Label.new()
+var _bar := ProgressBar.new()
 
 func _ready() -> void:
-	_build_world()
-	mound = Mound.new()
-	add_child(mound)
+	scenery = Scenery.new()
+	add_child(scenery)
+	giant = Giant.new()
+	add_child(giant)
+	scenery.dress(giant)
 	sfx = Sfx.new()
 	add_child(sfx)
 	player = Player.new()
-	player.position = Vector3(3.5, 0.1, 23)
+	player.position = Vector3(-33, 0.1, -12)
+	player.rotation.y = PI - 0.22
 	add_child(player)
-	_build_heap_and_rake()
+	_build_tools()
 	_build_hud()
-	say("Click to start. Pull the moss and carry it to the cauldron.", 6.0)
-
-func sack_capacity() -> int:
-	return 30 + sack_upgrades * 60
+	say("Click to start. Pull the cursed moss and feed it to a cauldron.", 7.0)
 
 func say(text: String, seconds := 2.5) -> void:
 	_message.text = text
 	_message_time = seconds
+
+func sack_capacity() -> int:
+	return SACK[mini(tool, 3)]
+
+func raking() -> bool:
+	return tool >= 4 and tool < 8
+
+func rake_reach() -> float:
+	return 4.2 if tool == 4 else 6.5
+
+func rake_width() -> float:
+	return 1.6 if tool == 4 else 2.6
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
@@ -66,229 +91,333 @@ func _unhandled_input(event: InputEvent) -> void:
 		match event.physical_keycode:
 			KEY_ESCAPE: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 			KEY_E: _clicked = true
-			KEY_Q: raking = not raking and rake_level > 0
-			KEY_1: buy(0)
-			KEY_2: buy(1)
-			KEY_3: buy(2)
-			KEY_4: buy(3)
-			KEY_R: get_tree().reload_current_scene()
+			KEY_F: upgrade()
+			KEY_T: _test_skip()
+
+## For trying the later tools without the grind. Remove before release.
+func _test_skip() -> void:
+	if tool + 1 < TOOLS.size():
+		magic += maxi(TOOLS[tool + 1].price - magic, 0)
+		upgrade()
+
+func upgrade() -> void:
+	if tool + 1 >= TOOLS.size():
+		return
+	var next: Dictionary = TOOLS[tool + 1]
+	if magic < next.price:
+		say("You need %d more magic for the %s." % [next.price - magic, next.name], 1.8)
+		return
+	magic -= next.price
+	tool += 1
+	sfx.play("buy")
+	say("%s! %s" % [next.name, next.about], 4.0)
+	if tool == 6:
+		_add_pixies(3)
+	elif tool == 7:
+		_add_pixies(5)
 
 func _process(delta: float) -> void:
 	_cooldown -= delta
 	var held := Input.is_physical_key_pressed(KEY_E) \
 		or (_tried_capture and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT))
-	if raking:
-		if held or _clicked:
-			rake()
-	elif _clicked or (held and can_hold):
-		pull()
+	var use := _clicked or (held and tool >= 1)
 	_clicked = false
-	_update_heap(held)
-	_feed_cauldron()
-	_rake_model.visible = raking
-	_rake_model.position.z = -0.1 * absf(sin(Time.get_ticks_msec() * 0.012)) if raking and held else 0.0
+	_spray.emitting = false
+	if tool == 8:
+		if held or use:
+			wash()
+	elif raking():
+		if use:
+			stroke()
+	elif use:
+		pull()
+	_update_stroke(delta)
+	_washer.visible = tool == 8
+	_update_heaps()
+	_update_pixies(delta)
+	_feed_from_sack()
 	_message_time -= delta
 	if _message_time <= 0.0:
 		_message.text = ""
 	_update_hud()
 
+# ---------- hands ----------
+
 func pull() -> void:
 	if _cooldown > 0.0:
 		return
 	if sack >= sack_capacity():
-		say("Your sack is full. Go to the cauldron.", 1.0)
+		say("Your arms are full. Go to a cauldron.", 1.0)
 		return
 	var camera: Camera3D = player.camera
-	var target: int = mound.aimed(camera.global_position, -camera.global_basis.z)
+	var target: int = giant.aimed(camera.global_position, -camera.global_basis.z, 5.0)
 	if target < 0:
 		return
-	_cooldown = 0.14
-	var taken: Array = mound.nearest(mound.positions[target], 4.0, mini(PER_CLICK[grip], sack_capacity() - sack))
+	_cooldown = 0.16
+	var taken: Array = giant.nearest(giant.positions[target], 5.0, mini(HAND_COUNT[mini(tool, 3)], sack_capacity() - sack))
 	for i in taken:
-		_fly_away(mound.positions[i])
-		mound.remove(i)
+		_fly(giant.positions[i], player.global_position + Vector3(0, 0.8, 0), 0.28)
+		giant.remove(i)
 	sack += taken.size()
-	sfx.play("pull", 1.0 + grip * 0.05)
+	sfx.play("pull")
 
-func rake() -> void:
-	if _cooldown > 0.0:
-		return
-	_cooldown = 0.08
-	var wide := rake_level > 1
-	var room := (600 if wide else 200) - heap_size
-	var front := player.global_position - player.global_basis.z * 2.4
-	var taken: Array = mound.nearest(front, 3.4 if wide else 2.2, mini(14 if wide else 6, room))
-	for i in taken:
-		mound.remove(i)
-	heap_size += taken.size()
-	if not taken.is_empty():
-		sfx.play("rake")
-	if room <= 0:
-		say("The heap is as big as you can drag. To the cauldron!", 1.0)
-
-func buy(item: int) -> void:
-	var price := _price(item)
-	if price < 0:
-		return
-	if magic < price:
-		say("You need %d magic." % price, 1.5)
-		return
-	magic -= price
-	match item:
-		0: grip += 1
-		1: can_hold = true
-		2:
-			rake_level += 1
-			raking = true
-		3: sack_upgrades += 1
-	sfx.play("buy")
-
-func _price(item: int) -> int:
-	match item:
-		0: return GRIP_PRICES[grip] if grip < GRIP_PRICES.size() else -1
-		1: return -1 if can_hold else HOLD_PRICE
-		2: return RAKE_PRICES[rake_level] if rake_level < RAKE_PRICES.size() else -1
-		3: return 30 + sack_upgrades * 40
-	return -1
-
-func _update_heap(held: bool) -> void:
-	_heap.visible = heap_size > 0
-	if heap_size == 0:
-		return
-	var r := 0.3 + pow(heap_size, 1.0 / 3.0) * 0.15
-	_heap.scale = Vector3(r, r * 0.7, r)
-	# The heap only moves while you keep raking.
-	if raking and held:
-		var goal := player.global_position - player.global_basis.z * (2.2 + r)
-		goal.y = maxf(Mound.height(goal.x, goal.z), 0.0) + r * 0.3
-		_heap.position = _heap.position.lerp(goal, 0.25) if _heap.position != Vector3.ZERO else goal
-
-func _feed_cauldron() -> void:
-	if heap_size > 0 and Vector2(_heap.position.x - CAULDRON_AT.x, _heap.position.z - CAULDRON_AT.z).length() < 3.5:
-		say("The cauldron swallows the heap: +%d magic" % heap_size)
-		magic += heap_size
-		heap_size = 0
-		_heap.position = Vector3.ZERO
-		sfx.play("cauldron", 0.8)
-	if sack > 0 and player.global_position.distance_to(CAULDRON_AT) < 3.6:
+func _feed_from_sack() -> void:
+	if sack > 0 and _at_cauldron(player.global_position, 4.8):
 		say("+%d magic" % sack)
 		magic += sack
 		sack = 0
 		sfx.play("cauldron")
 
-## A tuft hops from the mound into your sack.
-func _fly_away(from: Vector3) -> void:
+func _at_cauldron(at: Vector3, within: float) -> bool:
+	for c in Scenery.CAULDRONS:
+		if Vector2(at.x - c.x, at.z - c.z).length() < within:
+			return true
+	return false
+
+# ---------- rake ----------
+
+func _ground(x: float, z: float) -> float:
+	return maxf(giant.height(x, z), 0.0)
+
+## Throw the rake head out, then drag it back to your feet.
+func stroke() -> void:
+	if _stroke >= 0.0:
+		return
+	_stroke = 0.0
+	_stroke_dir = -player.global_basis.z
+	sfx.play("rake")
+
+func _head_at(distance: float) -> Vector3:
+	var at := player.global_position + _stroke_dir * distance
+	return Vector3(at.x, _ground(at.x, at.z), at.z)
+
+func _update_stroke(delta: float) -> void:
+	_rake.visible = raking()
+	_rake_head.visible = raking()
+	if not raking():
+		_stroke = -1.0
+		return
+	var distance := 1.7
+	var lift := 0.0
+	if _stroke >= 0.0:
+		var before := _stroke
+		_stroke += delta / 0.75
+		if _stroke < 0.3:        # reach out, head in the air
+			var t := _stroke / 0.3
+			distance = lerpf(1.7, rake_reach(), t)
+			lift = sin(t * PI) * 1.1
+		else:                    # pull back along the ground
+			var t := clampf((_stroke - 0.3) / 0.7, 0.0, 1.0)
+			distance = lerpf(rake_reach(), 1.9, t)
+			var from_t := clampf((before - 0.3) / 0.7, 0.0, 1.0)
+			_sweep(lerpf(rake_reach(), 1.9, from_t), distance)
+		if _stroke >= 1.0:
+			_stroke = -1.0
+	else:
+		_stroke_dir = -player.global_basis.z
+		distance = 2.6
+		lift = 0.7
+	var head := _head_at(distance) + Vector3(0, 0.25 + lift, 0)
+	var hands: Vector3 = player.camera.global_transform * Vector3(0.45, -0.6, -0.5)
+	_rake_head.global_position = head
+	var flat := Vector3(_stroke_dir.x, 0, _stroke_dir.z).normalized()
+	_rake_head.rotation.y = atan2(-flat.x, -flat.z)
+	_rake_head.scale.x = rake_width() / 1.3
+	var along := head + Vector3(0, 0.1, 0) - hands
+	_rake_handle.global_transform = Transform3D(
+		Basis(Quaternion(Vector3.UP, along.normalized())).scaled_local(Vector3(1, along.length(), 1)),
+		hands + along * 0.5)
+
+## Everything under the head between two distances is dragged along with it.
+func _sweep(from: float, to: float) -> void:
+	var pile := {}
+	for heap in heaps:
+		var offset: Vector3 = heap.at - player.global_position
+		var along := offset.dot(_stroke_dir)
+		var aside := absf(offset.cross(_stroke_dir).y)
+		if along <= from + 1.2 and along >= to - 0.6 and aside < rake_width() + 0.8:
+			pile = heap
+			break
+	var taken: Array = []
+	var steps := int(ceilf(maxf(from - to, 0.1) / 0.6))
+	for s in steps + 1:
+		var centre := _head_at(lerpf(from, to, float(s) / steps))
+		for i in giant.nearest(centre, rake_width(), 40):
+			taken.append(i)
+			_fly(giant.positions[i], centre + Vector3(0, 0.3, 0), 0.12)
+			giant.remove(i)
+	if pile.is_empty():
+		if taken.is_empty():
+			return
+		pile = _new_heap()
+	pile.count += taken.size()
+	pile.at = _head_at(to - 0.1)
+	_shape_heap(pile)
+
+func _new_heap() -> Dictionary:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = giant.tuft_mesh
+	mm.instance_count = 140
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = mm
+	add_child(node)
+	var heap := {"at": Vector3.ZERO, "count": 0, "node": node}
+	heaps.append(heap)
+	return heap
+
+## A heap is a mound of real tufts that grows as you add to it.
+func _shape_heap(heap: Dictionary) -> void:
+	var mm: MultiMesh = heap.node.multimesh
+	var shown := mini(heap.count, mm.instance_count)
+	mm.visible_instance_count = shown
+	var radius := 0.25 + pow(heap.count, 1.0 / 3.0) * 0.13
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2
+	for n in shown:
+		var angle := rng.randf() * TAU
+		var out := sqrt(rng.randf())
+		var up := rng.randf() * (1.0 - out * out)
+		var at := Vector3(cos(angle) * out * radius, up * radius * 0.9, sin(angle) * out * radius)
+		var basis := Basis.from_euler(Vector3(rng.randf_range(-0.6, 0.6), rng.randf() * TAU, rng.randf_range(-0.6, 0.6)))
+		mm.set_instance_transform(n, Transform3D(basis.scaled_local(Vector3.ONE * 0.45), at))
+		mm.set_instance_color(n, Color(0.24, 0.40, 0.11) if n % 5 else Color(0.45, 0.28, 0.55))
+
+func _update_heaps() -> void:
+	for heap in heaps.duplicate():
+		var at: Vector3 = heap.at
+		at.y = _ground(at.x, at.z)
+		heap.node.global_position = heap.node.global_position.lerp(at, 0.3) if heap.node.global_position != Vector3.ZERO else at
+		if _at_cauldron(at, 4.2):
+			say("The cauldron swallows the heap: +%d magic" % heap.count)
+			magic += heap.count
+			sfx.play("cauldron", 0.8)
+			heap.node.queue_free()
+			heaps.erase(heap)
+
+# ---------- pixies and the washer ----------
+
+func _add_pixies(amount: int) -> void:
+	for n in amount:
+		var body: MeshInstance3D = scenery.part(scenery.ball(0.13), scenery._mat(Color("ffe27a"), 0.3, 3.0), player.global_position + Vector3(0, 2, 0), self)
+		for side in [-1.0, 1.0]:
+			var wing: MeshInstance3D = scenery.part(scenery.ball(0.14), scenery._mat(Color("bff3ff"), 0.2, 1.2), Vector3(side * 0.18, 0.08, 0), body)
+			wing.scale = Vector3(1.0, 0.15, 0.6)
+		pixies.append({"node": body, "target": -1, "work": 0.0})
+
+func _update_pixies(delta: float) -> void:
+	var speed := 16.0 if tool >= 7 else 9.0
+	var patience := 0.5 if tool >= 7 else 1.1
+	for n in pixies.size():
+		var pixie: Dictionary = pixies[n]
+		if pixie.target < 0 or not giant.here[pixie.target]:
+			var near: Array = giant.nearest(player.global_position, 14.0, 60)
+			pixie.target = near[randi() % near.size()] if not near.is_empty() else -1
+		var time := Time.get_ticks_msec() * 0.003 + n
+		var goal: Vector3 = giant.positions[pixie.target] + Vector3(0, 0.7, 0) if pixie.target >= 0 \
+			else player.global_position + Vector3(cos(time) * 2.0, 2.6, sin(time) * 2.0)
+		var node: Node3D = pixie.node
+		node.global_position = node.global_position.move_toward(goal, speed * delta)
+		node.position.y += sin(time * 4.0) * 0.01
+		if pixie.target >= 0 and node.global_position.distance_to(goal) < 0.4:
+			pixie.work += delta
+			if pixie.work > patience:
+				pixie.work = 0.0
+				for i in giant.nearest(giant.positions[pixie.target], 2.0, 3):
+					giant.remove(i)
+					magic += 1
+				pixie.target = -1
+
+func wash() -> void:
+	_spray.emitting = true
+	if _cooldown > 0.0:
+		return
+	_cooldown = 0.09
+	var camera: Camera3D = player.camera
+	var target: int = giant.aimed(camera.global_position, -camera.global_basis.z, 16.0)
+	if target < 0:
+		return
+	sfx.play("spray")
+	for i in giant.nearest(giant.positions[target], 2.6, 16):
+		var away: Vector3 = giant.positions[i] - camera.global_position
+		_fly(giant.positions[i], giant.positions[i] + away.normalized() * 2.0 + Vector3(0, 2.0, 0), 0.4)
+		giant.remove(i)
+		magic += 1
+
+## A tuft hops from one place to another and vanishes.
+var _flying := 0
+func _fly(from: Vector3, to: Vector3, seconds: float) -> void:
+	if _flying > 40:
+		return
+	_flying += 1
 	var bit := MeshInstance3D.new()
-	bit.mesh = mound.tuft_mesh
+	bit.mesh = giant.tuft_mesh
 	bit.position = from
-	bit.scale = Vector3.ONE * 0.6
+	bit.scale = Vector3.ONE * 0.7
 	add_child(bit)
-	var to := player.global_position + Vector3(0, 0.7, 0)
 	var tween := create_tween().set_parallel()
-	tween.tween_property(bit, "position", to, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
-	tween.tween_property(bit, "scale", Vector3.ONE * 0.15, 0.28)
-	tween.chain().tween_callback(bit.queue_free)
+	tween.tween_property(bit, "position", to, seconds)
+	tween.tween_property(bit, "scale", Vector3.ONE * 0.2, seconds)
+	tween.chain().tween_callback(func():
+		_flying -= 1
+		bit.queue_free())
 
-func _material(colour: Color, glow := false) -> StandardMaterial3D:
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = colour
-	mat.roughness = 1.0
-	if glow:
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	return mat
+# ---------- tools in view and HUD ----------
 
-func _part(mesh: Mesh, colour: Color, at: Vector3, parent: Node3D, glow := false) -> MeshInstance3D:
-	var node := MeshInstance3D.new()
-	node.mesh = mesh
-	node.material_override = _material(colour, glow)
-	node.position = at
-	parent.add_child(node)
-	return node
-
-func _cylinder(top: float, bottom: float, height: float, sides := 12) -> CylinderMesh:
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = top
-	mesh.bottom_radius = bottom
-	mesh.height = height
-	mesh.radial_segments = sides
-	return mesh
-
-func _build_world() -> void:
-	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color("9aabc0")
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("cdd6ee")
-	env.ambient_light_energy = 0.4
-	env.fog_enabled = true
-	env.fog_light_color = Color("9aabc0")
-	env.fog_density = 0.008
-	var world_env := WorldEnvironment.new()
-	world_env.environment = env
-	add_child(world_env)
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-48, 35, 0)
-	sun.light_color = Color("ffd9a8")
-	sun.shadow_enabled = true
-	sun.light_energy = 0.75
-	add_child(sun)
-
-	var ground := StaticBody3D.new()
-	add_child(ground)
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(200, 200)
-	_part(plane, Color("66764f"), Vector3.ZERO, ground)
-	var floor_shape := CollisionShape3D.new()
-	floor_shape.shape = WorldBoundaryShape3D.new()
-	ground.add_child(floor_shape)
-
-	var cauldron := StaticBody3D.new()
-	cauldron.position = CAULDRON_AT
-	add_child(cauldron)
-	_part(_cylinder(1.4, 0.9, 1.6), Color("2b2a33"), Vector3(0, 0.8, 0), cauldron)
-	_part(_cylinder(1.25, 1.25, 0.08), Color("b98cff"), Vector3(0, 1.62, 0), cauldron, true)
-	var body := CollisionShape3D.new()
-	var shape := CylinderShape3D.new()
-	shape.radius = 1.4
-	shape.height = 1.6
-	body.shape = shape
-	body.position.y = 0.8
-	cauldron.add_child(body)
-
-func _build_heap_and_rake() -> void:
-	var ball := SphereMesh.new()
-	ball.radius = 1.0
-	ball.height = 2.0
-	ball.radial_segments = 9
-	ball.rings = 5
-	_heap.mesh = ball
-	_heap.material_override = _material(Color("59743a"))
-	_heap.visible = false
-	add_child(_heap)
-	player.camera.add_child(_rake_model)
-	var handle := _part(_cylinder(0.025, 0.025, 1.3, 6), Color("6b4a30"), Vector3(0.35, -0.45, -0.9), _rake_model)
-	handle.rotation_degrees.x = -68
+func _build_tools() -> void:
+	add_child(_rake)
+	add_child(_rake_head)
+	var wood: StandardMaterial3D = scenery._mat(Color("8a5c36"))
+	_rake_handle = scenery.part(scenery.cylinder(0.035, 0.035, 1.0, 8), wood, Vector3.ZERO, _rake)
 	var bar := BoxMesh.new()
-	bar.size = Vector3(0.6, 0.05, 0.06)
-	_part(bar, Color("6b4a30"), Vector3(0.35, -0.21, -1.5), _rake_model)
-	for i in 6:
-		_part(_cylinder(0.012, 0.004, 0.16, 5), Color("c9b9a0"), Vector3(0.09 + i * 0.104, -0.29, -1.5), _rake_model)
+	bar.size = Vector3(2.6, 0.12, 0.14)
+	scenery.part(bar, wood, Vector3.ZERO, _rake_head)
+	for n in 11:
+		scenery.part(scenery.cylinder(0.045, 0.012, 0.36, 6), scenery._mat(Color("b9b4ad"), 0.4), Vector3(-1.2 + n * 0.24, -0.22, 0), _rake_head)
+	player.camera.add_child(_washer)
+	var metal: StandardMaterial3D = scenery._mat(Color("c8a24a"), 0.3)
+	var nozzle: MeshInstance3D = scenery.part(scenery.cylinder(0.05, 0.09, 0.9, 10), metal, Vector3(0.34, -0.32, -0.8), _washer)
+	nozzle.rotation_degrees.x = -84
+	scenery.part(scenery.ball(0.16), scenery._mat(Color("8fe8ff"), 0.2, 2.0), Vector3(0.34, -0.4, -0.4), _washer)
+	_spray.position = Vector3(0.34, -0.28, -1.3)
+	_spray.emitting = false
+	_spray.amount = 120
+	_spray.lifetime = 0.6
+	_spray.local_coords = false
+	_spray.mesh = scenery.ball(0.06)
+	_spray.material_override = scenery._mat(Color("bfe9ff"), 0.2, 1.4)
+	_spray.direction = Vector3(-0.03, 0.04, -1)
+	_spray.spread = 8.0
+	_spray.initial_velocity_min = 18.0
+	_spray.initial_velocity_max = 24.0
+	_washer.add_child(_spray)
 
 func _build_hud() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
-	for label: Label in [_stats, _shop, _message]:
+	for label: Label in [_stats, _next, _message]:
 		label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
 		label.add_theme_constant_override("outline_size", 6)
 		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		layer.add_child(label)
 	_stats.position = Vector2(20, 16)
 	_stats.add_theme_font_size_override("font_size", 22)
-	_shop.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	_shop.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_shop.position.x = 20
+	_next.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	_next.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_next.offset_top = -92
+	_next.offset_bottom = -30
+	_next.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_bar.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	_bar.offset_left = -200
+	_bar.offset_right = 200
+	_bar.offset_top = -24
+	_bar.offset_bottom = -10
+	_bar.show_percentage = false
+	_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(_bar)
 	_message.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	_message.offset_top = 150
+	_message.offset_top = 120
 	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_message.add_theme_font_size_override("font_size", 26)
 	var cross := ColorRect.new()
@@ -301,16 +430,15 @@ func _build_hud() -> void:
 	layer.add_child(cross)
 
 func _update_hud() -> void:
-	var lines := ["%d magic" % magic, "Sack %d/%d" % [sack, sack_capacity()], "%d%% clean" % int(mound.clean_fraction() * 100)]
-	if rake_level > 0:
-		lines.append(("Rake" if raking else "Hands") + " (Q)" + (" · heap %d" % heap_size if heap_size > 0 else ""))
+	var lines := ["%d magic" % magic, TOOLS[tool].name]
+	if tool < 4:
+		lines.append("Carrying %d/%d" % [sack, sack_capacity()])
+	lines.append("Giant %.1f%% clean" % (giant.clean_fraction() * 100.0))
 	_stats.text = "\n".join(lines)
-	var names := [
-		"Grip: %d per click" % PER_CLICK[mini(grip + 1, 3)], "Hold to pull",
-		"Rake" if rake_level == 0 else "Wide rake", "Sack +60"]
-	var shop := []
-	for i in 4:
-		var price := _price(i)
-		shop.append("[%d] %s  %s" % [i + 1, names[i], "owned" if price < 0 else "%d magic" % price])
-	shop.append("[R] regrow and restart")
-	_shop.text = "\n".join(shop)
+	if tool + 1 < TOOLS.size():
+		var next: Dictionary = TOOLS[tool + 1]
+		_next.text = "[F] %s for %d magic\n%s" % [next.name, next.price, next.about]
+		_bar.value = minf(100.0 * magic / next.price, 100.0)
+	else:
+		_next.text = "You have the best tool."
+		_bar.value = 100.0

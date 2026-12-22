@@ -4,10 +4,14 @@ A first-person incremental cleaning game. An evil wizard filled the town's guard
 
 The full game is being built in Godot in [`godot/`](godot). The plan is in [PLAN.md](PLAN.md).
 
-## Godot version (milestone 1: pulling and raking)
+## Godot version
 Install Godot 4.7, choose **Import**, pick `godot/project.godot`, then press **F5**.
 
-Click the game to capture the mouse (Esc releases it). WASD walk, Space jump, click or E pull, 1 to 4 buy, Q switch between hands and rake, R regrow and restart.
+Click the game to capture the mouse (Esc releases it). WASD walk, Shift run, Space jump, click or E to use your tool, F to buy the next tool. T skips to the next tool, for testing only.
+
+Tools, each replacing the last: bare hand, quick hands, handfuls, armfuls, wooden rake, iron rake, pixies, bright pixies, power washer.
+
+Not in this version yet: the wizard turning the giant, the ending and saving.
 
 Self-test: `godot --headless --path godot --import`, then `godot --headless --path godot -s res://tests/selftest.gd`
 
