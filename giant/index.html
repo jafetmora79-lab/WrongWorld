@@ -4,15 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Don't Wake Him</title>
-<meta name="claude:search" content="A small first-person incremental game. Walk on a sleeping stone giant's hand, arm and chest, pluck moss, barnacles, mushrooms and crystals, sell them for better tools, and try not to wake him. Low-poly 3D prototype in a misty valley.">
+<meta name="claude:search" content="A small first-person incremental cleaning game. Pull cursed moss off a sleeping stone giant, turn it into magic in a cauldron to make better tools, and tickle him so he turns over and reveals more. Low-poly 3D prototype, no way to lose.">
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#8b9bb0;font-family:system-ui,sans-serif;color:#fff;touch-action:none;user-select:none;-webkit-user-select:none}
   canvas{display:block}
   .panel{position:fixed;background:rgba(18,22,34,.72);border-radius:10px;padding:10px 14px;font-size:14px}
   #stats{left:12px;top:12px;min-width:170px;line-height:1.6}
   #stir{right:12px;top:12px;width:220px}
+  #stir div.t{margin-top:4px;opacity:.85;font-size:13px}
   #bar{height:10px;background:#333b4f;border-radius:5px;margin-top:6px;overflow:hidden}
-  #fill{height:100%;width:0;background:#7fd18b}
+  #fill{height:100%;width:0;background:#b98cff}
   #shop{left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:8px;white-space:nowrap}
   button{font:inherit;color:#fff;background:#3b4663;border:2px solid transparent;border-radius:8px;padding:8px 12px;cursor:pointer}
   button.on{border-color:#ffd66b}
@@ -20,9 +21,10 @@
   #cross{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:3px;background:#fff;box-shadow:0 0 3px #000;pointer-events:none}
   #msg{position:fixed;left:50%;top:22%;transform:translateX(-50%);font-size:22px;font-weight:700;text-shadow:0 2px 6px #000;text-align:center;pointer-events:none;width:90%}
   #fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none}
-  #start{position:fixed;inset:0;background:rgba(12,15,26,.82);display:flex;align-items:center;justify-content:center;text-align:center;padding:20px}
-  #start h1{font-size:44px;margin:0 0 8px}
-  #start p{max-width:460px;line-height:1.5;margin:10px auto}
+  #end[hidden]{display:none}
+  #start,#end{position:fixed;inset:0;background:rgba(12,15,26,.82);display:flex;align-items:center;justify-content:center;text-align:center;padding:20px}
+  #start h1,#end h1{font-size:44px;margin:0 0 8px}
+  #start p,#end p{max-width:460px;line-height:1.5;margin:10px auto}
   #touch{display:none}
   #touch button{position:fixed;right:16px;width:76px;height:76px;border-radius:50%}
   @media (pointer:coarse){#touch{display:block}#stir{width:130px}#shop{bottom:8px;font-size:12px}}
@@ -31,18 +33,25 @@
 <body>
 <div id="cross"></div>
 <div class="panel" id="stats"></div>
-<div class="panel" id="stir"><span id="mood">He sleeps deeply</span><div id="bar"><div id="fill"></div></div></div>
+<div class="panel" id="stir"><span id="mood"></span><div id="bar"><div id="fill"></div></div><div class="t" id="task"></div></div>
 <div class="panel" id="shop"></div>
 <div id="msg"></div>
-<div id="touch"><button id="tJump" style="bottom:90px">Jump</button><button id="tPick" style="bottom:176px">Pluck</button></div>
+<div id="touch"><button id="tJump" style="bottom:90px">Jump</button><button id="tPick" style="bottom:176px">Pull</button></div>
 <div id="fade"></div>
 <div id="start"><div>
   <h1>Don't Wake Him</h1>
-  <p>The village wants what grows on the sleeping giant. Pluck it, fill your sack, and empty it at a basket: one by his fingertips, one beside his elbow. Climb the arm to reach his chest, where the crystals grow.</p>
+  <p>For ages the giant protected the town. Then an evil wizard filled him with cursed moss, and he fell asleep.</p>
+  <p>Nobody dares clean him: the last one who tried was stomped on by a sleeping foot. You are brave, and you have a plan.</p>
+  <p>The town magician gives you a cauldron. Feed it the moss to make magic tools, and gather enough power to wake him.</p>
   <p><b>WASD</b> walk &nbsp; <b>Space</b> jump &nbsp; <b>Mouse</b> look (drag if the pointer won't lock)<br>
-  <b>Hold click</b> or <b>E</b> to pluck &nbsp; <b>1 2 3</b> buy or switch tools<br>
+  <b>Hold click</b> or <b>E</b> to pull moss or tickle &nbsp; <b>1 2 3</b> make tools<br>
   On a phone: left thumb walks, right thumb looks.</p>
-  <button id="go">Climb on</button>
+  <button id="go">Climb on</button> <button id="reset" hidden>Start over</button>
+</div></div>
+<div id="end" hidden><div>
+  <h1>He is awake</h1>
+  <p>The curse is broken. The giant opens his eyes, sees the town he used to guard, and smiles at the small person who saved him.</p>
+  <button id="stay">Look around</button>
 </div></div>
 
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
@@ -143,94 +152,144 @@ const fingers = [
   finger(V( 6.4, .9, -2.4),  -.13,[5,3.6,2.8],   1.85,0),
   finger(V( 9, .7, 2.5),     -.95,[5,4],         2.3, 1)
 ];
-/* wrist (part of the hand), then forearm, shoulder and chest, each a rigid piece */
+/* wrist (part of the hand), then forearm, shoulder and chest, each a rigid piece.
+   "roll" groups turn over to show a new side; the skin folds used as steps stay put. */
 blob(7, 3, 6, skin[2], hand).position.set(-.5, .9, 13);
-const arm = new THREE.Group(); arm.position.set(-2, .6, 33); scene.add(arm);
-blob(6, 4, 17, skin[0], arm, true, 3);
-const shoulder = new THREE.Group(); shoulder.position.set(-3, 2.6, 52); scene.add(shoulder);
-blob(7.5, 5.6, 14, skin[1], shoulder, true, 3);
+function piece(x,y,z){
+  const g = new THREE.Group(); g.position.set(x,y,z); scene.add(g);
+  const roll = new THREE.Group(); g.add(roll); g.roll = roll; return g;
+}
+const arm = piece(-2, .6, 33), shoulder = piece(-3, 2.6, 52), chestPiece = piece(-4, 0, 73);
+blob(6, 4, 17, skin[0], arm.roll, true, 3);
+blob(7.5, 5.6, 14, skin[1], shoulder.roll, true, 3);
+const chest = blob(19, 13, 19, skin[2], chestPiece.roll, true, 4);
 // skin folds that serve as steps between the pieces
 blob(5, 1.3, 2.6, skin[1], arm).position.set(0, 3.7, 6.2);
 blob(5, 1.2, 2.4, skin[2], shoulder).position.set(0, 5.1, 5.2);
-const chestPiece = new THREE.Group(); chestPiece.position.set(-4, 0, 73); scene.add(chestPiece);
-const chest = blob(19, 13, 19, skin[2], chestPiece, true, 4);
 // steps up from the ground
 [[-11.5,.2,3,1.7],[-10,.5,5.5,2],[-8,.9,8,2.2],[-1,0,-21,1.1]].forEach(([x,y,z,s]) => blob(s,s*.7,s,rockMat,scene,true,1).position.set(x,y,z));
 
 
-/* his head, beyond the chest */
+/* his neck and head, beyond the chest */
+blob(7.5, 8, 9, skin[2], scene, false, 3).position.set(0, 4, 94);
+const lids = [], eyes = [];
 const head = new THREE.Group(); head.position.set(3, 12, 103); head.rotation.set(.12, .08, -.1); scene.add(head);
 blob(11, 12, 10, skin[1], head, false, 3);
 const dark = mat(0x3d3833);
+const eyeMat = new THREE.MeshBasicMaterial({color:0xffe9a3});
 [-4.2, 4.2].forEach(x => {
+  const eye = blob(2.4, 1.1, .8, eyeMat, head, false); eye.position.set(x, 1.4, -9.5); eye.visible = false; eyes.push(eye);
   blob(3.6, 1.2, 1.6, skin[0], head, false).position.set(x, 3.6, -9.3);
-  solid(new THREE.BoxGeometry(4.4,.35,.5), dark, head, false).position.set(x, 1.6, -9.9);
+  const lid = solid(new THREE.BoxGeometry(4.4,.35,.5), dark, head, false); lid.position.set(x, 1.6, -10.4); lids.push(lid);
 });
 blob(1.8, 3.2, 2.4, skin[0], head, false).position.set(0, -.6, -10);
 solid(new THREE.BoxGeometry(5,.45,.6), dark, head, false).position.set(0, -5.4, -9);
-for (let i=0;i<26;i++) blob(2+rnd()*2, 1.5+rnd(), 2+rnd()*2, mat(0x52663c), head, false, 1)
+for (let i=0;i<26;i++) blob(2+rnd()*2, 1.5+rnd(), 2+rnd()*2, mat(0x4c3a63), head, false, 1)
   .position.set((rnd()-.5)*17, 8+rnd()*4, (rnd()-.3)*13);
 const flags = [];
-const baskets = [[-7,-25], [-17,38]].map(([x,z]) => {
+const brew = new THREE.MeshBasicMaterial({color:0xb98cff});
+const cauldrons = [[-7,-25], [-17,38]].map(([x,z]) => {
   const g = new THREE.Group(); g.position.set(x, 0, z); scene.add(g);
-  solid(new THREE.CylinderGeometry(1.6,1.2,1.6,10), mat(0x9a6b3a), g, false).position.y = .8;
-  const flag = solid(new THREE.ConeGeometry(.5,1,4), mat(0xffd66b), g, false); flag.position.y = 4; flags.push(flag);
-  solid(new THREE.CylinderGeometry(.08,.08,3,5), mat(0x5a4030), g, false).position.set(0,2.5,0);
+  const iron = mat(0x2b2a33);
+  solid(new THREE.SphereGeometry(1.7,12,8,0,Math.PI*2,Math.PI*.28,Math.PI*.72), iron, g, false).position.y = 1.5;
+  solid(new THREE.TorusGeometry(1.35,.18,6,14).rotateX(Math.PI/2), iron, g, false).position.y = 2.55;
+  solid(new THREE.CircleGeometry(1.3,14).rotateX(-Math.PI/2), brew, g, false).position.y = 2.45;
+  const flag = solid(new THREE.OctahedronGeometry(.5), brew, g, false); flag.position.y = 5; flags.push(flag);
   return g;
 });
 
-/* ---------- crops ---------- */
-const kinds = {
-  moss:    {value:1, plucks:1, color:0x6f9e45, geo:lumpy(new THREE.IcosahedronGeometry(.38,1),.5).scale(1,.55,1)},
-  barnacle:{value:3, plucks:2, color:0xe4dccb, geo:new THREE.ConeGeometry(.32,.36,7)},
-  mushroom:{value:6, plucks:3, color:0xd8573f, geo:new THREE.SphereGeometry(.34,8,5,0,Math.PI*2,0,Math.PI/2)},
-  crystal:  {value:20, plucks:2, color:0x7fe3e8, hard:true, geo:new THREE.OctahedronGeometry(.34).scale(1,2,1)}
-};
-for (const k of Object.values(kinds)) k.mat = mat(k.color);
+/* ---------- cursed moss ---------- */
+const mossGeo = lumpy(new THREE.IcosahedronGeometry(.45,1),.6).scale(1,.55,1);
+const mossMats = [mat(0x5f8a3a), mat(0x6d5288)];
 const crops = [];
 const down = new THREE.Raycaster();
 function surface(x, z, list=walkable){
   down.set(V(x, 60, z), V(0,-1,0));
   return down.intersectObjects(list, false)[0];
 }
-function plantCrops(){
-  scene.updateMatrixWorld(true);
-  const skinMeshes = walkable.filter(m => skin.includes(m.material));
-  // region, how many, area to scatter over, chances of [barnacle, mushroom, crystal]
-  [['hand', 260, -14,14, -18,18, [.21,.07,0]],
-   ['arm',  160, -10,6,   18,54, [.25,.20,0]],
-   ['chest',200, -20,12,  55,86, [.15,.15,.14]]].forEach(([region,count,x0,x1,z0,z1,[b,m,c]]) => {
+// turn a part over: f goes from 0 (as he fell asleep) to 1
+function setHand(f){
+  hand.rotation.z = Math.PI*f;
+  hand.position.y = 2.4*f + Math.sin(Math.PI*f)*9;
+}
+function setPart(p, f){ p.roll.rotation.z = Math.PI*f; p.roll.position.y = Math.sin(Math.PI*f)*5; }
+
+const stages = [
+  {name:'Back of the hand', count:150, x:[-14,14], z:[-18,17], parts:[hand],
+   spot:[0,9], clue:'the back of his wrist', turn:f => setHand(f), view:[-1,2]},
+  {name:'Palm',             count:150, x:[-14,14], z:[-18,17], parts:[hand],
+   spot:[0,3], clue:'the middle of his palm', turn:f => { setPart(arm,f); setPart(shoulder,f); }, view:[-2,32]},
+  {name:'Arm',              count:170, x:[-10,7],  z:[19,58],  parts:[arm, shoulder],
+   spot:[-2,33], clue:'the middle of his forearm', turn:f => setPart(chestPiece,f), view:[-4,72]},
+  {name:'Chest',            count:220, x:[-21,13], z:[56,88],  parts:[chestPiece]}
+];
+const isUnder = (o, parts) => { for (; o; o = o.parent) if (parts.includes(o)) return true; return false; };
+// the hidden sides are planted while turned over, then turned back
+function plantMoss(){
+  stages.forEach((st, i) => {
+    if (i >= 1) setHand(1);
+    if (i >= 2){ setPart(arm,1); setPart(shoulder,1); }
+    if (i >= 3) setPart(chestPiece,1);
+    scene.updateMatrixWorld(true);
+    const list = walkable.filter(m => skin.includes(m.material) && isUnder(m, st.parts));
     let made = 0, tries = 0;
-    while (made < count && tries++ < count*12){
-      const hit = surface(x0 + rnd()*(x1-x0), z0 + rnd()*(z1-z0));
-      if (!hit || !skinMeshes.includes(hit.object) || hit.point.y < .8) continue;
-      const roll = rnd(), type = roll < c ? 'crystal' : roll < c+m ? 'mushroom' : roll < c+m+b ? 'barnacle' : 'moss';
-      const mesh = new THREE.Mesh(kinds[type].geo, kinds[type].mat);
+    while (made < st.count && tries++ < st.count*15){
+      const hit = surface(st.x[0] + rnd()*(st.x[1]-st.x[0]), st.z[0] + rnd()*(st.z[1]-st.z[0]), list);
+      if (!hit || hit.point.y < .8) continue;
+      const mesh = new THREE.Mesh(mossGeo, mossMats[rnd() < .6 ? 0 : 1]);
       mesh.receiveShadow = true;
-      mesh.position.copy(hit.point).y += type === 'crystal' ? .45 : .1;
+      mesh.position.copy(hit.point).y += .1;
       mesh.rotation.y = rnd()*6;
+      mesh.scale.setScalar(.8 + rnd()*.6);
       scene.add(mesh);
       hit.object.attach(mesh); // rides whatever piece it grows on
-      crops.push({mesh, type, region, left:kinds[type].plucks, respawn:0});
+      crops.push({mesh, stage:i});
       made++;
     }
+    setHand(0); [arm, shoulder, chestPiece].forEach(p => setPart(p,0));
   });
+  scene.updateMatrixWorld(true);
 }
 
 /* ---------- state ---------- */
-const S = {coins:0, sack:0, sackValue:0, cap:25, stir:0, total:0, scraper:false, goats:0, tool:'hand'};
+const S = {magic:0, sack:0, cap:20, total:0, stage:0, tool:0, sprites:0, sackUps:0, awake:false};
 const P = {pos:V(-2.5, 0, -30), vel:V(), yaw:Math.PI, pitch:.02, on:null, local:V(), grounded:true};
-const drops = [], goats = [];
-let started = false, clock = 0, cooldown = 0, shake = 0, twitchIn = 0, twitchFinger = null, fit = null, fitT = 0, heave = -1, msgT = 0, fadeV = 0, nextTwitch = 0;
+const sprites = [];
+let started = false, clock = 0, cooldown = 0, shake = 0, msgT = 0, fadeV = 0, turning = -1, tickling = 0, waking = -1;
+const wp = V(), aim = V();
 
 function say(t, secs=2.5){ $('msg').textContent = t; msgT = secs; }
+const left = () => crops.reduce((n,c) => n + (c.stage === S.stage && c.mesh.visible), 0);
+const cleaned = () => 1 - left()/stages[S.stage].count;
+const ready = () => !S.awake && turning < 0 && waking < 0 && cleaned() >= .9;
 
-/* ---------- shop ---------- */
+const SAVE = 'dont-wake-him-v1';
+function save(){
+  try { localStorage.setItem(SAVE, JSON.stringify({S, gone:crops.flatMap((c,i) => c.mesh.visible ? [] : [i])})); } catch {}
+}
+function load(){
+  try {
+    const d = JSON.parse(localStorage.getItem(SAVE)); if (!d) return;
+    Object.assign(S, d.S);
+    for (const i of d.gone) if (crops[i]) crops[i].mesh.visible = false;
+    if (S.stage >= 1) setHand(1);
+    if (S.stage >= 2){ setPart(arm,1); setPart(shoulder,1); }
+    if (S.stage >= 3) setPart(chestPiece,1);
+    for (let i=0;i<S.sprites;i++) spawnSprite();
+    if (S.awake) waking = 99;
+    $('go').textContent = 'Continue'; $('reset').hidden = false;
+  } catch {}
+}
+
+/* ---------- magic tools ---------- */
+const toolNames = ['Bare hands', 'Magic sickle', 'Storm wand'];
 const offers = [
-  {key:'1', label:() => S.scraper ? (S.tool === 'scraper' ? 'Scraper (loud)' : 'Fingers (quiet)') : 'Scraper · 30', price:() => S.scraper ? 0 : 30,
-   buy(){ if (!S.scraper){ S.scraper = true; S.tool = 'scraper'; say('Scraper! Wide and fast, but it tickles.'); } else S.tool = S.tool === 'scraper' ? 'hand' : 'scraper'; }},
-  {key:'2', label:() => `Goat ×${S.goats} · ${80 + S.goats*60}`, price:() => 80 + S.goats*60, buy:addGoat},
-  {key:'3', label:() => `Bigger sack · ${Math.round(S.cap*1.6)}`, price:() => Math.round(S.cap*1.6), buy(){ S.cap += 25; }}
+  {key:'1', label:() => S.tool === 0 ? 'Magic sickle · 25' : S.tool === 1 ? 'Storm wand · 200' : 'Storm wand ✓',
+   price:() => [25,200,Infinity][S.tool], buy(){ S.tool++; say(toolNames[S.tool] + '! Pulls a whole patch at once.'); }},
+  {key:'2', label:() => `Moss sprite ×${S.sprites} · ${50 + S.sprites*50}`, price:() => 50 + S.sprites*50,
+   buy(){ S.sprites++; spawnSprite(); say('A sprite! It cleans by itself.'); }},
+  {key:'3', label:() => `Bigger sack · ${20 + S.sackUps*20}`, price:() => 20 + S.sackUps*20,
+   buy(){ S.sackUps++; S.cap += 20; }}
 ];
 offers.forEach((o,i) => {
   const b = document.createElement('button');
@@ -240,159 +299,129 @@ offers.forEach((o,i) => {
 });
 function purchase(i){
   const o = offers[i], price = o.price();
-  if (S.coins < price) return say(`You need ${price} coins`, 1.2);
-  S.coins -= price; o.buy();
+  if (price === Infinity) return;
+  if (S.magic < price) return say(`You need ${price} magic`, 1.2);
+  S.magic -= price; o.buy(); save();
 }
-function addGoat(){
-  const g = new THREE.Group();
-  solid(new THREE.BoxGeometry(.6,.55,1), mat(0xf1ede4), g, false).position.y = .65;
-  solid(new THREE.BoxGeometry(.4,.4,.45), mat(0xd9d2c4), g, false).position.set(0,1.05,.6);
-  [[-.2,-.3],[.2,-.3],[-.2,.3],[.2,.3]].forEach(([x,z]) =>
-    solid(new THREE.BoxGeometry(.13,.42,.13), dark, g, false).position.set(x,.2,z));
-  scene.add(g);
-  goats.push({mesh:g, x:P.pos.x, z:P.pos.z, target:null, chew:0});
-  S.goats++;
-  say('A goat! It grazes by itself.');
+function spawnSprite(){
+  const g = new THREE.Mesh(new THREE.OctahedronGeometry(.3), brew);
+  g.position.copy(P.pos).y += 2; scene.add(g);
+  sprites.push({mesh:g, target:null, work:0});
 }
 
-/* ---------- harvesting ---------- */
-function removeCrop(c){ c.mesh.visible = false; c.respawn = 150; }
-function gain(value){ S.sack++; S.sackValue += value; S.total++; }
-const wp = V(), aim = V();
-function pluck(){
+/* ---------- cleaning ---------- */
+function take(c){
+  c.mesh.visible = false;
+  S.total++;
+  if (!left()) say('Every bit is gone!');
+}
+function pull(){
   if (cooldown > 0) return;
-  if (S.sack >= S.cap) return say('Sack is full. Back to the basket!', 1);
+  if (S.sack >= S.cap) return say('Sack is full. Back to a cauldron!', 1);
   camera.getWorldDirection(aim);
-  let best = null, bestScore = .9;
+  let best = null, bestScore = .88;
   for (const c of crops){
-    if (!c.mesh.visible) continue;
+    if (c.stage !== S.stage || !c.mesh.visible) continue;
     c.mesh.getWorldPosition(wp).sub(camera.position);
-    const d = wp.length(); if (d > 4.2) continue;
-    const dot = wp.normalize().dot(aim);
-    const score = dot - d*.012; if (score > bestScore){ best = c; bestScore = score; }
+    const d = wp.length(); if (d > 4.5) continue;
+    const score = wp.normalize().dot(aim) - d*.012; if (score > bestScore){ best = c; bestScore = score; }
   }
-  const loose = drops.find(d => d.mesh.getWorldPosition(wp).distanceTo(P.pos) < 2.5);
-  if (!best && loose){ S.sack += loose.n; S.sackValue += loose.v; loose.mesh.removeFromParent(); drops.splice(drops.indexOf(loose),1); cooldown = .3; return; }
   if (!best) return;
-  if (kinds[best.type].hard && S.tool !== 'scraper'){ cooldown = .8; return say('Too hard for fingers. Use the scraper.', 1.2); }
-  if (S.tool === 'scraper'){
-    cooldown = .55;
-    const center = best.mesh.getWorldPosition(V());
-    for (const c of crops){
-      if (S.sack >= S.cap) break;
-      if (c.mesh.visible && c.mesh.getWorldPosition(wp).distanceTo(center) < 2.2 && (!kinds[c.type].hard || c === best)){ gain(kinds[c.type].value); removeCrop(c); }
-    }
-    S.stir += best.region === 'chest' ? 11 : 7;
-  } else {
-    cooldown = .28;
-    best.mesh.scale.multiplyScalar(.82);
-    if (--best.left <= 0){ gain(kinds[best.type].value); removeCrop(best); }
-    S.stir += best.region === 'chest' ? 2.6 : 1.6;
+  cooldown = [.2, .45, .5][S.tool];
+  const center = best.mesh.getWorldPosition(V()), radius = [0, 2.4, 4.5][S.tool];
+  for (const c of crops){
+    if (S.sack >= S.cap) break;
+    if (c.stage === S.stage && c.mesh.visible && (c === best || c.mesh.getWorldPosition(wp).distanceTo(center) < radius)){ take(c); S.sack++; }
   }
 }
-function updateCrops(dt){
-  for (const c of crops) if (!c.mesh.visible && (c.respawn -= dt) <= 0){
-    c.mesh.visible = true; c.left = kinds[c.type].plucks; c.mesh.scale.set(1,1,1);
-  }
-}
-function updateGoats(dt){
-  for (const g of goats){
-    if (!g.target || !g.target.mesh.visible){
-      let bd = 1e9; g.target = null;
-      for (const c of crops){
-        if (!c.mesh.visible || kinds[c.type].hard || rnd() > .15) continue;
-        c.mesh.getWorldPosition(wp);
-        const d = (wp.x-g.x)**2 + (wp.z-g.z)**2; if (d < bd){ bd = d; g.target = c; }
-      }
+function updateSprites(dt){
+  sprites.forEach((g,i) => {
+    if (!g.target || !g.target.mesh.visible || g.target.stage !== S.stage){
+      const pool = turning < 0 ? crops.filter(c => c.stage === S.stage && c.mesh.visible) : [];
+      g.target = pool[Math.floor(rnd()*pool.length)] || null;
     }
-    if (g.target){
-      g.target.mesh.getWorldPosition(wp);
-      const dx = wp.x-g.x, dz = wp.z-g.z, d = Math.hypot(dx,dz);
-      if (d > .7){ g.x += dx/d*2.4*dt; g.z += dz/d*2.4*dt; g.mesh.rotation.y = Math.atan2(dx,dz); }
-      else if ((g.chew += dt) > 2.2){
-        g.chew = 0; S.coins += kinds[g.target.type].value; S.total++; S.stir += 1.5;
-        removeCrop(g.target); g.target = null;
-      }
-    }
-    const h = surface(g.x, g.z);
-    g.mesh.position.set(g.x, h ? h.point.y : 0, g.z);
-  }
+    const goal = g.target ? g.target.mesh.getWorldPosition(wp).add(V(0,.6,0)) : wp.copy(P.pos).add(V(Math.cos(clock+i*2)*2, 2.5, Math.sin(clock+i*2)*2));
+    const d = g.mesh.position.distanceTo(goal);
+    if (d > .2) g.mesh.position.lerp(goal, Math.min(1, dt*6/d));
+    else if (g.target && (g.work += dt) > 2){ g.work = 0; take(g.target); S.magic++; g.target = null; }
+    g.mesh.rotation.y += dt*3;
+  });
 }
 
-/* ---------- the giant stirs ---------- */
-function thrown(){
-  P.on = null; P.grounded = false;
-  P.vel.set((P.pos.x >= 0 ? 1 : -1) * (7 + rnd()*5), 11, -6 - rnd()*5);
-  fadeV = .7; shake = .8;
-  const n = Math.floor(S.sack/2);
-  if (n){
-    const v = Math.round(S.sackValue * n / S.sack);
-    S.sack -= n; S.sackValue -= v;
-    const x = P.pos.x*.5, z = P.pos.z - 4, h = surface(x,z);
-    const mesh = new THREE.Mesh(lumpy(new THREE.IcosahedronGeometry(.6,1),.6), mat(0xb8c65a));
-    mesh.position.set(x, (h ? h.point.y : 0) + .4, z); scene.add(mesh); if (h) h.object.attach(mesh); // the bundle rides too
-    drops.push({mesh, n, v});
-  }
+/* ---------- tickling and turning ---------- */
+const feather = new THREE.Group(); scene.add(feather);
+{
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(1.4,.12,6,24).rotateX(Math.PI/2), brew); feather.add(ring);
+  const quill = new THREE.Mesh(new THREE.ConeGeometry(.35,2.4,4).scale(1,1,.25), mat(0xfff4d6)); quill.position.y = 2; quill.rotation.z = .4; feather.add(quill);
 }
-const standingOn = group => { for (let o = P.on; o; o = o.parent) if (o === group) return true; return false; };
-const onFinger = f => standingOn(f.root);
-const fits = [
-  {part:arm,       warn:'His arm is itching…',        time:1.6},
-  {part:shoulder,  warn:'He is about to shrug…',      time:1.6},
-  {part:chestPiece,warn:'He is drawing a big breath… A cough is coming!', time:2.2}
-];
+const nearSpot = () => feather.visible && Math.hypot(P.pos.x-feather.position.x, P.pos.z-feather.position.z) < 2.8;
+function goToCauldron(look){
+  const c = cauldrons.reduce((a,b) => b.position.distanceTo(P.pos) < a.position.distanceTo(P.pos) ? b : a);
+  const near = look[1] > 20 ? cauldrons[1] : c;
+  // stand on the side of the cauldron that faces the thing to watch
+  const dir = V(look[0]-near.position.x, 0, look[1]-near.position.z).normalize();
+  P.on = null; P.vel.set(0,0,0); P.pos.copy(near.position).addScaledVector(dir, 4.5); P.grounded = true;
+  P.yaw = Math.atan2(-(look[0]-P.pos.x), -(look[1]-P.pos.z)); P.pitch = .12;
+  fadeV = 1;
+}
 function updateGiant(dt){
-  clock += dt; nextTwitch -= dt;
-  if (heave < 0) S.stir = Math.max(0, S.stir - 2.2*dt);
+  clock += dt;
   const breath = Math.sin(clock*.9);
-  hand.position.y = breath*.22; hand.position.x = 0; hand.rotation.set(0,0,breath*.006);
-  arm.position.y = .6 + breath*.18; arm.rotation.set(0,0,0);
-  shoulder.position.y = 2.6 + breath*.3;
-  chest.scale.set(1, 1 + breath*.045, 1); head.position.y = 12 + breath*.6;
+  const st = stages[S.stage];
+  if (turning < 0){
+    hand.position.y = (S.stage >= 1 ? 2.4 : 0) + breath*.18;
+    arm.position.y = .6 + breath*.15;
+    shoulder.position.y = 2.6 + breath*.25;
+    chest.scale.y = 1 + breath*.035;
+    head.position.y = 12 + breath*.6 + (waking > 0 ? Math.min(1,waking/4)*3 : 0);
+  }
+  // fingertips rest on the ground whichever way up the hand is
+  const flipped = S.stage >= 1 ? 1 : Math.max(0, turning);
+  for (const f of fingers) f.joints.forEach((j,i) => j.rotation.x = breath*.008*(i+1) + (i ? .24*flipped - .12 : 0));
 
-  if (S.stir >= 99 && heave < 0){ heave = 0; fit = null; say('HE IS ROLLING OVER. HOLD ON!'); }
-  else if (S.stir >= 55 && twitchIn <= 0 && !twitchFinger && !fit && nextTwitch <= 0 && heave < 0 && fits.some(f => standingOn(f.part))){
-    fit = fits.find(f => standingOn(f.part)); fitT = 0; say(fit.warn, fit.time);
+  feather.visible = !!st.spot && ready();
+  if (feather.visible){
+    const h = surface(st.spot[0], st.spot[1]);
+    feather.position.set(st.spot[0], (h ? h.point.y : 0) + .3, st.spot[1]);
+    feather.rotation.y += dt*1.5;
   }
-  else if (S.stir >= 55 && twitchIn <= 0 && !twitchFinger && !fit && nextTwitch <= 0 && heave < 0){
-    twitchFinger = fingers.find(onFinger) || fingers[Math.floor(rnd()*fingers.length)];
-    twitchIn = 1.4; say('A finger is about to twitch…', 1.4);
-  }
-  if (fit){
-    const before = fitT; fitT += dt;
-    const k = Math.max(0, Math.sin(Math.min(1, (fitT - fit.time)/1.2)*Math.PI));
-    const jolt = fitT > fit.time ? k : 0;
-    shake = Math.max(shake, fitT > fit.time ? .3 : .1);
-    if (fit.part === arm){ arm.position.y += jolt*1.8; arm.rotation.z = jolt*.22; }
-    else if (fit.part === shoulder) shoulder.position.y += jolt*2.6;
-    else chest.scale.y += fitT < fit.time ? .14*fitT/fit.time : .14*(1 - Math.min(1,(fitT-fit.time)*4));
-    if (before < fit.time && fitT >= fit.time && standingOn(fit.part)) thrown();
-    if (fitT > fit.time + 1.2){ fit = null; nextTwitch = 9; }
-  }
-  if (twitchIn > 0){
+  if (turning >= 0){
+    turning = Math.min(1, turning + dt/4);
+    st.turn(turning*turning*(3-2*turning));
     shake = Math.max(shake, .12);
-    if ((twitchIn -= dt) <= 0){
-      twitchFinger.kick = 1.2;
-      if (onFinger(twitchFinger)) thrown();
-      nextTwitch = 9;
+    if (turning >= 1){
+      turning = -1; S.stage++; save();
+      say(`New area: ${stages[S.stage].name}`, 3.5);
     }
   }
-  for (const f of fingers){
-    if (f.kick > 0 && (f.kick -= dt) <= 0){ f.kick = 0; if (f === twitchFinger) twitchFinger = null; }
-    const k = f.kick > 0 ? Math.sin((1.2 - f.kick)/1.2*Math.PI) : 0;
-    f.joints.forEach((j,i) => j.rotation.x = k * (.28 + i*.1) + breath*.008*(i+1) - (i ? .12 : 0)); // tips rest on the ground
+  if (cleaned() >= 1 && S.stage === stages.length-1 && !S.awake && S.sack === 0){
+    S.awake = true; waking = 0; save(); say('The cauldron blazes. He is waking up!', 4);
+    // watch him wake from on top of his chest
+    const h = surface(-3, 68);
+    P.on = null; P.vel.set(0,0,0); P.pos.set(-3, h.point.y, 68); P.grounded = true;
+    P.yaw = Math.atan2(-6, -25); P.pitch = .12; fadeV = 1;
   }
-  if (heave >= 0){
-    const before = heave; heave += dt;
-    shake = Math.max(shake, heave < 1.6 ? .25 : .1);
-    const lift = Math.max(0, Math.sin(Math.min(1, Math.max(0,(heave-1.6)/2.6))*Math.PI));
-    hand.position.y += lift*5; hand.rotation.z += lift*.28; hand.rotation.x = lift*.1;
-    head.rotation.z = -.1 + lift*.12;
-    arm.position.y += lift*2.5; arm.rotation.z = lift*.2;
-    shoulder.position.y += lift*3; chest.scale.y += lift*.12;
-    if (before < 1.9 && heave >= 1.9 && P.pos.y > .5) thrown();
-    if (heave > 4.4){ heave = -1; S.stir = 20; head.rotation.z = -.1; say('He settles back to sleep.'); }
+  if (waking >= 0){
+    const before = waking; waking += dt;
+    const k = Math.min(1, waking/3);
+    lids.forEach(l => l.position.y = 1.6 + k*1.3);
+    eyes.forEach(e => e.visible = true);
+    if (waking < 4) shake = Math.max(shake, .15);
+    if (before < 5 && waking >= 5){ $('end').hidden = false; document.exitPointerLock?.(); }
   }
+}
+function updateTickle(dt, holdingNow){
+  if (turning < 0 && holdingNow && nearSpot()){
+    tickling += dt; shake = Math.max(shake, .08);
+    say('Tickle tickle…', .3);
+    if (tickling > 1.5){
+      tickling = 0; turning = 0;
+      for (const c of crops) if (c.stage === S.stage && c.mesh.visible){ take(c); S.magic++; }
+      S.magic += S.sack; S.sack = 0;
+      say('He giggles in his sleep and turns over…', 4);
+      goToCauldron(stages[S.stage].view);
+    }
+  } else tickling = 0;
 }
 
 /* ---------- player ---------- */
@@ -433,9 +462,9 @@ function updatePlayer(dt){
   else { P.grounded = false; P.on = null; }
   if (P.on){ P.on.updateWorldMatrix(true,false); P.local.copy(P.on.worldToLocal(P.pos.clone())); }
 
-  // the basket
-  if (S.sack && baskets.some(b => Math.hypot(P.pos.x-b.position.x, P.pos.z-b.position.z) < 3.4)){
-    S.coins += S.sackValue; say(`Sold ${S.sack} for ${S.sackValue} coins`); S.sack = 0; S.sackValue = 0;
+  // feed the cauldron
+  if (S.sack && cauldrons.some(c => Math.hypot(P.pos.x-c.position.x, P.pos.z-c.position.z) < 3.6)){
+    S.magic += S.sack; say(`+${S.sack} magic`); S.sack = 0; save();
   }
 }
 
@@ -443,6 +472,8 @@ function updatePlayer(dt){
 function look(dx, dy){
   P.yaw -= dx*.0025; P.pitch = THREE.MathUtils.clamp(P.pitch - dy*.0025, -1.45, 1.45);
 }
+$('reset').onclick = () => { try { localStorage.removeItem(SAVE); } catch {} location.reload(); };
+$('stay').onclick = () => $('end').hidden = true;
 $('go').onclick = () => {
   $('start').remove(); started = true;
   try { const r = renderer.domElement.requestPointerLock?.(); r?.catch?.(()=>{}); } catch {}
@@ -484,34 +515,36 @@ for (const [id, on, off] of [['tJump', ()=>keys.Space=true, ()=>keys.Space=false
 }
 
 /* ---------- loop ---------- */
-function bare(region){
-  let all = 0, gone = 0;
-  for (const c of crops) if (c.region === region){ all++; if (!c.mesh.visible) gone++; }
-  return all ? Math.round(gone/all*100) : 0;
-}
 function hud(){
-  $('stats').innerHTML = `<b>${S.coins}</b> coins<br>Sack ${S.sack}/${S.cap}<br>Harvested ${S.total}<br>${['hand','arm','chest'].map(r => `${r} ${bare(r)}%`).join(' · ')} clean`;
-  const s = Math.min(100, S.stir);
-  $('fill').style.width = s + '%';
-  $('fill').style.background = s < 55 ? '#7fd18b' : s < 80 ? '#ffc857' : '#ff6b5e';
-  $('mood').textContent = heave >= 0 ? 'HE IS MOVING' : s < 25 ? 'He sleeps deeply' : s < 55 ? 'He mumbles' : s < 80 ? 'He is restless' : 'He is nearly awake';
+  const st = stages[S.stage], pct = Math.min(100, Math.floor(cleaned()*100));
+  $('stats').innerHTML = `<b>${S.magic}</b> magic<br>Sack ${S.sack}/${S.cap}<br>${toolNames[S.tool]}`;
+  const power = Math.round(S.total/crops.length*100);
+  $('mood').textContent = `Waking power ${power}%`;
+  $('fill').style.width = power + '%';
+  $('task').textContent = S.awake ? 'The town is saved.'
+    : turning >= 0 ? 'He is turning over…'
+    : ready() && st.spot ? `Tickle ${st.clue} (hold E on the feather)`
+    : S.stage === stages.length-1 && !left() ? 'Empty your sack into a cauldron!'
+    : `${st.name}: ${pct}% clean` + (st.spot ? ' (90% to tickle)' : '');
   for (const o of offers){
     const t = `${o.key}  ${o.label()}`;
     if (o.el.textContent !== t) o.el.textContent = t;
-    o.el.disabled = S.coins < o.price();
+    o.el.disabled = S.magic < o.price();
   }
-  offers[0].el.classList.toggle('on', S.tool === 'scraper');
 }
+let autosave = 0;
 function step(dt){
   updateGiant(dt);
   scene.updateMatrixWorld();
   if (started){
     cooldown -= dt;
     updatePlayer(dt);
-    if (holding || keys.KeyE) pluck();
-    updateGoats(dt);
+    const act = holding || keys.KeyE;
+    updateTickle(dt, act);
+    if (act && turning < 0 && !nearSpot()) pull();
+    updateSprites(dt);
+    if ((autosave += dt) > 5){ autosave = 0; save(); }
   }
-  updateCrops(dt);
   msgT -= dt; if (msgT <= 0) $('msg').textContent = '';
   fadeV = Math.max(0, fadeV - dt*.8); $('fade').style.opacity = fadeV;
   shake = Math.max(0, shake - dt*1.2);
@@ -524,13 +557,14 @@ function step(dt){
   camera.updateMatrixWorld();
   hud();
 }
-plantCrops();
+plantMoss();
+load();
 let last = performance.now();
 renderer.setAnimationLoop(now => {
   step(Math.min(.05, (now-last)/1000)); last = now;
   renderer.render(scene, camera);
 });
-window.game = {surface, S, P, crops, step, purchase, pluck, camera, start:() => $('go')?.click()};
+window.game = {scene, surface, S, P, crops, stages, step, purchase, camera, feather, save, start:() => $('go')?.click()};
 </script>
 </body>
 </html>
