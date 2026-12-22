@@ -110,6 +110,10 @@ func _ready() -> void:
 	_build_effects()
 	_build_hud()
 	refresh()
+	if OS.has_feature("demo"):
+		var demo: Node = load("res://slice/demo.gd").new()
+		add_child(demo)
+		demo.setup(self)
 	if autosave and load_game():
 		if _message.text == "":
 			say("Welcome back.", 3.0)
