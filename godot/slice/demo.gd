@@ -5,12 +5,13 @@ extends Node
 ## G  +5,000 magic and power      U  own every upgrade sold here
 ## K  finish the moss on the area you are working on
 ## L  finish that area's secrets  J  wake him and go to the other guardian
-## I  play the opening film and the first steps again
+## I  a new game from the opening film, in a save of its own; reload the page to
+##    be back in the ordinary test save
 ## H  show or hide this list
 
 const Upgrades := preload("res://slice/upgrades.gd")
 
-const HELP := "TEST BUILD (its own save)\nG  +5000 magic     U  all upgrades\nK  finish this area's moss     L  its secrets\nJ  skip to the other guardian     H  hide this\nI  play the opening again"
+const HELP := "TEST BUILD (its own save)\nG  +5000 magic     U  all upgrades\nK  finish this area's moss     L  its secrets\nJ  skip to the other guardian     H  hide this\nI  new game with the opening (your save is kept)"
 
 var game: Node
 var _label := Label.new()
@@ -37,11 +38,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_K: finish_moss()
 		KEY_L: finish_secrets()
 		KEY_J: skip_guardian()
-		KEY_I:
-			if game.intro == null and game.guardian == 1 and game.turning < 0 and game.hand.turns.max() == 0:
-				game.play_intro()
-			else:
-				game.say("The opening only plays while he has not moved yet.", 3.0)
+		KEY_I: fresh_start()
 		KEY_H: _label.visible = not _label.visible
 
 func grant() -> void:
@@ -81,3 +78,14 @@ func finish_secrets() -> void:
 func skip_guardian() -> void:
 	game.awake = true
 	game.travel_to(2 if game.guardian == 1 else 1)
+
+## Only ever clears the throwaway save, never the test save.
+func fresh_start() -> void:
+	if game.intro != null:
+		return
+	game.save_game()
+	for end in ["", ".bak", ".tmp"]:
+		if FileAccess.file_exists(game.OPENING_SAVE + end):
+			DirAccess.remove_absolute(game.OPENING_SAVE + end)
+	game.fresh = true
+	game.get_tree().reload_current_scene()

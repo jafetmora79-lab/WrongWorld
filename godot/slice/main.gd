@@ -28,6 +28,8 @@ const TURN_PRICE := 0.25          # of the moss on the side facing up
 const TURN_SECONDS := 7.0
 const RUNE_AFTER := 3            # restored areas before cauldrons can carry you
 const RESTORE_BONUS := 150
+const OPENING_SAVE := "user://test_opening.json"
+static var fresh := false         # test build only: playing a throwaway new game
 ## What the old save's tool ladder cost, so an old save can be paid back.
 const OLD_PRICES := [0, 30, 130, 350, 700, 1200, 2000, 3000, 4000, 5000, 6000, 7000, 8500, 10000]
 var hand: Node3D                  # the giant (the name is from the first slice)
@@ -93,7 +95,7 @@ var _map := MapView.new()
 
 func _ready() -> void:
 	if OS.has_feature("demo"):
-		save_path = "user://test_build.json"
+		save_path = OPENING_SAVE if fresh else "user://test_build.json"
 	var saved := _read_save() if autosave else {}
 	if guardian == 0:
 		guardian = int(saved.get("guardian", 1))

@@ -81,4 +81,4 @@ For each item: does it work, and is it fun or clear? Note the item number.
 49. Moon sponge: is wiping a sign satisfying? Two or three seconds each: too slow, too quick?
 50. Do the signs look carved into the stone, on flat spots, bends and the turtle's shell?
 51. A save from before this update: no film, no first steps, and the signs you had broken stay broken.
-    (Test build: `I` plays the opening again, until he has moved.)
+    (Test build: `I` starts a new game from the film in a save of its own; reload to be back in yours.)
