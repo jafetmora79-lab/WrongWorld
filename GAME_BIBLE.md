@@ -121,12 +121,13 @@ proven fun. No prestige reset, no respawning moss, no second currency.
 - **Movements:** hand, arm, legs, partial roll, head lifts, awakening.
 - **Village** recovers in six visible stages that give practical help.
 
-### Measured on the current build (150 m giant)
-- 91,700 moss in total (about 23,000 m2 of coat).
-- Perfect-aim removal: hands 9 magic/s, wide scraper 120/s, rotary 380/s,
-  sprayer 1,400/s. At those rates the upgraded tools strip him in minutes.
-  **This, more than size, is why the game is short.** The tool curve has to be
-  compressed and growth toughness raised before content will last.
-- Scale: doubling to 300 m gives 4x the surface but coarser moss and collision
-  detail, and every placed object must move. Not adopted yet; decide after the
-  throughput curve is fixed.
+### Balance (Phase 3, stage 2)
+- Each tool lifts a fixed number of square metres per use, and every step on the
+  ladder is stronger than the last. Tough growth costs more of it.
+- Tough growth lies across the whole giant and thickens further into the job.
+- Prices come from `python3 tools/balance.py --write`, which schedules each
+  purchase by how much of him is clean.
+- **Model estimate for Guardian I: about 3 hours** (2.9 to 4 across buying
+  styles). Not verified by a person. The rest of the 6 to 9 hours has to come
+  from regional mechanics, movements, discoveries and Guardian II.
+- Scale stays at 150 m for now; judge 300 m again with new geometry.

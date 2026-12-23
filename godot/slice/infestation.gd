@@ -7,16 +7,26 @@ enum {SOFT, ROOTED, HARD}
 
 const TYPES := [
 	{"name": "soft moss", "toughness": 1.0, "value": 1.0, "likes": []},
-	{"name": "rooted moss", "toughness": 2.6, "value": 1.6, "likes": ["scraper", "brush", "rotary"]},
-	{"name": "hardened crust", "toughness": 6.0, "value": 3.0, "likes": ["scraper", "rotary", "staff"]},
+	{"name": "rooted moss", "toughness": 2.2, "value": 1.6, "likes": ["scraper", "brush", "rotary"]},
+	{"name": "hardened crust", "toughness": 4.0, "value": 3.0, "likes": ["scraper", "rotary", "staff"]},
 ]
 const LIKED := 1.5               # how much harder a suited tool bites
 
-## Which growth kinds appear where. Pieces not listed carry soft moss only.
-## `joint` is how near a joint the roots gather; `crust` how much of the rest hardens.
+## Where the tough growth lies. `joint` is how near a joint the roots gather;
+## `crust` how much of the rest hardens. It gets thicker the further into the job.
 const LAYOUT := {
+	"hand_r": {"joints": ["wrist_r"], "joint": 6.0, "crust": 0.05},
+	"hand_l": {"joints": ["wrist_l"], "joint": 6.0, "crust": 0.05},
 	"forearm_r": {"joints": ["elbow_r", "wrist_r"], "joint": 7.5, "crust": 0.22},
-	"upperarm_r": {"joints": ["elbow_r"], "joint": 7.5, "crust": 0.12},
+	"forearm_l": {"joints": ["elbow_l", "wrist_l"], "joint": 7.5, "crust": 0.22},
+	"upperarm_r": {"joints": ["elbow_r"], "joint": 7.5, "crust": 0.14},
+	"upperarm_l": {"joints": ["elbow_l"], "joint": 7.5, "crust": 0.14},
+	"leg_r": {"joints": ["hip_r", "ankle_r"], "joint": 9.0, "crust": 0.24},
+	"leg_l": {"joints": ["hip_l", "ankle_l"], "joint": 9.0, "crust": 0.24},
+	"foot_r": {"joints": ["ankle_r"], "joint": 7.0, "crust": 0.16},
+	"foot_l": {"joints": ["ankle_l"], "joint": 7.0, "crust": 0.16},
+	"torso": {"joints": ["hip_r", "hip_l"], "joint": 12.0, "crust": 0.3},
+	"head": {"joints": [], "joint": 0.0, "crust": 0.34},
 }
 
 ## `at` in the giant's resting space, `crevice` 0..1.

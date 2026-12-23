@@ -14,20 +14,16 @@ func check(ok: bool, what: String) -> void:
 	print(("PASS " if ok else "FAIL ") + what)
 	failures += 0 if ok else 1
 
-## How many uses of a tool it takes to lift the point under the mark.
-func uses_needed(power: float, tool: String) -> int:
+## Square metres one use of a tool lifts around the mark.
+func lifted(area: float, tool: String) -> float:
 	var part: Dictionary = game.hand.parts.forearm_r
 	var keep: PackedByteArray = part.has.duplicate()
 	var left: Array = game.hand.left.duplicate(true)
-	var i: int = game.region.mark
-	var n := 0
-	while part.has[i] and n < 40:
-		n += 1
-		game.scrape(game.region.spot(), 0.8, part.normals[i], Callable(), {"power": power, "tool": tool, "stamp": 1000 * n + int(power * 100)})
+	var got: Dictionary = game.scrape(game.region.spot(), 3.0, part.normals[game.region.mark], Callable(), {"left": area, "size": area, "tool": tool})
 	part.has = keep
 	part.health.fill(1.0)
 	game.hand.left = left
-	return n
+	return got.area
 
 func run() -> void:
 	for f in 5:
@@ -39,12 +35,11 @@ func run() -> void:
 		if part.has[i]:
 			share[part.kind[i]] += part.share[i]
 	check(share[0] > share[1] and share[1] > 0.0 and share[2] > 0.0, "the forearm has soft, rooted and hardened growth")
-	var other: PackedByteArray = game.hand.parts.leg_l.kind
-	check(other.count(0) == other.size(), "other regions are unchanged")
+	check(game.hand.parts.torso.kind.count(2) > 0 and game.hand.parts.hand_r.kind.count(0) > game.hand.parts.hand_r.kind.size() / 2, "tough growth spreads further in, the first hand stays gentle")
 	check(game.region.mark >= 0, "there is something buried")
-	var hands := uses_needed(1.0, "grab")
-	var scraper := uses_needed(2.2, "scraper")
-	check(hands >= 5 and scraper <= 2, "crust resists hands (%d grabs) and yields to a scraper (%d)" % [hands, scraper])
+	var hands := lifted(20.0, "grab")
+	var scraper := lifted(20.0, "scraper")
+	check(hands > 0.0 and hands < 16.0 and scraper > hands * 1.2, "crust resists hands (%.1f m2 for 20 of effort) and yields to a scraper (%.1f)" % [hands, scraper])
 	var magic: int = game.magic
 	var n: Vector3 = part.normals[game.region.mark]
 	for k in 80:

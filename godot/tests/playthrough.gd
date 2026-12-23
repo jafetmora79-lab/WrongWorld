@@ -186,7 +186,7 @@ func work() -> void:
 	var holds: bool = game.owned.has("quick1") or game.tool > 0
 	var dry := 0
 	var picks := 0
-	while dry < 2 and picks < 60 and game.bag_room() >= 1.0:
+	while dry < 6 and picks < 90 and game.bag_room() >= 1.0:
 		var at := visible_moss()
 		if at == Vector3.INF:
 			break
@@ -206,7 +206,7 @@ func work() -> void:
 	mouse(false)
 	if OS.get_environment("WHY") != "" and frames < 18000:
 		print("PICKED %d, bag %d, total %d" % [picks, int(game.sack), game.power])
-	if picks < 3 or dry >= 2:
+	if picks < 3 or dry >= 6:
 		skipped[spot.id] = true
 
 ## Moss within reach that the eye can see, nearest to where you are looking.

@@ -202,8 +202,6 @@ func _add_part(label: String, area_index: int) -> void:
 			kind[i] = Growth.kind_at(vertices[i] + part.origin, data[i].g, Growth.LAYOUT[label], _rings, _noise)
 	part.kind = kind
 	part.health = health
-	part.hit = PackedInt32Array()
-	part.hit.resize(count)
 	for i in count:
 		var at: Vector3 = vertices[i] + part.origin
 		var n := normals[i]
@@ -363,10 +361,12 @@ func moving(a: int) -> Array:
 ## Removes the coat around `centre` on surfaces facing like `facing`.
 ## Returns {area, points, colours} for what actually came off.
 ## `inside` can narrow the shape: it gets a world position and says yes or no.
-## `bite` is {power, tool, stamp}: tough growth takes several uses, and one use
-## (one stamp) hurts a point only once. Without a bite everything comes off.
+## `bite` is {left, tool}: the square metres this use can still lift, shared by
+## every call of the same use. Nearest comes off first and tough growth costs
+## more. Without a bite everything in reach comes off.
 func scrape(centre: Vector3, radius: float, facing: Vector3, allowed := Callable(), inside := Callable(), bite := {}) -> Dictionary:
 	var result := {"area": 0.0, "worth": 0.0, "points": [], "colours": [], "tough": 0, "kind": 0}
+	var reached: Array = []  # [distance, part, vertex]
 	for part in parts.values():
 		if allowed.is_valid() and not allowed.call(part.area_index):
 			continue
@@ -384,32 +384,45 @@ func scrape(centre: Vector3, radius: float, facing: Vector3, allowed := Callable
 						if not part.has[i]:
 							continue
 						var v: Vector3 = part.vertices[i]
-						if v.distance_to(here) > radius or part.normals[i].dot(turn) < 0.1:
+						var gap := v.distance_to(here)
+						if gap > radius or part.normals[i].dot(turn) < 0.1:
 							continue
 						var world: Vector3 = space * v
 						if not reachable(world, space.basis * part.normals[i]) or (inside.is_valid() and not inside.call(world)):
 							continue
-						var k: int = part.kind[i]
-						if not bite.is_empty() and k != Growth.SOFT:
-							if part.hit[i] == bite.stamp:
-								continue
-							part.hit[i] = bite.stamp
-							var liked := Growth.LIKED if bite.tool in Growth.TYPES[k].likes else 1.0
-							part.health[i] -= bite.power * liked / Growth.TYPES[k].toughness
-							if part.health[i] > 0.001:
-								# it thins and frays before it lets go
-								part.pixels[i] = int(170 + 85 * part.health[i])
-								part.dirty = true
-								result.tough += 1
-								result.kind = maxi(result.kind, k)
-								continue
-						_clear(part, i)
-						result.area += part.share[i]
-						result.worth += part.share[i] * Growth.TYPES[k].value
-						result.kind = maxi(result.kind, k)
-						if result.points.size() < 12 and i % 5 == 0:
-							result.points.append(world)
-							result.colours.append(part.coat[i].y > 0.5)
+						reached.append([gap, part, i])
+	if not bite.is_empty():
+		reached.sort_custom(func(p, q): return p[0] < q[0])
+	for found_ in reached:
+		var part: Dictionary = found_[1]
+		var i: int = found_[2]
+		var k: int = part.kind[i]
+		if not bite.is_empty():
+			if bite.left <= 0.0:
+				break
+			var liked := Growth.LIKED if bite.tool in Growth.TYPES[k].likes else 1.0
+			# a few points stand for wide flats: no single one may stall a tool
+			var cost: float = clampf(part.share[i], 0.001, 1.2) * Growth.TYPES[k].toughness / liked
+			if bite.tool == "grab":  # a handful never takes more than four goes
+				cost = minf(cost, bite.size * 4.0)
+			var owing: float = cost * part.health[i]
+			if bite.left < owing:
+				# it thins and frays before it lets go
+				part.health[i] -= bite.left / cost
+				bite.left = 0.0
+				part.pixels[i] = int(120 + 135 * part.health[i])
+				part.dirty = true
+				result.tough += 1
+				result.kind = maxi(result.kind, k)
+				break
+			bite.left -= owing
+		_clear(part, i)
+		result.area += part.share[i]
+		result.worth += part.share[i] * Growth.TYPES[k].value
+		result.kind = maxi(result.kind, k)
+		if result.points.size() < 12 and i % 5 == 0:
+			result.points.append(part.node.global_transform * part.vertices[i])
+			result.colours.append(part.coat[i].y > 0.5)
 	return result
 
 ## Moss against the ground or facing it cannot be worked on until he turns.

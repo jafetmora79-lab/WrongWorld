@@ -22,7 +22,8 @@ const TURN_SECONDS := 7.0
 const CAULDRONS := [
 	Vector3(63, 0, -17), Vector3(32, 0, -18), Vector3(-63, 0, -17), Vector3(-32, 0, -18),
 	Vector3(56, 0, 22), Vector3(-56, 0, 22), Vector3(46, 0, 48), Vector3(-46, 0, 48),
-	Vector3(36, 0, -48), Vector3(-36, 0, -48), Vector3(0, 0, -84)]
+	Vector3(36, 0, -48), Vector3(-36, 0, -48), Vector3(0, 0, -84),
+	Vector3(27, 0, -6), Vector3(-27, 0, -6), Vector3(21, 0, 12), Vector3(-21, 0, 12)]  # in the gaps between arm and body
 const BENCH := Vector3(43, 0, -34)
 const START := Vector3(55, 0.1, -39)
 const RUNE_AFTER := 3            # restored areas before cauldrons can carry you

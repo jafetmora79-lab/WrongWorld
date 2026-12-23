@@ -12,7 +12,9 @@ Checkpoint before Phase 3: commit 3f8daf1.
 - [ ] Judge scale at 250-350 m with a subdivided model
 
 ## Next, in order
-- [ ] Compress the tool curve; economy simulation; first-hour playthrough
+- [x] Tool curve flattened, growth everywhere, prices from tools/balance.py
+- [x] Bot playthrough of the first 22 minutes
+- [ ] A person's first-hour playthrough
 - [ ] Growth types 4 and 5, layers
 - [ ] Regional mechanics for hands, joints, legs, chest, shoulders, back, head
 - [ ] Movement events, including the partial roll

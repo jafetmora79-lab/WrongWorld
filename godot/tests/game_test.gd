@@ -211,7 +211,12 @@ func run() -> void:
 		moss += (hand.total[a][0] + hand.total[a][1]) * 4.0
 		if hand.can_turn(a):
 			turning_power += game.turn_cost(a)
-	check(Upgrades.total_price() < moss * 0.75, "everything costs %d of %d moss: it can never soft-lock" % [Upgrades.total_price(), moss])
+	var earnable := 0.0
+	for piece: Dictionary in hand.parts.values():
+		for i in piece.has.size():
+			if piece.has[i]:
+				earnable += piece.share[i] * 4.0 * [1.0, 1.6, 3.0][piece.kind[i]]
+	check(Upgrades.total_price() < earnable * 0.92, "everything costs %d of the %d magic in him: it can never soft-lock" % [Upgrades.total_price(), earnable])
 	check(turning_power < moss * 0.3, "all turns need %d power" % turning_power)
 	check(Upgrades.EQUIPMENT.size() >= 11, "%d pieces of equipment" % Upgrades.EQUIPMENT.size())
 	for c in 4:
@@ -294,7 +299,7 @@ func run() -> void:
 	await tap(KEY_E)
 	check(game.shop.visible and game.player.frozen, "E at the bench opens the upgrades")
 	await tap(KEY_2)
-	check(await press("sprint") and game.magic == 1850, "clicking Sprint buys it")
+	check(await press("sprint") and game.magic == 2000 - Upgrades.find("sprint").price, "clicking Sprint buys it")
 	check(await press("quick1"), "clicking Quick Hands buys it")
 	check(not game.can_buy("climb2") and not game.can_buy("levitation"), "later steps need the earlier ones")
 	await tap(KEY_3)

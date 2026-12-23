@@ -13,7 +13,6 @@ var _spin := 0.0                  # where the rotary head is in its circle
 var _stroke := {}                 # a scraper stroke in progress
 var _waves: Array = []
 var _clicked := false
-var _stamp := 0                   # which use this is
 var _crust_told := false
 
 func setup(owner_game: Node) -> void:
@@ -45,14 +44,10 @@ func wait_time() -> float:
 		t /= 1.3
 	return t
 
-## How hard one use of the tool in hand bites into tough growth.
-func bite() -> Dictionary:
-	_stamp += 1
-	var power: float = spec().power
-	if spec().kind == "grab" and game.owned.has("dexterity"):
-		power *= 1.3
-	power *= game.region.bite_bonus()
-	return {"power": power, "tool": spec().kind, "stamp": _stamp}
+## What one use of the tool in hand can lift, in square metres of soft moss.
+func bite(share := 1.0) -> Dictionary:
+	var size: float = spec().area * game.region.bite_bonus()
+	return {"left": size * share, "size": size, "tool": spec().kind}
 
 ## `pressed` is a fresh click; `down` means the button is being held.
 func update(delta: float, pressed: bool, down: bool, can_use: bool) -> void:
@@ -114,7 +109,7 @@ func _start_stroke() -> void:
 	if along.length() < 0.3:  # looking straight down on it: pull toward your feet
 		along = game.player.global_basis.z - hit.normal * game.player.global_basis.z.dot(hit.normal)
 	along = along.normalized()
-	_stroke = {"from": hit.position - along * 0.8, "along": along, "normal": hit.normal, "across": along.cross(hit.normal).normalized(), "age": 0.0, "bite": bite()}
+	_stroke = {"from": hit.position - along * 0.8, "along": along, "normal": hit.normal, "across": along.cross(hit.normal).normalized(), "age": 0.0, "done": 0.0, "bite": bite(0.0)}
 	cooldown = wait_time()
 	game.sfx.play("scrape", 1.0 if spec().width < 2.0 else 0.75)
 
@@ -130,6 +125,9 @@ func _update_stroke(delta: float) -> void:
 	var across: Vector3 = _stroke.across
 	var normal: Vector3 = _stroke.normal
 	var done := length * t
+	# the blade's strength is spread along the stroke
+	_stroke.bite.left += bite(t - _stroke.done).left
+	_stroke.done = t
 	var strip := func(p: Vector3) -> bool:
 		var d := p - from
 		var a := d.dot(along)

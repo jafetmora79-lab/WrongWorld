@@ -55,10 +55,10 @@ func update(delta: float) -> void:
 		node.rotation.y += delta * 14.0
 		pixie.work += delta
 		if pixie.work >= (1.0 if game.owned.has("bright") else 2.0):
-			var got: Dictionary = game.scrape(pixie.target, 0.75, pixie.normal)
+			var got: Dictionary = game.scrape(pixie.target, 0.75, pixie.normal, Callable(), {"left": 0.18 if game.owned.has("bright") else 0.14, "size": 0.2, "tool": "pixie"})
 			if got.area > 0.0:
 				cleaned += game.units(got.area)
-				game.earn(game.units(got.area))
+				game.earn(game.units(got.worth))
 				game.throw_bits(pixie.target, pixie.normal, got)
 			pixie.work = 0.0
 			pixie.target = Vector3.INF
