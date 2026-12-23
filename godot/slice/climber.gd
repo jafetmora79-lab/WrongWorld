@@ -58,6 +58,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	# Captured mouse looks freely; without capture, drag with the right button.
 	if frozen:
 		return
+	# browsers report one huge false movement as they capture the mouse
+	if event is InputEventMouseMotion and event.relative.length() > 220.0:
+		return
 	if event is InputEventMouseMotion and (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or event.button_mask & MOUSE_BUTTON_MASK_RIGHT):
 		rotate_y(-event.relative.x * 0.0025)
 		camera.rotation.x = clampf(camera.rotation.x - event.relative.y * 0.0025, -1.45, 1.45)
