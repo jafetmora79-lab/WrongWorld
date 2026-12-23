@@ -1,0 +1,3 @@
+The playable web build of Don't Wake Him, served by GitHub Pages.
+Everything here is generated: the game itself is in `godot/` on the other branches,
+built with `--export-release Web` and `tools_web.py`.
