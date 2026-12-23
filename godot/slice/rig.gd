@@ -56,9 +56,12 @@ func curl(side: String, amount: float, spread := 0.0) -> void:
 		set_turn(side + "Hand" + finger + "1", wide * Quaternion(axis, late * 1.25))
 		set_turn(side + "Hand" + finger + "2", Quaternion(axis, late * 1.45))
 		k += 1
-	# the thumb folds across the palm
-	var in_ := (rest(side + "HandPinky1").origin - rest(side + "HandIndex1").origin).normalized()
-	var thumb_axis := (p[0] as Vector3).lerp(in_.cross(p[1]), 0.35).normalized()
-	var fold := thumb_axis if thumb_axis.cross(in_).dot(p[1]) > 0.0 else -thumb_axis
-	set_turn(side + "HandThumb1", Quaternion(fold, amount * 0.55) * Quaternion(fan, -way * amount * 0.35 + way * spread * 0.25))
-	set_turn(side + "HandThumb2", Quaternion(axis, amount * 0.6))
+	# the thumb swings from where it lies to rest over the closed fingers
+	var root := rest(side + "HandThumb1").origin
+	var lies := (rest(side + "HandThumb2").origin - root).normalized()
+	var middle := rest(side + "HandMiddle1").origin
+	var goal := (middle + (p[1] as Vector3) * middle.distance_to(rest(side + "Hand").origin) * 0.45 - root).normalized()
+	var hinge := lies.cross(goal).normalized()
+	var swing := lies.angle_to(goal)
+	set_turn(side + "HandThumb1", Quaternion(hinge, swing * (amount * 1.1 - spread * 0.2)))
+	set_turn(side + "HandThumb2", Quaternion(hinge, amount * 0.7))

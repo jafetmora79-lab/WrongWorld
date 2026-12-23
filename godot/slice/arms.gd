@@ -5,7 +5,7 @@ extends Node3D
 
 const Rig := preload("res://slice/rig.gd")
 
-const SIZE := 1.15
+const SIZE := 0.82
 const REACH := 0.98              # how far ahead a hand can go
 const ELBOW := Vector3(0.44, -0.74, 0.02)   # the forearm comes from here
 const SHOULDER := Vector3(0.42, -0.62, 0.34)
@@ -15,7 +15,7 @@ const CONTACT := 0.26            # share of a grab before the fingers close on i
 ## fingers point, the way the palm faces, how tightly it closes. Right, then left.
 const GRIPS := {
 	"scraper": [[Vector3(0, 0.0, 0.1), Vector3(-0.55, 0.05, -0.8), Vector3(0, -1, 0), 0.85]],
-	"brush": [[Vector3(0, 0.05, 0.02), Vector3(-0.1, -0.1, -1), Vector3(0, -1, 0), 0.4]],
+	"brush": [[Vector3(0, 0.075, 0.03), Vector3(-0.1, -0.1, -1), Vector3(0, -1, 0), 0.4]],
 	"rotary": [[Vector3(0, 0.08, 0.03), Vector3(-0.2, -0.1, -1), Vector3(0, -1, 0), 0.55],
 		[Vector3(-0.15, -0.06, 0.02), Vector3(0.1, 0.0, -1), Vector3(1, 0, 0), 0.35]],
 	"vacuum": [[Vector3(0.0, 0.19, 0.04), Vector3(-0.5, 0, -0.85), Vector3(0, -1, 0), 0.9],
@@ -125,8 +125,8 @@ func update(delta: float, tool_node: Node3D, kind: String) -> void:
 		var side := -1.0 if i == 0 else 1.0
 		var breath := Vector3(0, sin(t * 1.7 + i) * 0.006, 0)
 		var step := Vector3(sin(_swing) * 0.012 * sway, -absf(sin(_swing)) * 0.018 * sway, sin(_swing + i * PI) * 0.035 * sway)
-		var pose := {"at": Vector3(side * 0.25, -0.31, -0.56) + breath + step, "out": Vector3(-side * 0.22, 0.5, -0.95),
-			"face": Vector3(-side * 0.3, -0.75, -0.55), "curl": 0.16, "spread": 0.5}
+		var pose := _at_rest(side)
+		pose.at += breath + step
 		_clumps[i].visible = false
 		if _pour >= 0.0:
 			_pose_pour(pose, i, side)
@@ -152,6 +152,9 @@ func update(delta: float, tool_node: Node3D, kind: String) -> void:
 		g.age += delta
 	_grabs = _grabs.filter(func(g): return g.age < g.length)
 
+func _at_rest(side: float) -> Dictionary:
+	return {"at": Vector3(side * 0.23, -0.30, -0.6), "out": Vector3(-side * 0.22, 0.5, -0.95), "face": Vector3(-side * 0.3, -0.75, -0.55), "curl": 0.16, "spread": 0.5}
+
 func _toward(pose: Dictionary, goal: Dictionary, f: float) -> void:
 	for key in ["at", "out", "face"]:
 		pose[key] = (pose[key] as Vector3).lerp(goal[key], f)
@@ -172,25 +175,32 @@ func _pose_grab(pose: Dictionary, g: Dictionary, i: int, side: float) -> void:
 	var reached := {"at": out, "out": way * 0.6 + bend * 2.4, "face": Vector3(-side * 0.2, -0.25, -1.0), "curl": 0.02, "spread": 1.0}
 	var gripped := {"at": out + way * 0.05, "out": way * 0.7 + Vector3(-side * 0.1, 0.6, 0), "face": Vector3(-side * 0.35, -0.6, -0.8), "curl": 0.75, "spread": 0.0}
 	# torn up and back with a twist of the wrist
-	var torn := {"at": Vector3(side * 0.17, -0.13, -0.5), "out": Vector3(-side * 0.55, 0.55, -0.8), "face": Vector3(-side * 0.75, 0.25, 0.6), "curl": 0.72, "spread": 0.0}
+	var torn := {"at": Vector3(side * 0.17, -0.14, -0.56), "out": Vector3(-side * 0.55, 0.55, -0.8), "face": Vector3(-side * 0.75, 0.25, 0.6), "curl": 0.72, "spread": 0.0}
 	var bagged := {"at": Vector3(side * 0.3, -0.62, -0.3), "out": Vector3(-side * 0.2, -0.75, -0.6), "face": Vector3(-side * 0.4, -0.4, 0.8), "curl": 0.1, "spread": 0.6}
 	_toward(pose, reached, ease(clampf(f / 0.2, 0.0, 1.0), 0.45))
-	_toward(pose, gripped, smoothstep(0.18, 0.32, f))
+	if g.amount > 0.0 or f <= CONTACT:
+		_toward(pose, gripped, smoothstep(0.18, 0.32, f))
+	else:
+		gripped.curl = 0.35
+		_toward(pose, gripped, smoothstep(0.18, 0.32, f))
+	if g.amount <= 0.0 and f > CONTACT:   # nothing there: a brush of the fingers, and back
+		_toward(pose, _at_rest(side), smoothstep(0.36, 0.8, f))
+		return
 	var pull := clampf((f - 0.36) / 0.2, 0.0, 1.0)
 	_toward(pose, torn, 1.0 - pow(1.0 - pull, 3.0))   # it holds, then gives all at once
 	if f > 0.32 and f < 0.42 and g.amount > 0.0:         # straining against the roots
 		pose.at += Vector3(sin(f * 330.0) * 0.006, 0, 0.02 * (f - 0.32) / 0.1)
 	_toward(pose, bagged, smoothstep(0.68, 0.84, f))
 	if f > 0.86:
-		_toward(pose, {"at": Vector3(side * 0.25, -0.31, -0.56), "out": Vector3(-side * 0.22, 0.5, -0.95), "face": Vector3(-side * 0.3, -0.75, -0.55), "curl": 0.16, "spread": 0.5}, smoothstep(0.86, 1.0, f))
+		_toward(pose, _at_rest(side), smoothstep(0.86, 1.0, f))
 	var clump: Node3D = _clumps[i]
 	if g.amount > 0.0 and f > CONTACT and f < 0.9:
 		clump.visible = true
-		var held := _held_at(pose, 0.045)
+		var held := _held_at(pose, 0.035)
 		# from further off than an arm's length, it flies the rest of the way to you
 		var fly := smoothstep(0.32, 0.46, f) if far > REACH + 0.2 else 1.0
 		clump.position = spot.lerp(held, fly) + Vector3(0, sin(fly * PI) * 0.25 if far > REACH + 0.2 else 0.0, 0)
-		var size: float = lerpf(0.75, 1.35, g.amount) * smoothstep(CONTACT, 0.4, f) * (1.0 - smoothstep(0.82, 0.9, f))
+		var size: float = lerpf(0.55, 0.95, g.amount) * smoothstep(CONTACT, 0.4, f) * (1.0 - smoothstep(0.82, 0.9, f))
 		clump.basis = Basis.from_euler(Vector3(f * 2.0, side * f * 3.0, 0.3)).scaled(Vector3.ONE * maxf(size, 0.01))
 
 func _pose_pour(pose: Dictionary, i: int, side: float) -> void:
@@ -200,11 +210,11 @@ func _pose_pour(pose: Dictionary, i: int, side: float) -> void:
 	_toward(pose, scoop, smoothstep(0.0, 0.14, f))
 	_toward(pose, tip, smoothstep(0.14, 0.32, f))
 	pose.at += Vector3(0, sin(_pour * 26.0 + i) * 0.014, sin(_pour * 26.0 + i) * 0.012) * smoothstep(0.3, 0.35, f) * (1.0 - smoothstep(0.75, 0.82, f))
-	_toward(pose, {"at": Vector3(side * 0.25, -0.31, -0.56), "out": Vector3(-side * 0.22, 0.5, -0.95), "face": Vector3(-side * 0.3, -0.75, -0.55), "curl": 0.16, "spread": 0.5}, smoothstep(0.84, 1.0, f))
+	_toward(pose, _at_rest(side), smoothstep(0.84, 1.0, f))
 	var clump: Node3D = _clumps[i]
 	clump.visible = f > 0.06 and f < 0.78
-	clump.position = _held_at(pose, 0.06)
-	clump.basis = Basis.from_euler(Vector3(_pour * 1.5, i, 0)).scaled(Vector3.ONE * (1.7 * smoothstep(0.06, 0.14, f) * (1.0 - smoothstep(0.35, 0.78, f)) + 0.01))
+	clump.position = _held_at(pose, 0.045)
+	clump.basis = Basis.from_euler(Vector3(_pour * 1.5, i, 0)).scaled(Vector3.ONE * (1.25 * smoothstep(0.06, 0.14, f) * (1.0 - smoothstep(0.35, 0.78, f)) + 0.01))
 
 func _held_at(pose: Dictionary, off: float) -> Vector3:
 	return pose.at + (pose.face as Vector3).normalized() * off + (pose.out as Vector3).normalized() * 0.03

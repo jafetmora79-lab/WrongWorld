@@ -2,9 +2,20 @@ extends Node
 ## Placeholder sounds, synthesised at start so the project needs no audio files yet.
 
 const RATE := 22050
+const PLUCKS := 6
+## Sounds heard thousands of times in a game: [no brighter than this many hertz,
+## no louder than this, where 1 is as loud as can be].
+const SOFT := {
+	"pull": [900.0, 0.10], "root": [700.0, 0.11], "crack": [1300.0, 0.12], "scrape": [1200.0, 0.11],
+	"brush": [1400.0, 0.06], "whirr": [500.0, 0.06], "spray": [1600.0, 0.06], "vacuum": [600.0, 0.07],
+	"wave": [700.0, 0.16], "plop": [1200.0, 0.14], "cauldron": [1200.0, 0.14], "rake": [900.0, 0.10],
+	# rarer, so they may stand out, but never enough to make anyone jump
+	"chime": [4000.0, 0.12], "buy": [3000.0, 0.12], "quake": [2500.0, 0.38], "thud": [1500.0, 0.34],
+}
 var _players: Array[AudioStreamPlayer] = []
 var _sounds := {}
 var _next := 0
+var _pluck_last := 0
 
 func _ready() -> void:
 	for i in 8:
@@ -27,15 +38,21 @@ func _ready() -> void:
 	_sounds["thud"] = _boom(1.4)
 	_sounds["crack"] = _noise(0.09, 0.8, 0.5)
 	_sounds["root"] = _noise(0.2, 0.12, 0.7)
-	_sounds["rip"] = _rip(0.3)
+	for n in PLUCKS:
+		_sounds["rip%d" % n] = _pluck(n)
 	_sounds["plop"] = _plop(0.2)
 	_sounds["chime"] = _tones([392.0, 523.0, 659.0, 784.0, 1046.0], 0.14)
+	for sound: String in SOFT:
+		_sounds[sound] = _soften(_sounds[sound], SOFT[sound][0], SOFT[sound][1])
 
 func play(sound: String, pitch := 1.0) -> void:
 	var p := _players[_next]
 	_next = (_next + 1) % _players.size()
+	if sound == "rip":           # never the same handful twice running
+		_pluck_last = (_pluck_last + 1 + randi() % (PLUCKS - 1)) % PLUCKS
+		sound = "rip%d" % _pluck_last
 	p.stream = _sounds[sound]
-	p.pitch_scale = pitch * randf_range(0.9, 1.1)
+	p.pitch_scale = pitch * randf_range(0.92, 1.08)
 	p.play()
 
 ## Filtered noise with a fast fade: a soft tearing or scraping sound.
@@ -49,21 +66,41 @@ func _noise(length: float, brightness: float, volume: float) -> AudioStreamWAV:
 		samples.append(last * volume * minf(t * 12.0, 1.0) * pow(1.0 - t, 2.0))
 	return _wav(samples)
 
-## Roots giving way: a run of small snaps that ends in one wet tear.
-func _rip(length: float) -> AudioStreamWAV:
+## A handful of damp moss coming loose: a muffled rustle with a soft little
+## bump under it. Quiet, because you hear it all game long.
+func _pluck(n: int) -> AudioStreamWAV:
 	var samples := PackedFloat32Array()
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 5
-	var last := 0.0
-	var snap := 0.0
+	rng.seed = 70 + n
+	var length := rng.randf_range(0.17, 0.24)
+	var tufts: Array = []            # two or three small rustles running together
+	for k in rng.randi_range(2, 3):
+		tufts.append([rng.randf_range(0.1, 0.5), rng.randf_range(0.12, 0.22), rng.randf_range(0.5, 1.0)])
+	var note := rng.randf_range(95.0, 125.0)
 	var count := int(length * RATE)
 	for i in count:
 		var t := float(i) / count
-		if rng.randf() < lerpf(60.0, 260.0, t) / RATE:
-			snap = rng.randf_range(0.5, 1.0)
-		snap *= 0.994
-		last = lerpf(last, rng.randf_range(-1.0, 1.0), lerpf(0.55, 0.25, t))
-		samples.append(last * (snap * 0.9 + 0.25 * t) * minf(t * 20.0, 1.0) * minf((1.0 - t) * 4.0, 1.0))
+		var swell := 0.0
+		for tuft: Array in tufts:
+			swell += tuft[2] * exp(-pow((t - tuft[0]) / tuft[1], 2.0))
+		var body := sin(TAU * note * (1.0 - 0.25 * t) * i / RATE) * 0.1 * exp(-t * 7.0)
+		samples.append((rng.randf_range(-1.0, 1.0) * swell * 0.6 + body) * smoothstep(0.0, 0.12, t) * smoothstep(1.0, 0.55, t))
+	return _soften(_wav(samples), rng.randf_range(650.0, 950.0), 0.09)
+
+## Takes the hiss off a sound and sets how loud its loudest moment is.
+func _soften(sound: AudioStreamWAV, brightest: float, peak: float) -> AudioStreamWAV:
+	var samples := PackedFloat32Array()
+	var keep := 1.0 - exp(-TAU * brightest / RATE)
+	var a := 0.0
+	var b := 0.0
+	var top := 0.0001
+	for i in sound.data.size() / 2:
+		a += (sound.data.decode_s16(i * 2) / 32767.0 - a) * keep
+		b += (a - b) * keep
+		samples.append(b)
+		top = maxf(top, absf(b))
+	for i in samples.size():
+		samples[i] *= peak / top
 	return _wav(samples)
 
 ## Something soft dropping into thick brew.
