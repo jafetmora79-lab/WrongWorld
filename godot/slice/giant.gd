@@ -125,19 +125,18 @@ func watch_spot(a: int) -> Vector3:
 	var middle := centre(a)
 	return Vector3(middle.x + (30.0 if middle.x >= 0.0 else -30.0), 0.1, middle.z - 18.0)
 
+## The middle of each socket, in under the brow.
 func eyes() -> Array:
 	var head: Dictionary = parts.head
 	var out: Array = []
-	for side in [-1.0, 1.0]:
-		var best := Vector3.ZERO
-		var high := -INF
-		var space: Transform3D = head.node.global_transform
-		for i in head.vertices.size():
-			var v: Vector3 = head.vertices[i]
-			if absf(v.x - side * 3.4) < 0.8 and absf(v.z - 60.5) < 0.8 and v.y > high:
-				high = v.y
-				best = space * v
-		out.append(best + Vector3(0, 0.1, 0))
+	for x: float in [-3.3, 3.7]:         # his nose leans a little to one side
+		var sum := Vector3.ZERO
+		var n := 0
+		for v: Vector3 in head.vertices:
+			if absf(v.x - x) < 1.1 and absf(v.z - 54.0) < 0.9 and v.y > 8.0:
+				sum += v
+				n += 1
+		out.append(head.node.global_transform * (sum / maxf(n, 1.0) + Vector3(0, 0.15, 0)))
 	return out
 
 ## The size of an opening eye. He lies on his back, so his lids part along z.
