@@ -1108,6 +1108,9 @@ func _build_hud() -> void:
 		label.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_message.offset_top = 110
+	_message.offset_left = 240     # clear of the panels on both sides
+	_message.offset_right = -240
+	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_message.add_theme_font_size_override("font_size", 25)
 	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_prompt.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
