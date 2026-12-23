@@ -9,11 +9,13 @@ extends Node
 ##    be back in the ordinary test save
 ## R  the gargoyles come now     N  three hours later
 ## B  everything bought: Bodkin casts his spell (again, if he has already)
+## O  the dragon and the waking, as if all of him were clean; afterwards the test
+##    save is just as it was
 ## H  show or hide this list
 
 const Upgrades := preload("res://slice/upgrades.gd")
 
-const HELP := "TEST BUILD (its own save)\nG  +5000 magic     U  all upgrades\nK  finish this area's moss     L  its secrets\nJ  skip to the other guardian     H  hide this\nR  gargoyle raid now     N  later in the day\nB  Bodkin's spell\nI  new game with the opening (your save is kept)"
+const HELP := "TEST BUILD (its own save)\nG  +5000 magic     U  all upgrades\nK  finish this area's moss     L  its secrets\nJ  skip to the other guardian     H  hide this\nR  gargoyle raid now     N  later in the day\nB  Bodkin's spell     O  the dragon\nI  new game with the opening (your save is kept)"
 
 var game: Node
 var _label := Label.new()
@@ -44,6 +46,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_R: game.raid.begin()
 		KEY_N: game.day.hour = fposmod(game.day.hour + 0.125, 1.0)
 		KEY_B: bodkin()
+		KEY_O: dragon()
 		KEY_H: _label.visible = not _label.visible
 
 func grant() -> void:
@@ -77,6 +80,25 @@ func bodkin() -> void:
 	game.player.position = game.keeper.to_global(Vector3(0.6, 0.1, 3.0))
 	if game.spell_ready():
 		game.begin_spell()
+
+func dragon() -> void:
+	if game.spell != null or game.intro != null or game.turning >= 0 or game.shop.visible or game._ending != null:
+		return
+	if game.guardian != 1 or game.awake:
+		game.say("The dragon comes in the first valley, before he wakes. (J goes there; I starts a new game.)", 5.0)
+		return
+	game.save_game()
+	game.replay = true                           # from here on nothing is saved
+	for part: Dictionary in game.hand.parts.values():
+		for shell: MeshInstance3D in part.shells:
+			shell.visible = false
+		part.sprig_node.visible = false
+	for f: Dictionary in game.features.list:
+		for p: Dictionary in f.points:
+			if p.veil != null:
+				p.veil.visible = false
+	game.player.let_go()
+	game.wake()
 
 ## The area you are on: the nearest unfinished one.
 func finish_moss() -> void:

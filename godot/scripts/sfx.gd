@@ -12,6 +12,7 @@ const SOFT := {
 	# rarer, so they may stand out, but never enough to make anyone jump
 	"chime": [4000.0, 0.12], "buy": [3000.0, 0.12], "quake": [2500.0, 0.38], "thud": [1500.0, 0.34],
 	"bell": [1500.0, 0.11], "wings": [320.0, 0.12], "growl": [420.0, 0.11],
+	"roar": [620.0, 0.24], "flame": [620.0, 0.17],
 }
 var _players: Array[AudioStreamPlayer] = []
 var _sounds := {}
@@ -44,6 +45,8 @@ func _ready() -> void:
 	_sounds["bell"] = _bell(2.6)
 	_sounds["wings"] = _noise(0.42, 0.05, 0.6)
 	_sounds["growl"] = _growl(1.1)
+	_sounds["roar"] = _growl(2.6)
+	_sounds["flame"] = _noise(3.0, 0.16, 0.8)
 	for n in PLUCKS:
 		_sounds["rip%d" % n] = _pluck(n)
 	_sounds["plop"] = _plop(0.2)

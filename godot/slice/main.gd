@@ -25,6 +25,7 @@ const Folk := preload("res://slice/folk.gd")
 const Kit := preload("res://slice/kit.gd")
 const Raid := preload("res://slice/raid.gd")
 const Keeper := preload("res://slice/keeper.gd")
+const Rescue := preload("res://slice/rescue.gd")
 const Beauty := preload("res://slice/beauty.gd")
 const Houses := preload("res://slice/houses.gd")
 const Tutorial := preload("res://slice/tutorial.gd")
@@ -108,6 +109,8 @@ var _owed_part := 0.0            # what each share of the pour is worth
 var _pop := 0.0                  # the counter jumps as it lands
 var _ending: Camera3D
 var _ending_time := 0.0
+var rescue: Node                 # the dragon, before he wakes; null the rest of the time
+var replay := false              # the test build is only showing it: nothing is kept
 var _eyes: Array = []
 var hud := Hud.new()
 var tutorial := Tutorial.new()
@@ -1112,16 +1115,14 @@ func _add_villagers(amount: int) -> void:
 # ---------- the awakening ----------
 
 func wake() -> void:
+	save_game()
 	awake = true
 	day.hour = 0.985                             # he wakes as the sun comes up
 	day.rush = 6.0
 	say("Wizard: \"It is done. Wake, old friend. Your town has missed you.\"", 7.0)
 	sfx.play("rumble", 0.6)
 	hand.wake_pose(0.0)
-	for at: Vector3 in hand.eyes():
-		var eye: MeshInstance3D = scenery.part(scenery.ball(1.0), scenery._mat(Color("ffe08a"), 0.3, 3.0), at, self)
-		eye.scale = hand.eye_shape(0.0)
-		_eyes.append(eye)
+	_give_eyes(0.0)
 	_ending = Camera3D.new()
 	_ending.far = 900.0
 	_ending.cull_mask &= ~MapView.PAINT
@@ -1132,11 +1133,36 @@ func wake() -> void:
 	_add_villagers(14)
 	for one: Node3D in _villagers + scenery.town.folk:
 		one.mood = "cheer"
+	if guardian == 1:                            # the evil wizard has one thing left to send
+		_message.text = ""
+		_message_time = 0.0
+		rescue = Rescue.new()
+		add_child(rescue)
+		rescue.setup(self)
+	save_game()
+
+## They belong to his head and go where it goes.
+func _give_eyes(open: float) -> void:
+	var head: Node3D = hand.parts.head.node
+	for at: Vector3 in hand.eyes():
+		var eye: MeshInstance3D = scenery.part(scenery.ball(1.0), scenery._mat(Color("ffe08a"), 0.3, 3.0), head.global_transform.affine_inverse() * at, head)
+		eye.scale = hand.eye_shape(open)
+		_eyes.append(eye)
+
+## The dragon is gone and he is awake: on with the valley at peace.
+func rescue_over() -> void:
+	_ending_time = 8.0
+	_ending.fov = 75.0
+	for eye: MeshInstance3D in _eyes:
+		eye.visible = true
 	save_game()
 
 ## A slow look at his face as his eyes open, then the valley at peace.
 func _update_ending(delta: float) -> void:
 	if _ending == null:
+		return
+	if rescue != null:
+		rescue.update(delta)
 		return
 	_ending_time += delta
 	var t := _ending_time
@@ -1148,10 +1174,7 @@ func _update_ending(delta: float) -> void:
 	var from: Vector3 = views[0].lerp(views[2], away)
 	var to: Vector3 = views[1].lerp(views[3], away)
 	_ending.look_at_from_position(from, to)
-	hand.wake_pose(smoothstep(6.0, 12.0, t))
-	var lifted: Array = hand.eyes()
-	for n in _eyes.size():
-		_eyes[n].position = lifted[n]
+	hand.wake_pose(smoothstep(6.0, 12.0, t) if guardian != 1 else 1.0)
 	if t > 14.0:
 		_end_panel.visible = true
 		_message.text = ""
@@ -1159,6 +1182,9 @@ func _update_ending(delta: float) -> void:
 		_end_panel.text = "%s is awake.\n\nSecrets uncovered: %d of %d.\n\n%s\n\nPress E to walk the restored valley." % [hand.title(), tally.x, tally.y,
 			"The wizard speaks of another: a mountain that breathes. Ask him when you are ready." if guardian == 1 else "Both guardians watch over the town again. The curse is gone."]
 	if t > 15.0 and Input.is_physical_key_pressed(KEY_E):
+		if replay:
+			reload(true)
+			return
 		_end_panel.visible = false
 		_ending.queue_free()
 		_ending = null
@@ -1189,7 +1215,7 @@ func _update_hint(delta: float) -> void:
 
 func save_game() -> bool:
 	_save_in = 20.0
-	if not autosave or menu.newcomer or intro != null:
+	if not autosave or menu.newcomer or intro != null or rescue != null or replay:
 		return false
 	var lying: Array = piles.map(func(p): return [p.at.x, p.at.y, p.at.z, p.count])
 	# mid-turn he counts as already turned
@@ -1286,6 +1312,7 @@ func _restore_land(land: Dictionary, version: int) -> void:
 		features._check_done(mark, true)
 	if awake:
 		hand.wake_pose(1.0)
+		_give_eyes(1.0)
 	for p in land.piles:
 		var pile := _new_pile(Vector3(p[0], p[1], p[2]))
 		pile.count = p[3]

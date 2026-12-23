@@ -129,3 +129,12 @@ Automatic raid test: `godot --headless --path godot --fixed-fps 20 -s res://test
 4. Press Space in the middle: is he beautiful all the same, and is the game yours again?
 5. Press Esc in the middle, then "Keep cleaning": does it go on?
 6. Leave and come back: is he still beautiful?
+
+## P. The dragon and the waking (5 min; test build: `O` plays it in the first valley, and your test save stays as it was)
+1. Watch it through: can you always tell what is happening? Is the hand the big moment?
+2. Is the dragon frightening enough, or too much, for the people you want to play this?
+3. Does the music land on the eyes, the hand, the blow and the sunrise? Is the roar comfortable to listen to?
+4. Does it run smoothly in the browser, above all while it breathes fire?
+5. Press Space in the middle: does it go straight on to the waking?
+6. At the end press E. In the test build the game reloads where you were.
+7. In a real game, after waking him: close it, come back. Is he sitting up with his eyes open?

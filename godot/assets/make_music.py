@@ -297,8 +297,111 @@ def spell():
     return p
 
 
+def dragon():
+    """The dragon and the waking, 50 seconds. Shadow; fire at 8; his eyes at 17.6; the hand
+    at 21.4; the blow at 32; and from 37 the lullaby, wide awake at last."""
+    p = Piece(120, 25, 4, 21)
+    low = p.part(CELLO, 92, 50, 60)
+    shiver = p.part(TREMOLO, 70, 64, 80)
+    brass = p.part(HORN, 92, 74, 80)
+    drum = p.part(TIMPANI, 84, 60, 70)
+    choir = p.part(CHOIR, 82, 64, 110)
+    pizz = p.part(PIZZ, 74, 84, 50)
+    strings = p.part(SLOW, 90, 64, 90)
+    harp = p.part(HARP, 88, 46, 90)
+    flute = p.part(FLUTE, 74, 84, 100)
+    p.part(PAD, 1, 64, 0)                               # (keeps the bells off the drum channel)
+    glock = p.part(GLOCK, 52, 96, 100)
+    # the words; hushed
+    p.tune(harp, 0, "A4:1 D5:1 E5:1 F#5:1  E5:2 -:2", 58)
+    held(p, strings, 0, ["Asus"], 46)
+    # a shadow on the mountains
+    for n in range(2):
+        p.play(low, 8 + n * 4, 4, "D2", 60 + n * 10)
+        for x in ("D4", "F4", "G#4"):
+            p.play(shiver, 8 + n * 4, 4.05, x, 44 + n * 16, 0.02)
+        for k in range(4):
+            p.play(drum, 8 + n * 4 + k, 0.6, "D2", 40 + n * 14 + k * 3)
+    # fire
+    bass = ["D", "Bb", "Gm", "A", "D", "Bb"]
+    tones = {"D": ("D3", "F4", "A4", "D5"), "Bb": ("Bb2", "F4", "Bb4", "D5"), "Gm": ("G2", "G4", "Bb4", "D5"), "A": ("A2", "E4", "G4", "C#5")}
+    for n in range(4):
+        root, a, b, c = tones[bass[n]]
+        r, at = pitch(root), 16 + n * 4
+        for k, step in enumerate([0, 0, 12, 0, 7, 0, 12, 7]):
+            p.play(low, at + k * 0.5, 0.36, r + step, 80 + (12 if k % 4 == 0 else 0))
+            p.play(pizz, at + k * 0.5, 0.3, pitch([a, b, c][k % 3]), 64)
+        for x in (a, b, c):
+            p.play(shiver, at, 4.05, x, 66, 0.02)
+        for k in (0, 1.5, 2, 3, 3.5):
+            p.play(drum, at + k, 0.5, "D2" if bass[n] != "A" else "A2", 70)
+    p.tune(brass, 4, "D4:1.5 A3:0.5 D4:1 F4:1  E4:1.5 D4:0.5 Bb3:2  D4:1.5 G4:0.5 F4:1 D4:1  C#4:4", 84)
+    p.tune(choir, 4, "D5:4 D5:4 D5:4 C#5:4", 66)
+    # everything stops: his face. One low note, and his eyes
+    p.play(low, 32, 8, "D2", 62)
+    p.play(shiver, 33, 2.4, "A4", 34, 0.02)
+    for x in ("D3", "A3", "D4", "F#4"):
+        p.play(choir, 35.2, 5, x, 74, 0.02)
+        p.play(brass, 35.2, 4.6, x, 56, 0.02)
+    p.play(glock, 35.2, 2, "D6", 58)
+    for k in range(8):
+        p.play(drum, 38 + k * 0.25, 0.3, "A2", 44 + k * 5)
+    # the hand, and the flames break on it
+    for n, (r, chord) in enumerate([("D2", ("D4", "A4", "D5")), ("Bb1", ("F4", "Bb4", "D5"))]):
+        at = 40 + n * 4 + (2.8 if n == 0 else 0)
+        p.play(low, at, 4, r, 92)
+        for x in chord:
+            p.play(brass, at, 3.6 if n else 1.2, x, 82, 0.02)
+            p.play(choir, at, 3.8 if n else 1.2, x, 78, 0.02)
+        p.play(drum, at, 1.5, "D2", 104)
+    for x in ("E4", "G4", "Bb4", "C#5"):
+        p.play(shiver, 40, 2.8, x, 72, 0.02)
+        p.play(shiver, 48, 2, x, 46, 0.02)
+    # "No."
+    for x in ("D2", "D3"):
+        p.play(low, 52.6, 5, x, 96)
+        p.play(brass, 52.6, 4, pitch(x) + 12, 74)
+    p.play(drum, 52.6, 2, "D2", 96)
+    # it comes for him: his own tune underneath, climbing
+    for n in range(12):
+        p.play(low, 58 + n * 0.5, 0.36, pitch("D3") + [0, 0, 2, 2, 4, 4, 5, 5, 7, 7, 9, 11][n], 78 + n * 2)
+        p.play(drum, 58 + n * 0.5, 0.4, "D2" if n % 2 == 0 else "A2", 58 + n * 4)
+    p.tune(brass, 14.5, "A3:1 D4:1 E4:1 F#4:1 G4:1 A4:1", 88)
+    for x in ("A4", "D5", "F#5"):
+        p.play(shiver, 58, 6, x, 64, 0.02)
+    # the blow
+    for x in ("D3", "A3", "D4", "F#4", "A4"):
+        p.play(brass, 64, 4, x, 92, 0.01)
+        p.play(choir, 64, 5, pitch(x) + 12, 84, 0.02)
+    p.play(low, 64, 4, "D2", 104)
+    p.play(drum, 64, 2, "D2", 112)
+    for k in range(10):                                # away it goes, higher and smaller
+        p.play(harp, 67 + k * 0.4, 1, pitch("D5") + [0, 2, 4, 7, 9, 12, 14, 16, 19, 21][k], 66 - k * 3)
+    p.play(glock, 71.8, 2, "D7", 60)
+    # he breathes out, the sun comes up, and the lullaby is no lullaby any more
+    chords = ["D", "Bm", "G", "A", "D", "G", "D"]
+    for n, chord in enumerate(chords):
+        at = 74 + n * 3.6
+        notes = [pitch(x) for x in SHAPES[chord]]
+        for x in notes[1:]:
+            p.play(strings, at, 3.65, x, 66 + min(n, 3) * 3, 0.02)
+            if n >= 2:
+                p.play(choir, at, 3.65, x + 12, 50, 0.02)
+        p.play(low, at, 3.6, notes[0], 74)
+        for k in range(6):
+            p.play(harp, at + k * 0.6, 1.5, notes[1 + k % 3] + 12 * (k // 3), 54)
+    at = 74
+    for word in "A3:1.2 D4:1.2 E4:1.2 F#4:2.4 E4:1.2 D4:1.2 B3:1.2 D4:1.2 E4:3.6 A3:1.2 D4:1.2 F#4:1.2 G4:1.8 F#4:0.6 E4:1.2 D4:3.4".split():
+        note, long = word.split(":")
+        p.play(brass, at, float(long) * 0.97, note, 82)
+        if at >= 81:
+            p.play(flute, at, float(long) * 0.97, pitch(note) + 24, 62)
+        at += float(long)
+    return p
+
+
 # how loud each is on average, in decibels under full: all soft, the raid no louder than the rest
-PIECES = {"title": (title, -23), "day": (day, -25), "night": (night, -26), "raid": (raid, -25), "spell": (spell, -23)}
+PIECES = {"title": (title, -23), "day": (day, -25), "night": (night, -26), "raid": (raid, -25), "spell": (spell, -23), "dragon": (dragon, -22)}
 
 
 def render(name):

@@ -2,7 +2,7 @@ extends Node
 ## Plays the right piece for the moment and slides from one to the next. By day
 ## and by night a piece plays once and then the valley has a while to itself.
 
-const PIECES := ["title", "day", "night", "raid", "spell"]
+const PIECES := ["title", "day", "night", "raid", "spell", "dragon"]
 const SLIDE := 3.0               # seconds from one piece to the next
 const REST := Vector2(35.0, 70.0)
 
@@ -28,6 +28,8 @@ func setup(owner_game: Node) -> void:
 		_voices.append({"player": player, "loud": 0.0, "to": 0.0, "left": 0.0})
 
 func wanted() -> String:
+	if game.rescue != null:
+		return "dragon"
 	if game.menu.at_title() or game.intro != null or game._ending != null:
 		return "title"
 	if game.spell != null:

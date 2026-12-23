@@ -34,6 +34,8 @@ var _upper := {}                 # "body", "head", "arm_r", "arm_l": what sits u
 var _seats := {}                 # arm side -> [shoulder, hand] at rest
 var _nod := 0.0                  # a passing lift of the head
 var _sat := 0.0
+var _lean := 0.0                 # once awake: how far he bends forward over the town
+var _reach := {}                 # arm side -> {"to": where his hand goes, "much": 0..1, "twist": radians}
 
 var parts := {}                  # name -> Dictionary
 var total: Array = []            # per area: [coat area on side 0, on side 1]
@@ -143,8 +145,8 @@ func eyes() -> Array:
 func eye_shape(open: float) -> Vector3:
 	return Vector3(1.6, 0.3, lerpf(0.02, 0.9, open))
 
-func wake_pose(f: float) -> void:
-	nod(0.16 * smoothstep(0.0, 1.0, f))
+func wake_pose(f: float) -> void:                # sitting up, he looks out over the town
+	nod(lerpf(0.16, 0.92, _sat) * smoothstep(0.0, 1.0, f))
 
 func ending_views() -> Array:
 	var face: Vector3 = centre(HEAD)
@@ -508,9 +510,9 @@ static func _about(pivot: Vector3, turn: Basis) -> Transform3D:
 func sit(f: float) -> void:
 	_sat = f
 	var k := smoothstep(0.0, 1.0, f)
-	var body := _about(HIPS, Basis(Vector3.RIGHT, -SIT * k))
+	var body := _about(HIPS, Basis(Vector3.RIGHT, -SIT * k - _lean))
 	_upper.body.transform = body
-	_upper.head.transform = body * _about(NECK, Basis(Vector3.RIGHT, SIT * 0.65 * k - _nod))
+	_upper.head.transform = body * _about(NECK, Basis(Vector3.RIGHT, SIT * 0.65 * k - _nod + _lean * 0.35))
 	for side in ["r", "l"]:
 		# the arm swings from the shoulder so the hand stays on the ground
 		var shoulder: Vector3 = _seats[side][0]
@@ -521,7 +523,45 @@ func sit(f: float) -> void:
 		var want := Vector3(out.x, down, out.z).normalized()
 		var carried: Vector3 = (body.basis * reach).normalized()
 		var swing := Basis.IDENTITY.slerp(Basis(Quaternion(carried, want)), k)
-		_upper["arm_" + side].transform = Transform3D(swing * body.basis, up) * Transform3D(Basis.IDENTITY, -shoulder)
+		var held: Basis = swing * body.basis
+		if _reach.has(side):
+			held = _reach_out(side, up, held)
+		_upper["arm_" + side].transform = Transform3D(held, up) * Transform3D(Basis.IDENTITY, -shoulder)
+
+## Bends his elbow and turns the whole arm so the middle of his hand gets to a
+## place, or as near as the arm is long.
+func _reach_out(side: String, shoulder_now: Vector3, resting: Basis) -> Basis:
+	var plan: Dictionary = _reach[side]
+	var shoulder: Vector3 = _seats[side][0]
+	var elbow: Vector3 = _rings["elbow_" + side].centre
+	var hand: Dictionary = parts["hand_" + side]
+	var palm := Vector3.ZERO
+	for v: Vector3 in hand.vertices:
+		palm += v / hand.vertices.size()
+	palm = hand.origin + hand.roll.basis * palm
+	var above := elbow - shoulder
+	var below := palm - elbow
+	var a := above.length()
+	var b := below.length()
+	var way: Vector3 = plan.to - shoulder_now
+	var far := clampf(way.length(), absf(a - b) + 4.0, a + b - 0.1)
+	var bend := acos(clampf((far * far - a * a - b * b) / (2.0 * a * b), -1.0, 1.0))
+	var hinge := above.cross(Vector3.UP).normalized()
+	var fold := Basis.IDENTITY.slerp(Basis(Quaternion(below.normalized(), above.normalized().rotated(hinge, bend))), plan.much)
+	for label in ["forearm_", "hand_"]:
+		parts[label + side].lifter.basis = fold
+	var carried := (resting * (elbow + fold * below - shoulder)).normalized()
+	var goal := Basis(way.normalized(), plan.get("twist", 0.0)) * Basis(Quaternion(carried, way.normalized())) * resting
+	return resting.orthonormalized().slerp(goal.orthonormalized(), plan.much)
+
+## `much` 0 puts the arm back where it rests.
+func reach(side: String, to: Vector3, much: float, twist := 0.0) -> void:
+	if much <= 0.0:
+		if _reach.erase(side):
+			for label in ["forearm_", "hand_"]:
+				parts[label + side].lifter.basis = Basis.IDENTITY
+		return
+	_reach[side] = {"to": to, "much": much, "twist": twist}
 
 ## A sleeper's nod: the head lifts a little and settles.
 func nod(angle: float) -> void:

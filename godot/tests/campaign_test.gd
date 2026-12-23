@@ -168,7 +168,10 @@ func run() -> void:
 	var found: Vector2i = game.features.total_tally()
 	check(found.x == found.y, "all %d secrets done (%d)" % [found.y, found.x])
 	game.ask_wizard()
-	await wait(60 * 17)
+	await wait(120)
+	check(game.rescue != null, "the dragon comes")
+	game.rescue.finish()                         # Space
+	await wait(60 * 9)
 	check(game.awake, "the forest guardian wakes")
 
 	# saving, and across to the mountain

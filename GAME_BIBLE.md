@@ -39,7 +39,7 @@ Short, hands-on incremental games where you start a job by hand and end up with 
 - **The evil wizard** (`Wizard.EVIL`): tall, gaunt and grey, red-eyed, with an iron crown, horns, a spiked collar and a torn cloak. Seen in the opening film, face first, with his gargoyles round him.
 - **The gargoyles** (`slice/gargoyle.gd`, `slice/raid.gd`) raid the town while the giant sleeps. A bell tolls, 2 to 6 fly in over the mountains, tear at roofs, chase people indoors and take a hen, for about a minute. You cannot stop them. The first comes about 3 minutes after the first steps, then every 4 to 8 minutes: the more of him is clean, the fewer come and the longer they stay away. Awake, he ends it for good. They never touch magic, power, moss or progress, and nothing about them is saved. Roofs get boarded up, later mended; the hen is replaced.
 - **Button** (`slice/cat.gd`): Bodkin's silver tabby.
-- **Idea, not built:** one dragon near the end, for him to deal with when he wakes.
+- **The dragon** (built): the evil wizard's last creature comes as the giant is woken, and he deals with it. See "The dragon and the waking".
 - **The town:** the reason it matters. Seen near his feet.
 
 ## The loop
@@ -184,3 +184,11 @@ save remembers the step. Older saves see neither.
 - `slice/beauty.gd` is the scene, 32 seconds, Space skips: he hugs the jar, carries it outside, draws a ring of runes, the day goes dark, the magic streams up round him, he rises and turns, and at 18 seconds he comes down handsome in a new morning. Neighbours cheer, Button the cat stares, he bows to you. It has its own setting of the lullaby (`spell` in `make_music.py`), which lands on the change.
 - Afterwards he stays that way (saved the moment he changes): straight back, long chestnut hair, a cape, the wart now a beauty mark, new lines, a bow instead of a hop. The jar is empty and the cracked mirror is mended.
 - Light swells once and slowly at the change; it never flickers.
+
+## The dragon and the waking (as built)
+- Ask the wizard to wake the clean giant and `slice/rescue.gd` plays, 50 seconds, Space skips. The wizard says the words in the dark before dawn; the evil wizard's dragon, which felt the curse break, comes over the mountains, sets four roofs alight and hangs over the crowd. His eyes open. His right hand comes down between the flames and the people. "NO." It goes for his face and his left hand knocks it over the mountains. He leans down and blows the fires out, the sun comes up, and his first words to the town are "Good morning." Then the pull-back over the valley and the last panel, as before.
+- It is the pay-off for the gargoyle raids: all game long nobody could stop them, and now somebody can.
+- `slice/dragon.gd` is one skinned mesh grown in code, 28 bones (jaw, neck, tail, wings, legs). `giant.gd` gained `reach()` (shoulder, elbow, hand to a place) and `_lean`; only awake does he use them.
+- Its own music, `dragon` in `make_music.py`, lands on the eyes, the hand, the blow and the sunrise, and ends on the lullaby played wide awake.
+- Awake he now holds his head up and keeps his open eyes when you come back to a saved game.
+- Saved only when it is over: close the game in the middle and it is still to come. The Mountain Guardian wakes without a dragon.

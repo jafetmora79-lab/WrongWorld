@@ -678,7 +678,10 @@ func run() -> void:
 
 	await ask_wizard_with_key()
 	check(game.awake and game._ending != null, "the wizard wakes him")
-	await wait(16 * 60)
+	check(game.rescue != null and game.music.wanted() == "dragon", "but the dragon comes first")
+	await tap(KEY_SPACE)
+	check(game.rescue == null and game._ending != null, "it can be skipped")
+	await wait(8 * 60)
 	check(game._end_panel.visible, "the ending is shown")
 	await tap(KEY_E)
 	check(game._ending == null and not game.player.frozen, "then you can walk the restored world")
