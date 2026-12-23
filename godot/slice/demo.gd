@@ -7,11 +7,12 @@ extends Node
 ## L  finish that area's secrets  J  wake him and go to the other guardian
 ## I  a new game from the opening film, in a save of its own; reload the page to
 ##    be back in the ordinary test save
+## R  the gargoyles come now
 ## H  show or hide this list
 
 const Upgrades := preload("res://slice/upgrades.gd")
 
-const HELP := "TEST BUILD (its own save)\nG  +5000 magic     U  all upgrades\nK  finish this area's moss     L  its secrets\nJ  skip to the other guardian     H  hide this\nI  new game with the opening (your save is kept)"
+const HELP := "TEST BUILD (its own save)\nG  +5000 magic     U  all upgrades\nK  finish this area's moss     L  its secrets\nJ  skip to the other guardian     H  hide this\nR  gargoyle raid now\nI  new game with the opening (your save is kept)"
 
 var game: Node
 var _label := Label.new()
@@ -39,6 +40,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_L: finish_secrets()
 		KEY_J: skip_guardian()
 		KEY_I: fresh_start()
+		KEY_R: game.raid.begin()
 		KEY_H: _label.visible = not _label.visible
 
 func grant() -> void:

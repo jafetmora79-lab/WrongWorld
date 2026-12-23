@@ -55,6 +55,7 @@ func setup(owner_game: Node) -> void:
 	for mesh: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
 		var paint: BaseMaterial3D = mesh.mesh.surface_get_material(0)
 		_skin.set_shader_parameter("paint", paint.albedo_texture)
+		mesh.mesh = _measured(mesh)
 		mesh.material_override = _skin
 		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mesh.extra_cull_margin = 4.0
@@ -63,6 +64,31 @@ func setup(owner_game: Node) -> void:
 		clump.visible = false
 		add_child(clump)
 		_clumps.append(clump)
+
+## The same mesh, with every point also knowing where it lies along its forearm,
+## so the cuffs can be woven round the wrist and not across the paint.
+static func _measured(node: MeshInstance3D) -> ArrayMesh:
+	var arrays := node.mesh.surface_get_arrays(0)
+	var skeleton: Skeleton3D = node.get_node(node.skeleton)
+	var binds: Array = []
+	for i in node.skin.get_bind_count():
+		var name_ := String(node.skin.get_bind_name(i))
+		if name_ == "" and node.skin.get_bind_bone(i) >= 0:
+			name_ = skeleton.get_bone_name(node.skin.get_bind_bone(i))
+		if name_.ends_with("ForeArm"):
+			binds.append(node.skin.get_bind_pose(i))
+	var at := PackedFloat32Array()
+	for v: Vector3 in arrays[Mesh.ARRAY_VERTEX]:
+		var p: Vector3 = binds[0] * v
+		var q: Vector3 = binds[1] * v
+		if q.length_squared() < p.length_squared():
+			p = q
+		at.append_array([p.x, p.y, p.z])
+	arrays[Mesh.ARRAY_CUSTOM0] = at
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+	out.surface_set_material(0, node.mesh.surface_get_material(0))
+	return out
 
 ## A torn handful: shoots pointing every way, with dark roots beneath.
 static func make_clump(sprig: Mesh, count: int, seed_: int) -> MultiMeshInstance3D:

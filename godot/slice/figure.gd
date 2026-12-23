@@ -210,7 +210,9 @@ static func _make_head(kit: Kit, look: Dictionary, skin: Color) -> void:
 		[Vector3(0.75, -0.6, 0.2), -0.010 if girl else 0.004, 0.4], [Vector3(-0.75, -0.6, 0.2), -0.010 if girl else 0.004, 0.4], [Vector3(0, 0.0, -1), 0.012, 0.6]]
 	if old:
 		bumps.append_array([[Vector3(0.6, -0.42, 0.7), -0.012, 0.16], [Vector3(-0.6, -0.42, 0.7), -0.012, 0.16]])
-	var blush := skin.lerp(Color("d2543f"), 0.34)
+	if look.get("gaunt", false):
+		bumps.append_array([[Vector3(0.62, -0.34, 0.7), -0.024, 0.22], [Vector3(-0.62, -0.34, 0.7), -0.024, 0.22], [Vector3(0.66, -0.02, 0.75), 0.012, 0.14], [Vector3(-0.66, -0.02, 0.75), 0.012, 0.14], [Vector3(0, -0.85, 0.5), 0.022, 0.2]])
+	var blush := skin.lerp(Color("d2543f") if not look.has("gaunt") else Color("4a3a4c"), 0.34)
 	var stubble: float = {"stubble": 0.45, "short": 0.95}.get(look.get("beard", "none"), 0.0)
 	var hair: Color = look.get("hair", Color("3a2618"))
 	var ways := []
@@ -251,7 +253,7 @@ static func _make_head(kit: Kit, look: Dictionary, skin: Color) -> void:
 		kit.ball(Vector3(0.008, 0.022, 0.013), HEAD + Vector3(x * 0.144, 0.004, -0.002), _shade(blush, 0.8), 7)
 		# eyes: white, iris, pupil, and a spark
 		var eye := Vector3(x * 0.0495, 1.618, 0.108)
-		kit.ball(Vector3.ONE * 0.0265, eye, Color("f3eee4"), 12)
+		kit.ball(Vector3.ONE * 0.0265, eye, look.get("white", Color("f3eee4")), 12)
 		var ahead := Vector3(-x * 0.07, 0.0, 1.0).normalized()
 		kit.ball(Vector3(0.0128, 0.0138, 0.005), eye + ahead * 0.0235, look.get("eyes", Color("5a3a22")), 10)
 		kit.ball(Vector3(0.0068, 0.0074, 0.004), eye + ahead * 0.0262, Color("15100e"), 8)
@@ -295,7 +297,7 @@ static func _make_hair(kit: Kit, look: Dictionary, skin: Color) -> void:
 	var crown := 1.075 if style != "curly" else 1.13
 	var covered: bool = look.get("hat", "none") != "none"
 	if covered:
-		crown = 1.03
+		crown = 1.03 if look.hat != "horns" else 1.055
 	var grid := []
 	for r in 14:
 		var ring := PackedVector3Array()
@@ -368,6 +370,13 @@ static func _make_beard(kit: Kit, look: Dictionary, hair: Color) -> void:
 	if kind in ["none", "stubble"]:
 		return
 	kit.skin = _one("Head")
+	if kind == "goatee":                             # thin, oiled, to a point
+		for x in [-1.0, 1.0]:
+			kit.tube([Vector3(x * 0.004, 1.5515, 0.150), Vector3(x * 0.030, 1.545, 0.146), Vector3(x * 0.056, 1.520, 0.130), Vector3(x * 0.066, 1.478, 0.124)], [0.005, 0.0075, 0.0055, 0.001], 7, hair)
+		kit.skin = func(p: Vector3) -> Array: return _mix("Head", "Beard", smoothstep(1.49, 1.38, p.y))
+		for x in [-1.0, 0.0, 1.0]:
+			kit.tube([Vector3(x * 0.018, 1.492, 0.128), Vector3(x * 0.020, 1.462, 0.138), Vector3(x * 0.012, 1.40, 0.142), Vector3(x * 0.003, 1.315, 0.158)], [0.012, 0.018, 0.012, 0.001], 8, _shade(hair, 1.0 + 0.25 * absf(x)))
+		return
 	if kind != "short":                              # a moustache, combed out to both sides
 		for x in [-1.0, 1.0]:
 			var droop := 0.035 if kind in ["long", "full"] else 0.004
@@ -418,6 +427,28 @@ static func _make_hat(kit: Kit, look: Dictionary) -> void:
 			for x in [-1.0, 1.0]:
 				kit.tube([Vector3(x * 0.150, -0.03, 0.04), Vector3(x * 0.128, -0.12, 0.075), Vector3(x * 0.055, -0.205, 0.082), Vector3(0, -0.225, 0.078)], [0.020, 0.020, 0.016, 0.012], 7, _shade(top, 0.9), 0.6)
 				kit.tube([Vector3(0, -0.222, 0.08), Vector3(x * 0.030, -0.262, 0.098), Vector3(x * 0.042, -0.30, 0.096)], [0.010, 0.017, 0.003], 6, top, 0.5)
+		"horns":                                     # a cowl, an iron band, and what grows through it
+			var hood := []
+			for r in 15:
+				var f := r / 14.0
+				var up := lerpf(-1.05, PI * 0.5, f)
+				var ring := PackedVector3Array()
+				for s in 25:
+					var open := lerpf(0.98, 0.30, smoothstep(0.45, 1.0, f))
+					var a := lerpf(open, TAU - open, s / 24.0)
+					var back := maxf(-cos(a), 0.0) * smoothstep(0.3, 1.0, f)
+					ring.append(Vector3(cos(up) * sin(a) * 0.166, -0.062 + sin(up) * 0.196 + back * 0.03, cos(up) * cos(a) * 0.172 - 0.006 - back * 0.075))
+				hood.append(ring)
+			kit.surface(hood, func(r: int, c: int) -> Color: return trim if c in [0, 24] else _shade(top, 0.9 + 0.12 * sin(c * 1.7)), false)
+			kit.loft([[0.030, 0.144, 0.156, 0], [0.032, 0.153, 0.166, 0], [0.058, 0.151, 0.164, 0], [0.060, 0.140, 0.152, 0]], 28, Color("3b3a42"))
+			kit.ball(Vector3(0.016, 0.021, 0.010), Vector3(0, 0.046, 0.166), Color(1.0, 0.14, 0.10, 0.0), 8)
+			for n in 7:
+				var a := lerpf(-1.25, 1.25, n / 6.0)
+				var tall := 0.055 + 0.045 * cos(a)
+				kit.tube([Vector3(sin(a) * 0.150, 0.052, cos(a) * 0.162), Vector3(sin(a) * 0.158, 0.052 + tall, cos(a) * 0.168)], [0.013, 0.001], 5, Color("3b3a42"))
+			for x in [-1.0, 1.0]:
+				kit.tube([Vector3(x * 0.095, 0.075, 0.03), Vector3(x * 0.175, 0.125, 0.02), Vector3(x * 0.245, 0.215, -0.02), Vector3(x * 0.250, 0.325, -0.07), Vector3(x * 0.195, 0.420, -0.09), Vector3(x * 0.145, 0.465, -0.07)], [0.040, 0.038, 0.032, 0.023, 0.013, 0.001], 11,
+					func(r: int, c: int) -> Color: return Color("4a4048") if (r * 3 + c) % 4 < 2 else Color("2a242b"))
 		"wizard":                                    # a wide brim and a tall point that has given up halfway
 			kit.loft([[0.034, 0.12, 0.125, 0], [0.004, 0.285, 0.285, 0], [0.016, 0.30, 0.30, 0], [0.034, 0.21, 0.21, 0], [0.050, 0.160, 0.168, 0]], 32, top, 0.03)
 			kit.loft([[0.048, 0.165, 0.173, 0], [0.066, 0.168, 0.176, 0], [0.098, 0.160, 0.167, 0]], 28, trim)
@@ -528,22 +559,50 @@ static func _make_arm(kit: Kit, look: Dictionary, skin: Color, side: String, g: 
 	var rolled: bool = look.get("rolled", false)
 	var thick := 1.0 + (g - 1.0) * 0.5
 	kit.tube([a + Vector3(-x * 0.050, 0.034, 0), a + Vector3(-x * 0.034, 0.028, 0), a + Vector3(-x * 0.010, 0.008, 0), Vector3(x * 0.176, 1.285, -0.002), Vector3(x * 0.186, 1.23, 0), Vector3(x * 0.200, 1.12, -0.003), elbow + Vector3(0, 0.02, -0.004)], [0.012, 0.036, 0.055 * thick, 0.063 * thick, 0.063 * thick, 0.055 * thick, 0.051 * thick], 16, top)
-	if rolled:                                        # sleeves pushed up, forearm bare
-		kit.tube([elbow + Vector3(0, 0.035, 0), elbow + Vector3(0, 0.01, 0), elbow + Vector3(0, -0.02, 0), elbow + Vector3(0, -0.03, 0)], [0.050, 0.062, 0.060, 0.046], 14, _shade(top, 0.88))
-		kit.tube([elbow + Vector3(0, 0.0, 0), elbow + Vector3(x * 0.002, -0.07, 0.002), wrist], [0.043, 0.041, 0.029], 12, skin)
+	var skin_low := skin.lerp(Color("d2543f"), 0.16)
+	if rolled:                                        # sleeves pushed up in two turns, forearm bare
+		kit.tube([elbow + Vector3(0, 0.050, 0), elbow + Vector3(0, 0.040, 0), elbow + Vector3(0, 0.018, 0), elbow + Vector3(0, 0.008, 0)], [0.052, 0.061, 0.062, 0.054], 20, func(r: int, c: int) -> Color: return _shade(top, 0.80 if r == 3 else 0.94 + 0.05 * (c % 2)))
+		kit.tube([elbow + Vector3(0, 0.012, 0), elbow + Vector3(0, 0.004, 0), elbow + Vector3(0, -0.022, 0), elbow + Vector3(0, -0.031, 0), elbow + Vector3(0, -0.028, 0)], [0.054, 0.065, 0.064, 0.057, 0.044], 20, func(r: int, c: int) -> Color: return _shade(top, 0.72 if r > 2 else 0.86 + 0.05 * (c % 2)))
+		kit.tube([elbow, elbow + Vector3(x * 0.001, -0.045, 0.003), elbow + Vector3(x * 0.002, -0.10, 0.004), elbow + Vector3(x * 0.004, -0.16, 0.006), wrist + Vector3(0, 0.012, 0)], [0.042, 0.043, 0.039, 0.033, 0.0285], 14, func(r: int, _c: int) -> Color: return skin if r < 3 else skin.lerp(skin_low, 0.5))
+		if kind == "dress":                           # beads
+			for n in 16:
+				var turn := TAU * n / 16.0
+				kit.ball(Vector3.ONE * (0.0068 if n % 4 else 0.0085), wrist + Vector3(sin(turn) * 0.0335, 0.020 + cos(turn) * 0.003, cos(turn) * 0.0355), [Color("d9a441"), trim, Color("a8443a"), trim][n % 4], 7)
+		else:                                         # a leather wrap, laced on the outside
+			kit.tube([wrist + Vector3(0, 0.082, 0), wrist + Vector3(0, 0.080, 0), wrist + Vector3(0, 0.074, 0), wrist + Vector3(0, 0.046, 0), wrist + Vector3(0, 0.018, 0), wrist + Vector3(0, 0.012, 0), wrist + Vector3(0, 0.010, 0)], [0.036, 0.0405, 0.0415, 0.038, 0.0365, 0.0355, 0.029], 20,
+				func(r: int, c: int) -> Color: return _shade(LEATHER, 1.45 if r in [1, 5] else 0.92 + 0.10 * absf(sin(c * 2.7 + r))))
+			for n in 3:
+				for way in [-1.0, 1.0]:
+					var y := 0.024 + n * 0.018
+					kit.tube([wrist + Vector3(x * 0.0385, y, -0.012 * way), wrist + Vector3(x * 0.0415, y + 0.008, 0), wrist + Vector3(x * 0.0395, y + 0.016, 0.012 * way)], [0.0022, 0.0024, 0.0022], 5, LINEN)
 	elif wide:                                        # a wizard's sleeves open like bells
-		kit.tube([elbow + Vector3(0, 0.03, 0), elbow + Vector3(0, -0.05, 0), elbow + Vector3(0, -0.13, -0.004), wrist + Vector3(0, 0.005, -0.012)], [0.053, 0.060, 0.078, 0.104], 18, top)
-		kit.tube([wrist + Vector3(0, 0.010, -0.012), wrist + Vector3(0, -0.006, -0.012), wrist + Vector3(0, -0.004, -0.010), wrist + Vector3(0, 0.05, -0.004)], [0.107, 0.107, 0.098, 0.070], 18, func(r: int, _c: int) -> Color: return trim if r < 2 else _shade(top, 0.4))
-		kit.tube([elbow, wrist], [0.038, 0.030], 10, _shade(LINEN, 0.9))
-	else:
-		kit.tube([elbow + Vector3(0, 0.03, 0), elbow + Vector3(0, -0.06, 0.002), wrist + Vector3(0, 0.035, 0)], [0.053, 0.050, 0.041], 14, top)
-		kit.tube([wrist + Vector3(0, 0.045, 0), wrist + Vector3(0, 0.040, 0), wrist + Vector3(0, 0.006, 0), wrist + Vector3(0, 0.002, 0)], [0.036, 0.046, 0.044, 0.030], 14, trim)
-	# the hand: palm toward the thigh, thumb forward
+		kit.tube([elbow + Vector3(0, 0.03, 0), elbow + Vector3(0, -0.05, 0), elbow + Vector3(0, -0.13, -0.004), wrist + Vector3(0, 0.030, -0.011)], [0.053, 0.060, 0.078, 0.095], 24, func(_r: int, c: int) -> Color: return _shade(top, 0.95 + 0.07 * cos(c * TAU / 6.0)))
+		# an embroidered hem: braid, diamonds, braid
+		kit.tube([wrist + Vector3(0, 0.032, -0.011), wrist + Vector3(0, 0.030, -0.011), wrist + Vector3(0, 0.024, -0.011)], [0.093, 0.0985, 0.1000], 32, _shade(trim, 1.05))
+		kit.tube([wrist + Vector3(0, 0.024, -0.011), wrist + Vector3(0, 0.014, -0.012), wrist + Vector3(0, 0.004, -0.012)], [0.0985, 0.1015, 0.1030], 32, func(r: int, c: int) -> Color: return trim if (c + r * 2) % 4 == 0 else _shade(top, 0.62))
+		kit.tube([wrist + Vector3(0, 0.004, -0.012), wrist + Vector3(0, -0.003, -0.012), wrist + Vector3(0, -0.006, -0.012), wrist + Vector3(0, -0.001, -0.011)], [0.1050, 0.1060, 0.1020, 0.0970], 32, _shade(trim, 1.05))
+		kit.tube([wrist + Vector3(0, -0.001, -0.011), wrist + Vector3(0, 0.045, -0.006), wrist + Vector3(0, 0.10, 0)], [0.097, 0.066, 0.040], 24, _shade(top.lerp(trim, 0.16), 0.75))
+		kit.tube([elbow, wrist + Vector3(0, 0.05, 0), wrist + Vector3(0, 0.040, 0)], [0.038, 0.035, 0.036], 16, _shade(LINEN, 0.92))
+		kit.tube([wrist + Vector3(0, 0.044, 0), wrist + Vector3(0, 0.041, 0), wrist + Vector3(0, 0.014, 0), wrist + Vector3(0, 0.008, 0), wrist + Vector3(0, 0.009, 0)], [0.034, 0.039, 0.0375, 0.034, 0.027], 20, func(r: int, c: int) -> Color: return _shade(LINEN, 0.80 if r == 1 else 0.96 + 0.05 * (c % 2)))
+		kit.ball(Vector3(0.004, 0.006, 0.006), wrist + Vector3(x * 0.0385, 0.027, 0.004), Color("d9ae45"), 8)
+	else:                                             # the sleeve gathers into a turned-back cuff
+		kit.tube([elbow + Vector3(0, 0.03, 0), elbow + Vector3(0, -0.06, 0.002), wrist + Vector3(0, 0.085, 0.002), wrist + Vector3(0, 0.066, 0.001), wrist + Vector3(0, 0.054, 0)], [0.053, 0.050, 0.048, 0.050, 0.040], 20, func(r: int, c: int) -> Color: return _shade(top, 1.0 if r < 2 else 0.90 + 0.10 * (c % 2)))
+		kit.tube([wrist + Vector3(0, 0.052, 0), wrist + Vector3(0, 0.057, 0), wrist + Vector3(0, 0.054, 0), wrist + Vector3(0, 0.049, 0)], [0.036, 0.043, 0.0475, 0.0480], 24, _shade(trim, 0.82))
+		kit.tube([wrist + Vector3(0, 0.049, 0), wrist + Vector3(0, 0.034, 0), wrist + Vector3(0, 0.018, 0)], [0.0470, 0.0455, 0.0445], 24, func(_r: int, c: int) -> Color: return _shade(trim, 0.94 + 0.09 * (c % 2)))
+		kit.tube([wrist + Vector3(0, 0.018, 0), wrist + Vector3(0, 0.012, 0), wrist + Vector3(0, 0.007, 0), wrist + Vector3(0, 0.008, 0), wrist + Vector3(0, 0.030, 0)], [0.0455, 0.0455, 0.0405, 0.0340, 0.0300], 24, func(r: int, _c: int) -> Color: return _shade(trim, 0.82 if r < 3 else 0.5))
+		for n in 12:                                  # one row of stitches
+			var turn := TAU * n / 12.0
+			kit.box(Vector3(0.010, 0.0022, 0.002), Kit.put(wrist + Vector3(sin(turn) * 0.0468, 0.040, cos(turn) * 0.0468), Vector3(0, turn, 0)), _shade(top, 0.75), true)
+		for y in [0.024, 0.033]:
+			kit.ball(Vector3(0.0035, 0.0045, 0.0045), wrist + Vector3(x * 0.0462, y, -0.006), Color("d0a24c"), 8)
+	# wrist and palm are one piece: narrow at the joint, broad over the knuckles
 	kit.skin = _arm(side)
-	kit.tube([wrist + Vector3(0, 0.02, 0), wrist + Vector3(0, -0.01, 0.0)], [0.028, 0.026], 10, skin)
+	kit.base = Kit.put(Vector3(x * 0.211, 0, 0.010))
+	kit.loft([[0.718, 0.007, 0.018, 0.002], [0.724, 0.0165, 0.032, 0.002], [0.738, 0.0215, 0.0375, 0.002], [0.756, 0.0235, 0.0385, 0.002], [0.774, 0.0240, 0.0355, 0.001], [0.790, 0.0242, 0.0315, 0.0], [0.803, 0.0243, 0.0290, -0.001], [0.818, 0.0255, 0.0290, -0.002], [0.845, 0.0280, 0.0310, -0.003], [0.872, 0.0300, 0.0320, -0.003]], 18,
+		func(r: int, _c: int) -> Color: return [skin_low, skin_low, skin_low, skin, skin, skin, _shade(skin, 0.90), skin, skin, _shade(skin, 0.8)][r])
+	kit.base = Transform3D()
 	kit.skin = _one("Hand" + side)
 	var palm := Vector3(x * 0.211, 0.765, 0.012)
-	kit.ball(Vector3(0.0215, 0.043, 0.037), palm, skin, 12)
 	for n in 4:
 		var from := palm + Vector3(0, -0.026, 0.026 - n * 0.0175)
 		var long: float = [0.054, 0.060, 0.056, 0.044][n]
@@ -595,6 +654,48 @@ static func _make_extras(kit: Kit, look: Dictionary, g: float) -> void:
 			var y: float = [0.70, 0.76, 0.80][n]
 			var r := remap(y, 0.62, 0.95, 0.225, 0.165) * g
 			kit.box(Vector3(0.062, 0.062, 0.008), Kit.put(Vector3(sin(a) * r, y, cos(a) * r * 0.88), Vector3(-0.25, a, 0.2 * n)), [Color("8a6a44"), Color("5d7382"), Color("9a5a44")][n], true)
+	if "collar" in extra:                             # stands up behind the head in points
+		kit.skin = _trunk
+		var grid := []
+		for r in 6:
+			var f := r / 5.0
+			var ring := PackedVector3Array()
+			for s in 29:
+				var a := lerpf(0.80, TAU - 0.80, s / 28.0)
+				var point := absf(fmod(s / 4.0, 1.0) - 0.5) * 2.0
+				var tall := (0.20 + 0.10 * maxf(-cos(a), 0.0)) * (0.62 + 0.38 * point)
+				ring.append(Vector3(sin(a) * lerpf(0.105, 0.265, f), 1.330 + f * tall, cos(a) * lerpf(0.095, 0.20, f) - 0.012 - 0.03 * f))
+			grid.append(ring)
+		kit.surface(grid, func(r: int, _c: int) -> Color: return _shade(trim, 0.55 + 0.09 * r), false)
+	if "cape" in extra:                               # to the heels, and torn there
+		kit.skin = func(p: Vector3) -> Array: return _hem(p) if p.y < 0.93 else _trunk(p)
+		var grid := []
+		for r in 15:
+			var f := r / 14.0
+			var ring := PackedVector3Array()
+			for s in 33:
+				var a := lerpf(1.45, TAU - 1.45, s / 32.0)
+				var rag := 0.20 * absf(sin(s * 2.3)) * absf(cos(s * 0.9)) + 0.05
+				var y := lerpf(0.06 + rag, 1.345, f)
+				var wide := lerpf(0.40, 0.175, pow(f, 0.7)) + 0.018 * sin(s * 1.55) * (1.0 - f)
+				ring.append(Vector3(sin(a) * wide * 1.05, y, cos(a) * wide * lerpf(1.0, 0.75, f) - 0.03))
+			grid.append(ring)
+		kit.surface(grid, func(r: int, c: int) -> Color: return _shade(look.get("hat_colour", Color("3b2650")), 0.75 + 0.03 * r + 0.10 * sin(c * 1.55)), false)
+	for side in ["R", "L"]:
+		var x := -1.0 if side == "R" else 1.0
+		if "pauldrons" in extra:
+			kit.skin = _one("Arm" + side)
+			for n in 3:
+				kit.ball(Vector3(0.088 - n * 0.006, 0.045, 0.092 - n * 0.006), Vector3(x * (0.190 + n * 0.014), 1.335 - n * 0.040, -0.002), _shade(Color("45434f"), 1.1 - n * 0.14), 14)
+			for n in 3:
+				var way := Vector3(x * (0.55 + n * 0.25), 1.0 - n * 0.35, (n - 1) * 0.35).normalized()
+				kit.tube([Vector3(x * 0.200, 1.345, 0) + way * 0.05, Vector3(x * 0.200, 1.345, 0) + way * (0.165 - n * 0.02)], [0.020, 0.001], 7, Color("2b2932"))
+		if "claws" in extra:
+			kit.skin = _one("Hand" + side)
+			for n in 4:
+				var long: float = [0.054, 0.060, 0.056, 0.044][n]
+				var tip := Vector3(x * 0.191, 0.742 - long, 0.038 - n * 0.0175)
+				kit.tube([tip + Vector3(x * 0.004, 0.010, 0), tip + Vector3(-x * 0.002, -0.014, 0.001), tip + Vector3(-x * 0.012, -0.036, 0.003)], [0.0085, 0.0062, 0.0006], 6, Color("1a1518"))
 	# in the hand
 	match look.get("holds", ""):
 		"basket":

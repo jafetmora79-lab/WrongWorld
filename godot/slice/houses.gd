@@ -219,6 +219,8 @@ static func home(kit: Kit, leafy: Kit, wide: float, deep: float, floors: int, lo
 		y += 2.15
 	var rise := d * rng.randf_range(0.52, 0.66)
 	roof(kit, w, d, y, rise, tiles, wall, 0.45, 0.2 * worn)
+	kit.set_meta("roof", [y, d, rise])
+	kit.set_meta("door", lerpf(-wide * 0.5, wide * 0.5, (way + 0.5) / slots))
 	var side := 1.0 if look % 2 == 0 else -1.0
 	var stack := Vector3(side * w * 0.27, y + rise * 0.3, -d * 0.14)
 	chimney(kit, stack, rise * 0.7 + 1.1)

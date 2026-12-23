@@ -120,7 +120,7 @@ func _place_homes() -> void:
 		var far := Kit.new(k + 11)
 		far.plain = true
 		Houses.home(far, null, wide, deep, 2 if k in [1, 4, 6] else 1, k)
-		models.append({"wide": wide, "deep": deep, "far": far.mesh(Kit.material(1.0)), "house": kit.mesh(Kit.material(1.0)), "ivy": leafy.mesh(Kit.leaves()), "smoke": smoke})
+		models.append({"wide": wide, "deep": deep, "far": far.mesh(Kit.material(1.0)), "house": kit.mesh(Kit.material(1.0)), "ivy": leafy.mesh(Kit.leaves()), "smoke": smoke, "roof": kit.get_meta("roof"), "door": kit.get_meta("door")})
 	var next := 0
 	for path: Array in [[street, 40.0, 205.0, 2.5], [lane, 7.0, 47.0, 1.9]]:
 		for side in [1.0, -1.0]:
@@ -174,7 +174,7 @@ func _home(model: Dictionary, at: Vector3, turn: float, n: int) -> void:
 			node.visibility_range_end = 62.0
 		root.add_child(node)
 	solid(root, Vector3(model.wide + 0.3, 6.0, model.deep + 0.3))
-	homes.append({"at": at, "turn": turn, "wide": model.wide, "deep": model.deep, "root": root})
+	homes.append({"at": at, "turn": turn, "wide": model.wide, "deep": model.deep, "root": root, "roof": model.roof, "door": root.transform * Vector3(model.door, 0, model.deep * 0.5 + 0.7)})
 	if n % 3 == 0:
 		smoke(root, model.smoke)
 

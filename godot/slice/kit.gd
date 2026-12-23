@@ -210,12 +210,16 @@ func loft(rows: Array, sides: int, paint: Variant, wrinkle := 0.0, folds := 0.0)
 func tube(path: Array, radii: Array, sides: int, paint: Variant, flat := 1.0) -> void:
 	var grid := []
 	var v := Vector3.ZERO
+	var last := Vector3.ZERO
 	for r in path.size():
 		var way: Vector3 = (path[mini(r + 1, path.size() - 1)] - path[maxi(r - 1, 0)]).normalized()
 		if v == Vector3.ZERO:
 			v = Vector3.BACK if absf(way.z) < 0.8 else Vector3.UP
 		v = (v - way * v.dot(way)).normalized()
 		var u := way.cross(v)
+		if last.dot(u) < 0.0:                    # doubling back inside itself: do not twist
+			u = -u
+		last = u
 		var ring := PackedVector3Array()
 		for s in sides + 1:
 			var a := TAU * (s % sides) / sides

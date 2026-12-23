@@ -50,7 +50,12 @@ func update(delta: float) -> void:
 		else:
 			node.position = node.position.move_toward(goal, speed * delta)
 		if pixie.target == Vector3.INF or node.position.distance_to(goal) > 0.5:
+			pixie.flown = pixie.get("flown", 0.0) + delta if pixie.target != Vector3.INF else 0.0
+			if pixie.flown > 7.0:                # cannot get there: try somewhere else
+				pixie.target = Vector3.INF
+				pixie.flown = 0.0
 			continue
+		pixie.flown = 0.0
 		# a little dance while it scrubs
 		node.rotation.y += delta * 14.0
 		pixie.work += delta

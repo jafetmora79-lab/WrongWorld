@@ -21,7 +21,7 @@ const LOOKS := [
 const KINDS := 14                    # different people; the crowd repeats after that
 const CHILDREN := [5, 12]
 
-var mood := "watch"                  # watch, walk, chat, cheer, sweep, hoe, sit, play
+var mood := "watch"                  # watch, walk, chat, cheer, sweep, hoe, sit, play; in a raid: flee, hide, cower, return
 var facing_spot := Vector3(0, 30, 0) # what they look at while they watch
 var way: Curve3D                     # the road they walk
 var along := 0.0
@@ -38,6 +38,9 @@ var _greeted := 0.0
 var _idle := 0
 var _idle_in := 0.0
 var _holds := ""
+var _refuge := Vector3.ZERO
+var _scared_in := 0.0
+var _before := {}                    # what they were doing when the bell rang
 
 func be(n: int, holds := "") -> void:
 	var look_: Dictionary = LOOKS[n % KINDS].duplicate()
@@ -51,6 +54,57 @@ func be(n: int, holds := "") -> void:
 	scale = Vector3.ONE * (0.66 if _child else 0.95 if look_.get("old", false) else 1.02) * (0.97 + 0.012 * (n % 6))
 	body.visibility_range_end = 130.0
 
+## The bell: run for a door, or duck where they stand if it is too far.
+func flee(door: Vector3, after: float) -> void:
+	if _before.is_empty():
+		_before = {"mood": mood, "at": global_position, "turn": global_rotation.y}
+	_refuge = door
+	_scared_in = after
+	mood = "flee" if global_position.distance_to(door) < 32.0 else "cower"
+
+func calm() -> void:
+	if _before.is_empty():
+		return
+	visible = true
+	mood = "return"
+	if game != null and game.player.global_position.distance_to(global_position) > 110.0:
+		_resume()                            # nobody is looking, and far away nobody walks
+
+func _resume() -> void:
+	mood = _before.mood
+	if mood == "walk":
+		global_position = way.sample_baked(along)
+	elif mood != "play":
+		global_position = _before.at
+		global_rotation.y = _before.turn
+	_before = {}
+
+## Straight to a place. True when there.
+func _run_to(spot: Vector3, speed: float, delta: float) -> bool:
+	var to := (spot - global_position) * Vector3(1, 0, 1)
+	_speed = move_toward(_speed, speed, delta * 6.0)
+	if to.length() < 0.25 + _speed * delta:
+		_speed = 0.0
+		return true
+	global_position += to.normalized() * _speed * delta
+	_turn_to(spot, delta)
+	return false
+
+func _bolt(delta: float) -> void:
+	if mood == "flee":
+		_scared_in -= delta
+		if _scared_in <= 0.0 and _run_to(_refuge, 3.9, delta):
+			mood = "hide"
+			visible = false                      # and the door shuts
+	elif mood == "cower":
+		_speed = 0.0
+	elif mood == "return":
+		var back: Vector3 = _before.at
+		if _before.mood == "walk":
+			back = way.sample_baked(along)
+		if _run_to(back, 1.4, delta):
+			_resume()
+
 func _process(delta: float) -> void:
 	var camera := get_viewport().get_camera_3d()
 	if camera == null:
@@ -63,19 +117,23 @@ func _process(delta: float) -> void:
 	_wave = maxf(_wave - delta, 0.0)
 	var you: Vector3 = game.player.global_position - global_position if game != null and game.player != null else Vector3(0, 0, 99)
 	var near := Vector2(you.x, you.z).length() < 5.5 and absf(you.y) < 3.0
-	if near and _greeted <= 0.0 and not mood in ["cheer", "play"]:
+	if near and _greeted <= 0.0 and not mood in ["cheer", "play", "flee", "cower"]:
 		_wave = 2.0
 		_pause = maxf(_pause, 2.8)
 		_greeted = 25.0
 	if mood == "walk":
 		_walk(delta)
+	elif mood in ["flee", "hide", "cower", "return"]:
+		_bolt(delta)
+		if not visible:
+			return
 	elif mood == "play":                         # round and round, for no reason
 		_speed = 2.7
 		along += _speed / 2.3 * delta * signf(pace)
 		position = facing_spot + Vector3(cos(along), 0, sin(along)) * (2.3 + sin(along * 3.0) * 0.4)
 		rotation.y = -along + (0.0 if pace > 0.0 else PI)
 	var spot := facing_spot
-	var greeting := near and mood != "play" and (_wave > 0.0 or mood == "walk" and _speed < 0.1)
+	var greeting := near and not mood in ["play", "flee", "cower"] and (_wave > 0.0 or mood == "walk" and _speed < 0.1)
 	if greeting:
 		spot = game.player.camera.global_position
 	if mood == "watch" or mood == "chat" or greeting and mood != "sit":
@@ -143,6 +201,25 @@ func _pose(spot: Vector3, greeting: bool, delta: float) -> void:
 			want.ArmL = Vector3(-52 - s * 7.0, 0, -14)
 			want.ForeL = Vector3(-46, -38, 0)
 			add({"ThighL": Vector3(-14, 0, 0), "ShinL": Vector3(12, 0, 0), "ThighR": Vector3(8, 0, 0)})
+		"flee":                                  # arms over the head, going as fast as they can
+			if stride > 0.0:
+				add({"Spine": Vector3(10, 0, 0), "Chest": Vector3(8, 0, 0)})
+				want.ArmR = Vector3(-24, 0, -138 + sin(_step) * 9.0)
+				want.ForeR = Vector3(-8, 0, -72)
+				want.ArmL = Vector3(-24, 0, 138 + sin(_step) * 9.0)
+				want.ForeL = Vector3(-8, 0, 72)
+				speaking = 1.0
+			else:                                    # a moment to see what the bell is about
+				want.Head.x -= 22.0
+				speaking = 0.6
+		"cower":
+			up += Vector3(0, -0.425, 0)
+			var shiver := sin(t * 31.0) * 1.2
+			add({"ThighR": Vector3(-78, 0, 0), "ShinR": Vector3(118, 0, 0), "FootR": Vector3(-34, 0, 0), "ThighL": Vector3(-70, 0, 0), "ShinL": Vector3(112, 0, 0), "FootL": Vector3(-36, 0, 0), "Spine": Vector3(24, 0, 0), "Chest": Vector3(22 + shiver, 0, 0), "Head": Vector3(16, 0, shiver)})
+			want.ArmR = Vector3(-118, 0, -14)
+			want.ForeR = Vector3(-86, 34, 0)
+			want.ArmL = Vector3(-118, 0, 14)
+			want.ForeL = Vector3(-86, -34, 0)
 		"sit":
 			up += Vector3(0, -0.40, -0.02)
 			add({"ThighR": Vector3(-88, 8, 0), "ShinR": Vector3(84, 0, 0), "ThighL": Vector3(-86, -8, 0), "ShinL": Vector3(80 + sin(t * 1.1) * 4, 0, 0), "Spine": Vector3(5, 0, 0)})

@@ -5,6 +5,7 @@ extends Node3D
 
 const Figure := preload("res://slice/figure.gd")
 const Kit := preload("res://slice/kit.gd")
+const Cat := preload("res://slice/cat.gd")
 const LOOK := {"skin": Color("cfa98a"), "hair": Color("9a9286"), "style": "wisps", "beard": "stubble", "dress": "tunic", "top": Color("6b5a78"), "sleeve": Color("6b5a78"), "low": Color("4c4238"), "trim": Color("c79b4a"), "vest": Color("7a5232"),
 	"old": true, "nose": 2.3, "girth": 1.1, "eyes": Color("6d9a4f"), "smile": 1.7, "frown": -0.6, "hat": "cap", "hat_colour": Color("7a4a34"), "hump": 1.0, "collar": false, "wart": true, "extra": ["pouch", "scarf", "patches"]}
 const SPOT := Vector3(-0.25, 0.20, -0.95)
@@ -37,7 +38,7 @@ var _glow := OmniLight3D.new()
 var _motes := CPUParticles3D.new()
 var _bottle := MeshInstance3D.new()
 var _mirror := MeshInstance3D.new()
-var _cat := Node3D.new()
+var _cat := Cat.new()
 var _level := 0.0
 
 func _ready() -> void:
@@ -57,7 +58,10 @@ func _ready() -> void:
 	_mirror.mesh = kit.mesh(Kit.cloth())
 	_body.grip("HandR").add_child(_mirror)
 	_build_jar()
-	_build_cat()
+	_cat.position = Vector3(1.02, 1.0, 0.02)
+	_cat.rotation.y = 0.12
+	_cat.scale = Vector3.ONE * 1.12
+	add_child(_cat)
 
 func _build_jar() -> void:
 	var light := StandardMaterial3D.new()
@@ -115,26 +119,6 @@ func _build_jar() -> void:
 	_motes.spread = 8.0
 	add_child(_motes)
 
-## She sleeps on the end of the bench. Nothing wakes her either.
-func _build_cat() -> void:
-	var fur := Color("c98a4a")
-	var kit := Kit.new(8)
-	kit.ball(Vector3(0.17, 0.095, 0.13), Vector3(0, 0.085, 0), fur, 16)
-	kit.ball(Vector3(0.075, 0.066, 0.068), Vector3(0.12, 0.075, 0.095), fur, 12)
-	kit.ball(Vector3(0.030, 0.022, 0.024), Vector3(0.145, 0.058, 0.152), Color("eadcc6"), 8)
-	for x in [-1.0, 1.0]:
-		kit.triangle(Vector3(0.12 + x * 0.058, 0.115, 0.10), Vector3(0.12 + x * 0.016, 0.135, 0.105), Vector3(0.12 + x * 0.046, 0.182, 0.09), fur.darkened(0.15))
-		kit.triangle(Vector3(0.12 + x * 0.016, 0.135, 0.105), Vector3(0.12 + x * 0.058, 0.115, 0.10), Vector3(0.12 + x * 0.046, 0.182, 0.09), fur.darkened(0.15))
-	for n in 3:
-		kit.ball(Vector3(0.028, 0.016, 0.10), Vector3(-0.09 + n * 0.06, 0.168 - absf(n - 1.0) * 0.012, 0.0), fur.darkened(0.3), 8)
-	kit.tube([Vector3(-0.15, 0.05, -0.02), Vector3(-0.17, 0.035, 0.08), Vector3(-0.08, 0.03, 0.155), Vector3(0.04, 0.03, 0.165)], [0.028, 0.027, 0.024, 0.012], 8, fur.darkened(0.12))
-	var node := MeshInstance3D.new()
-	node.mesh = kit.mesh(Kit.cloth())
-	_cat.add_child(node)
-	_cat.position = Vector3(1.12, 1.0, -0.22)
-	_cat.rotation.y = 0.3
-	add_child(_cat)
-
 # ---------- what he is told ----------
 
 func welcome() -> void:
@@ -181,7 +165,8 @@ func _process(delta: float) -> void:
 	_level = move_toward(_level, share, delta * 0.12)
 	_magic.scale = Vector3(1, maxf(_level, 0.03), 1)
 	_glow.light_energy = 0.25 + _level * 1.4 + _joy * 0.5 + sin(_time * 2.0) * 0.06
-	_cat.scale = Vector3(1, 1.0 + sin(_time * 1.6) * 0.03, 1)
+	_cat.watch = game.player.camera.global_position
+	_cat.update(delta)
 	var you: Vector3 = game.player.global_position - _body.global_position
 	var near := you.length() < 6.5
 	if near and not _met:

@@ -36,8 +36,10 @@ Short, hands-on incremental games where you start a job by hand and end up with 
 - **The town wizard:** your ally, made in the same style as the townsfolk (`slice/wizard.gd`): strolls, waves, talks with his hands, and casts green light while a limb moves. Supplies the cauldrons and speaks to the giant.
 - **Bodkin the hunchback** (`slice/keeper.gd`) keeps the workshop and sells the upgrades. He was handsome once. The magic you pay goes into the jar on his bench, which fills as you buy; when it is full he means to be beautiful again. **Still to come:** that spell (`bought_share()` reaches 1.0 and he says "It is full").
 - **The townsfolk** (`slice/folk.gd`): 14 different people who walk, talk, sweep, hoe, sit, play and wave. Everyone, wizard and Bodkin included, is one jointed body cut and dressed by `slice/figure.gd`.
-- **The evil wizard:** caused the curse, seen in the opening film. For now he is the town wizard's shape in soot. **Next, once the townsfolk are approved:** a design of his own.
-- **Raiders (planned):** gargoyles or a dragon that harass the town while the giant sleeps. You cannot stop them; you can only clean him faster.
+- **The evil wizard** (`Wizard.EVIL`): tall, gaunt and grey, red-eyed, with an iron crown, horns, a spiked collar and a torn cloak. Seen in the opening film, face first, with his gargoyles round him.
+- **The gargoyles** (`slice/gargoyle.gd`, `slice/raid.gd`) raid the town while the giant sleeps. A bell tolls, 2 to 6 fly in over the mountains, tear at roofs, chase people indoors and take a hen, for about a minute. You cannot stop them. The first comes about 3 minutes after the first steps, then every 4 to 8 minutes: the more of him is clean, the fewer come and the longer they stay away. Awake, he ends it for good. They never touch magic, power, moss or progress, and nothing about them is saved. Roofs get boarded up, later mended; the hen is replaced.
+- **Button** (`slice/cat.gd`): Bodkin's silver tabby.
+- **Idea, not built:** one dragon near the end, for him to deal with when he wakes.
 - **The town:** the reason it matters. Seen near his feet.
 
 ## The loop

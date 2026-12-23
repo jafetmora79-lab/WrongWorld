@@ -7,6 +7,7 @@ signal over
 
 const Look := preload("res://slice/look.gd")
 const Wizard := preload("res://slice/wizard.gd")
+const Gargoyle := preload("res://slice/gargoyle.gd")
 const LENGTH := 43.0
 ## When each line is on screen: from, to, words.
 const LINES := [
@@ -26,6 +27,7 @@ var _start := Look.row(10)
 var _skip := Look.row(8)
 var _camera := Camera3D.new()
 var _villain := Wizard.new()
+var _pets: Array = []
 var _beam := MeshInstance3D.new()
 var _eyes: Array = []
 var _bars: Array = []
@@ -52,9 +54,19 @@ func setup(owner_game: Node) -> void:
 		var eye: MeshInstance3D = game.scenery.part(game.scenery.ball(1.0), game.scenery._mat(Color("ffe08a"), 0.3, 3.0), head.global_transform.affine_inverse() * at, head)
 		_eyes.append(eye)
 	_villain.tint = Color("ff3a5a")
+	_villain.look = Wizard.EVIL
+	_villain.size = Vector3(1.24, 1.46, 1.24)
 	add_child(_villain)
 	_villain.position = Vector3(26, 32, -104)
-	_villain.shadow()
+	for n in 3:                              # his pets
+		var one := Gargoyle.new()
+		add_child(one)
+		one.scale = Vector3.ONE * 1.5
+		var a := n * TAU / 3.0
+		one.position = _villain.position + Vector3(cos(a) * 9.0, 4.0 + n * 1.6, sin(a) * 9.0)
+		one.orders = [{"do": "circle", "at": _villain.position + Vector3(0, 4.0 + n * 1.6, 0), "wide": 8.0 + n * 2.5, "time": 999.0, "from": a}]
+		one.visible = false
+		_pets.append(one)
 	var ray := CylinderMesh.new()
 	ray.top_radius = 0.5
 	ray.bottom_radius = 0.12
@@ -182,6 +194,12 @@ func update(delta: float) -> void:
 		eye.scale = game.hand.eye_shape(open)
 		eye.visible = open > 0.03
 	_villain.visible = t > 12.0 and t < 21.0
+	for one: Node3D in _pets:
+		one.visible = _villain.visible
+		one.set_process(one.visible)
+	if t > 13.2 and t < 15.4 and not _told.has("sneer"):
+		_told.sneer = true
+		_villain.talk(2.3)
 	var chest: Vector3 = game.hand._upper.body.global_transform * Vector3(0, 17, 22)
 	if t > 15.6 and t < 21.0:
 		_villain.evoke(clampf((t - 15.6) / 5.6, 0.0, 0.76), chest)
@@ -235,6 +253,14 @@ func _film(t: float) -> void:
 		2:   # over the evil wizard's shoulder
 			var him: Vector3 = _villain.global_position
 			var way: Vector3 = (Vector3(0, 46, -8) - him).normalized()
+			if t < 15.7:                         # first, his face
+				var ahead := (way * Vector3(1, 0, 1)).normalized()
+				var near := smoothstep(13.2, 15.7, t)
+				from = him + ahead * lerpf(3.7, 2.6, near) + ahead.cross(Vector3.UP) * lerpf(-1.3, -0.7, near) + Vector3(0, lerpf(1.5, 1.8, near), 0)
+				to = him + Vector3(0, 2.28, 0)
+				_camera.fov = 44.0
+				_camera.look_at_from_position(from, to)
+				return
 			var side := way.cross(Vector3.UP).normalized()
 			from = him - way * lerpf(4.6, 6.2, s) + side * lerpf(2.6, 1.7, s) + Vector3(0, 2.2, 0)
 			to = him + way * 40.0 + Vector3(0, 2, 0) - side * 3.0

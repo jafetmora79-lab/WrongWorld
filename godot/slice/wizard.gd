@@ -9,6 +9,9 @@ const Figure := preload("res://slice/figure.gd")
 const SIZE := 1.2
 const LOOK := {"skin": Color("ecbd9a"), "hair": Color("ece8df"), "style": "long", "beard": "long", "dress": "robe", "top": Color("3d5c94"), "trim": Color("dcb455"), "shawl": Color("2c3f74"), "hat": "wizard", "hat_colour": Color("35508a"),
 	"old": true, "nose": 1.7, "eyes": Color("4f86b5"), "smile": 1.3, "extra": ["shawl", "satchel"], "girth": 1.05}
+## The one who cursed him: tall, gaunt and horned, in a torn cloak.
+const EVIL := {"skin": Color("a7ad94"), "hair": Color("1b1720"), "style": "long", "beard": "goatee", "dress": "robe", "top": Color("4b3060"), "trim": Color("b02434"), "hat": "horns", "hat_colour": Color("3b2650"), "collar": false,
+	"old": true, "gaunt": true, "nose": 1.9, "eyes": Color(1.0, 0.16, 0.08, 0.0), "white": Color("2a0a0c"), "smile": -1.3, "frown": 1.6, "extra": ["collar", "pauldrons", "cape", "claws"], "girth": 0.94}
 const GESTURES := [
 	{"ArmR": Vector3(-30, 0, -14), "ForeR": Vector3(-60, -12, 0), "HandR": Vector3(0, -65, 0), "ArmL": Vector3(-30, 0, 14), "ForeL": Vector3(-60, 12, 0), "HandL": Vector3(0, 65, 0), "Head": Vector3(4, 0, 3)},      # "well now": both palms offered
 	{"ArmR": Vector3(-42, 0, -10), "ForeR": Vector3(-98, 6, 0), "ArmL": Vector3(-8, 0, 12), "ForeL": Vector3(-62, -52, 0), "Head": Vector3(7, 0, -4)},                                                             # "mark my words"
@@ -19,6 +22,8 @@ const GESTURES := [
 const WAVE := {"ArmR": Vector3(-12, 0, -122), "ForeR": Vector3(0, 0, -30), "HandR": Vector3(0, -80, 0), "Head": Vector3(0, 0, 5)}
 
 var tint := Color("b6ff8a")      # of his magic; set it before he is added
+var look := LOOK                 # who he is; set it before he is added
+var size := Vector3.ONE * SIZE
 var watch := Vector3.INF          # what he turns to face, usually you
 var _step := 0.0
 var _walking := 0.0               # how much of him is walking, 0..1
@@ -42,8 +47,8 @@ var _circle := Node3D.new()
 var _light := OmniLight3D.new()
 
 func _ready() -> void:
-	_body.build(LOOK, "wizard")
-	_body.scale = Vector3.ONE * SIZE
+	_body.build(look, "wizard%d" % hash(str(look)))
+	_body.scale = size
 	add_child(_body)
 	_build_light()
 
@@ -139,17 +144,6 @@ func _build_light() -> void:
 	_light.light_energy = 0.0
 	_light.position = Vector3(0, 2.4, 0.8)
 	add_child(_light)
-
-## The other wizard, the wicked one: the same robes gone to soot and ember.
-func shadow() -> void:
-	var soot := StandardMaterial3D.new()
-	soot.albedo_color = Color("1a0f1f")
-	soot.roughness = 0.9
-	soot.rim_enabled = true
-	soot.rim = 1.0
-	soot.emission_enabled = true
-	soot.emission = Color("2a0414")
-	_body.body.material_override = soot
 
 # ---------- what he is asked to do ----------
 

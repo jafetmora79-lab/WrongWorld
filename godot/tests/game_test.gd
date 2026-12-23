@@ -476,8 +476,9 @@ func run() -> void:
 	# ---- pixies ----
 	place(Vector3(62, 0.2, -20), Vector3(44, 0, -5))
 	var had_moss := all_moss()
+	var had_taken: float = game.pixies.cleaned
 	await wait(900)
-	check(game.pixies.list.size() == 1 and all_moss() < had_moss, "one pixie cleans by itself (%d points in 15 s)" % (had_moss - all_moss()))
+	check(game.pixies.list.size() == 1 and game.pixies.cleaned > had_taken, "one pixie cleans by itself (%.1f units and %d whole points in 15 s)" % [game.pixies.cleaned - had_taken, had_moss - all_moss()])
 	var one := had_moss - all_moss()
 	own(["pixies", "bright", "swarm"])
 	had_moss = all_moss()

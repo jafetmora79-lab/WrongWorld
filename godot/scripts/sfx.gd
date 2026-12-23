@@ -11,6 +11,7 @@ const SOFT := {
 	"wave": [700.0, 0.16], "plop": [1200.0, 0.14], "cauldron": [1200.0, 0.14], "rake": [900.0, 0.10],
 	# rarer, so they may stand out, but never enough to make anyone jump
 	"chime": [4000.0, 0.12], "buy": [3000.0, 0.12], "quake": [2500.0, 0.38], "thud": [1500.0, 0.34],
+	"bell": [1500.0, 0.11], "wings": [320.0, 0.12], "growl": [420.0, 0.11],
 }
 var _players: Array[AudioStreamPlayer] = []
 var _sounds := {}
@@ -39,6 +40,9 @@ func _ready() -> void:
 	_sounds["thud"] = _boom(1.4)
 	_sounds["crack"] = _noise(0.09, 0.8, 0.5)
 	_sounds["root"] = _noise(0.2, 0.12, 0.7)
+	_sounds["bell"] = _bell(2.6)
+	_sounds["wings"] = _noise(0.42, 0.05, 0.6)
+	_sounds["growl"] = _growl(1.1)
 	for n in PLUCKS:
 		_sounds["rip%d" % n] = _pluck(n)
 	_sounds["plop"] = _plop(0.2)
@@ -46,7 +50,8 @@ func _ready() -> void:
 	for sound: String in SOFT:
 		_sounds[sound] = _soften(_sounds[sound], SOFT[sound][0], SOFT[sound][1])
 
-func play(sound: String, pitch := 1.0) -> void:
+## `softer` is in decibels, 0 or less: things far away.
+func play(sound: String, pitch := 1.0, softer := 0.0) -> void:
 	var p := _players[_next]
 	_next = (_next + 1) % _players.size()
 	if sound == "rip":           # never the same handful twice running
@@ -54,6 +59,7 @@ func play(sound: String, pitch := 1.0) -> void:
 		sound = "rip%d" % _pluck_last
 	p.stream = _sounds[sound]
 	p.pitch_scale = pitch * randf_range(0.92, 1.08)
+	p.volume_db = softer
 	p.play()
 
 ## Filtered noise with a fast fade: a soft tearing or scraping sound.
@@ -145,6 +151,30 @@ func _boom(length: float) -> AudioStreamWAV:
 		var t := float(i) / count
 		low = lerpf(low, randf_range(-1.0, 1.0), 0.06)
 		samples.append((low * 1.8 + sin(TAU * (48.0 - 22.0 * t) * i / RATE) * 0.8) * pow(1.0 - t, 2.5) * minf(t * 60.0, 1.0))
+	return _wav(samples)
+
+## The town bell, a long way off.
+func _bell(length: float) -> AudioStreamWAV:
+	var samples := PackedFloat32Array()
+	for i in int(length * RATE):
+		var s := float(i) / RATE
+		var out := 0.0
+		for part: Array in [[1.0, 1.0, 1.4], [2.0, 0.5, 2.2], [2.41, 0.35, 3.2], [3.02, 0.2, 4.5]]:
+			out += sin(TAU * 233.0 * part[0] * s) * part[1] * exp(-s * part[2])
+		samples.append(out * 0.4 * minf(s * 200.0, 1.0) * smoothstep(length, length - 0.4, s))
+	return _wav(samples)
+
+## Stone in the throat.
+func _growl(length: float) -> AudioStreamWAV:
+	var samples := PackedFloat32Array()
+	var angle := 0.0
+	var low := 0.0
+	var count := int(length * RATE)
+	for i in count:
+		var t := float(i) / count
+		angle += TAU * lerpf(104.0, 58.0, t) / RATE
+		low = lerpf(low, randf_range(-1.0, 1.0), 0.08)
+		samples.append((sin(angle) + sin(angle * 2.0) * 0.4 + low * 1.5) * (0.6 + 0.4 * sin(TAU * 23.0 * i / RATE)) * sin(PI * t) * 0.4)
 	return _wav(samples)
 
 ## A quick run of rising notes.

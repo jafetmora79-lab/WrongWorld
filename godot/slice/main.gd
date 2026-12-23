@@ -23,6 +23,7 @@ const Town := preload("res://slice/town.gd")
 const Thicket := preload("res://slice/thicket.gd")
 const Folk := preload("res://slice/folk.gd")
 const Kit := preload("res://slice/kit.gd")
+const Raid := preload("res://slice/raid.gd")
 const Keeper := preload("res://slice/keeper.gd")
 const Houses := preload("res://slice/houses.gd")
 const Tutorial := preload("res://slice/tutorial.gd")
@@ -76,6 +77,7 @@ var _clicked := false
 var _tried_capture := false
 var _cursor := Vector2(-1, -1)
 var keeper := Keeper.new()
+var raid := Raid.new()
 var _bench_model := Node3D.new()
 var _bits: Array[CPUParticles3D] = []
 var _bit_next := 0
@@ -151,6 +153,9 @@ func _ready() -> void:
 	village.setup(self)
 	add_child(pixies)
 	pixies.setup(self)
+	add_child(raid)
+	raid.setup(self)
+	raid.on = autosave
 	_build_effects()
 	_build_hud()
 	refresh()
@@ -334,6 +339,7 @@ func _process(delta: float) -> void:
 	_update_piles()
 	pixies.update(delta)
 	features.update(delta)
+	raid.update(delta)
 	scenery.wizard.watch = player.global_position
 	_pop = maxf(_pop - delta * 5.0, 0.0)
 	_check_areas()

@@ -101,3 +101,13 @@ For each item: does it work, and is it fun or clear? Note the item number.
 64. Bodkin: walk up, trade, buy something. Does he wave, talk, clap, and does the magic fly into his jar?
 65. Wait by the workshop: he rubs a bottle, looks in his hand mirror, potters along the bench with a limp.
 66. In the street: someone sweeping, hoeing, sitting; two children playing; hens that run from your feet.
+
+## M. Evil wizard, gargoyles, wrists and the cat (10 min; test build: `R` starts a raid)
+67. Opening film: the evil wizard's face, then his curse. Menacing enough? (`I` in the test build.)
+68. A raid from beside the giant: do you hear the bell, look round, and see it from there?
+69. A raid from the street: people run and shut the door, tiles fly, boards appear later. Anyone stuck afterwards?
+70. How often: does it push you to clean faster, or does it get in the way? Too long, too loud?
+71. Your own cuffs and knitted wristbands, bare hands and gloves; the villagers' cuffs, wraps and beads.
+72. Button the cat: watches you, blinks slowly, washes a paw.
+
+Automatic raid test: `godot --headless --path godot --fixed-fps 20 -s res://tests/raid_test.gd`
