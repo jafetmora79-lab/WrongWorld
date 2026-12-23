@@ -321,10 +321,14 @@ func run() -> void:
 	await tap(KEY_TAB)
 	check(not game.shop.visible, "the menu is closed until the workshop has been found")
 	game.magic = 2000
-	place(game.bench + Vector3(0, 0.1, -2.2), game.bench)
+	place(game.keeper.to_global(Vector3(0.3, 0.1, 2.2)), game.bench)
 	await wait(5)
 	await tap(KEY_E)
-	check(game.shop.visible and game.player.frozen, "E at the bench opens the upgrades")
+	check(game.shop.visible and game.shop.counter.active and game.player.frozen, "E at the bench speaks to Bodkin")
+	await tap(KEY_ESCAPE)
+	check(not game.shop.visible and not game.player.frozen, "Esc leaves him")
+	await tap(KEY_TAB)
+	check(game.shop.visible and not game.shop.counter.active, "Tab opens the quick list")
 	await tap(KEY_2)
 	var last := 0
 	var rising := true

@@ -23,6 +23,10 @@ const THANKS := [["\"Good hands deserve good tools.\"", "\"Mind the edge. I made
 	["\"Big sack, big heart. Mine is only a big back.\"", "\"Fill it up and bring it all to me.\""], ["\"Be kind to them. They laugh at my nose.\"", "\"Little helpers. They like honey.\""]]
 const FINE_HELLO := ["\"Yes, it is really me. Take your time.\"", "\"Good day! You may look. Everyone does.\"", "\"The mirror and I are speaking again.\"", "\"I miss the hump a little. It kept my back warm.\"", "\"The chin is back. There will be songs.\"",
 	"\"You did this, you know. You and a great deal of moss.\"", "\"Button still sits with her back to me. She will come round.\""]
+## Said as he brings something out, one list for each kind of ware.
+const SHOWS := [["\"Feel the weight of that. Go on.\"", "\"Off the wall, just for you.\"", "\"Ooh, this one. This one bites.\""], ["\"One sip. It only burns a little.\"", "\"Brewed it myself. Mind the fumes.\"", "\"Drink it quickly. Do not smell it.\""],
+	["\"I keep the good ones under here.\"", "\"Room in that for a whole hillside.\"", "\"Stitched it by candlelight, I did.\""], ["\"Shh. Don't tap the glass.\"", "\"They asked to come, you know. Nearly.\"", "\"Look at them go! Lovely.\""]]
+const POOR := ["\"Ah. A little light in the purse, are we?\"", "\"Look all you like. Looking is free.\"", "\"More moss, my friend. More moss.\""]
 const NEAR_FULL := "\"Look at that jar. Nearly. Nearly!\""
 const FULL := "\"It is full. It is FULL! Soon, my friend. Very soon.\""
 
@@ -54,6 +58,11 @@ var _bottle := MeshInstance3D.new()
 var _mirror := MeshInstance3D.new()
 var _cat := Cat.new()
 var _level := 0.0
+# while you are at his counter (slice/counter.gd says what he does)
+var visiting := false
+var act := "wait"                 # wait, rack (takes it off the wall), under (from below the counter), set (puts a bottle down), rub
+var act_time := 0.0
+var ware := Vector3.ZERO          # where the thing is, in the world
 
 func _ready() -> void:
 	var kit := Kit.new(1)
@@ -173,16 +182,29 @@ func welcome() -> void:
 	_say(said, 3.5)
 
 func sold(up: Dictionary) -> void:
-	var lines: Array = THANKS[clampi(up.get("category", 0), 0, 3)]
+	var lines: Array = THANKS[clampi(up.get("group", up.get("category", 0)), 0, 3)]
 	_say(lines[randi() % lines.size()], 2.6)
 	_joy = 1.6
-	var from := to_local(game.player.camera.global_position) + Vector3(0, -0.5, 0)
+	var from := to_local(_eyes()) + Vector3(0, -0.5, 0)
 	var way := JAR + Vector3(0, 0.5, 0) - from
 	_motes.position = from
 	_motes.direction = way.normalized()
 	_motes.initial_velocity_min = way.length() / _motes.lifetime * 0.85
 	_motes.initial_velocity_max = way.length() / _motes.lifetime
 	_motes.restart()
+
+## He is told to bring something out: "rack", "under" or "set".
+func bring(how: String, group: int, poor: bool) -> void:
+	act = how
+	act_time = 0.0
+	_joy = 0.0
+	var lines: Array = POOR if poor and randf() < 0.5 else SHOWS[group]
+	_say(lines[randi() % lines.size()], 2.4)
+
+## Where you are looking from.
+func _eyes() -> Vector3:
+	var camera := get_viewport().get_camera_3d() if visiting else null
+	return camera.global_position if camera != null else game.player.camera.global_position
 
 func fill(much: float, now := false) -> void:
 	share = much
@@ -204,7 +226,6 @@ func begin_spell(shine: Material) -> void:
 	var ready := Figure.new()                    # made now, so nothing stops at the flash
 	ready.build(FINE, "bodkin")
 	ready.free()
-	game._bench_model.visible = false
 	_joy = 0.0
 	_talk = 0.0
 	_wave = 0.0
@@ -213,7 +234,6 @@ func begin_spell(shine: Material) -> void:
 
 func end_spell() -> void:
 	acting = false
-	game._bench_model.visible = true
 	_shine = null
 	_body.body.material_overlay = null
 	_jar.position = JAR
@@ -313,7 +333,8 @@ func _process(delta: float) -> void:
 	_level = move_toward(_level, 0.0 if beautiful else share, delta * 0.12)
 	_magic.scale = Vector3(1, maxf(_level, 0.03), 1)
 	_glow.light_energy = 0.25 + _level * 1.4 + _joy * 0.5 + sin(_time * 2.0) * 0.06
-	_cat.watch = game.player.camera.global_position
+	_cat.watch = ware if visiting and act != "wait" else _eyes()
+	act_time += delta
 	_cat.update(delta)
 	var you: Vector3 = game.player.global_position - _body.global_position
 	var near := you.length() < 6.5
@@ -328,7 +349,7 @@ func _choose(delta: float, near: bool) -> void:
 	var attending: bool = _talk > 0.0 or game.shop.visible
 	if attending:
 		_task = 2
-		_goal = SPOT
+		_goal = Vector3(-0.62, SPOT.y, -0.88) if visiting else SPOT
 		_task_in = 3.0
 	elif _task_in <= 0.0:
 		_task = [0, 1, 3][randi() % 3] if _task != 3 else [0, 1][randi() % 2]
@@ -343,12 +364,17 @@ func _choose(delta: float, near: bool) -> void:
 	var way := 0.55                              # half turned to the bench; out over it, to whoever comes
 	if moving:
 		way = atan2(step.x, step.z) * 0.8
+	elif visiting and act == "rack" and act_time < 0.75:
+		way = 2.5                                # to the wall, round by his good side
+	elif visiting:
+		var to := to_local(_eyes() if act == "wait" else ware) - _place
+		way = clampf(atan2(to.x, to.z), -0.9, 1.1) * 0.7
 	elif near or attending:
 		var to := to_local(game.player.global_position) - _place
 		way = clampf(atan2(to.x, to.z) + 0.5, -0.9, 1.1)      # side on, so his back shows
 	elif _task == 1:
 		way = 0.7
-	_body.rotation.y = lerp_angle(_body.rotation.y, way, 1.0 - exp(-5.0 * delta))
+	_body.rotation.y = lerp_angle(_body.rotation.y, way, 1.0 - exp(-(9.0 if visiting else 5.0) * delta))
 	_body.position = _place
 
 func _pose(delta: float, near: bool) -> void:
@@ -377,6 +403,9 @@ func _pose(delta: float, near: bool) -> void:
 		want.ArmL = Vector3(-72, 0, 4)
 		want.ForeL = Vector3(-62, -16 - clap * 22, 0)
 		want.Head.z += sin(t * 9.0) * 8.0
+	elif visiting and act != "wait":
+		_serve(t)
+		up.y -= _duck()
 	elif _talk > 0.0:
 		var beat := sin(t * 7.0) * 0.6 + sin(t * 11.7) * 0.4
 		want.ArmR = Vector3(-62 + beat * 6.0, 0, -18)
@@ -408,8 +437,57 @@ func _pose(delta: float, near: bool) -> void:
 		want.Head += Vector3(16, 6, 0)
 	_bottle.visible = rubbing
 	_mirror.visible = gazing
-	if (near and not gazing and not rubbing) or _talk > 0.0 or _wave > 0.0:
+	if visiting and act != "wait" and _joy <= 0.0:
 		want.Head.y = 0.0
-		_body.look(game.player.camera.global_position, 0.7)
+		if act == "rub":                         # at it, at you, at it again
+			_body.look(_eyes() if fmod(act_time, 3.6) > 2.0 else ware, 0.85)
+		elif not (act == "rack" and act_time < 0.75):
+			_body.look(ware, 0.7)
+	elif visiting or (near and not gazing and not rubbing) or _talk > 0.0 or _wave > 0.0:
+		want.Head.y = 0.0
+		_body.look(_eyes(), 0.7)
 	_body.lift(up)
 	_body.settle(delta, 8.0)
+
+## How far he has gone down behind the counter, in metres.
+func _duck() -> float:
+	return 0.62 * smoothstep(0.0, 0.28, act_time) * (1.0 - smoothstep(0.5, 0.85, act_time)) if act == "under" else 0.0
+
+## His hands at the counter.
+func _serve(t: float) -> void:
+	var want := _body.want
+	match act:
+		"rack":                                  # up to the wall, then round with it held out
+			var reach := smoothstep(0.1, 0.45, act_time)
+			var give := smoothstep(0.7, 1.1, act_time)
+			want.ArmR = (want.ArmR as Vector3).lerp(Vector3(-128, 0, -10), reach).lerp(Vector3(-78, 0, 12), give)
+			want.ForeR = (want.ForeR as Vector3).lerp(Vector3(-18, 0, 0), reach).lerp(Vector3(-26, 0, 0), give)
+			want.ArmL = (want.ArmL as Vector3).lerp(Vector3(-118, 0, 10), reach).lerp(Vector3(-70, 0, -10), give)
+			want.ForeL = (want.ForeL as Vector3).lerp(Vector3(-24, 0, 0), reach).lerp(Vector3(-30, 0, 0), give)
+			_body.add({"Chest": Vector3(-14, 0, 0), "Head": Vector3(-12, 0, 0)}, reach * (1.0 - give))
+		"under":                                 # down behind the counter and up with it in both arms
+			var down := smoothstep(0.0, 0.25, act_time) * (1.0 - smoothstep(0.5, 0.8, act_time))
+			var give := smoothstep(0.55, 0.9, act_time)
+			_body.add({"Spine": Vector3(26, 0, 0), "Chest": Vector3(16, 0, 0), "Head": Vector3(16, 0, 0), "ThighR": Vector3(-46, 0, 0), "ShinR": Vector3(70, 0, 0), "ThighL": Vector3(-46, 0, 0), "ShinL": Vector3(70, 0, 0)}, down)
+			want.ArmR = (want.ArmR as Vector3).lerp(Vector3(-40, 0, -4), down).lerp(Vector3(-74, 0, 4), give)
+			want.ArmL = (want.ArmL as Vector3).lerp(Vector3(-40, 0, 4), down).lerp(Vector3(-74, 0, -4), give)
+			want.ForeR = Vector3(-30, 0, 0)
+			want.ForeL = Vector3(-30, 0, 0)
+		"set":                                   # out of his coat, and down in front of you
+			var out := smoothstep(0.1, 0.65, act_time)
+			want.ArmR = Vector3(-34, 0, 8).lerp(Vector3(-80, 0, 14), out)
+			want.ForeR = Vector3(-104, 40, 0).lerp(Vector3(-20, 0, 0), out)
+			want.ArmL = Vector3(-52, 0, 6)
+			want.ForeL = Vector3(-80, -40, 0)
+			_body.add({"Chest": Vector3(8, 0, 0)}, out)
+		"rub":                                   # palm over palm
+			var quick := 5.5 if beautiful else 8.0
+			var a := sin(t * quick)
+			var b := cos(t * quick)
+			var lift := 12.0 if not beautiful else 0.0      # bent over, he has to hold them up
+			want.ArmR = Vector3(-44 - lift + a * 4.0, 0, 6)
+			want.ForeR = Vector3(-84 - a * 7.0, 34 + b * 3.0, 0)
+			want.ArmL = Vector3(-44 - lift - a * 4.0, 0, -6)
+			want.ForeL = Vector3(-84 + a * 7.0, -34 - b * 3.0, 0)
+			_body.add({"Chest": Vector3(5 + a * 1.5, 0, 0)})
+			want.Head.z += sin(t * 1.4) * 7.0

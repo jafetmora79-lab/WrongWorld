@@ -247,7 +247,7 @@ func visible_moss() -> Vector3:
 func buy_menu(id: String) -> void:
 	var up := Upgrades.find(id)
 	if not game.workshop_seen:
-		await go(game.bench + Vector3(0, 0, -2.2), 1.0)
+		await go(game.keeper.to_global(Vector3(0.3, 0, 2.3)), 1.0)
 		await aim(game.bench + Vector3(0, 1.2, 0))
 		key(KEY_E, true)
 		await step(3)
@@ -257,9 +257,12 @@ func buy_menu(id: String) -> void:
 		await step(3)
 		key(KEY_TAB, false)
 	await step(3)
-	game.shop.show_category(up.category)
+	game.shop.show_category(Upgrades.group_of(id))
+	if game.shop.counter.active:
+		game.shop.counter.open_group(Upgrades.group_of(id))
+		game.shop.counter.pick(id)
 	await step(40)  # reading the card
-	var button: Button = game.shop.buttons.get(id)
+	var button: Button = game.shop.counter.buy if game.shop.counter.active else game.shop.buttons.get(id)
 	if button != null and not button.disabled:
 		button.pressed.emit()
 	await step(20)

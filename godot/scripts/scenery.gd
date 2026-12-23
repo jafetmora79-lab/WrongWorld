@@ -298,7 +298,17 @@ func _village() -> void:
 		var chimney := BoxMesh.new()
 		chimney.size = Vector3(0.55, 1.6, 0.55)
 		part(chimney, _mat(Color("6f625c")), Vector3(1.2, 4.0, -0.4), house)
-		_solid(at, 2.3, 3.0)
+		var solid := StaticBody3D.new()
+		for size: Vector3 in [Vector3(4.2, 3.0, 3.7), Vector3(4.6, 2.0, 3.9)]:
+			var shape := CollisionShape3D.new()
+			if size.y > 2.5:
+				shape.shape = BoxShape3D.new()
+				shape.shape.size = size
+			else:
+				shape.shape = roof.create_convex_shape()
+			shape.position.y = 1.5 if size.y > 2.5 else 3.8
+			solid.add_child(shape)
+		house.add_child(solid)
 
 ## Rough-edged foliage: stacked cones for pines, clustered balls for broad trees.
 func _crown(pine: bool, seed_value: int) -> ArrayMesh:

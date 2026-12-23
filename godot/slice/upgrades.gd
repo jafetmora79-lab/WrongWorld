@@ -2,7 +2,7 @@ extends RefCounted
 ## Every purchase in the game, in four tracks. One row per upgrade.
 ## Within a track the order is the order on screen; `needs` lists what must be owned first.
 
-const CATEGORIES := ["Equipment", "Abilities", "Collection", "Companions"]
+const CATEGORIES := ["Items", "Abilities", "Bags", "Pixies"]
 
 ## The tool ladder. kind decides how it cleans (see cleaning.gd).
 const EQUIPMENT := [
@@ -24,28 +24,28 @@ const EQUIPMENT := [
 ]
 
 const ABILITIES := [
-	{"id": "sprint", "name": "Sprint", "price": 80, "needs": [], "icon": "sprint", "text": "Hold Shift to run."},
-	{"id": "quick1", "name": "Quick Hands I", "price": 40, "needs": [], "icon": "quick1", "text": "Hold to keep picking, and faster."},
-	{"id": "boots", "name": "Lightweight Boots", "price": 650, "needs": [], "icon": "boots", "text": "Walk 30% faster."},
-	{"id": "climb1", "name": "Climbing Gloves I", "price": 240, "needs": [], "icon": "climb1", "text": "Climb him: just walk into his stone."},
-	{"id": "quick2", "name": "Quick Hands II", "price": 1200, "needs": ["quick1"], "icon": "quick2", "text": "Picking is faster still."},
-	{"id": "sprint2", "name": "Sprint II", "price": 3150, "needs": ["sprint"], "icon": "sprint2", "text": "Run much faster."},
-	{"id": "climb2", "name": "Climbing Gloves II", "price": 2450, "needs": ["climb1"], "icon": "climb2", "text": "Climb 50% faster."},
-	{"id": "legs", "name": "Strong Legs", "price": 2700, "needs": ["boots"], "icon": "legs", "text": "Jump much higher."},
-	{"id": "climb3", "name": "Climbing Gloves III", "price": 3450, "needs": ["climb2"], "icon": "climb3", "text": "Climb faster again."},
-	{"id": "dexterity", "name": "Improved Dexterity", "price": 3650, "needs": ["quick2"], "icon": "dexterity", "text": "Every tool works 30% faster."},
-	{"id": "spider", "name": "Spider Gloves", "price": 3900, "needs": ["climb2"], "icon": "spider", "text": "Climb overhangs and undersides."},
-	{"id": "grapple", "name": "Grappling Hook", "price": 3700, "needs": ["climb1"], "icon": "grapple", "text": "Press Q to fly to the stone you aim at."},
-	{"id": "cloak", "name": "Wind Cloak", "price": 4150, "needs": ["grapple"], "icon": "cloak", "text": "Hold Space while falling to glide."},
-	{"id": "wind_boots", "name": "Wind Boots", "price": 4350, "needs": ["cloak", "sprint2", "legs"], "icon": "wind_boots", "text": "Run and leap like the wind."},
-	{"id": "levitation", "name": "Levitation", "price": 4600, "needs": ["wind_boots"], "icon": "levitation", "text": "Hold Space in the air to rise, for a few seconds."},
-	{"id": "stone_grip", "name": "Stone Grip", "price": 5500, "needs": ["climb3"], "icon": "climb3", "land": 2, "text": "Climb like a lizard."},
-	{"id": "keen_eye", "name": "Keen Eye", "price": 3000, "needs": [], "icon": "quick2", "land": 2, "text": "A light stands over the nearest buried secret."},
-	{"id": "stride", "name": "Mountain Stride", "price": 11500, "needs": ["wind_boots"], "icon": "wind_boots", "land": 2, "text": "Walk and run 20% faster."},
-	{"id": "deep_hands", "name": "Deep Hands", "price": 14500, "needs": ["dexterity"], "icon": "dexterity", "land": 2, "text": "Every tool bites 15% harder."},
-	{"id": "charm1", "name": "Root Charm", "price": 10000, "needs": [], "icon": "quick1", "land": 2, "text": "Carved under the hill: every tool bites 8% harder."},
-	{"id": "charm2", "name": "Stone Charm", "price": 13500, "needs": ["charm1"], "icon": "quick2", "land": 2, "text": "Another 8% bite."},
-	{"id": "charm3", "name": "Mountain Charm", "price": 16500, "needs": ["charm2"], "icon": "dexterity", "land": 2, "text": "The last charm: 8% more again."},
+	{"id": "sprint", "name": "Sprint Potion", "price": 80, "needs": [], "icon": "potion_sprint", "text": "Hold Shift to run."},
+	{"id": "quick1", "name": "Quick Hands Potion", "price": 40, "needs": [], "icon": "potion_quick1", "text": "Hold to keep picking, and faster."},
+	{"id": "boots", "name": "Light Feet Potion", "price": 650, "needs": [], "icon": "potion_boots", "text": "Walk 30% faster."},
+	{"id": "climb1", "name": "Climbing Potion", "price": 240, "needs": [], "icon": "potion_climb1", "text": "Climb him: just walk into his stone."},
+	{"id": "quick2", "name": "Quick Hands Potion II", "price": 1200, "needs": ["quick1"], "icon": "potion_quick2", "text": "Picking is faster still."},
+	{"id": "sprint2", "name": "Sprint Potion II", "price": 3150, "needs": ["sprint"], "icon": "potion_sprint2", "text": "Run much faster."},
+	{"id": "climb2", "name": "Climbing Potion II", "price": 2450, "needs": ["climb1"], "icon": "potion_climb2", "text": "Climb 50% faster."},
+	{"id": "legs", "name": "High Jump Potion", "price": 2700, "needs": ["boots"], "icon": "potion_legs", "text": "Jump much higher."},
+	{"id": "climb3", "name": "Climbing Potion III", "price": 3450, "needs": ["climb2"], "icon": "potion_climb3", "text": "Climb faster again."},
+	{"id": "dexterity", "name": "Nimble Fingers Potion", "price": 3650, "needs": ["quick2"], "icon": "potion_dexterity", "text": "Every tool works 30% faster."},
+	{"id": "spider", "name": "Spider Potion", "price": 3900, "needs": ["climb2"], "icon": "potion_spider", "text": "Climb overhangs and undersides."},
+	{"id": "grapple", "group": 0, "name": "Grappling Hook", "price": 3700, "needs": ["climb1"], "icon": "grapple", "text": "Press Q to fly to the stone you aim at."},
+	{"id": "cloak", "name": "Gliding Potion", "price": 4150, "needs": ["grapple"], "icon": "potion_cloak", "text": "Hold Space while falling to glide."},
+	{"id": "wind_boots", "name": "Wind Runner Potion", "price": 4350, "needs": ["cloak", "sprint2", "legs"], "icon": "potion_wind_boots", "text": "Run and leap like the wind."},
+	{"id": "levitation", "name": "Floating Potion", "price": 4600, "needs": ["wind_boots"], "icon": "potion_levitation", "text": "Hold Space in the air to rise, for a few seconds."},
+	{"id": "stone_grip", "name": "Lizard Potion", "price": 5500, "needs": ["climb3"], "icon": "potion_stone_grip", "land": 2, "text": "Climb like a lizard."},
+	{"id": "keen_eye", "name": "Keen Eye Potion", "price": 3000, "needs": [], "icon": "potion_keen_eye", "land": 2, "text": "A light stands over the nearest buried secret."},
+	{"id": "stride", "name": "Long Stride Potion", "price": 11500, "needs": ["wind_boots"], "icon": "potion_stride", "land": 2, "text": "Walk and run 20% faster."},
+	{"id": "deep_hands", "name": "Strong Arms Potion", "price": 14500, "needs": ["dexterity"], "icon": "potion_deep_hands", "land": 2, "text": "Every tool bites 15% harder."},
+	{"id": "charm1", "name": "Root Potion", "price": 10000, "needs": [], "icon": "potion_charm1", "land": 2, "text": "Brewed under the hill: every tool bites 8% harder."},
+	{"id": "charm2", "name": "Stone Potion", "price": 13500, "needs": ["charm1"], "icon": "potion_charm2", "land": 2, "text": "Another 8% bite."},
+	{"id": "charm3", "name": "Mountain Potion", "price": 16500, "needs": ["charm2"], "icon": "potion_charm3", "land": 2, "text": "The last bottle: 8% more again."},
 ]
 
 const COLLECTION := [
@@ -72,6 +72,20 @@ const COMPANIONS := [
 
 static func list(category: int) -> Array:
 	return [EQUIPMENT, ABILITIES, COLLECTION, COMPANIONS][category]
+
+## What stands under one heading in the shop. The hook is a thing you hold, so it
+## hangs with the tools.
+static func goods(group: int) -> Array:
+	var out: Array = []
+	for c in 4:
+		for row in list(c):
+			if row.get("group", c) == group:
+				out.append(row)
+	return out
+
+static func group_of(id: String) -> int:
+	var up := find(id)
+	return up.get("group", up.category)
 
 static func find(id: String) -> Dictionary:
 	for c in 4:

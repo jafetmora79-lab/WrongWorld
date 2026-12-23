@@ -39,6 +39,11 @@ HELD = {
 }
 
 
+# Things Bodkin sells that you never hold: they stand on his counter, front toward you.
+SHOWN = {"cloth_bag": 0.50, "backpack": 0.52, "backpack2": 0.56, "backpack3": 0.58, "bottomless": 0.54, "compression": 0.46,
+         "portable": 0.50, "connection": 0.52, "grapple": 0.50}
+
+
 def load(source):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=str(PACK / f"{source}.glb"))
@@ -83,12 +88,26 @@ def export_held(name, source):
     bpy.ops.export_scene.gltf(filepath=str(MODELS / f"{name}.glb"), use_selection=True, export_yup=True)
 
 
+def export_shown(name, source):
+    obj = joined(load(source))
+    corners = [v.co for v in obj.data.vertices]
+    low = [min(c[k] for c in corners) for k in range(3)]
+    high = [max(c[k] for c in corners) for k in range(3)]
+    size = SHOWN[name] / max(high[k] - low[k] for k in range(3))
+    middle = Vector([(low[k] + high[k]) / 2 for k in range(3)])
+    obj.data.transform(Matrix.Scale(size, 4) @ Matrix.Translation(-middle))
+    obj.name = name
+    bpy.ops.export_scene.gltf(filepath=str(MODELS / f"{name}.glb"), use_selection=True, export_yup=True)
+
+
 def main():
     MODELS.mkdir(exist_ok=True)
     sources = {RENAME.get(p.stem, p.stem): p.stem for p in PACK.glob("*.glb")}
     for name in sys.argv[1:] or sorted(sources):
         if name in HELD:
             export_held(name, sources[name])
+        elif name in SHOWN:
+            export_shown(name, sources[name])
         print("BUILT", name)
 
 

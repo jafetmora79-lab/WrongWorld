@@ -138,3 +138,12 @@ Automatic raid test: `godot --headless --path godot --fixed-fps 20 -s res://test
 5. Press Space in the middle: does it go straight on to the waking?
 6. At the end press E. In the test build the game reloads where you were.
 7. In a real game, after waking him: close it, come back. Is he sitting up with his eyes open?
+
+## Q. Bodkin's counter, solid buildings, the font (10 min; test build: `V` goes to his counter)
+1. Press E at the stand: does the view settle nicely, and is it plain what to do?
+2. Look at one thing of each kind. Does he fetch it well, does it turn at a good speed, can you see it clearly?
+3. Watch him rub his hands and look at you. Greedy enough?
+4. Buy something: is it satisfying? Is its place on the wall empty afterwards?
+5. Try the keys: 1 to 4, W and S, Enter, E to leave.
+6. Walk and jump into the stand, houses, fences, carts and barrels. Can you get in or see inside anywhere? Does anything invisible stop you?
+7. Read the screens for a while: is the font pleasant, and is the small text easy to read?

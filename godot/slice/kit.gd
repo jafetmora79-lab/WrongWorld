@@ -17,6 +17,8 @@ var weights := PackedFloat32Array()
 var base := Transform3D()         # everything is placed inside this
 var rng := RandomNumberGenerator.new()
 var plain := false                # leave out what cannot be seen from far off
+var blocks: Array = []            # [Shape3D, Transform3D]: what you cannot walk through
+var posts := false                # thick beams are solid too
 
 func _init(seed_value := 1) -> void:
 	rng.seed = seed_value
@@ -53,6 +55,38 @@ static func leaves() -> ShaderMaterial:
 
 static func put(at: Vector3, turn := Vector3.ZERO) -> Transform3D:
 	return Transform3D(Basis.from_euler(turn), at)
+
+## Something solid, drawn elsewhere.
+func block(size: Vector3, where: Transform3D) -> void:
+	var form := BoxShape3D.new()
+	form.size = size
+	blocks.append([form, base * where])
+
+## The same, round: standing on `at`.
+func round_block(radius: float, tall: float, at: Vector3) -> void:
+	var form := CylinderShape3D.new()
+	form.radius = radius
+	form.height = tall
+	blocks.append([form, base * put(at + Vector3(0, tall * 0.5, 0))])
+
+func hull(corners: PackedVector3Array) -> void:
+	var form := ConvexPolygonShape3D.new()
+	form.points = corners
+	blocks.append([form, base])
+
+## Makes all of it solid, as one body.
+static func harden(root: Node3D, solids: Array, at := Transform3D()) -> StaticBody3D:
+	if solids.is_empty():
+		return null
+	var body := StaticBody3D.new()
+	body.transform = at
+	for pair: Array in solids:
+		var shape := CollisionShape3D.new()
+		shape.shape = pair[0]
+		shape.transform = pair[1]
+		body.add_child(shape)
+	root.add_child(body)
+	return body
 
 func mesh(mat: Material) -> ArrayMesh:
 	var arrays := []
@@ -132,6 +166,8 @@ func beam(from: Vector3, to: Vector3, thick: float, colour: Color, deep := 0.0) 
 	var side := way.cross(Vector3.UP if absf(way.y) < 0.95 else Vector3.BACK).normalized()
 	var t := Transform3D(Basis(side, way, side.cross(way)), (from + to) * 0.5)
 	box(Vector3(thick, from.distance_to(to), deep if deep > 0.0 else thick), t, colour, true)
+	if posts and thick > 0.1:
+		block(Vector3(thick, from.distance_to(to), deep if deep > 0.0 else thick), t)
 
 ## A shape turned on a lathe: `profile` is (radius, height) from the bottom up.
 func turned(profile: Array, sides: int, where: Transform3D, colour: Color, squash := Vector2.ONE, rough := 0.0) -> void:

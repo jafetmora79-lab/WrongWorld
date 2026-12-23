@@ -8,6 +8,7 @@ extends Node
 ## I  a new game from the opening film, in a save of its own; reload the page to
 ##    be back in the ordinary test save
 ## R  the gargoyles come now     N  three hours later
+## V  goes to Bodkin's counter and speaks to him
 ## B  everything bought: Bodkin casts his spell (again, if he has already)
 ## O  the dragon and the waking, as if all of him were clean; afterwards the test
 ##    save is just as it was
@@ -15,7 +16,7 @@ extends Node
 
 const Upgrades := preload("res://slice/upgrades.gd")
 
-const HELP := "TEST BUILD (its own save)\nG  +5000 magic     U  all upgrades\nK  finish this area's moss     L  its secrets\nJ  skip to the other guardian     H  hide this\nR  gargoyle raid now     N  later in the day\nB  Bodkin's spell     O  the dragon\nI  new game with the opening (your save is kept)"
+const HELP := "TEST BUILD (its own save)\nG  +5000 magic     U  all upgrades\nK  finish this area's moss     L  its secrets\nJ  skip to the other guardian     H  hide this\nR  gargoyle raid now     N  later in the day\nV  visit Bodkin's shop\nB  Bodkin's spell     O  the dragon\nI  new game with the opening (your save is kept)"
 
 var game: Node
 var _label := Label.new()
@@ -47,6 +48,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_N: game.day.hour = fposmod(game.day.hour + 0.125, 1.0)
 		KEY_B: bodkin()
 		KEY_O: dragon()
+		KEY_V: visit()
 		KEY_H: _label.visible = not _label.visible
 
 func grant() -> void:
@@ -65,6 +67,17 @@ func own_all() -> void:
 			game.tool = i
 	game.refresh()
 	game.say("Every upgrade sold here is yours. Mouse wheel changes tools.", 3.0)
+
+func _process(_delta: float) -> void:
+	_label.modulate.a = 0.0 if game.shop.counter.showing() else 1.0      # not over Bodkin's face
+
+func visit() -> void:
+	if game.spell != null or game.intro != null or game.turning >= 0 or game.shop.visible or game._ending != null:
+		return
+	game.player.let_go()
+	game.player.position = game.keeper.to_global(Vector3(0.4, 0.1, 2.3))
+	game.player.rotation = Vector3(0, game.keeper.global_rotation.y, 0)
+	game.open_shop(true)
 
 func bodkin() -> void:
 	if game.spell != null or game.intro != null or game.turning >= 0 or game.shop.visible:

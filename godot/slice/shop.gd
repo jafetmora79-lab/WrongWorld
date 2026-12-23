@@ -1,14 +1,18 @@
 extends Control
-## The upgrade menu: four lists, each from the cheapest to the dearest.
+## The upgrades. At Bodkin's counter he shows you each thing (slice/counter.gd);
+## anywhere else this is a quick list: four headings, each from the cheapest to the dearest.
 ## Three things a row can be: lit with a green button (you can buy it now), plain
 ## with how much more you need, or dark with what it needs first.
 
 const Upgrades := preload("res://slice/upgrades.gd")
 const Look := preload("res://slice/look.gd")
+const Counter := preload("res://slice/counter.gd")
 const ROW := 76.0
 const TALL := 4.55                # rows on screen; the part row says there is more
 
 var game: Node
+var counter := Counter.new()      # speaking to him
+var _list := Control.new()        # the quick list
 var category := 0
 var buttons: Dictionary = {}      # id -> buy button
 var _live: Array = []             # the rows whose words follow your magic
@@ -25,12 +29,16 @@ func setup(owner_game: Node) -> void:
 	theme = Look.theme()
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	visible = false
+	add_child(_list)
+	_list.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	add_child(counter)
+	counter.setup(game, self)
 	var shade := ColorRect.new()
 	shade.color = Color(0.03, 0.06, 0.05, 0.6)
-	add_child(shade)
+	_list.add_child(shade)
 	shade.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	var middle := CenterContainer.new()
-	add_child(middle)
+	_list.add_child(middle)
 	middle.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	var panel := PanelContainer.new()
 	panel.add_theme_stylebox_override("panel", Look.plate("panel", 32))
@@ -105,15 +113,33 @@ func _tab(c: int) -> Button:
 ## What the keeper has to say, under his name.
 func speak(text: String) -> void:
 	_says.text = text
+	counter.speak(text)
 
-func open() -> void:
+func open(visit := false) -> void:
 	visible = true
-	show_category(category)
+	_list.visible = not visit
+	if visit:
+		counter.open()
+	else:
+		show_category(category)
+
+## `now`: no walking back to yourself, something else is taking the picture.
+func close(now := false) -> void:
+	visible = false
+	counter.close(now)
+
+func key(code: int) -> void:
+	if counter.active:
+		counter.key(code)
+	elif code == KEY_TAB or code == KEY_ESCAPE:
+		game.close_shop()
+	elif code >= KEY_1 and code <= KEY_4:
+		show_category(code - KEY_1)
 
 ## What is for sale here, cheapest first.
 func _for_sale(c: int) -> Array:
 	var out: Array = []
-	for row in Upgrades.list(c):
+	for row in Upgrades.goods(c):
 		if not game.owned.has(row.id) and row.get("land", 1) <= game.guardian:
 			out.append(Upgrades.find(row.id))
 	out.sort_custom(func(x, y): return x.price < y.price)
@@ -149,7 +175,7 @@ func show_category(c: int) -> void:
 		_rows.add_child(done)
 	if not same:
 		_scroll.scroll_vertical = 0
-	var have := Upgrades.list(c).filter(func(r): return game.owned.has(r.id))
+	var have := Upgrades.goods(c).filter(func(r): return game.owned.has(r.id))
 	_count.text = "Yours"
 	for r in have:
 		var up := Upgrades.find(r.id)
@@ -161,7 +187,7 @@ func show_category(c: int) -> void:
 
 ## Helpers may go on earning while you read.
 func _process(_delta: float) -> void:
-	if not visible:
+	if not visible or not _list.visible:
 		return
 	_follow()
 	if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and _picture() != _state:

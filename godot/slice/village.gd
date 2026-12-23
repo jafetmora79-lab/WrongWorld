@@ -75,6 +75,7 @@ func _ruin(k: int) -> Node3D:
 		leafy.fern(Vector3(0.2, 0, 0.1), 0.9, 9, Color(0.17, 0.31, 0.06))
 		leafy.fern(Vector3(1.9, 0, -0.4), 0.6, 7, Color(0.17, 0.31, 0.06))
 	else:
+		kit.posts = true
 		for side in [[5.2, 0.0, -2.2, 1.3], [4.4, PI * 0.5, -2.6, 0.9], [4.4, PI * 0.5, 2.6, 0.45], [2.0, 0.0, 2.2, 0.4]]:
 			Houses.stones(kit, Vector3(side[0], side[3], 0.42), Kit.put(Vector3.ZERO, Vector3(0, side[1], 0)) * Kit.put(Vector3(0, 0, side[2])), Houses.STONE, 0.5)
 		for post in [Vector3(-2.5, 2.3, -2.1), Vector3(2.4, 1.5, -2.1), Vector3(-2.5, 1.1, 2.0)]:
@@ -86,6 +87,7 @@ func _ruin(k: int) -> Node3D:
 		leafy.bush(Vector3(-1.3, 0, 1.3), Vector3(0.7, 0.6, 0.7), 90, Color(0.18, 0.30, 0.06), 0.22, Color(0.85, 0.8, 0.5))
 		for n in 6:
 			leafy.fern(Vector3(sin(n * 2.4) * 2.9, 0, cos(n * 2.4) * 2.7), 0.6, 7, Color(0.17, 0.31, 0.06))
+	Kit.harden(root, kit.blocks)
 	_show(kit, Kit.material(1.0), root)
 	_show(leafy, Kit.leaves(), root).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return root
@@ -95,6 +97,7 @@ func _build(k: int) -> void:
 	var town: Node3D = game.scenery.town
 	var root := _root(k)
 	var kit := Kit.new(k + 940)
+	kit.posts = true
 	var new_ := Kit.material(0.12)            # freshly built: hardly any moss
 	match k:
 		0:                                   # the bakery, and its oven outside
@@ -105,19 +108,20 @@ func _build(k: int) -> void:
 			kit.turned([Vector2(0.98, 0.8), Vector2(0.95, 1.15), Vector2(0.72, 1.55), Vector2(0.3, 1.78), Vector2(0, 1.8)], 14, at, Color("b0694a"))
 			kit.turned([Vector2(0.36, 0), Vector2(0.36, 0.04), Vector2(0, 0.05)], 12, at * Kit.put(Vector3(0, 1.12, 0.93), Vector3(PI * 0.5, 0, 0)), Color(1.0, 0.45, 0.12, 0.0))
 			Houses.chimney(kit, Vector3(4.3, 1.5, 0.6), 1.2, 0.45)
+			kit.block(Vector3(2.0, 1.8, 1.9), at * Kit.put(Vector3(0, 0.9, 0)))
+			kit.block(Vector3(2.2, 0.95, 0.8), Kit.put(Vector3(-1.6, 0.47, 3.4)))
 			kit.box(Vector3(2.2, 0.08, 0.8), Kit.put(Vector3(-1.6, 0.9, 3.4)), kit.vary(Houses.PALE), true)
 			for x in [-2.5, -0.7]:
 				kit.box(Vector3(0.1, 0.9, 0.7), Kit.put(Vector3(x, 0.45, 3.4)), Houses.WOOD)
 			for n in 9:                          # loaves
 				kit.ball(Vector3(0.17, 0.1, 0.11), Vector3(-2.4 + n % 5 * 0.4, 1.02, 3.22 + n / 5 * 0.3), kit.vary(Color("c98a45")), 9)
-			town.solid(root, Vector3(5.9, 5, 4.7))
-			town.solid(root, Vector3(2.0, 2, 2.0), Vector3(4.2, 0, 1.0))
 		1:
 			for n in 12:
 				var a := TAU * n / 12.0
 				Houses.stones(kit, Vector3(0.78, 1.0, 0.36), Kit.put(Vector3(sin(a), 0, cos(a)) * 1.32, Vector3(0, a, 0)), Color("9a948a"), 0.4)
 				kit.box(Vector3(0.8, 0.12, 0.5), Kit.put(Vector3(sin(a) * 1.32, 1.06, cos(a) * 1.32), Vector3(0, a, 0)), kit.vary(Color("a8a196")))
 			kit.turned([Vector2(1.15, 0.78), Vector2(0, 0.79)], 16, Transform3D(), Color("3f7fa8"))
+			kit.round_block(1.56, 1.12, Vector3.ZERO)
 			for x in [-1.35, 1.35]:
 				kit.beam(Vector3(x, 0.9, 0), Vector3(x, 2.9, 0), 0.17, Houses.WOOD)
 			kit.beam(Vector3(-1.5, 2.2, 0), Vector3(1.6, 2.2, 0), 0.14, Houses.PALE)
@@ -125,7 +129,6 @@ func _build(k: int) -> void:
 			kit.beam(Vector3(0.1, 2.1, 0.12), Vector3(0.1, 1.4, 0.12), 0.03, Color("cbb98f"))
 			kit.turned([Vector2(0.14, 1.1), Vector2(0.19, 1.42), Vector2(0.16, 1.42), Vector2(0, 1.3)], 10, Kit.put(Vector3(0.1, 0, 0.12)), Houses.PALE)
 			Houses.roof(kit, 2.9, 1.9, 2.75, 1.0, Color("3f6d8d"), Houses.PALE, 0.35, 0.05)
-			town.solid(root, Vector3(2.7, 1.1, 2.7))
 			for well: Vector3 in WELLS:
 				game.add_cauldron(well)
 		2:                                   # the smithy: a shed open to the square
@@ -148,10 +151,10 @@ func _build(k: int) -> void:
 				kit.beam(Vector3(0.6 + n * 0.45, 1.2, -1.82), Vector3(0.6 + n * 0.45, 2.1, -1.82), 0.05, Houses.PALE)
 				kit.box(Vector3(0.26, 0.16, 0.06), Kit.put(Vector3(0.6 + n * 0.45, 2.1, -1.8)), Houses.IRON.lightened(0.2), true)
 			Houses.barrel(kit, Vector3(2.2, 0, 1.4))
+			kit.round_block(0.36, 0.95, Vector3(0.9, 0, 0.7))
+			kit.block(Vector3(0.3, 1.24, 1.24), Kit.put(Vector3(3.2, 0.62, 0.6)))
 			Houses.wheel(kit, Kit.put(Vector3(3.2, 0.62, 0.6), Vector3(0, 0, 0.16)), 0.62)
 			town.smoke(root, Vector3(-1.6, 6.0, -1.6))
-			town.solid(root, Vector3(6.2, 3, 0.8), Vector3(0, 0, -2.1))
-			town.solid(root, Vector3(1.7, 1, 1.3), Vector3(-1.6, 0, -1.2))
 		3:                                   # three stalls
 			for n in 3:
 				var where := Kit.put(Vector3((n - 1) * 3.5, 0, absf(n - 1.0) * 1.0), Vector3(0, -(n - 1) * 0.35, 0))
@@ -164,6 +167,8 @@ func _build(k: int) -> void:
 					kit.box(Vector3(0.375, 0.05, 2.15), where * Kit.put(Vector3((strip - 3.5) * 0.375, 2.4, 0.05), Vector3(0.3, 0, 0)), colour, true)
 					kit.box(Vector3(0.36, 0.26, 0.04), where * Kit.put(Vector3((strip - 3.5) * 0.375, 1.98, 1.08)), colour.darkened(0.1), true)
 				Houses.boards(kit, 2.7, 0.85, where * Kit.put(Vector3(0, 0, 0.55)), Houses.PALE)
+				kit.block(Vector3(2.8, 1.15, 1.35), where * Kit.put(Vector3(0, 0.57, 0.05)))
+				kit.block(Vector3(3.0, 0.9, 2.2), where * Kit.put(Vector3(0, 2.4, 0.05), Vector3(0.3, 0, 0)))
 				kit.box(Vector3(2.8, 0.07, 1.2), where * Kit.put(Vector3(0, 0.88, 0.05)), Houses.PALE.lightened(0.1), true)
 				for g in 4:                          # trays of what is for sale
 					var ware: Color = [Color("c8402e"), Color("7fa348"), Color("dd8a2a"), Color("e8dcc0"), Color("8a5a9c"), Color("d8b04a")][(n * 2 + g) % 6]
@@ -171,11 +176,12 @@ func _build(k: int) -> void:
 					kit.box(Vector3(0.6, 0.14, 0.75), tray, Houses.WOOD, true)
 					for b in 12:
 						kit.ball(Vector3.ONE * 0.085, tray * Vector3((b % 4 - 1.5) * 0.14, 0.11, (b / 4 - 1) * 0.22), kit.vary(ware, 0.2), 7)
-				town.solid(root, Vector3(2.8, 1.2, 1.4), where.origin)
 			Houses.crate(kit, Vector3(1.8, 0, -0.9), 0.6, Color("7fa348"))
 			Houses.barrel(kit, Vector3(-1.8, 0, -0.8))
 		4:                                   # the windmill
 			Houses.stones(kit, Vector3(4.4, 0.4, 4.4), Transform3D(), Houses.STONE, 0.7)
+			kit.round_block(2.42, 9.0, Vector3.ZERO)
+			kit.block(Vector3(1.1, 0.8, 0.6), Kit.put(Vector3(2.65, 0.4, 1.7)))
 			kit.turned([Vector2(2.35, 0.3), Vector2(2.1, 2.8)], 12, Transform3D(), Color("8f887d"))
 			kit.turned([Vector2(2.14, 2.8), Vector2(1.6, 7.0)], 12, Transform3D(), Color("e2d5b8"))
 			for y in [2.8, 4.9, 7.0]:
@@ -203,7 +209,6 @@ func _build(k: int) -> void:
 			var hub := _show(sails, new_, root, Vector3(0, 7.5, 2.7))
 			var spin := create_tween().set_loops()
 			spin.tween_property(hub, "rotation:z", TAU, 14.0).from(0.0)
-			town.solid(root, Vector3(4.2, 9, 4.2))
 		5:                                   # the hall with its bell, a statue of him, and lights
 			Houses.home(kit, null, 7.6, 5.2, 2, 9, 0.0)
 			for x in [-0.7, 0.7]:
@@ -217,12 +222,11 @@ func _build(k: int) -> void:
 			# him, asleep on a plinth
 			var where := Kit.put(Vector3(-5.6, 0, 5.2), Vector3(0, 0.5, 0))
 			Houses.stones(kit, Vector3(2.6, 0.9, 1.6), where, Color("9a948a"))
+			kit.block(Vector3(2.8, 1.5, 1.8), where * Kit.put(Vector3(0, 0.75, 0)))
 			kit.box(Vector3(2.8, 0.12, 1.8), where * Kit.put(Vector3(0, 0.95, 0)), Color("aaa398"), true)
 			for bit in [[Vector3(0.55, 0.3, 0.45), Vector3(0.1, 1.25, 0)], [Vector3(0.26, 0.26, 0.25), Vector3(0.88, 1.27, 0)], [Vector3(0.42, 0.18, 0.17), Vector3(-0.65, 1.15, 0.22)],
 					[Vector3(0.42, 0.18, 0.17), Vector3(-0.65, 1.15, -0.22)], [Vector3(0.42, 0.15, 0.16), Vector3(0.1, 1.13, 0.6)], [Vector3(0.42, 0.15, 0.16), Vector3(0.1, 1.13, -0.6)]]:
 				kit.ball(bit[0], where * bit[1], kit.vary(Color("c2a477")), 10, 0.05)
-			town.solid(root, Vector3(7.9, 7, 5.6))
-			town.solid(root, Vector3(2.6, 1.5, 2.6), Vector3(-5.6, 0, 5.2))
 			# strings of flags and lights from the hall to poles by the square
 			for s in [-1.0, 1.0]:
 				var from := Vector3(s * 3.9, 5.2, 3.0)
@@ -239,4 +243,5 @@ func _build(k: int) -> void:
 						kit.triangle(here + Vector3(0, 0, -0.16), here + Vector3(0, 0, 0.16), here - Vector3(0, 0.34, 0), Houses.BLOOMS[n % 5])
 						kit.triangle(here + Vector3(0, 0, 0.16), here + Vector3(0, 0, -0.16), here - Vector3(0, 0.34, 0), Houses.BLOOMS[n % 5])
 					before = here
+	Kit.harden(root, kit.blocks)
 	_show(kit, new_, root)

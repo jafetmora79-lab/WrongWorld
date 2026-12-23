@@ -31,6 +31,7 @@ static func stones(kit: Kit, size: Vector3, where: Transform3D, colour := STONE,
 	if kit.plain:
 		kit.box(size, where * Kit.put(Vector3(0, size.y * 0.5, 0)), colour)
 		return
+	kit.block(size + Vector3(0.04, 0, 0.1), where * Kit.put(Vector3(0, size.y * 0.5, 0)))
 	kit.box(size * Vector3(0.96, 0.98, 0.9), where * Kit.put(Vector3(0, size.y * 0.49, 0)), colour.darkened(0.45))
 	var rows := maxi(roundi(size.y / 0.3), 1)
 	var h := size.y / rows
@@ -76,6 +77,7 @@ static func door(kit: Kit, where: Transform3D, paint: Color, hood := true) -> vo
 	kit.box(Vector3(1.5, 0.2, 0.7), where * Kit.put(Vector3(0, -0.06, 0.4)), kit.vary(STONE))
 	kit.box(Vector3(1.7, 0.16, 0.5), where * Kit.put(Vector3(0.04, -0.2, 0.8)), kit.vary(STONE))
 	if hood:
+		kit.block(Vector3(1.9, 0.75, 1.1), where * Kit.put(Vector3(0, 2.3, 0.42)))
 		for s in [-1.0, 1.0]:
 			kit.beam(where * Vector3(s * 0.72, 1.7, 0.04), where * Vector3(s * 0.72, 2.25, 0.7), 0.09, WOOD)
 		for n in 6:
@@ -87,6 +89,12 @@ static func roof(kit: Kit, wide: float, deep: float, base_y: float, rise: float,
 	var half := deep * 0.5
 	var slope := rise / half
 	var long := wide + over * 2.0
+	var solid := PackedVector3Array()
+	for x: float in [-long * 0.5 - 0.1, long * 0.5 + 0.1]:
+		for z in [-1.0, 1.0]:
+			solid.append(Vector3(x, base_y - over * slope - 0.38, (half + over + 0.12) * z))
+		solid.append(Vector3(x, base_y + rise + 0.12, 0))
+	kit.hull(solid)
 	var drop := func(x: float) -> float:
 		var u := x / (long * 0.5)
 		return -sag * (1.0 - u * u)
@@ -126,6 +134,12 @@ static func roof(kit: Kit, wide: float, deep: float, base_y: float, rise: float,
 				var e := Vector3(x1, y1 + drop.call(x1), z1 * side)
 				var d := Vector3(x0, y1 + drop.call(x0), z1 * side)
 				var down := Vector3(0, -0.075, -0.02 * side)
+				if c < 3 and not kit.plain:          # the eaves are seen from below as well
+					var wide_ := Vector3(long / each - (x1 - x0), 0, 0) if n < each - 1 else Vector3.ZERO
+					if side > 0.0:
+						kit.quad(d + down, e + down + wide_, b + down + wide_, a + down, WOOD.darkened(0.3))
+					else:
+						kit.quad(e + down + wide_, d + down, a + down, b + down + wide_, WOOD.darkened(0.3))
 				if side > 0.0:
 					kit.quad(a, b, e, d, tone)
 					kit.quad(a + down, b + down, b, a, tone.darkened(0.45))
@@ -162,6 +176,7 @@ static func chimney(kit: Kit, at: Vector3, tall: float, wide := 0.7) -> void:
 ## Timbered walls round a storey `wide` by `deep`, from `y` up `tall`.
 static func storey(kit: Kit, wide: float, deep: float, y: float, tall: float, wall: Color) -> void:
 	kit.box(Vector3(wide, tall, deep), Kit.put(Vector3(0, y + tall * 0.5, 0)), wall, true)
+	kit.block(Vector3(wide + 0.3, tall + y if y < 1.0 else tall + 0.35, deep + 0.3), Kit.put(Vector3(0, (y + tall) * 0.5 if y < 1.0 else y + tall * 0.5 - 0.175, 0)))
 	for turn in 4:
 		var long := wide if turn % 2 == 0 else deep
 		var off := (deep if turn % 2 == 0 else wide) * 0.5
@@ -243,6 +258,7 @@ static func fence(kit: Kit, from: Vector3, to: Vector3, broken := 0.08) -> void:
 	var long := from.distance_to(to)
 	var face := Vector3(0, atan2(-way.z, way.x), 0)
 	var posts := maxi(int(long / 2.0), 1)
+	kit.block(Vector3(long + 0.1, 1.0, 0.2), Kit.put(from.lerp(to, 0.5) + Vector3(0, 0.5, 0), face))
 	for n in posts + 1:
 		var at := from.lerp(to, float(n) / posts)
 		kit.box(Vector3(0.13, 1.15, 0.13), Kit.put(at + Vector3(0, 0.56, 0), face + Vector3(kit.rng.randf_range(-0.07, 0.07), 0, kit.rng.randf_range(-0.07, 0.07))), kit.vary(PALE.darkened(0.25)))
@@ -259,6 +275,7 @@ static func fence(kit: Kit, from: Vector3, to: Vector3, broken := 0.08) -> void:
 
 static func barrel(kit: Kit, at: Vector3, size := 1.0) -> void:
 	var t := Transform3D(Basis.from_euler(Vector3(0, kit.rng.randf() * 6.0, 0)).scaled(Vector3.ONE * size), at)
+	kit.round_block(0.37 * size, 0.92 * size, at)
 	kit.turned([Vector2(0.28, 0), Vector2(0.35, 0.25), Vector2(0.37, 0.45), Vector2(0.35, 0.65), Vector2(0.28, 0.9), Vector2(0.25, 0.9), Vector2(0.25, 0.84), Vector2(0, 0.84)], 12, t, kit.vary(PALE.darkened(0.1)))
 	for y in [0.17, 0.7]:
 		kit.turned([Vector2(0.345, y - 0.035), Vector2(0.36, y), Vector2(0.355, y + 0.04)], 12, t, IRON)
@@ -266,6 +283,7 @@ static func barrel(kit: Kit, at: Vector3, size := 1.0) -> void:
 static func crate(kit: Kit, at: Vector3, size := 0.6, full := Color(0, 0, 0, 0)) -> void:
 	var t := Kit.put(at, Vector3(0, kit.rng.randf_range(-0.5, 0.5), 0))
 	kit.box(Vector3.ONE * size * 0.92, t * Kit.put(Vector3(0, size * 0.46, 0)), PALE.darkened(0.45))
+	kit.block(Vector3.ONE * size, t * Kit.put(Vector3(0, size * 0.5, 0)))
 	for turn in 4:
 		var side := t * Kit.put(Vector3.ZERO, Vector3(0, PI * 0.5 * turn, 0))
 		for y in 3:
@@ -276,6 +294,7 @@ static func crate(kit: Kit, at: Vector3, size := 0.6, full := Color(0, 0, 0, 0))
 
 ## Split logs, stacked against something behind them.
 static func logs(kit: Kit, where: Transform3D, wide: float) -> void:
+	kit.block(Vector3(wide, 0.95, 0.72), where * Kit.put(Vector3(0, 0.47, 0)))
 	for row in 4:
 		for n in int(wide / 0.24) - row % 2:
 			var at := where * Kit.put(Vector3(-wide * 0.5 + 0.14 + n * 0.24 + (row % 2) * 0.12, 0.13 + row * 0.21, 0), Vector3(PI * 0.5, 0, 0))
@@ -287,6 +306,8 @@ static func lantern(kit: Kit, at: Vector3, turn: float) -> void:
 	var t := Kit.put(at, Vector3(0.02, turn, 0.03))
 	stones(kit, Vector3(0.5, 0.3, 0.5), t, STONE, 0.3)
 	kit.box(Vector3(0.14, 2.9, 0.14), t * Kit.put(Vector3(0, 1.6, 0)), kit.vary(WOOD))
+	kit.block(Vector3(0.2, 3.0, 0.2), t * Kit.put(Vector3(0, 1.5, 0)))
+	kit.block(Vector3(0.35, 0.9, 0.95), t * Kit.put(Vector3(0, 2.6, 0.4)))
 	kit.beam(t * Vector3(0, 2.85, 0), t * Vector3(0, 2.95, 0.75), 0.1, WOOD)
 	kit.beam(t * Vector3(0, 2.4, 0), t * Vector3(0, 2.86, 0.42), 0.07, WOOD)
 	kit.box(Vector3(0.2, 0.28, 0.2), t * Kit.put(Vector3(0, 2.6, 0.66)), GLOW, true)
@@ -309,6 +330,7 @@ static func wheel(kit: Kit, where: Transform3D, r: float) -> void:
 ## A hand cart. A `wrecked` one has lost a wheel and lies on its axle.
 static func cart(kit: Kit, where: Transform3D, wrecked := false) -> void:
 	var t := where * (Kit.put(Vector3(0, -0.12, 0), Vector3(0.1, 0, 0.36)) if wrecked else Kit.put(Vector3.ZERO, Vector3(0.14, 0, 0)))
+	kit.block(Vector3(1.7, 1.15, 2.1), t * Kit.put(Vector3(0, 0.6, 0)))
 	for n in 5:
 		if not wrecked or n != 3:
 			kit.box(Vector3(0.23, 0.06, 2.1), t * Kit.put(Vector3((n - 2) * 0.25, 0.7, 0)), kit.vary(PALE, 0.2), true)
@@ -323,12 +345,15 @@ static func cart(kit: Kit, where: Transform3D, wrecked := false) -> void:
 		wheel(kit, where * Kit.put(Vector3(1.9, 0.1, 0.6), Vector3(0.1, 0.4, 1.45)), 0.55)
 
 static func seat(kit: Kit, where: Transform3D) -> void:
+	kit.block(Vector3(1.6, 0.5, 0.44), where * Kit.put(Vector3(0, 0.25, 0)))
 	for x in [-0.6, 0.6]:
 		kit.box(Vector3(0.12, 0.42, 0.4), where * Kit.put(Vector3(x, 0.21, 0)), kit.vary(STONE))
 	for z in [-0.11, 0.11]:
 		kit.box(Vector3(1.6, 0.07, 0.2), where * Kit.put(Vector3(0, 0.46, z)), kit.vary(PALE), true)
 
 static func hay(kit: Kit, at: Vector3, size := 1.0) -> void:
+	kit.round_block(1.12 * size, 1.1 * size, at)
+	kit.round_block(0.72 * size, 1.75 * size, at)
 	kit.turned([Vector2(1.0, 0), Vector2(1.12, 0.5), Vector2(0.95, 1.1), Vector2(0.5, 1.65), Vector2(0, 1.9)], 14, Transform3D(Basis.from_scale(Vector3.ONE * size), at), Color("b8984e"), Vector2.ONE, 0.05)
 
 ## Rows of vegetables in dug earth.
@@ -351,9 +376,11 @@ static func plot(kit: Kit, leafy: Kit, where: Transform3D, wide: float, deep: fl
 static func washing(kit: Kit, from: Vector3, to: Vector3) -> void:
 	for p: Vector3 in [from, to]:
 		kit.beam(p, p + Vector3(0, 2.1, 0), 0.1, kit.vary(WOOD))
+		kit.round_block(0.1, 2.1, p)
 	kit.beam(from + Vector3(0, 2.0, 0), to + Vector3(0, 2.0, 0), 0.02, Color("cfc4a8"))
 	var way := (to - from).normalized()
 	var turn := Vector3(0, atan2(-way.z, way.x), 0)
+	kit.block(Vector3(from.distance_to(to), 1.2, 0.12), Kit.put(from.lerp(to, 0.5) + Vector3(0, 1.45, 0), turn))
 	var count := int(from.distance_to(to) / 0.85)
 	for n in count:
 		var tall := kit.rng.randf_range(0.6, 1.1)
@@ -362,6 +389,7 @@ static func washing(kit: Kit, from: Vector3, to: Vector3) -> void:
 
 static func signpost(kit: Kit, at: Vector3, ways: Array) -> void:
 	kit.beam(at, at + Vector3(0.05, 2.5, 0), 0.14, WOOD)
+	kit.round_block(0.12, 2.5, at)
 	for n in ways.size():
 		var way: Vector3 = ways[n].normalized()
 		var from := at + Vector3(0.04, 2.25 - n * 0.36, 0)

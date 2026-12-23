@@ -25,6 +25,7 @@ const Folk := preload("res://slice/folk.gd")
 const Kit := preload("res://slice/kit.gd")
 const Raid := preload("res://slice/raid.gd")
 const Keeper := preload("res://slice/keeper.gd")
+const Rack := preload("res://slice/rack.gd")
 const Rescue := preload("res://slice/rescue.gd")
 const Beauty := preload("res://slice/beauty.gd")
 const Houses := preload("res://slice/houses.gd")
@@ -94,7 +95,7 @@ var keeper := Keeper.new()
 var beautiful := false            # Bodkin has cast his spell
 var spell: Beauty                 # while he is casting it
 var raid := Raid.new()
-var _bench_model := Node3D.new()
+var rack := Rack.new()
 var _bits: Array[CPUParticles3D] = []
 var _bit_next := 0
 var _beacon: MeshInstance3D
@@ -170,6 +171,7 @@ func _ready() -> void:
 	_build_bench()
 	add_child(cleaning)
 	cleaning.setup(self)
+	rack.setup(self)
 	add_child(quake)
 	add_child(features)
 	features.setup(self)
@@ -302,9 +304,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if shop.visible:
 		if event is InputEventKey and event.pressed and not event.echo:
-			match event.physical_keycode:
-				KEY_TAB, KEY_ESCAPE: close_shop()
-				KEY_1, KEY_2, KEY_3, KEY_4: shop.show_category(event.physical_keycode - KEY_1)
+			shop.key(event.physical_keycode)
 		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
 		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
@@ -331,7 +331,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				say("Saved.", 1.5)
 
 func near_bench() -> bool:
-	return Vector2(player.position.x - bench.x, player.position.z - bench.z).length() < 3.5
+	var at: Vector3 = keeper.to_local(player.global_position)
+	return at.z > 0.0 and Vector2(at.x, at.z).length() < 3.5      # from the front: there is a wall behind
 
 func near_wizard() -> bool:
 	return player.global_position.distance_to(scenery.wizard.global_position) < 4.0
@@ -339,7 +340,7 @@ func near_wizard() -> bool:
 ## E: whatever is in front of you.
 func interact() -> void:
 	if near_bench():
-		open_shop()
+		open_shop(true)
 	elif near_wizard():
 		ask_wizard()
 	elif at_cauldron() >= 0:
@@ -415,7 +416,7 @@ func _process(delta: float) -> void:
 	var pressed := _clicked
 	_clicked = false
 	if pressed and near_bench():
-		open_shop()
+		open_shop(true)
 		pressed = false
 	elif pressed and near_wizard():
 		ask_wizard()
@@ -423,7 +424,7 @@ func _process(delta: float) -> void:
 	_update_turn(delta)
 	_update_ending(delta)
 	var can_use := turning < 0 and _ending == null and not shop.visible and not near_bench() and not near_wizard() and not cleaning.arms.pouring()
-	cleaning.held.visible = turning < 0 and _ending == null
+	cleaning.held.visible = turning < 0 and _ending == null and not shop.counter.showing()
 	cleaning.update(delta, pressed, down, can_use)
 	_update_piles()
 	pixies.update(delta)
@@ -724,6 +725,10 @@ func _build_bench() -> void:
 		for z in [-0.42, 0.42]:
 			kit.beam(Vector3(x, 0, z), Vector3(x, 0.92, z), 0.15, kit.vary(Houses.WOOD))
 		kit.beam(Vector3(x, 0.3, -0.42), Vector3(x, 0.3, 0.42), 0.1, Houses.WOOD)
+	Houses.boards(kit, 2.6, 0.9, Kit.put(Vector3(0, 0, 0.44)), Houses.PALE.darkened(0.12), 0.24)      # closed in front: he keeps things under it
+	kit.box(Vector3(2.6, 0.07, 0.04), Kit.put(Vector3(0, 0.26, 0.49)), Houses.WOOD, true)
+	for x in [-1.27, 1.27]:
+		Houses.boards(kit, 0.86, 0.9, Kit.put(Vector3(x, 0, 0), Vector3(0, PI * 0.5 * signf(x), 0)), Houses.PALE.darkened(0.12), 0.24)
 	for x in [-1.9, 1.9]:                    # a lean-to over it, deep enough to live in
 		kit.beam(Vector3(x, 0, -1.95), Vector3(x, 2.9, -1.95), 0.17, kit.vary(Houses.WOOD))
 		kit.beam(Vector3(x, 0, 0.75), Vector3(x, 2.9, 0.75), 0.17, kit.vary(Houses.WOOD))
@@ -731,6 +736,13 @@ func _build_bench() -> void:
 	kit.beam(Vector3(-2.05, 2.85, 0.75), Vector3(2.05, 2.85, 0.75), 0.16, Houses.WOOD)
 	kit.beam(Vector3(-1.9, 2.72, -0.5), Vector3(1.9, 2.72, -0.5), 0.12, Houses.WOOD)
 	Houses.boards(kit, 3.8, 2.8, Kit.put(Vector3(0, 0, -1.97)), Houses.PALE.darkened(0.2), 0.27)
+	kit.box(Vector3(3.8, 2.9, 0.03), Kit.put(Vector3(0, 1.45, -2.01)), Houses.WOOD, true)      # and behind them, so no light comes through
+	Houses.boards(kit, 3.8, 2.8, Kit.put(Vector3(0, 0, -2.04), Vector3(0, PI, 0)), Houses.PALE, 0.27)
+	for x in [-1.9, 1.9]:                    # closed in at the sides as far as the counter
+		Houses.boards(kit, 1.5, 2.75, Kit.put(Vector3(x, 0, -1.2), Vector3(0, -PI * 0.5 * signf(x), 0)), Houses.PALE.darkened(0.2), 0.25)
+		kit.box(Vector3(0.03, 2.75, 1.5), Kit.put(Vector3(x * 1.02, 1.375, -1.2)), Houses.WOOD, true)
+		Houses.boards(kit, 1.5, 2.75, Kit.put(Vector3(x * 1.035, 0, -1.2), Vector3(0, PI * 0.5 * signf(x), 0)), Houses.PALE, 0.25)
+		kit.beam(Vector3(x, 0, -0.42), Vector3(x, 2.75, -0.42), 0.13, kit.vary(Houses.WOOD))
 	Houses.roof(kit, 4.0, 3.2, 2.88, 1.15, Color("8d3f34"), Houses.PALE, 0.4, 0.1)
 	kit.box(Vector3(0.18, 0.26, 0.18), Kit.put(Vector3(-1.6, 2.3, 0.6)), Houses.GLOW, true)
 	kit.box(Vector3(0.24, 0.05, 0.24), Kit.put(Vector3(-1.6, 2.46, 0.6)), Houses.IRON, true)
@@ -744,25 +756,20 @@ func _build_bench() -> void:
 	lamp.light_energy = 2.0
 	lamp.omni_range = 4.6
 	root.add_child(lamp)
-	for row in [[1.35, 7], [1.95, 9]]:           # two shelves of jars and bottles
-		kit.box(Vector3(2.3 if row[1] == 7 else 3.4, 0.06, 0.28), Kit.put(Vector3(-0.55 if row[1] == 7 else 0.0, row[0], -1.80)), Houses.PALE, true)
-		for n in row[1]:
-			var tall := kit.rng.randf_range(0.16, 0.32)
-			var fat := kit.rng.randf_range(0.055, 0.10)
-			var at := Vector3((-1.58 if row[1] == 7 else -1.55) + n * (0.34 if row[1] == 7 else 0.385), row[0] + 0.03, -1.80)
-			var colour: Color = [Color("4f7f5a"), Color("8c5a3a"), Color("4c6f8f"), Color("a3893f"), Color("7d4a63")][(n * 3 + row[1]) % 5]
-			kit.turned([Vector2(fat * 0.9, 0), Vector2(fat, tall * 0.55), Vector2(fat * 0.45, tall * 0.8), Vector2(fat * 0.5, tall), Vector2(0, tall)], 10, Kit.put(at), colour)
-			kit.ball(Vector3(fat * 0.42, 0.025, fat * 0.42), at + Vector3(0, tall, 0), Color("b08a5a"), 7)
+	kit.box(Vector3(3.5, 0.06, 0.26), Kit.put(Vector3(0, 2.34, -1.82)), Houses.PALE, true)      # a shelf of jars and bottles
+	for n in 9:
+		var tall := kit.rng.randf_range(0.14, 0.26)
+		var fat := kit.rng.randf_range(0.055, 0.10)
+		var at := Vector3(-1.55 + n * 0.385, 2.37, -1.80)
+		var colour: Color = [Color("4f7f5a"), Color("8c5a3a"), Color("4c6f8f"), Color("a3893f"), Color("7d4a63")][(n * 3 + 4) % 5]
+		kit.turned([Vector2(fat * 0.9, 0), Vector2(fat, tall * 0.55), Vector2(fat * 0.45, tall * 0.8), Vector2(fat * 0.5, tall), Vector2(0, tall)], 10, Kit.put(at), colour)
+		kit.ball(Vector3(fat * 0.42, 0.025, fat * 0.42), at + Vector3(0, tall, 0), Color("b08a5a"), 7)
 	for n in 5:                              # herbs hung up to dry
 		var x := -0.6 + n * 0.42
 		kit.beam(Vector3(x, 2.68, -0.5), Vector3(x, 2.5, -0.5), 0.015, Houses.PALE)
 		for k in 6:
 			var a := k * 1.05
 			leafy.leaf(Vector3(x, 2.5, -0.5), Vector3(sin(a) * 0.35, -1.0, cos(a) * 0.35).normalized(), Vector3(cos(a), 0, -sin(a)), 0.26, 0.05, kit.vary([Color(0.25, 0.36, 0.12), Color(0.42, 0.24, 0.40), Color(0.45, 0.38, 0.14)][n % 3]))
-	for n in 4:                              # old tools on the wall
-		var x := 0.75 + n * 0.28
-		kit.beam(Vector3(x, 0.95, -1.88), Vector3(x + 0.03, 1.62, -1.88), 0.035, kit.vary(Houses.PALE))
-		kit.box([Vector3(0.20, 0.07, 0.05), Vector3(0.13, 0.17, 0.03), Vector3(0.04, 0.22, 0.03), Vector3(0.22, 0.05, 0.05)][n], Kit.put(Vector3(x + 0.03, 1.64, -1.87)), Houses.IRON, true)
 	kit.box(Vector3(2.0, 0.17, 0.62), Kit.put(Vector3(-0.1, 0.115, -0.95)), Houses.PALE, true)      # what he stands on to see over
 	# a rug, and the tall mirror, turned a little to the wall
 	kit.box(Vector3(2.3, 0.03, 0.95), Kit.put(Vector3(0, 0.02, -1.15)), Color("7d3a34"), true)
@@ -787,13 +794,15 @@ func _build_bench() -> void:
 	var sign_ := Label3D.new()
 	sign_.text = "BODKIN'S"
 	sign_.modulate = Color("f3dfb0")
-	sign_.font_size = 72
+	sign_.font = Look.title()
+	sign_.font_size = 76
 	sign_.outline_size = 16
 	sign_.position = Vector3(0, 2.42, 1.0)
 	root.add_child(sign_)
-	_bench_model.position = Vector3(0.62, 1.42, 0.05)
-	root.add_child(_bench_model)
-	scenery._solid(bench, 1.3, 1.1)
+	# all of it is his: nobody walks through the counter, the posts or the wall
+	kit.block(Vector3(4.1, 2.9, 2.95), Kit.put(Vector3(0, 1.45, -0.62)))
+	Kit.harden(root, kit.blocks)
+	root.add_child(rack)
 	keeper.game = self
 	root.add_child(keeper)
 	keeper.fill(bought_share(), true)
@@ -841,7 +850,7 @@ func spell_ready() -> bool:
 	return not beautiful and spell == null and turning < 0 and _ending == null and intro == null and not raid.active and bought_share() >= 1.0
 
 func begin_spell() -> void:
-	shop.visible = false
+	shop.close(true)
 	player.let_go()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	took_mouse()
@@ -871,13 +880,7 @@ func spell_over() -> void:
 func refresh() -> void:
 	cleaning.show_tool()
 	keeper.fill(bought_share())
-	for node in _bench_model.get_children():
-		node.queue_free()
-	if tool + 1 < TOOLS.size() and TOOLS[tool + 1].get("land", 1) <= guardian:
-		var next: Node3D = cleaning.model(tool + 1)
-		next.scale = Vector3.ONE * 1.6
-		next.rotation.x = 0.5 if TOOLS[tool + 1].kind == "staff" else 0.0
-		_bench_model.add_child(next)
+	rack.sync()
 
 ## The mouse wheel goes back to an older tool you own, if you like it better.
 func switch_tool(step: int) -> void:
@@ -887,9 +890,10 @@ func switch_tool(step: int) -> void:
 		cleaning.show_tool()
 		say(TOOLS[n].name, 1.2)
 
-## The workshop introduces the menu; after that it opens anywhere.
-func open_shop() -> void:
-	if turning >= 0 or _ending != null:
+## Bodkin introduces the upgrades; after that a quick list of them opens anywhere.
+## `visit`: you are speaking to him, and he shows you each thing.
+func open_shop(visit := false) -> void:
+	if turning >= 0 or _ending != null or shop.visible:
 		return
 	if near_bench():
 		workshop_seen = true
@@ -902,11 +906,11 @@ func open_shop() -> void:
 	_clicked = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	player.frozen = true
+	shop.open(visit and near_bench())
 	keeper.welcome()
-	shop.open()
 
 func close_shop() -> void:
-	shop.visible = false
+	shop.close()
 	player.frozen = false
 	_clicked = false
 	_tried_capture = false
@@ -1412,7 +1416,7 @@ func objective() -> String:
 		var why := waiting_for(a)
 		return hand.turn_words(a)[0] if why == "" else "To move his %s, %s" % [name_, why]
 	if not owned.has("climb1"):
-		return "Clean his %s, and save for Climbing Gloves" % name_
+		return "Clean his %s, and save for the Climbing Potion" % name_
 	return "Clean his %s" % name_
 
 ## The upgrade worth aiming for next: the cheapest one open to you.

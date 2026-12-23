@@ -23,10 +23,18 @@ static func _font(file: String) -> Font:
 		_fonts[file] = f
 	return _fonts[file]
 
-static func body() -> Font: return _font("alegreya-sans-latin-500")
-static func bold() -> Font: return _font("alegreya-sans-latin-700")
-static func heavy() -> Font: return _font("alegreya-sans-latin-800")
-static func title() -> Font: return _font("alegreya-latin-800")
+## Three hands to choose from: [words, names, numbers and keys, titles].
+const HANDS := [
+	["grenze-latin-500", "grenze-latin-600", "grenze-latin-800", "berkshire-swash-latin-400"],      # storybook
+	["almendra-latin-400", "almendra-latin-700", "grenze-latin-800", "almendra-latin-700"],       # quill
+	["caudex-latin-400", "caudex-latin-700", "caudex-latin-700", "uncial-antiqua-latin-400"],       # old runes
+]
+static var hand := 0
+
+static func body() -> Font: return _font(HANDS[hand][0])
+static func bold() -> Font: return _font(HANDS[hand][1])
+static func heavy() -> Font: return _font(HANDS[hand][2])
+static func title() -> Font: return _font(HANDS[hand][3])
 
 static func theme() -> Theme:
 	var t := Theme.new()

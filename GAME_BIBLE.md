@@ -75,10 +75,10 @@ You begin able to walk, hop and pick one patch at a time into a 30 moss pouch. R
 
 | Track | Steps |
 |---|---|
-| Equipment | bare hands, gardening gloves, hand scraper, wide scraper, stone brush, rotary brush, enchanted rotary brush, moss vacuum, cyclone vacuum, pressure sprayer, enchanted pressure sprayer, wind staff, ancient cleansing staff |
-| Abilities | Sprint, Quick Hands I/II, Lightweight Boots, Climbing Gloves I/II/III, Strong Legs, Improved Dexterity, Spider Gloves, Grappling Hook, Wind Cloak, Wind Boots, Levitation |
-| Collection | pouch 30, cloth bag 75, leather 150, reinforced 350, enchanted 750, bottomless sack 1,500, compression 3,000, portable cauldron, magical connection |
-| Companions | first pixie, two companions, courier, improved pixies, swarm, greater pixies |
+| Items | bare hands, gardening gloves, hand scraper, wide scraper, stone brush, rotary brush, enchanted rotary brush, moss vacuum, cyclone vacuum, pressure sprayer, enchanted pressure sprayer, wind staff, ancient cleansing staff |
+| Abilities | potions: Sprint I/II, Quick Hands I/II, Light Feet, Climbing I/II/III, High Jump, Nimble Fingers, Spider, Gliding, Wind Runner, Floating. The Grappling Hook hangs with the items. |
+| Bags | pouch 30, cloth bag 75, leather 150, reinforced 350, enchanted 750, bottomless sack 1,500, compression 3,000, portable cauldron, magical connection |
+| Pixies | first pixie, two companions, courier, improved pixies, swarm, greater pixies |
 
 Rules that keep it fair:
 - Climbing never gates the money for climbing: far more moss lies within reach of the ground than it costs.
@@ -159,7 +159,7 @@ save remembers the step. Older saves see neither.
 
 ## Screen and prices
 - `slice/look.gd` holds every font, colour and shape; `hud.gd` is the play screen, `shop.gd` the workshop. Change the look there, never in the screens.
-- Fonts: Alegreya (titles) and Alegreya Sans, both under the Open Font License (`assets/fonts/`).
+- Fonts: Berkshire Swash (titles) and Grenze (everything else), under the Open Font License (`assets/fonts/`). `Look.HANDS` holds two other sets, Almendra and Uncial Antiqua with Caudex, until one is chosen.
 - Prices live in `tools/balance.py` and are written into `upgrades.gd` with `--write`. A price never falls along the list, so every shop list runs from cheap to dear.
 - The cauldron is the Meshy model made ready by `assets/prep_cauldron.py`; the brew is made in `slice/brew.gd`.
 
@@ -178,6 +178,12 @@ save remembers the step. Older saves see neither.
 - **Pictures:** `assets/make_pictures.py` renders every item, the cauldron and the filling bags from the 3D models. The bare hands are the player's own (`assets/make_hands_picture.py`).
 - **Days:** a full day takes 15 minutes. The night is bright blue moonlight with a lamp of your own, town lamps, lit windows, fireflies and faintly glowing moss, never too dark to clean by. "Always day" turns nights off. He always wakes at sunrise.
 - **Music:** one lullaby in four settings (title, day, night, raid), written for the game by `assets/make_music.py`, with quiet stretches between pieces.
+
+## Bodkin's counter (as built)
+E at the stand locks the view on his counter (`slice/counter.gd`). On his left are four kinds: **Items** he takes off the rack behind him (`slice/rack.gd`; what you buy leaves its place empty), **Abilities** are potions he sets down, **Bags** and **Pixies** (in jars) come up from under the counter. The chosen thing turns in the air while he rubs his hands and looks from it to you. Every ware is made in `slice/wares.gd`. Tab is still the quick list, anywhere.
+
+## Solid things
+What a building is made of also makes it solid: `Kit.block`, `round_block` and `hull`, gathered while it is drawn and made real by `Kit.harden`. `tests/solid_test.gd` walks and jumps into the stand, houses, ruins and rebuilt town from sixteen sides and fails if the eye ever comes inside anything.
 
 ## Bodkin's spell (as built)
 - When you own everything he sells (the last things are sold at the Mountain Guardian) his jar is full. Buy the last one at his bench and it starts as the shop closes; buy it anywhere else and he waits for you to come. Older saves that already own everything get it on their next visit. Never during a raid.
