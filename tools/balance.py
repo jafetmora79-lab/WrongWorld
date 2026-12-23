@@ -12,9 +12,14 @@ UPGRADES = pathlib.Path(__file__).parent.parent / "godot" / "slice" / "upgrades.
 AIM = 0.6            # share of a tool's ceiling a real player reaches
 UNIT = 0.25          # square metres per moss
 # (square metres of coat, mean toughness cost, mean value) in the order played
-REGIONS = [("right hand", 1530, 1.2, 1.15), ("left hand", 1490, 1.2, 1.15), ("right arm", 1540, 1.55, 1.4),
-           ("left arm", 1500, 1.55, 1.4), ("right leg", 4250, 1.6, 1.45), ("left leg", 4230, 1.6, 1.45),
-           ("chest", 4530, 1.75, 1.55), ("head", 3840, 1.85, 1.6)]
+REGIONS = [("right hand", 1465, 1.09, 1.05), ("left hand", 1428, 1.10, 1.05), ("right arm", 1379, 1.70, 1.29),
+           ("left arm", 1353, 1.62, 1.24), ("right leg", 3655, 2.37, 1.54), ("left leg", 3667, 2.26, 1.49),
+           ("chest and back", 5793, 3.20, 1.90), ("head", 3630, 4.37, 2.42)]
+MOUNTAIN = [("front right leg", 1333, 12.42, 2.18), ("front left leg", 1340, 12.38, 2.18), ("back right leg", 1338, 11.61, 2.06),
+            ("back left leg", 1351, 13.50, 2.34), ("southern slope", 5407, 14.26, 2.44), ("northern slope", 5012, 14.35, 2.45),
+            ("head", 1446, 15.84, 2.67)]
+MOUNTAIN_SCHEDULE = [("keen_eye", 0.02), ("stone_grip", 0.06), ("runed_scraper", 0.12), ("charm1", 0.21), ("stride", 0.30),
+                     ("elders", 0.40), ("charm2", 0.49), ("deep_hands", 0.58), ("sun_staff", 0.67), ("charm3", 0.78)]
 TURN_SECONDS, TURNS = 30.0, 6
 # how much of him a balanced player has cleaned when each thing comes within reach
 SCHEDULE = [
@@ -60,7 +65,7 @@ SCHEDULE = [
     ("levitation", 0.875),
     ("ancient_staff", 0.89),
 ]
-PIXIE = {"pixie1": 0.08, "pixies": 0.16, "bright": 0.35, "swarm": 0.7, "greater": 0.3}  # m2/s added
+PIXIE = {"elders": 0.8, "pixie1": 0.08, "pixies": 0.16, "bright": 0.35, "swarm": 0.7, "greater": 0.3}  # m2/s added
 BAGS = {"cloth_bag": 75, "backpack": 150, "backpack2": 350, "backpack3": 750, "bottomless": 1500, "compression": 3000}
 
 
@@ -73,7 +78,16 @@ def load():
     ladder = list(tools)
     for before, after in zip(ladder, ladder[1:]):
         needs[after] = [before]
+    later = set(re.findall(r'"id": "(\w+)",[^}]*?"land": 2', text))
+    for name in later:
+        prices.pop(name)
     return tools, prices, needs
+
+
+def everything():
+    """what the mountain sells, on top of the valley"""
+    text = UPGRADES.read_text()
+    return {m[1]: int(m[2]) for m in re.finditer(r'"id": "(\w+)",[^}]*?"price": (\d+)[^}]*?"land": 2', text)}
 
 
 def rates(owned, tools, toughness, value):
@@ -81,7 +95,7 @@ def rates(owned, tools, toughness, value):
     ceiling = max(rate for name, rate in tools.items() if name in owned or name == "hands")
     if ceiling == tools["hands"] and "quick1" not in owned:
         ceiling *= 0.8
-    ceiling *= 1.0 + 0.3 * ("dexterity" in owned) + 0.15 * ("quick2" in owned)
+    ceiling *= (1.0 + 0.3 * ("dexterity" in owned) + 0.15 * ("quick2" in owned)) * (1.0 + 0.15 * ("deep_hands" in owned)) * (1.0 + 0.08 * sum(k in owned for k in ("charm1", "charm2", "charm3")))
     coat = ceiling * AIM / toughness + sum(v for k, v in PIXIE.items() if k in owned) / toughness
     # time lost walking to empty the bag
     magic = coat * value / UNIT
@@ -100,10 +114,11 @@ def rates(owned, tools, toughness, value):
     return magic * share, coat * share
 
 
-def play(tools, needs, order, prices=None, schedule=None):
+def play(tools, needs, order, prices=None, schedule=None, regions=None, start=()):
     """Plays the whole giant. With a schedule it returns the prices that fit it;
     with prices it returns when each thing was bought."""
-    owned, bought, out = set(), [], {}
+    owned, bought, out = set(start), [], {}
+    REGIONS = regions or globals()["REGIONS"]
     money, t, region, left = 0.0, 0.0, 0, REGIONS[0][1]
     spent_at = 0.0
     queue = list(order)
@@ -147,6 +162,22 @@ def strategy(prices, needs, first):
         owned.add(pick)
 
 
+def mountain(write):
+    """Guardian II, starting with everything from the valley."""
+    tools, prices, needs = load()
+    start = set(prices) | {"hands", "pouch"}
+    order = [k for k, _ in MOUNTAIN_SCHEDULE]
+    planned, total, _, _ = play(tools, needs, order, schedule=dict(MOUNTAIN_SCHEDULE), regions=MOUNTAIN, start=start)
+    if write:
+        text = UPGRADES.read_text()
+        for name, price in planned.items():
+            text = re.sub(r'("id": "%s",[^}]*?"price": )\d+' % name, r"\g<1>%d" % price, text, count=1)
+        UPGRADES.write_text(text)
+    later = everything()
+    when, total, missed, _ = play(tools, needs, order, prices=later, regions=MOUNTAIN, start=start)
+    print("MOUNTAIN finishes %4.0f min, %d of %d bought, total price %d" % (total, len(when), len(order), sum(later.values())))
+
+
 def main():
     tools, prices, needs = load()
     order = [k for k, _ in SCHEDULE]
@@ -174,3 +205,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+    mountain("--write" in sys.argv)

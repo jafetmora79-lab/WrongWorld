@@ -103,6 +103,17 @@ func ask_wizard_with_key() -> void:
 	await wait(5)
 	await tap(KEY_E)
 
+## A save in the layout from before there were two guardians.
+func flat_save() -> Dictionary:
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("user://game_test.json"))
+	var land: Dictionary = data.lands["1"]
+	for key in ["tool", "owned", "workshop", "magic", "power", "sack"]:
+		land[key] = data[key]
+	land.version = 3
+	land.found = []
+	land.erase("features")
+	return land
+
 ## So that two tools can be compared on the same moss.
 func snapshot() -> Array:
 	var moss := {}
@@ -215,7 +226,7 @@ func run() -> void:
 	for piece: Dictionary in hand.parts.values():
 		for i in piece.has.size():
 			if piece.has[i]:
-				earnable += piece.share[i] * 4.0 * [1.0, 1.6, 3.0][piece.kind[i]]
+				earnable += piece.share[i] * 4.0 * [1.0, 1.6, 3.0, 4.0, 6.0][piece.kind[i]]
 	check(Upgrades.total_price() < earnable * 0.92, "everything costs %d of the %d magic in him: it can never soft-lock" % [Upgrades.total_price(), earnable])
 	check(turning_power < moss * 0.3, "all turns need %d power" % turning_power)
 	check(Upgrades.EQUIPMENT.size() >= 11, "%d pieces of equipment" % Upgrades.EQUIPMENT.size())
@@ -454,6 +465,12 @@ func run() -> void:
 	var part: Dictionary = hand.parts.hand_r
 	clean(0, 0, 0.75)
 	check(hand.clean_share(0, 0) >= 0.7, "the palm can be 70%% cleaned (%d%%)" % (hand.clean_share(0, 0) * 100))
+	check(game.waiting_for(0) != "", "a chain holds the hand until it is broken")
+	var chain: Dictionary = game.features.find("chain_r")
+	for p: Dictionary in chain.points:
+		p.open = true
+		p.hits = 1
+	game.features._check_done(chain)
 	game.power = 0
 	for pile in game.piles:
 		pile.node.queue_free()
@@ -535,7 +552,7 @@ func run() -> void:
 	check(bought.all(func(id): return game.owned.has(id)) and game.workshop_seen, "every purchase survives loading (%d)" % bought.size())
 
 	# a save from before the joints were recut
-	var old_save: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("user://game_test.json"))
+	var old_save := flat_save()
 	var points: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/giant/moss_points.json"))
 	var mossy_at := {}
 	for label: String in hand.parts:
@@ -566,7 +583,10 @@ func run() -> void:
 		shares[a] = hand.area_share(a)
 
 	# a save from the rake days
-	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("user://game_test.json"))
+	game.autosave = true
+	game.save_game()
+	game.autosave = false
+	var data := flat_save()
 	data.version = 2
 	data.tool = 4
 	data.rewards = 2

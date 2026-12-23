@@ -107,27 +107,32 @@ Order matters: each step should be played and judged before the next.
 ## Before a store page
 Two quick web searches in December 2026 found no Steam game with this premise. That is not proof, and cleaning incrementals are a busy genre. Check the name and premise again.
 
-## Phase 3: the campaign (direction)
-Target 6 to 9 hours: the Forest Guardian (this giant, 3.5 to 4.5 h), then a
-stone turtle, the Mountain Guardian (2.5 to 4.5 h), built only once the first is
-proven fun. No prestige reset, no respawning moss, no second currency.
+## Phase 3: the campaign (as built)
+No prestige reset, no respawning moss, one currency.
 
+- **Guardian I, the Forest Guardian:** hands, arms, legs, chest and back, head.
+  The back is reached by sitting him up once both hands and arms are restored.
+- **Guardian II, the Mountain Guardian:** stone turtle built in code
+  (`slice/turtle.gd`): four legs, two shell slopes, head. The wizard coaxes the
+  legs and head out from under the shell, uncovering hidden growth.
 - **Growth:** soft, rooted, hardened crust, ancient corruption, deep-rooted
-  curse. Tougher growth takes more uses and pays more magic. Layers only in
-  special places.
-- **Regions** each get their own traversal, cleaning and discovery. The back is
-  hidden until he rolls. A noise or stirring mechanic belongs to the head; it
-  must never cost progress.
-- **Movements:** hand, arm, legs, partial roll, head lifts, awakening.
-- **Village** recovers in six visible stages that give practical help.
+  curse. Grip rises through the job (`hardness()`), far higher on the mountain.
+- **Secrets and mechanisms** (`slice/features.gd`, data in each guardian):
+  finds, moss hearts, chains, joints, lanterns, vents, seals, faces. Chains and
+  hearts hold a limb until broken.
+- **Town** (`slice/village.gd`): six stages, each with a perk.
+- **Map** on `M`. **Saves** (version 4) hold both guardians; older saves load
+  and a copy is kept as `.before-phase3`.
 
-### Balance (Phase 3, stage 2)
-- Each tool lifts a fixed number of square metres per use, and every step on the
-  ladder is stronger than the last. Tough growth costs more of it.
-- Tough growth lies across the whole giant and thickens further into the job.
-- Prices come from `python3 tools/balance.py --write`, which schedules each
-  purchase by how much of him is clean.
-- **Model estimate for Guardian I: about 3 hours** (2.9 to 4 across buying
-  styles). Not verified by a person. The rest of the 6 to 9 hours has to come
-  from regional mechanics, movements, discoveries and Guardian II.
-- Scale stays at 150 m for now; judge 300 m again with new geometry.
+### Balance
+- Model (`python3 tools/balance.py`): Guardian I about 3.4 h (3.3 to 4.7 by
+  buying style), Guardian II about 2.4 h. **Not verified by a person.**
+- The total sits at the low end of the 6 to 9 hour target.
+
+### Known limitations
+- The turtle's shapes are placeholders; a modelled one would look far better.
+- The "partial roll" is a sit-up, not a roll.
+- The head has a quiet-tool bonus, not a noise meter.
+- Secrets are simple glowing markers; no new art or music.
+- Scale stays at 150 m; 250 to 350 m was not adopted.
+- Frame rate on real hardware is unmeasured.

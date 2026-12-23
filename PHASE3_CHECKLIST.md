@@ -1,23 +1,17 @@
 # Phase 3 checklist
-Checkpoint before Phase 3: commit 3f8daf1.
+Checkpoint before Phase 3: commit 3f8daf1. Person testing: see TESTING.md.
 
-## Stage 1: audit, scale, trial region (the right arm)
-- [x] Audit: core loop complete; one growth type, simple finds, no village stages
-- [x] Measure surface and tool rates (see GAME_BIBLE.md)
-- [x] Soft, rooted and hardened growth with resistance, look and sound
-- [x] One discovery (mason's mark: magic, +20% bite)
-- [x] One reaction (his hand lifts when the arm is 35% done)
-- [x] Tests: region_test.gd and game_test.gd, 0 failures
-- [ ] Person plays the trial and judges whether it is less repetitive  <- gate
-- [ ] Judge scale at 250-350 m with a subdivided model
+## Built, covered by automated tests
+- [x] Growth types 1 to 5, grip rising through the campaign
+- [x] Secrets and mechanisms in every region (23 on the giant, 20 on the turtle)
+- [x] Turns, stirrings, sit-up revealing the back, both awakenings
+- [x] Town stages with perks, map, mountain upgrades
+- [x] Guardian II, travel both ways
+- [x] Save version 4 and loading older saves
+- [x] Balance model for both guardians
 
-## Next, in order
-- [x] Tool curve flattened, growth everywhere, prices from tools/balance.py
-- [x] Bot playthrough of the first 22 minutes
-- [ ] A person's first-hour playthrough
-- [ ] Growth types 4 and 5, layers
-- [ ] Regional mechanics for hands, joints, legs, chest, shoulders, back, head
-- [ ] Movement events, including the partial roll
-- [ ] Discoveries, village stages, objectives map
-- [ ] Save upgrade for all of the above
-- [ ] Guardian II, only after Guardian I passes
+## Waiting on a person
+- [ ] Everything in TESTING.md
+- [ ] Is it fun, and is it long enough
+- [ ] Judge scale (250 to 350 m) with new geometry
+- [ ] Real art for the turtle and secrets

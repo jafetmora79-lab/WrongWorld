@@ -46,7 +46,7 @@ func wait_time() -> float:
 
 ## What one use of the tool in hand can lift, in square metres of soft moss.
 func bite(share := 1.0) -> Dictionary:
-	var size: float = spec().area * game.bonus("bite") * (1.15 if game.owned.has("deep_hands") else 1.0)
+	var size: float = spec().area * game.bonus("bite") * (1.15 if game.owned.has("deep_hands") else 1.0) * (1.0 + 0.08 * ["charm1", "charm2", "charm3"].filter(func(c): return game.owned.has(c)).size())
 	return {"left": size * share, "size": size, "tool": spec().kind}
 
 ## `pressed` is a fresh click; `down` means the button is being held.

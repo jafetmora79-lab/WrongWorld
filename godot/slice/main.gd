@@ -110,7 +110,8 @@ func _ready() -> void:
 	add_child(sfx)
 	player = Player.new()
 	player.position = start
-	player.rotation.y = atan2(-(46.0 - 55.0), -(-10.0 + 39.0))
+	var look := Vector3(46, 0, -10) if guardian == 1 else Vector3.ZERO
+	player.rotation.y = atan2(-(look.x - start.x), -(look.z - start.z))
 	add_child(player)
 	player.owned = owned
 	_build_bench()
@@ -992,7 +993,8 @@ func travel_to(n: int) -> void:
 	save_game()
 	guardian = n
 	_switch_save(n)
-	get_tree().reload_current_scene()
+	if get_tree().current_scene != null:
+		get_tree().reload_current_scene()
 
 ## Note in the save which guardian to wake up beside.
 func _switch_save(n: int) -> void:

@@ -42,7 +42,7 @@ func setup(owner_game: Node) -> void:
 			if i < 0:
 				continue
 			_taken[[f.part, i]] = true
-			f.points.append({"i": i, "hits": 0, "open": false, "node": null})
+			f.points.append({"i": i, "hits": 0, "open": false, "node": null, "near": _around(f.part, i, 4.0 if f.type == "joint" else 2.4)})
 			if f.type == "heart":
 				for j in part.vertices.size():
 					if part.has[j] and part.vertices[j].distance_to(part.vertices[i]) < CURSE_REACH:
@@ -55,6 +55,25 @@ func setup(owner_game: Node) -> void:
 	for f in list:
 		if f.type == "heart":
 			_show(f, f.points[0])
+
+## The growth lying over a point, noted once so checking it costs nothing.
+func _around(label: String, i: int, reach: float) -> PackedInt32Array:
+	var part: Dictionary = game.hand.parts[label]
+	var out := PackedInt32Array()
+	for j in part.vertices.size():
+		if part.has[j] and part.side[j] == part.side[i] and part.vertices[j].distance_to(part.vertices[i]) < reach and part.normals[j].dot(part.normals[i]) > 0.3:
+			out.append(j)
+	return out
+
+func uncovered(f: Dictionary, k: int) -> float:
+	var part: Dictionary = game.hand.parts[f.part]
+	var all := 0.0
+	var gone := 0.0
+	for j: int in f.points[k].near:
+		all += part.share[j]
+		if not part.has[j]:
+			gone += part.share[j]
+	return gone / maxf(all, 0.001)
 
 ## The mossy point nearest to a spot given as fractions of the piece's box.
 func _anchor(label: String, want: Vector3, side: int) -> int:
@@ -238,8 +257,9 @@ func update(delta: float) -> void:
 		if f.done:
 			continue
 		var part: Dictionary = game.hand.parts[f.part]
-		for p in f.points:
-			if p.open or game.hand.cleared_around(f.part, p.i, 4.0 if f.type == "joint" else 2.4) < EXPOSED:
+		for k in f.points.size():
+			var p: Dictionary = f.points[k]
+			if p.open or uncovered(f, k) < EXPOSED:
 				continue
 			p.open = true
 			_show(f, p)

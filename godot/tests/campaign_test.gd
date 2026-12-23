@@ -96,7 +96,20 @@ func run() -> void:
 	await wait(40)
 	check(game.waiting_for(0) != "" and game.turn_candidate() != 0, "the chain holds his right hand still: %s" % game.waiting_for(0))
 	var chain: Dictionary = game.features.find("chain_r")
-	for k in chain.points.size():
+	# the first anchor the way a player does it: stand by it, look, click
+	var at: Vector3 = game.features.spot(chain, 0)
+	var palm: Dictionary = game.hand.parts.hand_r
+	var out: Vector3 = palm.node.global_transform.basis * palm.normals[chain.points[0].i]
+	game.player.frozen = true
+	game.player.position = at + out.normalized() * 3.0 - Vector3(0, 1.6, 0)
+	await wait(3)
+	game.player.camera.look_at(at)
+	game._clicked = true
+	await wait(20)
+	check(chain.points[0].hits == 1, "a real click on a chain anchor strikes it")
+	game.player.frozen = false
+	game.player.position = game.start
+	for k in range(1, chain.points.size()):
 		game.features.strike(game.features.spot(chain, k))
 	check(chain.done and game.waiting_for(0) == "", "striking its three anchors breaks the chain")
 

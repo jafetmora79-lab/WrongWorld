@@ -6,10 +6,10 @@ extends "res://slice/giant.gd"
 const SHELL := Vector3(38, 30, 50)     # half width, height, half length
 const RIM := 3.0
 const LIMBS := {
-	"leg_fr": {"at": Vector3(32, 6, -29), "size": Vector3(10.5, 8.5, 17), "out": Vector3(0.75, 0, -0.66), "slide": 15.0},
-	"leg_fl": {"at": Vector3(-32, 6, -29), "size": Vector3(10.5, 8.5, 17), "out": Vector3(-0.75, 0, -0.66), "slide": 15.0},
-	"leg_br": {"at": Vector3(32, 6, 29), "size": Vector3(10.5, 8.5, 17), "out": Vector3(0.75, 0, 0.66), "slide": 15.0},
-	"leg_bl": {"at": Vector3(-32, 6, 29), "size": Vector3(10.5, 8.5, 17), "out": Vector3(-0.75, 0, 0.66), "slide": 15.0},
+	"leg_fr": {"at": Vector3(32, 6, -29), "size": Vector3(10.5, 8.5, 21), "out": Vector3(0.75, 0, -0.66), "slide": 11.0},
+	"leg_fl": {"at": Vector3(-32, 6, -29), "size": Vector3(10.5, 8.5, 21), "out": Vector3(-0.75, 0, -0.66), "slide": 11.0},
+	"leg_br": {"at": Vector3(32, 6, 29), "size": Vector3(10.5, 8.5, 21), "out": Vector3(0.75, 0, 0.66), "slide": 11.0},
+	"leg_bl": {"at": Vector3(-32, 6, 29), "size": Vector3(10.5, 8.5, 21), "out": Vector3(-0.75, 0, 0.66), "slide": 11.0},
 	"head": {"at": Vector3(0, 11, -47), "size": Vector3(11, 10, 16), "out": Vector3(0, 0, -1), "slide": 16.0},
 }
 
@@ -30,6 +30,9 @@ func _init() -> void:
 func title() -> String:
 	return "The Mountain Guardian"
 
+func hardness(_a: int) -> float:
+	return 4.5                   # mountain stone holds on far harder
+
 func places() -> Dictionary:
 	var cauldrons: Array = []
 	for n in 12:
@@ -40,6 +43,46 @@ func places() -> Dictionary:
 
 func _load_info() -> void:
 	pass
+
+# ---------- what makes him a creature ----------
+
+func _ready() -> void:
+	super()
+	var stone := StandardMaterial3D.new()
+	stone.albedo_color = Color("8a7358")
+	stone.roughness = 0.9
+	var dark := StandardMaterial3D.new()
+	dark.albedo_color = Color("2a1d14")
+	for label: String in LIMBS:
+		var limb: Dictionary = LIMBS[label]
+		var out: Vector3 = limb.out
+		var side := out.cross(Vector3.UP)
+		var node: Node3D = parts[label].node
+		var turn := Basis(Vector3.UP, atan2(-out.x, -out.z))
+		if label == "head":
+			# heavy closed lids, a brow over each, and the line of his mouth
+			for x: float in [-1.0, 1.0]:
+				var at: Vector3 = limb.at + Vector3(x * 4.6, 5.6, -12.6)
+				_lump(node, stone, at + Vector3(0, 1.1, 0), Vector3(3.4, 1.2, 2.0), Basis(Vector3.FORWARD, x * 0.2))
+				_lump(node, dark, at + Vector3(0, -0.2, -0.3), Vector3(2.4, 0.28, 0.8), Basis(Vector3.FORWARD, -x * 0.12))
+			_lump(node, dark, limb.at + Vector3(0, -2.2, -15.4), Vector3(6.0, 0.4, 1.0), Basis.IDENTITY)
+		else:
+			for k in [-1.0, 0.0, 1.0]:  # three blunt claws
+				var at: Vector3 = limb.at + out * (limb.size.z - 0.8) + side * k * 5.0
+				at.y = 1.4
+				_lump(node, stone, at, Vector3(1.9, 1.9, 3.6), turn)
+
+func _lump(parent: Node3D, mat: Material, at: Vector3, size: Vector3, turn: Basis) -> void:
+	var ball := SphereMesh.new()
+	ball.radius = 1.0
+	ball.height = 2.0
+	ball.radial_segments = 10
+	ball.rings = 6
+	var node := MeshInstance3D.new()
+	node.mesh = ball
+	node.material_override = mat
+	node.transform = Transform3D(turn.scaled_local(size), at)
+	parent.add_child(node)
 
 # ---------- shapes ----------
 

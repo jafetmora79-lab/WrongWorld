@@ -1,0 +1,63 @@
+# What you need to test
+
+Two pages. The **test build** has shortcuts and its own save. The **main game**
+has none: use it for anything about pace.
+
+Test build keys: `G` +5000 magic, `U` all upgrades, `K` finish the current
+area's moss, `L` finish its secrets, `J` skip to the other guardian, `H` hide help.
+"Current area" is the unfinished one nearest you.
+
+For each item: does it work, and is it fun or clear? Note the item number.
+
+## A. Fresh start, main game, no shortcuts (60 min)
+1. The first 10 minutes: do you know what to do without being told?
+2. Time of your first five purchases (the model expects about 1, 3, 4, 7, 8 min).
+3. Longest stretch with nothing new to buy or see.
+4. Does each new tool feel stronger than the last? Name any that does not.
+5. Does walking to cauldrons annoy you?
+6. Do you ever get stuck between his body and arms? Does `R` rescue you?
+7. Climbing: grab, climb, reach the top of an arm or leg, clean while hanging.
+8. Is rooted moss and crust a welcome change, or just slower?
+
+## B. Secrets and mechanisms, test build (30 min)
+9. Chain on a hand: uncover the three anchors, click each. Is it obvious?
+10. With the chain unbroken, the wizard should refuse to turn the hand and say why.
+11. Moss heart on a leg: find the red glow, uncover it, strike 3 times. Does the growth around it change?
+12. Elbow and wrist joints: clearing over one makes the arm shift.
+13. Vents on the chest: clear them, step on one. Fun or annoying? Too high?
+14. Festival lanterns near his shoulders: uncover and light all three.
+15. Seals on his back (after he sits up): two strikes each.
+16. Buried finds (mark, horse, bell clapper, chisel...): do the rewards feel worth it?
+17. Head: quiet tools (hands, scraper, brush) earn more. Do you notice?
+
+## C. His movements, test build (15 min)
+18. Turn each hand, arm and leg: no holes, gaps, floating or buried pieces.
+19. **Sit-up** (after both hands and arms): watch from front, side and behind.
+    Look for gaps at the shoulders, neck and hips, and arms sinking into the ground.
+20. After sitting: can you climb and clean his back? Note places you cannot reach.
+21. The stirrings (limb lifts, head nods): do they ever trap or throw you badly?
+22. Waking: eyes, head, camera, and control returning with `E`.
+
+## D. Town and map, test build (10 min)
+23. Buildings appear at 1, 2, 3, 5, 7 and 10 restored areas. Do you notice them?
+24. Each perk text matches what happens (new wells, bigger bag, faster walk).
+25. `M` map: correct, readable, tells you what to do next?
+
+## E. Mountain Guardian, test build then main game (45 min)
+26. Wake the giant, ask the wizard to travel (`J` in the test build).
+27. Does the turtle read as a turtle? (It is built in code and plain.)
+28. Climb the shell. Any snags, holes, or places you fall through?
+29. Coax out each leg and the head: does anything hit or trap you?
+30. Is it different enough from the giant to stay interesting for 2+ hours?
+31. New wares (runed scraper, sun staff, charms...): are they worth the price?
+32. Return to the valley and back: is everything as you left it?
+
+## F. Saving and performance, both
+33. Close the tab mid-way, reopen: moss, secrets, turns, magic and position kept.
+34. An existing save from before this update loads with your progress.
+35. Frame rate: staff on the chest, sit-up, pixie swarm, turtle shell. Note stutters.
+36. Sound: anything missing, too loud or repetitive?
+
+## G. The long run, main game
+37. Play the whole thing and note hours to wake each guardian
+    (the model expects about 3.4 and 2.4; the target was 6 to 9 in total).

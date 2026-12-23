@@ -69,6 +69,10 @@ func _ready() -> void:
 func title() -> String:
 	return "The Forest Guardian"
 
+## How hard the curse grips each area: the further into the job, the harder.
+func hardness(a: int) -> float:
+	return [1.0, 1.0, 1.15, 1.15, 1.3, 1.3, 1.35, 1.4][a]
+
 func _load_info() -> void:
 	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/giant/giant.json"))
 	for key in ["wrist", "elbow"]:
@@ -624,7 +628,7 @@ func scrape(centre: Vector3, radius: float, facing: Vector3, allowed := Callable
 				break
 			var liked := Growth.LIKED if bite.tool in Growth.TYPES[k].likes else 1.0
 			# a few points stand for wide flats: no single one may stall a tool
-			var cost: float = clampf(part.share[i], 0.001, 1.2) * Growth.TYPES[k].toughness / liked
+			var cost: float = clampf(part.share[i], 0.001, 1.2) * Growth.TYPES[k].toughness * hardness(part.area_index) / liked
 			if bite.tool == "grab":  # a handful never takes more than four goes
 				cost = minf(cost, bite.size * 4.0)
 			var owing: float = cost * part.health[i]
@@ -709,18 +713,6 @@ func find_moss(a: int, from: Vector3) -> Vector3:
 				if reachable(world, space.basis * part.normals[i]) and world.distance_squared_to(from) < best.distance_squared_to(from):
 					best = world
 	return best
-
-## Share of the coat already gone from around one point of a piece.
-func cleared_around(label: String, i: int, reach: float) -> float:
-	var part: Dictionary = parts[label]
-	var all := 0.0
-	var gone := 0.0
-	for j in part.vertices.size():
-		if part.share[j] > 0.0 and part.side[j] == part.side[i] and part.vertices[j].distance_to(part.vertices[i]) < reach and part.normals[j].dot(part.normals[i]) > 0.3:
-			all += part.share[j]
-			if not part.has[j]:
-				gone += part.share[j]
-	return gone / maxf(all, 0.001)
 
 func centre(a: int) -> Vector3:
 	var sum := Vector3.ZERO
