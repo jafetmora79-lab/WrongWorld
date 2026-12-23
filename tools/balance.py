@@ -15,9 +15,13 @@ UNIT = 0.25          # square metres per moss
 REGIONS = [("right hand", 1465, 1.09, 1.05), ("left hand", 1428, 1.10, 1.05), ("right arm", 1379, 1.70, 1.29),
            ("left arm", 1353, 1.62, 1.24), ("right leg", 3655, 2.37, 1.54), ("left leg", 3667, 2.26, 1.49),
            ("chest and back", 5793, 3.20, 1.90), ("head", 3630, 4.37, 2.42)]
-MOUNTAIN = [("front right leg", 1333, 12.42, 2.18), ("front left leg", 1340, 12.38, 2.18), ("back right leg", 1338, 11.61, 2.06),
-            ("back left leg", 1351, 13.50, 2.34), ("southern slope", 5407, 14.26, 2.44), ("northern slope", 5012, 14.35, 2.45),
-            ("head", 1446, 15.84, 2.67)]
+MOUNTAIN = [("front right leg", 997, 12.80, 2.06),
+            ("front left leg", 989, 12.77, 2.06),
+            ("back right leg", 445, 14.97, 2.38),
+            ("back left leg", 437, 16.66, 2.61),
+            ("southern slope", 5990, 15.23, 2.37),
+            ("northern slope", 5137, 14.79, 2.31),
+            ("head", 1465, 17.93, 2.72)]
 MOUNTAIN_SCHEDULE = [("keen_eye", 0.02), ("stone_grip", 0.06), ("runed_scraper", 0.12), ("charm1", 0.21), ("stride", 0.30),
                      ("elders", 0.40), ("charm2", 0.49), ("deep_hands", 0.58), ("sun_staff", 0.67), ("charm3", 0.78)]
 TURN_SECONDS, TURNS = 30.0, 6

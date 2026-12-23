@@ -33,12 +33,12 @@ Short, hands-on incremental games where you start a job by hand and end up with 
 ### Characters
 - **You:** small, brave, practical.
 - **The giant:** gentle, stone-skinned, asleep. He cooperates from inside his dream.
-- **The town wizard:** your ally. Supplies the cauldrons and speaks to the giant.
+- **The town wizard:** your ally, a rigged Meshy figure moved from code (`slice/wizard.gd`): strolls, waves, talks with his hands, and casts green light while a limb moves. Supplies the cauldrons and speaks to the giant.
 - **The evil wizard:** caused the curse. Not seen in the game yet.
 - **The town:** the reason it matters. Seen near his feet.
 
 ## The loop
-Pull moss → fill your bag → feed a cauldron → get **magic** and **power** → buy something → reach and clean more → ask the wizard to turn a part → fresh coat → repeat.
+Pull moss → fill your bag → pour it into a cauldron with `E` → get **magic** and **power** → buy something → reach and clean more → ask the wizard to turn a part → fresh coat → repeat.
 
 - **Magic** buys everything in the workshop.
 - **Power** is what the wizard uses. Tools never spend it, so shopping can never block the story.
@@ -52,6 +52,8 @@ An ancient stone golem about 150 m long, asleep on his back and partly sunk into
 - A side that is nearly clean sheds its last scraps by itself.
 
 ## Look and sound
+- **Your arms** (`slice/arms.gd`): cut from the wizard's rig. Each click is one handful: reach, close, tear, bag.
+- **Cauldrons** (`slice/brew.gd`): green brew. Nothing goes in on its own.
 - **Look:** warm weathered sandstone, soft velvety moss, a peaceful face, storybook valley. Small houses, trees, cauldrons and the wizard keep his size in view.
 - **Equipment** is fantasy invention: wood, brass, iron, leather, cloth, crystals. Models and menu icons come from the equipment pack in `source_assets/equipment_pack/`, converted by `godot/assets/import_items.py`.
 - **Still placeholders:** wizard, houses, bench, trees and all sound.
@@ -112,7 +114,7 @@ No prestige reset, no respawning moss, one currency.
 
 - **Guardian I, the Forest Guardian:** hands, arms, legs, chest and back, head.
   The back is reached by sitting him up once both hands and arms are restored.
-- **Guardian II, the Mountain Guardian:** stone turtle built in code
+- **Guardian II, the Mountain Guardian:** stone turtle cut from the Meshy model by `assets/prep_turtle.py`
   (`slice/turtle.gd`): four legs, two shell slopes, head. The wizard coaxes the
   legs and head out from under the shell, uncovering hidden growth.
 - **Growth:** soft, rooted, hardened crust, ancient corruption, deep-rooted
@@ -131,7 +133,6 @@ No prestige reset, no respawning moss, one currency.
 - The total sits at the low end of the 6 to 9 hour target.
 
 ### Known limitations
-- The turtle's shapes are placeholders; a modelled one would look far better.
 - The "partial roll" is a sit-up, not a roll.
 - The head has a quiet-tool bonus, not a noise meter.
 - Secrets are simple glowing markers; no new art or music.

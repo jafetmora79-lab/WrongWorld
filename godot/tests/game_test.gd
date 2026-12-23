@@ -275,6 +275,9 @@ func run() -> void:
 	await click(centre)
 	await wait(30)
 	check(game.sack > 0.0 and moss_count() < mossy, "a click pulls moss off (%d carried)" % game.sack)
+	var after_one := moss_count()
+	await wait(150)
+	check(moss_count() == after_one, "one click is one grab: nothing more comes off by itself")
 	target = await find_target(4.5)
 	mossy = moss_count()
 	var carried: float = game.sack
@@ -287,6 +290,7 @@ func run() -> void:
 	game.sack = 29.5
 	target = await find_target(4.5)
 	await click(centre)
+	await wait(20)          # the hand has to get there and close
 	var heaps := 0.0
 	for pile in game.piles:
 		heaps += pile.count
@@ -295,10 +299,16 @@ func run() -> void:
 	target = await find_target(4.5)
 	mossy = moss_count()
 	await click(centre)
+	await wait(20)
 	check(moss_count() == mossy, "a full pouch stops you picking")
 
 	place(game.cauldrons[0] + Vector3(2.0, 0.1, 0), game.cauldrons[0])
-	await wait(10)
+	await wait(30)
+	check(game.sack == 30.0 and game.magic == 0, "standing by the cauldron puts nothing in")
+	await tap(KEY_E)
+	check(game.cleaning.arms.pouring() and game.sack == 0.0, "E pours the pouch in with both hands")
+	await wait(150)
+	check(not game.cleaning.arms.pouring() and game._owed == 0.0, "the pour ends and the counter has caught up")
 	check(game.magic >= 25 and game.power == game.magic and game.sack == 0.0, "the cauldron turns the pouch into magic (%d)" % game.magic)
 
 	# ---- the workshop ----
@@ -409,7 +419,9 @@ func run() -> void:
 	var got := {}
 	for n in range(1, Upgrades.EQUIPMENT.size()):
 		var state := snapshot()
-		got[n] = await use_tool(n, 60)
+		# a spinning head works its ring bit by bit: one second says little about it
+		var seconds := 4 if Upgrades.EQUIPMENT[n].kind == "rotary" else 1
+		got[n] = await use_tool(n, 60 * seconds) / float(seconds)
 		restore(state)
 		check(got[n] > 0, "%s cleans (%d points in a second)" % [Upgrades.EQUIPMENT[n].name, got[n]])
 	check(got[3] > got[2] and got[6] > got[5] and got[8] >= got[7] and got[10] > got[9] and got[12] > got[11], "each upgrade of a kind beats the one before")

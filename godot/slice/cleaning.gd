@@ -3,9 +3,11 @@ extends Node3D
 ## grab, scraper, brush, rotary, vacuum, sprayer and staff.
 
 const Upgrades := preload("res://slice/upgrades.gd")
+const Arms := preload("res://slice/arms.gd")
 
 var game: Node
 var held := Node3D.new()          # what you see in your hands (child of the camera)
+var arms := Arms.new()
 var stream := CPUParticles3D.new()
 var cooldown := 0.0
 var _anim := 0.0                  # 1 just after a use, falling to 0
@@ -13,11 +15,14 @@ var _spin := 0.0                  # where the rotary head is in its circle
 var _stroke := {}                 # a scraper stroke in progress
 var _waves: Array = []
 var _clicked := false
+var _reaching := {}               # a hand on its way: {"left": seconds, "hit": ray hit}
 var _crust_told := false
 
 func setup(owner_game: Node) -> void:
 	game = owner_game
 	game.player.camera.add_child(held)
+	game.player.camera.add_child(arms)
+	arms.setup(game)
 	stream.emitting = false
 	stream.amount = 110
 	stream.lifetime = 0.4
@@ -72,9 +77,11 @@ func update(delta: float, pressed: bool, down: bool, can_use: bool) -> void:
 		var use: bool = _clicked or (down and (kind != "grab" or game.owned.has("quick1")))
 		if use and game.bag_room() <= 0.0:
 			if _clicked or cooldown <= 0.0:
-				game.say("Your bag is full. Feed a cauldron.", 1.5)
+				game.say("Your bag is full. Pour it into a cauldron.", 1.5)
 				cooldown = maxf(cooldown, 0.5)
 			use = false
+		if use and cooldown <= 0.0:
+			_clicked = false      # one click, one use
 		if use:
 			match kind:
 				"grab": _grab()
@@ -84,8 +91,9 @@ func update(delta: float, pressed: bool, down: bool, can_use: bool) -> void:
 				"vacuum": _vacuum()
 				"sprayer": _spray()
 				"staff": _wave()
-		if cooldown <= 0.0:
-			_clicked = false
+		if cooldown <= 0.0 or cooldown > 0.2:
+			_clicked = false      # only a click just before the next use is remembered
+	_update_reach(delta, can_use)
 	_update_stroke(delta)
 	_update_waves(delta)
 	_update_held(delta, down and can_use)
@@ -98,12 +106,33 @@ func _grab() -> void:
 	var hit: Dictionary = game.look_at_point(spec().reach)
 	if hit.is_empty():
 		return
-	var got: Dictionary = game.scrape(hit.position, spec().radius, hit.normal, Callable(), bite())
+	_finish_reach()
 	cooldown = wait_time()
-	_anim = 1.0
+	_reaching = {"left": arms.grab(hit.position, hit.normal, wait_time()), "hit": hit}
+
+func _update_reach(delta: float, can_use: bool) -> void:
+	if _reaching.is_empty():
+		return
+	_reaching.left -= delta
+	if not can_use:
+		_reaching = {}
+	elif _reaching.left <= 0.0:
+		_finish_reach()
+
+## The fingers have closed: now the moss comes away.
+func _finish_reach() -> void:
+	if _reaching.is_empty():
+		return
+	var hit: Dictionary = _reaching.hit
+	_reaching = {}
+	if spec().kind != "grab" or game.bag_room() <= 0.0:
+		return
+	var use := bite()
+	var got: Dictionary = game.scrape(hit.position, spec().radius, hit.normal, Callable(), use)
 	_take(got, hit.position, game.player.camera.global_position - hit.position)
+	arms.filled(clampf(got.area / use.size, 0.35, 1.0) if got.area > 0.0 else 0.0)
 	if got.area > 0.0 and got.kind == 0:
-		game.sfx.play("pull", 1.0 if game.tool == 0 else 0.8)
+		game.sfx.play("rip", 1.0 if game.tool == 0 else 0.85)
 
 ## A scraper lays its blade where you aim and draws a strip back toward you.
 func _start_stroke() -> void:
@@ -305,21 +334,7 @@ func model(n: int) -> Node3D:
 				mesh.material_overlay = null
 				mesh.material_override = glow
 		return out
-	# bare hands: the giant's own anatomy, very small, makes a fine pair
-	var root := Node3D.new()
-	var skin: StandardMaterial3D = game.scenery._mat(Color("c98f6b"), 0.7)
-	var scene: Node = load("res://assets/giant/hand_r.glb").instantiate()
-	var mesh: MeshInstance3D = scene.find_children("*", "MeshInstance3D", true, false)[0]
-	var rings: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/giant/giant.json")).rings
-	var at: Array = rings.wrist_r.centre
-	var back: Array = rings.elbow_r.centre
-	var wrist := Vector3(at[0], at[1], at[2])
-	var turn := Basis(Vector3.FORWARD, PI) * Basis(Quaternion((wrist - Vector3(back[0], back[1], back[2])).normalized(), Vector3.FORWARD))
-	var small := turn.scaled(Vector3.ONE * 0.0095)
-	var copy: MeshInstance3D = game.scenery.part(mesh.mesh, skin, Vector3.ZERO, root)
-	copy.transform = Transform3D(small, -(small * wrist))
-	scene.free()
-	return root
+	return Node3D.new()           # bare hands are the arms themselves
 
 func show_tool() -> void:
 	_stroke = {}
@@ -327,30 +342,24 @@ func show_tool() -> void:
 	for node in held.get_children():
 		held.remove_child(node)
 		node.queue_free()
-	if spec().kind == "grab":
-		for side: float in [-1.0, 1.0]:
-			var one := model(game.tool)
-			one.scale.x = side  # right hand, mirrored for the left
-			held.add_child(one)
-	else:
+	_reaching = {}
+	arms.reset()
+	arms.set_gloves(spec().id == "gloves")
+	if spec().kind != "grab":
 		held.add_child(model(game.tool))
 	_update_held(0.0, false)
 
 func _update_held(delta: float, _down: bool) -> void:
-	if held.get_child_count() == 0:
-		return
 	var kind: String = spec().kind
+	arms.visible = held.visible
+	held.position.y = -0.7 if arms.pouring() else 0.0    # the tool goes down while both hands pour
+	if held.get_child_count() == 0:
+		arms.update(delta, null, kind)
+		return
 	var t := Time.get_ticks_msec() * 0.001
 	var a := _anim
 	var one: Node3D = held.get_child(0)
 	match kind:
-		"grab":
-			for i in held.get_child_count():
-				var side := -1.0 if i == 0 else 1.0
-				var glove: Node3D = held.get_child(i)
-				var lunge := sin(a * PI) if i == 1 else 0.0
-				glove.position = Vector3(side * (0.36 - lunge * 0.18), -0.34 + lunge * 0.1, -0.62 - lunge * 0.28)
-				glove.rotation = Vector3(0.25, side * 0.25, 0)
 		"scraper":
 			# the blade goes out and comes back with the stroke
 			one.position = Vector3(0.3, -0.36, -0.66 - a * 0.3)
@@ -371,3 +380,4 @@ func _update_held(delta: float, _down: bool) -> void:
 			var swing := sin(a * PI)
 			one.position = Vector3(0.46 - swing * 0.18, -0.5 + swing * 0.1, -0.92 - swing * 0.2)
 			one.rotation = Vector3(-0.15 - swing * 0.8, 0.1, swing * 0.3)
+	arms.update(delta, one, kind)

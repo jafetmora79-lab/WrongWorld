@@ -27,6 +27,8 @@ func _ready() -> void:
 	_sounds["thud"] = _boom(1.4)
 	_sounds["crack"] = _noise(0.09, 0.8, 0.5)
 	_sounds["root"] = _noise(0.2, 0.12, 0.7)
+	_sounds["rip"] = _rip(0.3)
+	_sounds["plop"] = _plop(0.2)
 	_sounds["chime"] = _tones([392.0, 523.0, 659.0, 784.0, 1046.0], 0.14)
 
 func play(sound: String, pitch := 1.0) -> void:
@@ -45,6 +47,34 @@ func _noise(length: float, brightness: float, volume: float) -> AudioStreamWAV:
 		last = lerpf(last, randf_range(-1.0, 1.0), brightness)
 		var t := float(i) / count
 		samples.append(last * volume * minf(t * 12.0, 1.0) * pow(1.0 - t, 2.0))
+	return _wav(samples)
+
+## Roots giving way: a run of small snaps that ends in one wet tear.
+func _rip(length: float) -> AudioStreamWAV:
+	var samples := PackedFloat32Array()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var last := 0.0
+	var snap := 0.0
+	var count := int(length * RATE)
+	for i in count:
+		var t := float(i) / count
+		if rng.randf() < lerpf(60.0, 260.0, t) / RATE:
+			snap = rng.randf_range(0.5, 1.0)
+		snap *= 0.994
+		last = lerpf(last, rng.randf_range(-1.0, 1.0), lerpf(0.55, 0.25, t))
+		samples.append(last * (snap * 0.9 + 0.25 * t) * minf(t * 20.0, 1.0) * minf((1.0 - t) * 4.0, 1.0))
+	return _wav(samples)
+
+## Something soft dropping into thick brew.
+func _plop(length: float) -> AudioStreamWAV:
+	var samples := PackedFloat32Array()
+	var angle := 0.0
+	var count := int(length * RATE)
+	for i in count:
+		var t := float(i) / count
+		angle += TAU * lerpf(210.0, 620.0, t * t) / RATE
+		samples.append(sin(angle) * 0.4 * pow(1.0 - t, 1.6) * minf(t * 30.0, 1.0))
 	return _wav(samples)
 
 ## Seven seconds of the ground grinding: deep tones, grit and irregular knocks.

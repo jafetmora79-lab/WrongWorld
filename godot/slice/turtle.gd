@@ -1,19 +1,21 @@
 extends "res://slice/giant.gd"
-## The Mountain Guardian: a stone turtle with a hillside for a shell. Its shapes
-## are built here in code. His legs and head start tucked under the shell, and the
-## wizard coaxes them out, which uncovers the parts that were hidden.
+## The Mountain Guardian: a stone turtle with a hillside for a shell, cut from the
+## Meshy model by assets/prep_turtle.py. The model lies with everything stretched
+## out; he starts with legs and head drawn in, and the wizard coaxes them out,
+## which uncovers the parts that were hidden under the shell.
 
-const SHELL := Vector3(38, 30, 50)     # half width, height, half length
-const RIM := 3.0
 const LIMBS := {
-	"leg_fr": {"at": Vector3(32, 6, -29), "size": Vector3(10.5, 8.5, 21), "out": Vector3(0.75, 0, -0.66), "slide": 11.0},
-	"leg_fl": {"at": Vector3(-32, 6, -29), "size": Vector3(10.5, 8.5, 21), "out": Vector3(-0.75, 0, -0.66), "slide": 11.0},
-	"leg_br": {"at": Vector3(32, 6, 29), "size": Vector3(10.5, 8.5, 21), "out": Vector3(0.75, 0, 0.66), "slide": 11.0},
-	"leg_bl": {"at": Vector3(-32, 6, 29), "size": Vector3(10.5, 8.5, 21), "out": Vector3(-0.75, 0, 0.66), "slide": 11.0},
-	"head": {"at": Vector3(0, 11, -47), "size": Vector3(11, 10, 16), "out": Vector3(0, 0, -1), "slide": 16.0},
+	"leg_fr": {"out": Vector3(0.75, 0, -0.66), "slide": 12.0},
+	"leg_fl": {"out": Vector3(-0.75, 0, -0.66), "slide": 12.0},
+	"leg_br": {"out": Vector3(1, 0, 0), "slide": 8.5},
+	"leg_bl": {"out": Vector3(-1, 0, 0), "slide": 8.5},
+	"head": {"out": Vector3(0, 0, -1), "slide": 19.0},
 }
 
 var _rise := 0.0
+var _top: Array = []             # how high the shell stands over each square metre
+var _low := Vector2i.ZERO
+var _size := Vector2i.ZERO
 
 func _init() -> void:
 	AREAS = [
@@ -31,139 +33,116 @@ func title() -> String:
 	return "The Mountain Guardian"
 
 func hardness(_a: int) -> float:
-	return 4.5                   # mountain stone holds on far harder
+	return 5.0                   # mountain stone holds on far harder
 
 func places() -> Dictionary:
 	var cauldrons: Array = []
 	for n in 12:
 		var angle := TAU * n / 12.0 + 0.26
-		cauldrons.append(Vector3(cos(angle) * 68.0, 0, sin(angle) * 80.0))
-	cauldrons.append_array([Vector3(48, 0, 0), Vector3(-48, 0, 0), Vector3(0, 0, 62)])
+		cauldrons.append(Vector3(cos(angle) * 68.0, 0, sin(angle) * 88.0))
+	cauldrons.append_array([Vector3(48, 0, 0), Vector3(-48, 0, 0), Vector3(25, 0, -62)])
 	return {"bench": Vector3(68, 0, -30), "start": Vector3(80, 0.1, -36), "wizard": Vector3(73.5, 0, -30), "cauldrons": cauldrons}
 
 func _load_info() -> void:
-	pass
-
-# ---------- what makes him a creature ----------
+	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/turtle/turtle.json"))
+	_low = Vector2i(info.low[0], info.low[1])
+	_size = Vector2i(info.size[0], info.size[1])
+	# the lowest of each square and its neighbours, so that the foot of a ledge
+	# does not count as lying under the ledge
+	var top: Array = info.top
+	_top = top.duplicate()
+	for i in range(1, _size.x - 1):
+		for j in range(1, _size.y - 1):
+			var least := INF
+			for x in [-1, 0, 1]:
+				for z in [-1, 0, 1]:
+					least = minf(least, top[(i + x) * _size.y + j + z])
+			_top[i * _size.y + j] = least
 
 func _ready() -> void:
 	super()
-	var stone := StandardMaterial3D.new()
-	stone.albedo_color = Color("8a7358")
-	stone.roughness = 0.9
-	var dark := StandardMaterial3D.new()
-	dark.albedo_color = Color("2a1d14")
-	for label: String in LIMBS:
-		var limb: Dictionary = LIMBS[label]
-		var out: Vector3 = limb.out
-		var side := out.cross(Vector3.UP)
-		var node: Node3D = parts[label].node
-		var turn := Basis(Vector3.UP, atan2(-out.x, -out.z))
-		if label == "head":
-			# heavy closed lids, a brow over each, and the line of his mouth
-			for x: float in [-1.0, 1.0]:
-				var at: Vector3 = limb.at + Vector3(x * 4.6, 5.6, -12.6)
-				_lump(node, stone, at + Vector3(0, 1.1, 0), Vector3(3.4, 1.2, 2.0), Basis(Vector3.FORWARD, x * 0.2))
-				_lump(node, dark, at + Vector3(0, -0.2, -0.3), Vector3(2.4, 0.28, 0.8), Basis(Vector3.FORWARD, -x * 0.12))
-			_lump(node, dark, limb.at + Vector3(0, -2.2, -15.4), Vector3(6.0, 0.4, 1.0), Basis.IDENTITY)
-		else:
-			for k in [-1.0, 0.0, 1.0]:  # three blunt claws
-				var at: Vector3 = limb.at + out * (limb.size.z - 0.8) + side * k * 5.0
-				at.y = 1.4
-				_lump(node, stone, at, Vector3(1.9, 1.9, 3.6), turn)
+	_rock.set_shader_parameter("stone", load("res://assets/turtle/stone.jpg"))
 
-func _lump(parent: Node3D, mat: Material, at: Vector3, size: Vector3, turn: Basis) -> void:
-	var ball := SphereMesh.new()
-	ball.radius = 1.0
-	ball.height = 2.0
-	ball.radial_segments = 10
-	ball.rings = 6
-	var node := MeshInstance3D.new()
-	node.mesh = ball
-	node.material_override = mat
-	node.transform = Transform3D(turn.scaled_local(size), at)
-	parent.add_child(node)
-
-# ---------- shapes ----------
-
-## A lumpy dome or boulder as mesh arrays. `half` keeps only one end of the shell.
+## Every piece as it lies when drawn in.
 func _mesh_arrays(label: String) -> Array:
-	var dome := label.begins_with("shell")
-	var size: Vector3 = SHELL if dome else LIMBS[label].size
-	var centre: Vector3 = Vector3(0, RIM, 0) if dome else LIMBS[label].at
-	var turn := Basis.IDENTITY
-	if not dome:
-		var out: Vector3 = LIMBS[label].out
-		turn = Basis(Vector3.UP, atan2(-out.x, -out.z))
-	var around := 180 if dome else 68
-	var up := 96 if dome else 48
-	var from := 0.0 if label != "shell_b" else PI
-	var sweep := TAU if not dome else PI
-	var vertices := PackedVector3Array()
-	var normals := PackedVector3Array()
-	var colours := PackedColorArray()
-	var uv := PackedVector2Array()
-	var ids := PackedVector2Array()
-	var indices := PackedInt32Array()
-	var bumps := FastNoiseLite.new()
-	bumps.seed = 21
-	bumps.frequency = 0.11
-	var low := 0.0 if dome else -PI / 2.0
-	for j in up + 1:
-		var lat := lerpf(low, PI / 2.0, float(j) / up)
-		for i in around + 1:
-			var lon := from + sweep * i / around
-			var unit := Vector3(cos(lat) * cos(lon), sin(lat), cos(lat) * sin(lon))
-			var local: Vector3 = unit * size
-			var normal: Vector3 = (unit / size).normalized()
-			var world: Vector3 = centre + turn * local
-			# great plates of stone, stepped so there are ledges to stand on
-			var n := bumps.get_noise_3dv(world)
-			var plate := floorf(n * 5.0) / 5.0
-			var lift := (plate * 2.6 + bumps.get_noise_3dv(world * 3.5) * 0.35) * (1.0 - smoothstep(1.25, PI / 2.0, lat))
-			world += turn * normal * lift
-			vertices.append(world)
-			normals.append(turn * normal)
-			var crevice := clampf(1.0 - absf(fposmod(n * 5.0, 1.0) - 0.5) * 2.0, 0.0, 1.0)
-			crevice = 1.0 - smoothstep(0.0, 0.3, crevice)
-			var bare := 1.0 if dome and _in_tucked_limb(world) else 0.0
-			var cursed := 1.0 if bumps.get_noise_3dv(world * 0.6 + Vector3.ONE * 33.0) > 0.18 else 0.0
-			colours.append(Color(bare, crevice * 0.8, 0.22 + crevice * 0.18, cursed))
-			uv.append(Vector2(lon * size.x, lat * size.y) * 0.05)
-			ids.append(Vector2.ZERO)
-	var row := around + 1
-	for j in up:
-		for i in around:
-			var a := j * row + i
-			indices.append_array([a, a + 1, a + row, a + 1, a + row + 1, a + row])
-	if dome:  # the flat end where the two slopes meet is hidden inside the other
-		pass
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = vertices
-	arrays[Mesh.ARRAY_NORMAL] = normals
-	arrays[Mesh.ARRAY_COLOR] = colours
-	arrays[Mesh.ARRAY_TEX_UV] = uv
-	arrays[Mesh.ARRAY_TEX_UV2] = ids
-	arrays[Mesh.ARRAY_INDEX] = indices
+	var scene: Node = load("res://assets/turtle/%s.glb" % label).instantiate()
+	var source: MeshInstance3D = scene.find_children("*", "MeshInstance3D", true, false)[0]
+	var arrays := source.mesh.surface_get_arrays(0)
+	scene.free()
+	if LIMBS.has(label):
+		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var back: Vector3 = LIMBS[label].out * LIMBS[label].slide
+		for i in vertices.size():
+			vertices[i] -= back
+		arrays[Mesh.ARRAY_VERTEX] = vertices
 	return arrays
 
-func _in_tucked_limb(at: Vector3) -> bool:
-	for label: String in LIMBS:
-		var limb: Dictionary = LIMBS[label]
-		var out: Vector3 = limb.out
-		var local: Vector3 = Basis(Vector3.UP, atan2(-out.x, -out.z)).inverse() * (at - limb.at)
-		if (local / limb.size).length() < 0.95:
-			return true
-	return false
-
 func _under_shell(at: Vector3) -> bool:
-	var p := Vector3(at.x / SHELL.x, maxf(at.y - RIM, 0.0) / SHELL.y, at.z / SHELL.z)
-	return p.length() < 0.95
+	var i := floori(at.x) - _low.x
+	var j := floori(at.z) - _low.y
+	return i >= 0 and j >= 0 and i < _size.x and j < _size.y and at.y < _top[i * _size.y + j] - 1.0
 
 ## Nothing can be worked while it is still hidden under the shell.
 func reachable(world: Vector3, normal: Vector3) -> bool:
 	return world.y > 0.2 and normal.y > -0.45 and not _under_shell(world - Vector3(0, _rise, 0))
+
+# ---------- saves from before he had this shape ----------
+
+const OLD_SHELL := Vector3(38, 30, 50)
+const OLD_LIMBS := {
+	"leg_fr": [Vector3(32, 6, -29), Vector3(10.5, 8.5, 21), Vector3(0.75, 0, -0.66)],
+	"leg_fl": [Vector3(-32, 6, -29), Vector3(10.5, 8.5, 21), Vector3(-0.75, 0, -0.66)],
+	"leg_br": [Vector3(32, 6, 29), Vector3(10.5, 8.5, 21), Vector3(0.75, 0, 0.66)],
+	"leg_bl": [Vector3(-32, 6, 29), Vector3(10.5, 8.5, 21), Vector3(-0.75, 0, 0.66)],
+	"head": [Vector3(0, 11, -47), Vector3(11, 10, 16), Vector3(0, 0, -1)],
+}
+
+func save_state() -> Dictionary:
+	var data := super()
+	data.shape = "2"
+	return data
+
+## The old pieces were stretched balls on a grid of angles. Each new point takes
+## the state of the old point lying in the same direction from the piece's middle.
+func _from_old_cut(data: Dictionary) -> Dictionary:
+	if data.has("shape"):
+		return data
+	var out := data.duplicate()
+	for label: String in parts:
+		var dome := label.begins_with("shell")
+		var around := 180 if dome else 68
+		var up := 96 if dome else 48
+		var raw := Marshalls.base64_to_raw(data.get(label, ""))
+		if raw.is_empty():
+			return data
+		var old := raw.decompress((around + 1) * (up + 1), FileAccess.COMPRESSION_DEFLATE)
+		if old.size() != (around + 1) * (up + 1):
+			return data
+		var part: Dictionary = parts[label]
+		var box: AABB = part.box
+		var has := PackedByteArray()
+		has.resize(part.vertices.size())
+		for i in part.vertices.size():
+			var unit: Vector3
+			if dome:
+				unit = part.vertices[i] / OLD_SHELL
+				unit.y = maxf(unit.y, 0.0)
+			else:
+				var way: Vector3 = OLD_LIMBS[label][2]
+				unit = Basis(Vector3.UP, atan2(-way.x, -way.z)).inverse() * (part.vertices[i] - box.get_center()) / (OLD_LIMBS[label][1] as Vector3)
+			unit = unit.normalized()
+			var lat := asin(clampf(unit.y, -1.0, 1.0))
+			var lon := atan2(unit.z, unit.x)
+			var from := PI if label == "shell_b" else 0.0
+			var sweep := PI if dome else TAU
+			var low := 0.0 if dome else -PI / 2.0
+			var column := clampi(roundi(fposmod(lon - from, TAU) / sweep * around), 0, around)
+			var row := clampi(roundi((lat - low) / (PI / 2.0 - low) * up), 0, up)
+			has[i] = old[row * (around + 1) + column]
+		out[label] = Marshalls.raw_to_base64(has.compress(FileAccess.COMPRESSION_DEFLATE))
+	return out
+
+# ---------- how he moves ----------
 
 func _turned(label: String, _part: Dictionary, at: Vector3, n: Vector3) -> Array:
 	if not LIMBS.has(label):
@@ -219,22 +198,32 @@ func watch_spot(a: int) -> Vector3:
 	return Vector3(centre_.x + (34.0 if centre_.x >= 0.0 else -34.0), 0.1, centre_.z - 18.0)
 
 func eyes() -> Array:
-	var at: Vector3 = LIMBS.head.at + LIMBS.head.out * (LIMBS.head.slide + 11.5) + Vector3(0, 3.5, 0)
-	return [at + Vector3(-3.5, 0, 0), at + Vector3(3.5, 0, 0)]
+	var head: Dictionary = parts.head
+	var out: Array = []
+	for side: float in [-1.0, 1.0]:
+		var best := Vector3(0, 0, INF)
+		for v: Vector3 in head.vertices:
+			if absf(v.x - side * 8.0) < 0.9 and absf(v.y - 9.5) < 0.9 and v.z < best.z:
+				best = v
+		out.append(head.node.global_transform * (best + Vector3(0, 0, 0.6)))
+	return out
+
+func eye_shape(open: float) -> Vector3:
+	return Vector3(1.9, lerpf(0.02, 1.0, open), 0.9)
 
 ## He stands: the whole mountain rises from the valley floor.
 func wake_pose(f: float) -> void:
-	_rise = 9.0 * smoothstep(0.0, 1.0, f)
+	_rise = 5.0 * smoothstep(0.0, 1.0, f)
 	for a in AREAS.size():
 		for label: String in AREAS[a].parts:
 			if LIMBS.has(label):
 				_slide(label, float(turns[a] % 2))
-				parts[label].node.position.y = _rise * 0.55
+				parts[label].node.position.y = _rise * (1.0 if label == "head" else 0.3)
 			else:
 				parts[label].node.position.y = _rise
 
 func ending_views() -> Array:
-	return [Vector3(26, 30, -92), Vector3(0, 18, -40), Vector3(130, 80, -130), Vector3(0, 20, 0)]
+	return [Vector3(26, 20, -114), Vector3(0, 12, -62), Vector3(130, 80, -130), Vector3(0, 20, 0)]
 
 # ---------- what each region holds ----------
 
@@ -244,16 +233,16 @@ func features() -> Array:
 		out.append(_f("heart_" + s[0], "heart", s[0], [Vector3(0.5, 0.95, 0.5)], "Moss heart in his %s leg" % s[1], "The curse around it withers to plain roots.", 900))
 		out.append(_f("joint_" + s[0], "joint", s[0], [Vector3(0.5, 0.8, 0.2)], "His %s knee" % s[1], "The joint grinds free.", 600))
 	for s: Array in [["shell_f", "south"], ["shell_b", "north"]]:
-		var z := 0.3 if s[0] == "shell_b" else 0.7
+		var z := 0.5 if s[0] == "shell_b" else 0.35
 		out.append(_f("heart_" + s[0], "heart", s[0], [Vector3(0.22, 0.6, z)], "The %s slope's heart" % s[1], "The curse around it withers to plain roots.", 1500))
-		out.append(_f("chain_" + s[0], "chain", s[0], [Vector3(0.75, 0.55, z), Vector3(0.5, 0.85, z), Vector3(0.3, 0.9, z)], "The %s slope's chain" % s[1], "The mountain breathes easier.", 1500))
+		out.append(_f("chain_" + s[0], "chain", s[0], [Vector3(0.8, 0.5, z), Vector3(0.62, 0.8, z), Vector3(0.35, 0.8, z)], "The %s slope's chain" % s[1], "The mountain breathes easier.", 1500))
 		out.append(_f("vents_" + s[0], "vent", s[0], [Vector3(0.85, 0.35, z), Vector3(0.15, 0.35, z)], "The %s slope's breath" % s[1], "Warm air rushes out. Step on a pore and fly.", 700))
-	out.append(_f("shrine", "lantern", "shell_f", [Vector3(0.4, 1.0, 0.95), Vector3(0.6, 1.0, 0.95), Vector3(0.5, 1.0, 0.8)], "The summit shrine", "Its three lamps burn again.", 2500, {"perk": "magic"}))
+	out.append(_f("shrine", "lantern", "shell_f", [Vector3(0.44, 1.0, 0.04), Vector3(0.56, 1.0, 0.04), Vector3(0.5, 1.0, 0.14)], "The summit shrine", "Its three lamps burn again.", 2500, {"perk": "magic"}))
 	out.append(_f("eagle", "find", "shell_b", [Vector3(0.6, 0.95, 0.3)], "A nest of golden feathers", "You feel lighter on your feet.", 1200, {"perk": "walk"}))
-	out.append(_f("anvil", "find", "shell_f", [Vector3(0.7, 0.7, 0.4)], "The first smith's hammer", "Your tools bite harder.", 1200, {"perk": "bite"}))
+	out.append(_f("anvil", "find", "shell_f", [Vector3(0.5, 0.35, 0.95)], "The first smith's hammer", "Your tools bite harder.", 1200, {"perk": "bite"}))
 	out.append(_f("cart", "find", "leg_br", [Vector3(0.5, 0.9, 0.8)], "A pedlar's lost cart", "Its sacks fit inside yours.", 900, {"perk": "bag"}))
 	out.append(_f("bell", "find", "leg_fl", [Vector3(0.5, 0.9, 0.8)], "A shepherd's bell", "The pixies come running.", 900, {"perk": "pixie"}))
-	out.append(_f("face", "face", "head", [Vector3(0.3, 0.8, 0.2), Vector3(0.7, 0.8, 0.2), Vector3(0.5, 0.9, 0.35)], "The old mountain's face", "He opens one eye a crack, and closes it, content.", 2000))
+	out.append(_f("face", "face", "head", [Vector3(0.22, 0.75, 0.2), Vector3(0.78, 0.75, 0.2), Vector3(0.5, 0.8, 0.12)], "The old mountain's face", "He opens one eye a crack, and closes it, content.", 2000))
 	return out
 
 func stirrings() -> Array:

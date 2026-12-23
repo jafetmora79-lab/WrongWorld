@@ -45,7 +45,7 @@ For each item: does it work, and is it fun or clear? Note the item number.
 
 ## E. Mountain Guardian, test build then main game (45 min)
 26. Wake the giant, ask the wizard to travel (`J` in the test build).
-27. Does the turtle read as a turtle? (It is built in code and plain.)
+27. The new Meshy turtle: do the joints look right when legs and head slide out? One tail?
 28. Climb the shell. Any snags, holes, or places you fall through?
 29. Coax out each leg and the head: does anything hit or trap you?
 30. Is it different enough from the giant to stay interesting for 2+ hours?
@@ -61,3 +61,10 @@ For each item: does it work, and is it fun or clear? Note the item number.
 ## G. The long run, main game
 37. Play the whole thing and note hours to wake each guardian
     (the model expects about 3.4 and 2.4; the target was 6 to 9 in total).
+
+## H. New hands, cauldrons and wizard, main game (10 min)
+38. One click takes one handful, then stops. Quick Hands I lets you hold to keep picking.
+39. Reach, grab, tear, bag: does it feel like pulling moss? Too slow, too fast?
+40. Arms and sleeves with every tool (mouse wheel, test build): anything clipping or odd?
+41. Cauldron: nothing goes in until you press `E`. Is the pour satisfying the tenth time too?
+42. Wizard: his head is level when he stands, walks, talks and casts.

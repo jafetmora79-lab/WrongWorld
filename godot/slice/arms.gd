@@ -1,0 +1,246 @@
+extends Node3D
+## The player's arms: rigged, with sleeves and fingers that close. They pull moss
+## off by the handful, pour it into the cauldron and hold whatever tool is out.
+## Everything here is in the camera's space: -z ahead, +x to the right.
+
+const Rig := preload("res://slice/rig.gd")
+
+const SIZE := 1.15
+const REACH := 0.98              # how far ahead a hand can go
+const ELBOW := Vector3(0.44, -0.74, 0.02)   # the forearm comes from here
+const SHOULDER := Vector3(0.42, -0.62, 0.34)
+const BARE := 0.055              # wrist showing beyond the cuff
+const CONTACT := 0.26            # share of a grab before the fingers close on it
+## Where the hands go on each kind of tool, in the tool's space: palm, the way the
+## fingers point, the way the palm faces, how tightly it closes. Right, then left.
+const GRIPS := {
+	"scraper": [[Vector3(0, 0.0, 0.1), Vector3(-0.55, 0.05, -0.8), Vector3(0, -1, 0), 0.85]],
+	"brush": [[Vector3(0, 0.05, 0.02), Vector3(-0.1, -0.1, -1), Vector3(0, -1, 0), 0.4]],
+	"rotary": [[Vector3(0, 0.08, 0.03), Vector3(-0.2, -0.1, -1), Vector3(0, -1, 0), 0.55],
+		[Vector3(-0.15, -0.06, 0.02), Vector3(0.1, 0.0, -1), Vector3(1, 0, 0), 0.35]],
+	"vacuum": [[Vector3(0.0, 0.19, 0.04), Vector3(-0.5, 0, -0.85), Vector3(0, -1, 0), 0.9],
+		[Vector3(-0.15, -0.06, -0.12), Vector3(0.45, 0, -0.9), Vector3(0.8, 0.6, 0), 0.3]],
+	"sprayer": [[Vector3(0.02, -0.08, 0.1), Vector3(0, 0.1, -1), Vector3(-1, 0, 0), 0.85],
+		[Vector3(-0.02, -0.03, -0.18), Vector3(0.5, 0, -0.85), Vector3(0.3, 1, 0), 0.6]],
+	"staff": [[Vector3(0.03, -0.1, 0), Vector3(-0.15, 0.0, -1), Vector3(-1, 0, 0), 0.95]],
+}
+
+var game: Node
+var gloved := false
+var _rig: Rig
+var _palms := {}
+var _clumps: Array = []          # what each hand holds: [left, right]
+var _grabs: Array = []           # {side, age, length, at (world), normal, amount, landed}
+var _next_side := 1
+var _pour := -1.0                # seconds into a pour, or -1
+var _pour_length := 1.0
+var _swing := 0.0
+var _skin := ShaderMaterial.new()
+
+func setup(owner_game: Node) -> void:
+	game = owner_game
+	var scene: Node3D = load("res://assets/wizard/arms.glb").instantiate()
+	add_child(scene)
+	scene.basis = Basis(Vector3.UP, PI).scaled(Vector3.ONE * SIZE)
+	_rig = Rig.new(scene)
+	for side in ["Left", "Right"]:
+		_palms[side] = _rig.palm(side)
+	_skin.shader = load("res://slice/sleeve.gdshader")
+	for mesh: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
+		var paint: BaseMaterial3D = mesh.mesh.surface_get_material(0)
+		_skin.set_shader_parameter("paint", paint.albedo_texture)
+		mesh.material_override = _skin
+		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mesh.extra_cull_margin = 4.0
+	for i in 2:
+		var clump := make_clump(game.hand._sprig, 34, i)
+		clump.visible = false
+		add_child(clump)
+		_clumps.append(clump)
+
+## A torn handful: shoots pointing every way, with dark roots beneath.
+static func make_clump(sprig: Mesh, count: int, seed_: int) -> MultiMeshInstance3D:
+	var node := MultiMeshInstance3D.new()
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = sprig
+	mm.instance_count = count
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 40 + seed_
+	for n in count:
+		var way := Vector3(rng.randfn(), rng.randfn() + 0.5, rng.randfn()).normalized()
+		var turn := Basis(Quaternion(Vector3.UP, way)) if way.y > -0.99 else Basis(Vector3.RIGHT, PI)
+		mm.set_instance_transform(n, Transform3D(turn.scaled(Vector3.ONE * rng.randf_range(0.32, 0.6)), way * rng.randf_range(0.0, 0.045)))
+		var roots := way.y < -0.15
+		mm.set_instance_color(n, Color(0.13, 0.08, 0.04) if roots else Color(0.10, 0.22, 0.04).lerp(Color(0.36, 0.46, 0.09), rng.randf()))
+	node.multimesh = mm
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return node
+
+func set_gloves(on: bool) -> void:
+	_skin.set_shader_parameter("gloved", 1.0 if on else 0.0)
+
+func reset() -> void:
+	_grabs.clear()
+	for clump: Node3D in _clumps:
+		clump.visible = false
+
+## One hand goes out to a spot in the world, closes on it and tears it away.
+## Returns how long until the fingers close.
+func grab(at: Vector3, normal: Vector3, wait: float) -> float:
+	var length := clampf(wait * 2.0, 0.3, 0.72)
+	_grabs = _grabs.filter(func(g): return g.side != _next_side)
+	_grabs.append({"side": _next_side, "age": 0.0, "length": length, "at": at, "normal": normal, "amount": 0.0})
+	_next_side = 1 - _next_side
+	return length * CONTACT
+
+## What the newest grab came away with, 0..1 of a full handful.
+func filled(amount: float) -> void:
+	if not _grabs.is_empty():
+		_grabs[-1].amount = amount
+
+func pour(seconds: float) -> void:
+	_pour = 0.0
+	_pour_length = seconds
+	reset()
+
+func pouring() -> bool:
+	return _pour >= 0.0
+
+## Where moss leaves the hands, in the world.
+func mouth() -> Vector3:
+	return global_transform * Vector3(0, -0.2, -0.75)
+
+func update(delta: float, tool_node: Node3D, kind: String) -> void:
+	if _pour >= 0.0:
+		_pour += delta
+		if _pour > _pour_length:
+			_pour = -1.0
+	var speed: float = Vector2(game.player.velocity.x, game.player.velocity.z).length() if game.player.is_on_floor() else 0.0
+	_swing += delta * clampf(speed, 0.0, 14.0) * 0.95
+	var sway := minf(speed / 7.0, 1.3)
+	var t := Time.get_ticks_msec() * 0.001
+	for i in 2:
+		var side := -1.0 if i == 0 else 1.0
+		var breath := Vector3(0, sin(t * 1.7 + i) * 0.006, 0)
+		var step := Vector3(sin(_swing) * 0.012 * sway, -absf(sin(_swing)) * 0.018 * sway, sin(_swing + i * PI) * 0.035 * sway)
+		var pose := {"at": Vector3(side * 0.25, -0.31, -0.56) + breath + step, "out": Vector3(-side * 0.12, 0.45, -0.95),
+			"face": Vector3(-side * 0.6, -0.6, -0.45), "curl": 0.26, "spread": 0.3}
+		_clumps[i].visible = false
+		if _pour >= 0.0:
+			_pose_pour(pose, i, side)
+		elif kind == "grab":
+			for g: Dictionary in _grabs:
+				if g.side == i:
+					_pose_grab(pose, g, i, side)
+		else:
+			var grips: Array = GRIPS.get(kind, [])
+			var n := 1 - i   # the right hand is listed first
+			if n < grips.size() and tool_node != null:
+				var grip: Array = grips[n]
+				var turn: Basis = tool_node.basis.orthonormalized()
+				pose.at = tool_node.transform * (grip[0] as Vector3)
+				pose.out = turn * (grip[1] as Vector3)
+				pose.face = turn * (grip[2] as Vector3)
+				pose.curl = grip[3]
+				pose.spread = 0.0
+			else:            # nothing for it to do: down by your side
+				pose.at += Vector3(side * 0.08, -0.22, 0.12)
+		_place("Left" if i == 0 else "Right", side, pose)
+	for g in _grabs:
+		g.age += delta
+	_grabs = _grabs.filter(func(g): return g.age < g.length)
+
+func _toward(pose: Dictionary, goal: Dictionary, f: float) -> void:
+	for key in ["at", "out", "face"]:
+		pose[key] = (pose[key] as Vector3).lerp(goal[key], f)
+	for key in ["curl", "spread"]:
+		pose[key] = lerpf(pose[key], goal[key], f)
+
+func _pose_grab(pose: Dictionary, g: Dictionary, i: int, side: float) -> void:
+	var f: float = g.age / g.length
+	var spot: Vector3 = global_transform.affine_inverse() * (g.at as Vector3)
+	var way := spot.normalized()
+	var far := spot.length()
+	var out := way * clampf(far - 0.06, 0.55, REACH) + Vector3(side * 0.05, -0.02, 0)
+	var bend := Vector3(side * 0.15, 0.35, 0.0)
+	var reached := {"at": out, "out": way * 0.6 + bend * 2.4, "face": Vector3(-side * 0.2, -0.25, -1.0), "curl": 0.02, "spread": 1.0}
+	var gripped := {"at": out + way * 0.05, "out": way * 0.7 + Vector3(-side * 0.1, 0.6, 0), "face": Vector3(-side * 0.35, -0.6, -0.8), "curl": 0.75, "spread": 0.0}
+	# torn up and back with a twist of the wrist
+	var torn := {"at": Vector3(side * 0.17, -0.13, -0.5), "out": Vector3(-side * 0.55, 0.55, -0.8), "face": Vector3(-side * 0.75, 0.25, 0.6), "curl": 0.72, "spread": 0.0}
+	var bagged := {"at": Vector3(side * 0.3, -0.62, -0.3), "out": Vector3(-side * 0.2, -0.75, -0.6), "face": Vector3(-side * 0.4, -0.4, 0.8), "curl": 0.1, "spread": 0.6}
+	_toward(pose, reached, ease(clampf(f / 0.2, 0.0, 1.0), 0.45))
+	_toward(pose, gripped, smoothstep(0.18, 0.32, f))
+	var pull := clampf((f - 0.36) / 0.2, 0.0, 1.0)
+	_toward(pose, torn, 1.0 - pow(1.0 - pull, 3.0))   # it holds, then gives all at once
+	if f > 0.32 and f < 0.42 and g.amount > 0.0:         # straining against the roots
+		pose.at += Vector3(sin(f * 330.0) * 0.006, 0, 0.02 * (f - 0.32) / 0.1)
+	_toward(pose, bagged, smoothstep(0.68, 0.84, f))
+	if f > 0.86:
+		_toward(pose, {"at": Vector3(side * 0.25, -0.31, -0.56), "out": Vector3(-side * 0.12, 0.45, -0.95), "face": Vector3(-side * 0.6, -0.6, -0.45), "curl": 0.26, "spread": 0.3}, smoothstep(0.86, 1.0, f))
+	var clump: Node3D = _clumps[i]
+	if g.amount > 0.0 and f > CONTACT and f < 0.9:
+		clump.visible = true
+		var held := _held_at(pose, 0.045)
+		# from further off than an arm's length, it flies the rest of the way to you
+		var fly := smoothstep(0.32, 0.46, f) if far > REACH + 0.2 else 1.0
+		clump.position = spot.lerp(held, fly) + Vector3(0, sin(fly * PI) * 0.25 if far > REACH + 0.2 else 0.0, 0)
+		var size: float = lerpf(0.75, 1.35, g.amount) * smoothstep(CONTACT, 0.4, f) * (1.0 - smoothstep(0.82, 0.9, f))
+		clump.basis = Basis.from_euler(Vector3(f * 2.0, side * f * 3.0, 0.3)).scaled(Vector3.ONE * maxf(size, 0.01))
+
+func _pose_pour(pose: Dictionary, i: int, side: float) -> void:
+	var f := _pour / _pour_length
+	var scoop := {"at": Vector3(side * 0.13, -0.42, -0.42), "out": Vector3(-side * 0.35, 0.1, -1.0), "face": Vector3(-side * 0.45, 0.9, 0.0), "curl": 0.35, "spread": 0.1}
+	var tip := {"at": Vector3(side * 0.13, -0.25, -0.76), "out": Vector3(-side * 0.15, -0.5, -0.9), "face": Vector3(-side * 0.55, 0.5, -0.7), "curl": 0.12, "spread": 0.5}
+	_toward(pose, scoop, smoothstep(0.0, 0.14, f))
+	_toward(pose, tip, smoothstep(0.14, 0.32, f))
+	pose.at += Vector3(0, sin(_pour * 26.0 + i) * 0.014, sin(_pour * 26.0 + i) * 0.012) * smoothstep(0.3, 0.35, f) * (1.0 - smoothstep(0.75, 0.82, f))
+	_toward(pose, {"at": Vector3(side * 0.25, -0.31, -0.56), "out": Vector3(-side * 0.12, 0.45, -0.95), "face": Vector3(-side * 0.6, -0.6, -0.45), "curl": 0.26, "spread": 0.3}, smoothstep(0.84, 1.0, f))
+	var clump: Node3D = _clumps[i]
+	clump.visible = f > 0.06 and f < 0.78
+	clump.position = _held_at(pose, 0.06)
+	clump.basis = Basis.from_euler(Vector3(_pour * 1.5, i, 0)).scaled(Vector3.ONE * (1.7 * smoothstep(0.06, 0.14, f) * (1.0 - smoothstep(0.35, 0.78, f)) + 0.01))
+
+func _held_at(pose: Dictionary, off: float) -> Vector3:
+	return pose.at + (pose.face as Vector3).normalized() * off + (pose.out as Vector3).normalized() * 0.03
+
+static func _turn(from_a: Vector3, from_b: Vector3, to_a: Vector3, to_b: Vector3) -> Basis:
+	var frame := func(a: Vector3, b: Vector3) -> Basis:
+		var x := a.normalized()
+		var z := x.cross(b).normalized()
+		return Basis(x, z.cross(x), z)
+	return frame.call(to_a, to_b) * (frame.call(from_a, from_b) as Basis).transposed()
+
+## Puts one hand exactly where it is wanted and hangs the arm behind it.
+func _place(name_: String, side: float, pose: Dictionary) -> void:
+	var skeleton := _rig.skeleton
+	var into := skeleton.global_transform.affine_inverse() * global_transform
+	var straight := into.basis.orthonormalized()
+	var out0: Vector3 = _palms[name_][0]
+	var face0: Vector3 = _palms[name_][1]
+	var out := straight * (pose.out as Vector3).normalized()
+	var face := straight * (pose.face as Vector3).normalized()
+	var hand_rest := _rig.rest(name_ + "Hand")
+	var fore_rest := _rig.rest(name_ + "ForeArm")
+	var upper_rest := _rig.rest(name_ + "Arm")
+	var turn := _turn(out0, face0, out, face)
+	var middle := (_rig.rest(name_ + "HandMiddle1").origin - hand_rest.origin) * 0.6
+	var wrist: Vector3 = into * (pose.at as Vector3) - turn * middle
+	var back: Vector3 = into * (ELBOW * Vector3(side, 1, 1))
+	var length := fore_rest.origin.distance_to(hand_rest.origin)
+	var along := (wrist - back).normalized()
+	var elbow := wrist - along * (length + BARE)
+	var fore0 := (hand_rest.origin - fore_rest.origin).normalized()
+	var fore := _turn(fore0, face0, along, face)
+	var upper0 := (fore_rest.origin - upper_rest.origin).normalized()
+	# the sleeve runs all the way back to the shoulder, however far the hand goes
+	var shoulder: Vector3 = into * (SHOULDER * Vector3(side, 1, 1))
+	var upper_way := (elbow - shoulder).normalized()
+	var upper := _turn(upper0, face0, upper_way, face)
+	var set_ := func(bone: String, basis_: Basis, at: Vector3) -> void:
+		skeleton.set_bone_global_pose(_rig.ids[bone], Transform3D(basis_, at))
+	set_.call(name_ + "Arm", upper * upper_rest.basis, shoulder)
+	set_.call(name_ + "ForeArm", fore * fore_rest.basis, elbow)
+	set_.call(name_ + "Hand", turn * hand_rest.basis, wrist)
+	_rig.curl(name_, pose.curl, pose.spread)

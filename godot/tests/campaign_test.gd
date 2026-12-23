@@ -173,6 +173,18 @@ func run() -> void:
 		for i in part.has.size():
 			if part.has[i]:
 				earnable += part.share[i] * 4.0 * Growth.TYPES[part.kind[i]].value
+	# a save from when he was built of plain balls: what was clean stays clean
+	game.save_game()
+	game.autosave = false
+	var older := {}
+	for label: String in game.hand.parts:
+		var has := PackedByteArray()
+		has.resize(181 * 97 if label.begins_with("shell") else 69 * 49)
+		has.fill(0 if label in ["leg_fr", "shell_b"] else 1)
+		older[label] = Marshalls.raw_to_base64(has.compress(FileAccess.COMPRESSION_DEFLATE))
+	check(game.hand.load_state(older), "a save of the old turtle loads")
+	check(game.hand.clean_share(0, 0) > 0.99 and game.hand.clean_share(5, 0) > 0.99 and game.hand.clean_share(4, 0) < 0.01, "and what was clean on it is clean on him")
+	await open(2, true)
 	check(price < earnable * 0.8, "mountain upgrades cost %d of %d earnable" % [price, earnable])
 	await restore_all()
 	await finish(game.hand.HEAD)

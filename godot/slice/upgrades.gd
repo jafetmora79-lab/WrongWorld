@@ -19,8 +19,8 @@ const EQUIPMENT := [
 	{"id": "sprayer2", "area": 0.73, "name": "Enchanted pressure sprayer", "price": 4260, "kind": "sprayer", "radius": 5.2, "reach": 46.0, "cooldown": 0.07, "text": "A wide crystal stream."},
 	{"id": "wind_staff", "area": 13.75, "name": "Wind staff", "price": 4260, "kind": "staff", "radius": 4.5, "reach": 36.0, "cooldown": 1.1, "text": "A gust tears moss away ahead of you."},
 	{"id": "ancient_staff", "area": 16.0, "name": "Ancient cleansing staff", "price": 3230, "kind": "staff", "radius": 7.5, "reach": 56.0, "cooldown": 1.0, "text": "The old magic. Clears hillsides."},
-	{"id": "runed_scraper", "area": 14.4, "name": "Runed stone scraper", "price": 9010, "kind": "scraper", "width": 4.5, "length": 7.0, "reach": 8.0, "cooldown": 0.8, "model": "wide_scraper", "tint": "5fd8ff", "land": 2, "text": "Mountain work: lifts a doorway of moss at a stroke."},
-	{"id": "sun_staff", "area": 21.0, "name": "Sun staff", "price": 15170, "kind": "staff", "radius": 8.5, "reach": 60.0, "cooldown": 1.0, "model": "ancient_staff", "tint": "ffd24a", "land": 2, "text": "Noon in your hands. Even the deep curse shrinks from it."},
+	{"id": "runed_scraper", "area": 14.4, "name": "Runed stone scraper", "price": 7650, "kind": "scraper", "width": 4.5, "length": 7.0, "reach": 8.0, "cooldown": 0.8, "model": "wide_scraper", "tint": "5fd8ff", "land": 2, "text": "Mountain work: lifts a doorway of moss at a stroke."},
+	{"id": "sun_staff", "area": 21.0, "name": "Sun staff", "price": 12860, "kind": "staff", "radius": 8.5, "reach": 60.0, "cooldown": 1.0, "model": "ancient_staff", "tint": "ffd24a", "land": 2, "text": "Noon in your hands. Even the deep curse shrinks from it."},
 ]
 
 const ABILITIES := [
@@ -39,13 +39,13 @@ const ABILITIES := [
 	{"id": "cloak", "name": "Wind Cloak", "price": 4250, "needs": ["grapple"], "icon": "cloak", "text": "Hold Space while falling to glide."},
 	{"id": "wind_boots", "name": "Wind Boots", "price": 4260, "needs": ["cloak", "sprint2", "legs"], "icon": "wind_boots", "text": "Run and leap like the wind."},
 	{"id": "levitation", "name": "Levitation", "price": 3240, "needs": ["wind_boots"], "icon": "levitation", "text": "Hold Space in the air to rise, for a few seconds."},
-	{"id": "stone_grip", "name": "Stone Grip", "price": 6010, "needs": ["climb3"], "icon": "climb3", "land": 2, "text": "Climb like a lizard."},
-	{"id": "keen_eye", "name": "Keen Eye", "price": 3010, "needs": [], "icon": "quick2", "land": 2, "text": "A light stands over the nearest buried secret."},
-	{"id": "stride", "name": "Mountain Stride", "price": 14070, "needs": ["wind_boots"], "icon": "wind_boots", "land": 2, "text": "Walk and run 20% faster."},
-	{"id": "deep_hands", "name": "Deep Hands", "price": 15130, "needs": ["dexterity"], "icon": "dexterity", "land": 2, "text": "Every tool bites 15% harder."},
-	{"id": "charm1", "name": "Root Charm", "price": 13080, "needs": [], "icon": "quick1", "land": 2, "text": "Carved under the hill: every tool bites 8% harder."},
-	{"id": "charm2", "name": "Stone Charm", "price": 15130, "needs": ["charm1"], "icon": "quick2", "land": 2, "text": "Another 8% bite."},
-	{"id": "charm3", "name": "Mountain Charm", "price": 18570, "needs": ["charm2"], "icon": "dexterity", "land": 2, "text": "The last charm: 8% more again."},
+	{"id": "stone_grip", "name": "Stone Grip", "price": 5090, "needs": ["climb3"], "icon": "climb3", "land": 2, "text": "Climb like a lizard."},
+	{"id": "keen_eye", "name": "Keen Eye", "price": 2550, "needs": [], "icon": "quick2", "land": 2, "text": "A light stands over the nearest buried secret."},
+	{"id": "stride", "name": "Mountain Stride", "price": 13200, "needs": ["wind_boots"], "icon": "wind_boots", "land": 2, "text": "Walk and run 20% faster."},
+	{"id": "deep_hands", "name": "Deep Hands", "price": 13180, "needs": ["dexterity"], "icon": "dexterity", "land": 2, "text": "Every tool bites 15% harder."},
+	{"id": "charm1", "name": "Root Charm", "price": 13460, "needs": [], "icon": "quick1", "land": 2, "text": "Carved under the hill: every tool bites 8% harder."},
+	{"id": "charm2", "name": "Stone Charm", "price": 13190, "needs": ["charm1"], "icon": "quick2", "land": 2, "text": "Another 8% bite."},
+	{"id": "charm3", "name": "Mountain Charm", "price": 15710, "needs": ["charm2"], "icon": "dexterity", "land": 2, "text": "The last charm: 8% more again."},
 ]
 
 const COLLECTION := [
@@ -67,7 +67,7 @@ const COMPANIONS := [
 	{"id": "bright", "name": "Improved pixies", "price": 4250, "needs": ["pixies"], "icon": "bright", "text": "Pixies work twice as fast."},
 	{"id": "swarm", "name": "Pixie swarm", "price": 4240, "needs": ["bright"], "icon": "swarm", "text": "Four more helpers, and they pick better targets."},
 	{"id": "greater", "name": "Greater pixies", "price": 5300, "needs": ["swarm"], "icon": "greater", "text": "They hunt down the last patches and crevices."},
-	{"id": "elders", "name": "Elder pixies", "price": 16730, "needs": ["greater"], "icon": "greater", "land": 2, "text": "Old pixies from the mountain: your swarm works twice as hard."},
+	{"id": "elders", "name": "Elder pixies", "price": 14650, "needs": ["greater"], "icon": "greater", "land": 2, "text": "Old pixies from the mountain: your swarm works twice as hard."},
 ]
 
 static func list(category: int) -> Array:

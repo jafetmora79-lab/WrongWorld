@@ -72,6 +72,9 @@ var _breath_in := 3.0
 var _hint_in := 0.0
 var _earned := 0.0                # fractions of a unit not yet paid
 var _message_time := 0.0
+var _owed := 0.0                 # magic still flying into a cauldron: not on the counter yet
+var _owed_part := 0.0            # what each share of the pour is worth
+var _pop := 0.0                  # the counter jumps as it lands
 var _ending: Camera3D
 var _ending_time := 0.0
 var _eyes: Array = []
@@ -102,6 +105,8 @@ func _ready() -> void:
 	scenery.village_offset = Vector3(25, 0, -55)
 	scenery.meadow = Rect2i(-6, -8, 12, 14)
 	add_child(scenery)
+	for pot in scenery.pots:
+		pot.landed.connect(_landed)
 	add_child(hand)
 	scenery.dress(hand)
 	for a in hand.AREAS.size():
@@ -138,7 +143,7 @@ func _ready() -> void:
 	elif guardian == 2:
 		say("The mountain to the north has been sleeping longer than anyone remembers.", 8.0)
 	else:
-		say("Click to start. Pull the cursed moss off him and feed it to a cauldron.", 8.0)
+		say("Click to start. Pull the cursed moss off him and pour it into a cauldron with E.", 8.0)
 	grow_village(true)
 
 ## Restored areas across both guardians.
@@ -163,8 +168,11 @@ func apply_bonuses() -> void:
 func add_cauldron(at: Vector3) -> void:
 	cauldrons.append(at)
 	scenery._cauldron(at)
+	scenery.pots[-1].landed.connect(_landed)
 
 func say(text: String, seconds := 3.0) -> void:
+	if text.begins_with("Wizard:") and turning < 0:
+		scenery.wizard.talk(minf(seconds, 5.0))
 	_message.text = text
 	_message_time = seconds
 
@@ -222,6 +230,8 @@ func interact() -> void:
 		open_shop()
 	elif near_wizard():
 		ask_wizard()
+	elif at_cauldron() >= 0:
+		pour()
 	else:
 		_clicked = true
 
@@ -240,11 +250,16 @@ func grapple() -> void:
 	player.pull(hit.position + hit.normal * 0.8 - Vector3(0, 0.9, 0))
 	sfx.play("wave", 2.0)
 
+## The cauldron you stand at, or -1.
 func at_cauldron() -> int:
+	var best := -1
+	var gap := 4.0
 	for c in cauldrons.size():
-		if Vector2(player.position.x - cauldrons[c].x, player.position.z - cauldrons[c].z).length() < 4.0:
-			return c
-	return -1
+		var d := Vector2(player.position.x - cauldrons[c].x, player.position.z - cauldrons[c].z).length()
+		if d < gap:
+			gap = d
+			best = c
+	return best
 
 ## Rune travel: from any cauldron to the cauldron by another part of him.
 func travel(n: int) -> void:
@@ -258,7 +273,7 @@ func travel(n: int) -> void:
 	sfx.play("chime", 1.4)
 
 func _process(delta: float) -> void:
-	var down := _tried_capture and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.is_physical_key_pressed(KEY_E)
+	var down := _tried_capture and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or (Input.is_physical_key_pressed(KEY_E) and at_cauldron() < 0)
 	var pressed := _clicked
 	_clicked = false
 	if pressed and near_bench():
@@ -269,13 +284,15 @@ func _process(delta: float) -> void:
 		pressed = false
 	_update_turn(delta)
 	_update_ending(delta)
-	var can_use := turning < 0 and _ending == null and not shop.visible and not near_bench() and not near_wizard()
+	var can_use := turning < 0 and _ending == null and not shop.visible and not near_bench() and not near_wizard() and not cleaning.arms.pouring()
 	cleaning.held.visible = turning < 0 and _ending == null
 	cleaning.update(delta, pressed, down, can_use)
 	_update_piles()
 	pixies.update(delta)
 	features.update(delta)
-	_feed()
+	scenery.wizard.watch = player.global_position
+	_pop = maxf(_pop - delta * 5.0, 0.0)
+	_stats.scale = Vector2.ONE * (1.0 + _pop * 0.03)
 	_check_areas()
 	_update_hint(delta)
 	_message_time -= delta
@@ -381,9 +398,45 @@ func earn(amount: float) -> void:
 		power += int(_earned)
 		_earned -= int(_earned)
 
-func _feed() -> void:
-	if sack >= 1.0 and _near_cauldron(player.global_position, 4.0):
-		deposit()
+## Moss that would go in if you pressed E here: your bag, and heaps by the pot.
+func pourable(c: int) -> float:
+	var out := sack
+	for pile in piles:
+		if Vector2(pile.at.x - cauldrons[c].x, pile.at.z - cauldrons[c].z).length() < 4.0:
+			out += pile.count
+	return out
+
+## E at a cauldron: everything goes in, by the handful. It is yours at once; the
+## counter climbs as each handful lands.
+func pour() -> void:
+	var c := at_cauldron()
+	if c < 0 or cleaning.arms.pouring() or turning >= 0:
+		return
+	if pourable(c) < 1.0:
+		say("Your bag is empty.", 1.2)
+		return
+	for pile in piles.duplicate():
+		if Vector2(pile.at.x - cauldrons[c].x, pile.at.z - cauldrons[c].z).length() < 4.0:
+			sack += pile.count
+			pile.node.queue_free()
+			piles.erase(pile)
+	var amount := int(sack)
+	var before := magic
+	deposit(false)
+	_owed = magic - before
+	_owed_part = _owed
+	var seconds: float = scenery.pots[c].pour(cleaning.arms.mouth, amount, hand._sprig)
+	cleaning.arms.pour(seconds + 0.1)
+	sfx.play("pull", 0.8)
+
+func _landed(share: float, last: bool) -> void:
+	_owed = 0.0 if last else maxf(_owed - _owed_part * share, 0.0)
+	_pop = 1.0
+	sfx.play("plop", lerpf(1.35, 0.85, _owed / maxf(_owed_part, 1.0)))
+	if last:
+		say("+%d magic" % int(_owed_part), 2.0)
+		sfx.play("cauldron")
+		sfx.play("chime", 1.3)
 
 func deposit(loud := true) -> void:
 	var whole := int(sack)
@@ -403,19 +456,13 @@ func nearest_cauldron(at: Vector3) -> Vector3:
 			best = c
 	return best
 
-func _near_cauldron(at: Vector3, within: float) -> bool:
-	for c in cauldrons:
-		if Vector2(at.x - c.x, at.z - c.z).length() < within:
-			return true
-	return false
-
 func _gain(amount: int, loud := true) -> void:
 	amount = roundi(amount * bonus("magic"))
 	magic += amount
 	power += amount
 	if loud:
 		say("+%d magic" % amount, 1.5)
-	sfx.play("cauldron")
+		sfx.play("cauldron")
 
 # ---------- heaps of moss that did not fit ----------
 
@@ -462,20 +509,16 @@ func _shape_pile(pile: Dictionary) -> void:
 		mm.set_instance_transform(n, Transform3D(turn.scaled_local(Vector3.ONE * rng.randf_range(1.0, 1.8)), at))
 		mm.set_instance_color(n, Color(0.13, 0.25, 0.05).lerp(Color(0.34, 0.42, 0.08), rng.randf()) if n % 6 else Color(0.33, 0.15, 0.42))
 
-## Walk over a heap to bag it; one beside a cauldron is taken straight away.
+## Walk over a heap to bag it. One beside a cauldron goes in when you pour.
 func _update_piles() -> void:
 	for pile in piles.duplicate():
-		if _near_cauldron(pile.at, 2.8):
-			if pile.count >= 1.0:
-				_gain(int(pile.count))
-		elif pile.at.distance_to(player.global_position) < 2.2 and bag_room() >= 1.0:
-			var taken := minf(pile.count, bag_room())
-			pile.count -= taken
-			collect(taken)
-			if pile.count >= 1.0:
-				_shape_pile(pile)
-				continue
-		else:
+		if pile.at.distance_to(player.global_position) >= 2.2 or bag_room() < 1.0:
+			continue
+		var taken := minf(pile.count, bag_room())
+		pile.count -= taken
+		collect(taken)
+		if pile.count >= 1.0:
+			_shape_pile(pile)
 			continue
 		pile.node.queue_free()
 		piles.erase(pile)
@@ -729,7 +772,7 @@ func turn(a: int) -> void:
 	player.velocity = Vector3.ZERO
 	player.rotation.y = atan2(-(middle.x - spot.x), -(middle.z - spot.z))
 	player.camera.rotation.x = 0.14 if a != 6 else 0.4
-	scenery.wizard.position = spot + Vector3(-out * 11.0, -0.1, 7.0)
+	scenery.wizard.position = spot + Vector3(-out * 7.0, -0.1, 3.4)
 	say(hand.turn_words(a)[1], TURN_SECONDS)
 	sfx.play("quake")
 	var pieces: Array = hand.moving(a).map(func(n): return hand.parts[n])
@@ -756,6 +799,7 @@ func _update_turn(delta: float) -> void:
 	player.camera.h_offset = randf_range(-shake, shake)
 	player.camera.v_offset = randf_range(-shake, shake)
 	quake.update(delta, strength)
+	scenery.wizard.evoke(t, hand.centre(a))
 	if turn_time >= TURN_SECONDS:
 		turning = -1
 		hand.pose(a, to)
@@ -825,7 +869,7 @@ func wake() -> void:
 	hand.wake_pose(0.0)
 	for at: Vector3 in hand.eyes():
 		var eye: MeshInstance3D = scenery.part(scenery.ball(1.0), scenery._mat(Color("ffe08a"), 0.3, 3.0), at, self)
-		eye.scale = Vector3(1.6, 0.3, 0.02)
+		eye.scale = hand.eye_shape(0.0)
 		_eyes.append(eye)
 	_ending = Camera3D.new()
 	_ending.far = 900.0
@@ -845,7 +889,7 @@ func _update_ending(delta: float) -> void:
 	var t := _ending_time
 	var open := smoothstep(3.0, 7.0, t)
 	for eye: MeshInstance3D in _eyes:
-		eye.scale = Vector3(1.6, 0.3, lerpf(0.02, 0.9, open))
+		eye.scale = hand.eye_shape(open)
 	var away := smoothstep(8.0, 14.0, t)
 	var views: Array = hand.ending_views()
 	var from: Vector3 = views[0].lerp(views[2], away)
@@ -1068,8 +1112,8 @@ func _build_hud() -> void:
 	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_prompt.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	_prompt.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_prompt.offset_top = -140
-	_prompt.offset_bottom = -110
+	_prompt.offset_top = -270
+	_prompt.offset_bottom = -240
 	_prompt.add_theme_font_size_override("font_size", 22)
 	_cross.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_cross.set_anchors_preset(Control.PRESET_CENTER)
@@ -1112,7 +1156,7 @@ func objective() -> String:
 	if not workshop_seen:
 		if magic >= 150:
 			return "Spend your magic at the workshop"
-		return "Fill your bag and feed a cauldron"
+		return "Fill your bag" if bag_room() >= 1.0 else "Take it to a cauldron and press E"
 	var a := current_area()
 	var side: int = hand.settled_side(a)
 	var name_: String = hand.AREAS[a].name.to_lower()
@@ -1141,9 +1185,9 @@ func next_goal() -> Dictionary:
 
 func _update_hud() -> void:
 	var a := current_area()
-	var lines := ["%d magic      %d power" % [magic, power], TOOLS[tool].name]
+	var lines := ["%d magic      %d power" % [maxi(magic - int(_owed), 0), maxi(power - int(_owed), 0)], TOOLS[tool].name]
 	if not owned.has("connection"):
-		lines.append("Bag %d / %d" % [int(sack), int(capacity())] + ("   FULL" if bag_room() < 1.0 else ""))
+		lines.append("Bag %d / %d" % [int(capacity()) if bag_room() < 1.0 else int(sack), int(capacity())] + ("   FULL" if bag_room() < 1.0 else ""))
 	lines.append("%s  %d%%" % [hand.AREAS[a].name, int(hand.clean_share(a, hand.settled_side(a)) * 100.0)])
 	lines.append("Giant restored  %d%%" % int(hand.overall() * 100.0))
 	lines.append("> " + objective())
@@ -1163,6 +1207,8 @@ func _update_hud() -> void:
 			_prompt.text = "[E] " + hand.turn_words(candidate)[0].trim_prefix("Ask the wizard to ").capitalize() + ("  (%d power)" % turn_cost(candidate) if turn_cost(candidate) > 0 else "")
 		else:
 			_prompt.text = "[E] Speak to the wizard"
+	elif at_cauldron() >= 0 and pourable(at_cauldron()) >= 1.0 and not cleaning.arms.pouring():
+		_prompt.text = "[E] Pour in your moss  (%d)" % int(pourable(at_cauldron()))
 	elif town_score() >= RUNE_AFTER and at_cauldron() >= 0:
 		_prompt.text = "Travel: 1 right hand  2 left hand  3 right arm  4 left arm  5 right leg  6 left leg  7/8 head  9 feet"
 	var goal := next_goal()

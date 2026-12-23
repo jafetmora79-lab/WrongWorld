@@ -1,0 +1,107 @@
+"""Makes the town wizard, and the player's own arms, from the rigged Meshy wizard.
+
+    pip install pillow; npm install gltfpack
+    python3 -I godot/assets/prep_wizard.py path/to/node_modules/.bin/gltfpack
+
+Keeps the colour picture only, at 1024 px, and thins the mesh. The arms are the
+wizard's own, cut out with their bones, so the fingers can close.
+"""
+import io
+import json
+import pathlib
+import struct
+import subprocess
+import sys
+import tempfile
+
+import numpy as np
+from PIL import Image
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+SOURCE = ROOT / "source_assets" / "meshy_wizard.glb"
+OUT = ROOT / "godot" / "assets" / "wizard"
+ARM = ("Arm", "ForeArm", "Hand", "Bone_035", "Bone_037", "Bone_039", "Bone_041")
+
+
+def rebuild(doc, binary, faces=None, clips=(), weights=None):
+    doc = json.loads(json.dumps(doc))
+    chunks, views, size = [], [], 0
+
+    def store(raw, view=None):
+        nonlocal size
+        raw += b"\0" * (-len(raw) % 4)
+        views.append({**(view or {}), "buffer": 0, "byteOffset": size, "byteLength": len(raw)})
+        chunks.append(raw)
+        size += len(raw)
+        return len(views) - 1
+
+    material = doc["materials"][0]
+    colour = material["pbrMetallicRoughness"]["baseColorTexture"]["index"]
+    view = doc["bufferViews"][doc["images"][doc["textures"][colour]["source"]]["bufferView"]]
+    start = view.get("byteOffset", 0)
+    picture = Image.open(io.BytesIO(binary[start:start + view["byteLength"]])).convert("RGB")
+    picture.thumbnail((1024, 1024), Image.LANCZOS)
+    jpeg = io.BytesIO()
+    picture.save(jpeg, "JPEG", quality=88)
+    for a in doc["accessors"]:
+        v = doc["bufferViews"][a["bufferView"]]
+        at = v.get("byteOffset", 0)
+        a["bufferView"] = store(binary[at:at + v["byteLength"]], {k: v[k] for k in ("byteStride", "target") if k in v})
+    prim = doc["meshes"][0]["primitives"][0]
+    if faces is not None:
+        a = doc["accessors"][prim["indices"]]
+        a.update(bufferView=store(faces.astype("<u4").tobytes()), componentType=5125, count=int(faces.size), byteOffset=0)
+        for k in ("min", "max"):
+            a.pop(k, None)
+    if weights is not None:
+        a = doc["accessors"][prim["attributes"]["WEIGHTS_0"]]
+        a.update(bufferView=store(weights.astype("<f4").tobytes()), componentType=5126, byteOffset=0)
+        a.pop("normalized", None)
+    doc["images"] = [{"mimeType": "image/jpeg", "bufferView": store(jpeg.getvalue())}]
+    doc["textures"] = [{"source": 0}]
+    doc["materials"] = [{"name": "wizard", "doubleSided": True, "pbrMetallicRoughness":
+                         {"baseColorTexture": {"index": 0}, "metallicFactor": 0.0, "roughnessFactor": 0.85}}]
+    doc["animations"] = [a for a in doc.get("animations", []) if a["name"] in clips]
+    if not doc["animations"]:
+        del doc["animations"]
+    doc["bufferViews"], doc["buffers"] = views, [{"byteLength": size}]
+    text = json.dumps(doc).encode()
+    text += b" " * (-len(text) % 4)
+    return (struct.pack("<4sII", b"glTF", 2, 28 + len(text) + size) + struct.pack("<I4s", len(text), b"JSON") + text
+            + struct.pack("<I4s", size, b"BIN\0") + b"".join(chunks))
+
+
+def main():
+    d = SOURCE.read_bytes()
+    n = struct.unpack("<I", d[12:16])[0]
+    doc, binary = json.loads(d[20:20 + n]), d[28 + n:]
+
+    def get(i):
+        a = doc["accessors"][i]
+        v = doc["bufferViews"][a["bufferView"]]
+        t = {5126: "<f4", 5125: "<u4", 5123: "<u2", 5121: "u1"}[a["componentType"]]
+        w = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}[a["type"]]
+        return np.frombuffer(binary, t, a["count"] * w, v.get("byteOffset", 0) + a.get("byteOffset", 0)).reshape(-1, w)
+
+    prim = doc["meshes"][0]["primitives"][0]
+    faces = get(prim["indices"]).reshape(-1, 3)
+    joints, weights = get(prim["attributes"]["JOINTS_0"]), get(prim["attributes"]["WEIGHTS_0"])
+    names = [doc["nodes"][j]["name"].replace("mixamorig:", "") for j in doc["skins"][0]["joints"]]
+    in_arm = np.array([n in ARM or any(n[len(s):].startswith(ARM[:3]) for s in ("Left", "Right") if n.startswith(s)) for n in names])
+    share = (in_arm[joints] * weights).sum(1)
+    arm_faces = faces[(share[faces] > 0.6 * weights.sum(1)[faces]).all(1)]
+    # nothing of the sleeve may still follow his chest
+    alone = weights * in_arm[joints]
+    alone = np.where(alone.sum(1, keepdims=True) > 0, alone / np.maximum(alone.sum(1, keepdims=True), 1e-6), weights)
+    OUT.mkdir(parents=True, exist_ok=True)
+    pack = str(pathlib.Path(sys.argv[1]).resolve())
+    with tempfile.TemporaryDirectory() as tmp:
+        for name, some, clips, keep, bound in (("wizard", None, ("Walking",), 0.17, None), ("arms", arm_faces, (), 0.5, alone)):
+            path = pathlib.Path(tmp) / f"{name}.glb"
+            path.write_bytes(rebuild(doc, binary, some, clips, bound))
+            subprocess.run([pack, "-i", str(path), "-o", str(OUT / f"{name}.glb"), "-si", str(keep), "-noq", "-kn", "-ke"], check=True, cwd=tmp)
+            print(name, (OUT / f"{name}.glb").stat().st_size // 1024, "KB")
+
+
+if __name__ == "__main__":
+    main()

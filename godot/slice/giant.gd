@@ -140,6 +140,10 @@ func eyes() -> Array:
 		out.append(best + Vector3(0, 0.1, 0))
 	return out
 
+## The size of an opening eye. He lies on his back, so his lids part along z.
+func eye_shape(open: float) -> Vector3:
+	return Vector3(1.6, 0.3, lerpf(0.02, 0.9, open))
+
 func wake_pose(f: float) -> void:
 	nod(0.16 * smoothstep(0.0, 1.0, f))
 

@@ -14,4 +14,5 @@ Checkpoint before Phase 3: commit 3f8daf1. Person testing: see TESTING.md.
 - [ ] Everything in TESTING.md
 - [ ] Is it fun, and is it long enough
 - [ ] Judge scale (250 to 350 m) with new geometry
-- [ ] Real art for the turtle and secrets
+- [x] Real art for the turtle
+- [ ] Real art for the secrets

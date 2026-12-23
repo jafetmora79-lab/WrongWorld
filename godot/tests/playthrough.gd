@@ -284,6 +284,10 @@ func run() -> void:
 				key(KEY_C, false)
 			else:
 				await go(game.nearest_cauldron(game.player.position), 3.0)
+				key(KEY_E, true)
+				await step(3)
+				key(KEY_E, false)
+				await step(100)
 			deposits += 1
 		else:
 			await work()
