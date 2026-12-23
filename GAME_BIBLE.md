@@ -144,7 +144,8 @@ No prestige reset, no respawning moss, one currency.
 
 ## Opening and first steps
 
-A new game plays a 43 second film made with the real valley (`slice/intro.gd`):
+A new game opens on the title. One click (browsers allow no sound before it)
+plays a 43 second film made with the real valley (`slice/intro.gd`):
 he watches over the town, the evil wizard cuts his signs, moss grows, he falls
 asleep. `Space` skips it and nothing is saved until it is over. Then
 `slice/tutorial.gd` gives nine first steps, each with a key, a meter and a marker

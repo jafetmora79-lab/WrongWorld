@@ -60,6 +60,9 @@ func run() -> void:
 	check(game.intro != null and game.player.frozen and not game.hud.visible, "a new game opens with the film")
 	check(game.hand._sat == 1.0, "he sits up, awake, at the start of it")
 	await wait(60)
+	check(game.intro.waiting and game.intro.time == 0.0, "the title waits for a click")
+	game.intro.begin()
+	await wait(60)
 	await press(KEY_E)
 	await press(KEY_TAB)
 	check(game.intro != null and not game.shop.visible, "the game's own keys do nothing during it")
@@ -72,6 +75,7 @@ func run() -> void:
 	put_back("played out")
 	await open()
 	check(game.intro != null, "left before the first save, it plays again")
+	game.intro.begin()
 	game.intro.time = 22.0
 	await wait(10)
 	await press(KEY_SPACE)

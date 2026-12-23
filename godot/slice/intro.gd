@@ -21,6 +21,9 @@ const CUTS := [0.0, 7.0, 13.2, 20.0, 27.4, 31.8, 37.4]
 
 var game: Node
 var time := 0.0
+var waiting := true              # on the title, until the first click (browsers keep silent until then)
+var _start := Look.row(10)
+var _skip := Look.row(8)
 var _camera := Camera3D.new()
 var _villain := Wizard.new()
 var _beam := MeshInstance3D.new()
@@ -104,17 +107,29 @@ func _build_screen() -> void:
 	_line.offset_bottom = 0
 	Look.outline(_title, 18)
 	_title.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var skip := Look.row(8)
-	skip.add_child(Look.key("Space", 14))
-	skip.add_child(Look.words("Skip", 16, null, Look.QUIET))
-	root.add_child(skip)
-	skip.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 18)
-	skip.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_skip.add_child(Look.key("Space", 14))
+	_skip.add_child(Look.words("Skip", 16, null, Look.QUIET))
+	root.add_child(_skip)
+	_skip.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 18)
+	_skip.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_start.add_child(Look.key("Click", 20))
+	_start.add_child(Look.words("to begin", 24, Look.bold()))
+	root.add_child(_start)
+	_start.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_MINSIZE)
+	_start.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_start.offset_top += 110
+	_start.offset_bottom += 110
+
+func begin() -> void:
+	waiting = false
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode in [KEY_SPACE, KEY_ENTER, KEY_ESCAPE]:
 		get_viewport().set_input_as_handled()
-		finish()
+		if waiting:
+			begin()
+		else:
+			finish()
 
 ## How much of the moss has grown: 0 none, 1 all of it.
 func _moss(f: float) -> void:
@@ -143,7 +158,8 @@ func _once(sound: String, at: float, pitch := 1.0) -> void:
 		game.sfx.play(sound, pitch)
 
 func update(delta: float) -> void:
-	time += delta
+	if not waiting:
+		time += minf(delta, 0.1)      # a slow frame never swallows a line
 	var t := time
 	# what happens
 	_dark(smoothstep(13.0, 17.5, t) * (1.0 - smoothstep(26.0, 31.0, t)))
@@ -249,15 +265,23 @@ func _film(t: float) -> void:
 	_camera.look_at_from_position(from, to)
 
 func _write(t: float) -> void:
+	_start.visible = waiting
+	_skip.visible = not waiting
+	if waiting:
+		_title.modulate.a = 1.0
+		_title.visible = true
+		_black.color.a = 0.45
+		_start.modulate.a = 0.75 + 0.25 * sin(Time.get_ticks_msec() * 0.004)
+		return
 	_line.text = ""
 	for row: Array in LINES:
 		if t >= row[0] and t < row[1]:
 			_line.text = row[2]
 			_line.modulate.a = minf(minf((t - row[0]) / 0.6, (row[1] - t) / 0.5), 1.0)
-	_title.modulate.a = smoothstep(27.9, 28.9, t) * (1.0 - smoothstep(31.0, 31.7, t))
+	_title.modulate.a = maxf(1.0 - t / 0.7, smoothstep(27.9, 28.9, t) * (1.0 - smoothstep(31.0, 31.7, t)))
 	_title.visible = _title.modulate.a > 0.0
 	# black at the start, and a short dip between some shots
-	var black := 1.0 - smoothstep(0.0, 1.2, t)
+	var black := 0.45 * (1.0 - smoothstep(0.0, 1.0, t))
 	for cut: float in [7.0, 13.2, 27.4, 31.8]:
 		black = maxf(black, 1.0 - clampf(absf(t - cut) / 0.35, 0.0, 1.0))
 	_black.color.a = black
