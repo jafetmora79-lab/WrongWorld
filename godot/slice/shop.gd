@@ -1,149 +1,245 @@
 extends Control
-## The upgrade menu: four tracks, only the next few steps of each.
+## The upgrade menu: four lists, each from the cheapest to the dearest.
+## Three things a row can be: lit with a green button (you can buy it now), plain
+## with how much more you need, or dark with what it needs first.
 
 const Upgrades := preload("res://slice/upgrades.gd")
-const GOLD := Color("c99b55")
-const INK := Color("fff2d8")
-const PREVIEW := 2                # how many locked upgrades to hint at
+const Look := preload("res://slice/look.gd")
+const ROW := 76.0
+const TALL := 5.35                # rows on screen; the part row says there is more
 
 var game: Node
 var category := 0
-var buttons: Dictionary = {}      # id -> buy button, for what is on screen
-var _rows := VBoxContainer.new()
-var _title := Label.new()
-var _tabs: Array[Button] = []
+var buttons: Dictionary = {}      # id -> buy button
+var _live: Array = []             # the rows whose words follow your magic
+var _rows := Look.column(8)
+var _scroll := ScrollContainer.new()
+var _magic := Look.words("0", 30, Look.heavy())
+var _owned := Look.row(4)
+var _count := Look.words("", 16, null, Look.QUIET)
+var _tabs: Array = []             # {button, badge}
+var _state := {}                  # what the list was drawn from
 
 func setup(owner_game: Node) -> void:
 	game = owner_game
-	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	theme = Look.theme()
+	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	visible = false
 	var shade := ColorRect.new()
-	shade.color = Color(0.05, 0.03, 0.02, 0.55)
-	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shade.color = Color(0.03, 0.06, 0.05, 0.6)
 	add_child(shade)
+	shade.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	var middle := CenterContainer.new()
-	middle.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(middle)
+	middle.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", _box(Color(0.17, 0.11, 0.08, 0.97), GOLD, 3, 16))
+	panel.add_theme_stylebox_override("panel", Look.card(20, 0.97, 22))
 	middle.add_child(panel)
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 10)
-	column.custom_minimum_size = Vector2(760, 0)
+	var column := Look.column(14)
+	column.custom_minimum_size = Vector2(800, 0)
 	panel.add_child(column)
-	_title.add_theme_font_size_override("font_size", 24)
-	_title.add_theme_color_override("font_color", INK)
-	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	column.add_child(_title)
-	var bar := HBoxContainer.new()
-	bar.alignment = BoxContainer.ALIGNMENT_CENTER
+	var head := Look.row(8)
+	var title := Look.words("The wizard's workshop", 32, Look.title())
+	title.size_flags_horizontal = SIZE_EXPAND_FILL
+	head.add_child(title)
+	head.add_child(Look.Sign.new("magic", 28))
+	head.add_child(_magic)
+	column.add_child(head)
+	var bar := Look.row(8)
 	column.add_child(bar)
 	for c in Upgrades.CATEGORIES.size():
-		var tab := _button("%d  %s" % [c + 1, Upgrades.CATEGORIES[c]])
-		tab.toggle_mode = true
-		tab.pressed.connect(show_category.bind(c))
-		bar.add_child(tab)
-		_tabs.append(tab)
-	_rows.add_theme_constant_override("separation", 6)
-	_rows.custom_minimum_size = Vector2(0, 420)
-	column.add_child(_rows)
-	var close := Label.new()
-	close.text = "Tab or Esc to close"
-	close.add_theme_color_override("font_color", Color(INK, 0.6))
-	close.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	column.add_child(close)
+		bar.add_child(_tab(c))
+	_scroll.custom_minimum_size = Vector2(0, ROW * TALL + 8.0 * floorf(TALL))
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	column.add_child(_scroll)
+	var inset := MarginContainer.new()
+	inset.add_theme_constant_override("margin_right", 10)
+	inset.size_flags_horizontal = SIZE_EXPAND_FILL
+	inset.add_child(_rows)
+	_scroll.add_child(inset)
+	var foot := Look.row(10)
+	foot.custom_minimum_size.y = 32
+	_count.size_flags_vertical = SIZE_SHRINK_CENTER
+	foot.add_child(_count)
+	_owned.size_flags_horizontal = SIZE_EXPAND_FILL
+	foot.add_child(_owned)
+	foot.add_child(Look.key("Tab", 14))
+	var close := Look.words("Close", 16, null, Look.QUIET)
+	close.size_flags_vertical = SIZE_SHRINK_CENTER
+	foot.add_child(close)
+	column.add_child(foot)
+
+func _tab(c: int) -> Button:
+	var tab := Button.new()
+	tab.focus_mode = FOCUS_NONE
+	tab.toggle_mode = true
+	tab.size_flags_horizontal = SIZE_EXPAND_FILL
+	tab.custom_minimum_size.y = 42
+	tab.add_theme_stylebox_override("normal", Look.box(Color(Look.INK, 0.06), 10))
+	tab.add_theme_stylebox_override("hover", Look.box(Color(Look.INK, 0.12), 10))
+	tab.add_theme_stylebox_override("pressed", Look.box(Color(Look.MOSS, 0.24), 10))
+	tab.add_theme_stylebox_override("hover_pressed", Look.box(Color(Look.MOSS, 0.24), 10))
+	tab.pressed.connect(show_category.bind(c))
+	var row := Look.row(8)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	tab.add_child(row)
+	row.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	row.add_child(Look.key(str(c + 1), 14))
+	var name_ := Look.words(Upgrades.CATEGORIES[c], 19, Look.bold())
+	name_.size_flags_vertical = SIZE_SHRINK_CENTER
+	row.add_child(name_)
+	var badge := Look.words("", 15, Look.heavy(), Look.DARK)   # how many you can buy now
+	var round_ := Look.box(Look.GOLD, 10)
+	round_.content_margin_left = 8
+	round_.content_margin_right = 8
+	badge.add_theme_stylebox_override("normal", round_)
+	badge.size_flags_vertical = SIZE_SHRINK_CENTER
+	row.add_child(badge)
+	_tabs.append({"button": tab, "badge": badge})
+	return tab
 
 func open() -> void:
 	visible = true
 	show_category(category)
 
-func show_category(c: int) -> void:
-	category = c
-	for i in _tabs.size():
-		_tabs[i].button_pressed = i == c
-	for node in _rows.get_children():
-		_rows.remove_child(node)
-		node.queue_free()
-	buttons.clear()
-	_title.text = "The wizard's workshop        %d magic" % game.magic
-	var rows := Upgrades.list(c)
-	var locked := 0
-	var shown := 0
-	var bought: Array = []
-	for row in rows:
-		var up := Upgrades.find(row.id)
-		if up.get("land", 1) > game.guardian and not game.owned.has(row.id):
-			continue  # sold only under the mountain
-		if game.owned.has(row.id):
-			if row.price > 0:
-				bought.append(up)
-			continue
-		var open_: bool = game.unlocked(up)
-		if not open_:
-			locked += 1
-			if locked > PREVIEW:
-				continue
-		if shown < 6:
-			_rows.add_child(_row(up, open_))
-			shown += 1
-	# the newest thing you own in this track, so you can see where you are
-	var owned_count := rows.filter(func(r): return game.owned.has(r.id)).size()
-	var summary := Label.new()
-	summary.add_theme_color_override("font_color", Color(INK, 0.75))
-	summary.text = "Owned %d of %d" % [owned_count, rows.size()] + ("" if bought.is_empty() else "   latest: %s" % bought[-1].name)
-	_rows.add_child(summary)
+## What is for sale here, cheapest first.
+func _for_sale(c: int) -> Array:
+	var out: Array = []
+	for row in Upgrades.list(c):
+		if not game.owned.has(row.id) and row.get("land", 1) <= game.guardian:
+			out.append(Upgrades.find(row.id))
+	out.sort_custom(func(x, y): return x.price < y.price)
+	return out
 
-func _row(up: Dictionary, open_: bool) -> Control:
+func _picture() -> Dictionary:
+	var can: Array = []
+	for c in 4:
+		can.append(_for_sale(c).filter(func(up): return game.can_buy(up.id)).map(func(up): return up.id))
+	return {"category": category, "can": can, "owned": game.owned.size()}
+
+func show_category(c: int) -> void:
+	var same: bool = c == category and not _state.is_empty()
+	category = c
+	_state = _picture()
+	for i in 4:
+		_tabs[i].button.set_pressed_no_signal(i == c)
+		_tabs[i].badge.visible = not _state.can[i].is_empty()
+		_tabs[i].badge.text = str(_state.can[i].size())
+	for list: Control in [_rows, _owned]:
+		for node in list.get_children():
+			list.remove_child(node)
+			node.queue_free()
+	buttons.clear()
+	_live.clear()
+	for up in _for_sale(c):
+		_rows.add_child(_row(up))
+	if _rows.get_child_count() == 0:
+		var done := Look.words("You own everything in this list.", 20, Look.bold(), Look.QUIET)
+		done.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		done.custom_minimum_size.y = ROW
+		done.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_rows.add_child(done)
+	if not same:
+		_scroll.scroll_vertical = 0
+	var have := Upgrades.list(c).filter(func(r): return game.owned.has(r.id))
+	_count.text = "Yours"
+	for r in have:
+		var up := Upgrades.find(r.id)
+		var icon := Look.icon(up.icon, 28)
+		icon.mouse_filter = MOUSE_FILTER_PASS
+		icon.tooltip_text = "%s\n%s" % [up.name, up.text]
+		_owned.add_child(icon)
+	_follow()
+
+## Helpers may go on earning while you read.
+func _process(_delta: float) -> void:
+	if not visible:
+		return
+	_follow()
+	if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and _picture() != _state:
+		show_category(category)
+
+func _follow() -> void:
+	_magic.text = Look.number(game.magic)
+	for row: Dictionary in _live:
+		row.meter.value = float(game.magic) / row.price
+		row.words.text = "%s more" % Look.number(maxi(row.price - game.magic, 0))
+
+## Bring one upgrade into view.
+func reveal(id: String) -> void:
+	if buttons.has(id):
+		_scroll.ensure_control_visible(buttons[id])
+
+func _row(up: Dictionary) -> Control:
+	var open_: bool = game.unlocked(up)
+	var can: bool = game.can_buy(up.id)
 	var frame := PanelContainer.new()
-	frame.add_theme_stylebox_override("panel", _box(Color(0.26, 0.17, 0.11, 0.9 if open_ else 0.45), Color(GOLD, 0.7 if open_ else 0.25), 1, 8))
-	var line := HBoxContainer.new()
-	line.add_theme_constant_override("separation", 12)
+	var back := Look.box(Color(Look.MOSS, 0.17) if can else Color(Look.INK, 0.07 if open_ else 0.03), 12)
+	back.content_margin_left = 10
+	back.content_margin_right = 12
+	frame.add_theme_stylebox_override("panel", back)
+	frame.custom_minimum_size = Vector2(0, ROW)
+	frame.mouse_filter = MOUSE_FILTER_PASS
+	var line := Look.row(14)
 	frame.add_child(line)
-	var icon := TextureRect.new()
-	icon.texture = load("res://assets/icons/%s.png" % up.icon)
-	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	icon.custom_minimum_size = Vector2(56, 56)
-	icon.modulate = Color.WHITE if open_ else Color(0.35, 0.3, 0.28)
-	line.add_child(icon)
-	var words := VBoxContainer.new()
-	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	# the picture sits inside its own square, with room to spare
+	var well := PanelContainer.new()
+	well.add_theme_stylebox_override("panel", Look.box(Color(0, 0, 0, 0.28), 10, 5))
+	well.custom_minimum_size = Vector2(60, 60)
+	well.size_flags_vertical = SIZE_SHRINK_CENTER
+	well.mouse_filter = MOUSE_FILTER_IGNORE
+	var icon := Look.icon(up.icon, 50)
+	icon.modulate = Color.WHITE if can else Color(1, 1, 1, 0.7) if open_ else Color(0.25, 0.3, 0.28, 0.8)
+	well.add_child(icon)
+	line.add_child(well)
+	var words := Look.column(0)
+	words.size_flags_horizontal = SIZE_EXPAND_FILL
+	words.alignment = BoxContainer.ALIGNMENT_CENTER
+	words.add_child(Look.words(up.name, 21, Look.bold(), Look.INK if open_ else Color(Look.INK, 0.5)))
+	var about := Look.words(up.text, 17, null, Look.QUIET if open_ else Color(Look.INK, 0.42))
+	about.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	words.add_child(about)
 	line.add_child(words)
-	var name_ := Label.new()
-	name_.text = "%s   (%d of %d)" % [up.name, up.index + 1, Upgrades.list(up.category).size()]
-	name_.add_theme_color_override("font_color", INK if open_ else Color(INK, 0.55))
-	name_.add_theme_font_size_override("font_size", 19)
-	words.add_child(name_)
-	var text := Label.new()
-	text.text = up.text if open_ else "Needs %s" % ", ".join(up.needs.filter(func(n): return not game.owned.has(n)).map(func(n): return Upgrades.find(n).name))
-	text.add_theme_color_override("font_color", Color(INK, 0.75 if open_ else 0.45))
-	text.add_theme_font_size_override("font_size", 15)
-	words.add_child(text)
-	var buy := _button("%d magic" % up.price)
-	buy.custom_minimum_size = Vector2(130, 0)
-	buy.disabled = not open_ or game.magic < up.price
+	var side := Look.column(5)
+	side.custom_minimum_size.x = 176
+	side.alignment = BoxContainer.ALIGNMENT_CENTER
+	line.add_child(side)
+	var buy := Button.new()
+	buy.focus_mode = FOCUS_NONE
+	buy.text = "Buy   %s" % Look.number(up.price) if can else Look.number(up.price)
+	buy.disabled = not can
+	buy.add_theme_font_override("font", Look.heavy())
+	buy.add_theme_font_size_override("font_size", 20)
+	for state in ["font_color", "font_hover_color", "font_pressed_color"]:
+		buy.add_theme_color_override(state, Look.DARK)
+	buy.add_theme_color_override("font_disabled_color", Color(Look.INK, 0.85 if open_ else 0.45))
+	buy.add_theme_stylebox_override("normal", Look.box(Look.MOSS, 10, 6))
+	buy.add_theme_stylebox_override("hover", Look.box(Look.MOSS.lightened(0.3), 10, 6))
+	buy.add_theme_stylebox_override("pressed", Look.box(Look.MOSS.darkened(0.2), 10, 6))
+	buy.add_theme_stylebox_override("disabled", StyleBoxEmpty.new())
+	buy.mouse_filter = MOUSE_FILTER_PASS
 	buy.pressed.connect(func():
 		game.buy(up.id)
 		show_category.call_deferred(category))
-	line.add_child(buy)
+	side.add_child(buy)
 	buttons[up.id] = buy
+	if can:
+		buy.custom_minimum_size.y = 46
+	elif open_:
+		var meter := Look.Meter.new(176, 6)
+		side.add_child(meter)
+		var more := Look.words("", 15, null, Look.QUIET)
+		more.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		side.add_child(more)
+		side.add_theme_constant_override("separation", 1)
+		_live.append({"meter": meter, "words": more, "price": up.price})
+	else:
+		var why := Look.row(6)
+		why.alignment = BoxContainer.ALIGNMENT_CENTER
+		why.add_child(Look.Sign.new("lock", 16))
+		var first: Array = up.needs.filter(func(n): return not game.owned.has(n)).map(func(n): return Upgrades.find(n).name)
+		about.text = "Needs %s" % (", ".join(first) if first.size() < 3 else ", ".join(first.slice(0, -1)) + " and " + first[-1])
+		why.add_child(Look.words("Locked", 15, null, Color(Look.INK, 0.5)))
+		side.add_child(why)
+		side.add_theme_constant_override("separation", 0)
 	return frame
-
-func _button(text: String) -> Button:
-	var b := Button.new()
-	b.text = text
-	b.focus_mode = Control.FOCUS_NONE
-	b.add_theme_stylebox_override("normal", _box(Color(0.34, 0.22, 0.12), GOLD, 1, 7))
-	b.add_theme_stylebox_override("hover", _box(Color(0.46, 0.3, 0.15), Color("ffd66b"), 2, 7))
-	b.add_theme_stylebox_override("pressed", _box(Color(0.55, 0.38, 0.17), Color("ffd66b"), 2, 7))
-	b.add_theme_stylebox_override("disabled", _box(Color(0.2, 0.15, 0.12), Color(GOLD, 0.25), 1, 7))
-	return b
-
-func _box(fill: Color, edge: Color, width: int, round_: int) -> StyleBoxFlat:
-	var box := StyleBoxFlat.new()
-	box.bg_color = fill
-	box.border_color = edge
-	box.set_border_width_all(width)
-	box.set_corner_radius_all(round_)
-	box.set_content_margin_all(8)
-	return box

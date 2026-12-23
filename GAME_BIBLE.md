@@ -138,3 +138,9 @@ No prestige reset, no respawning moss, one currency.
 - Secrets are simple glowing markers; no new art or music.
 - Scale stays at 150 m; 250 to 350 m was not adopted.
 - Frame rate on real hardware is unmeasured.
+
+## Screen and prices
+- `slice/look.gd` holds every font, colour and shape; `hud.gd` is the play screen, `shop.gd` the workshop. Change the look there, never in the screens.
+- Fonts: Alegreya (titles) and Alegreya Sans, both under the Open Font License (`assets/fonts/`).
+- Prices live in `tools/balance.py` and are written into `upgrades.gd` with `--write`. A price never falls along the list, so every shop list runs from cheap to dear.
+- The cauldron is the Meshy model made ready by `assets/prep_cauldron.py`; the brew is made in `slice/brew.gd`.

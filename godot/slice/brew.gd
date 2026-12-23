@@ -4,7 +4,7 @@ extends Node3D
 ## one makes the whole pot swell and throw up a burst of green magic.
 
 const Arms := preload("res://slice/arms.gd")
-const TOP := 3.0                 # height of the brew, before the pot is shrunk
+const TOP := 2.2                 # height of the brew, before the pot is shrunk
 const FLIGHT := 0.42
 const BETWEEN := 0.075
 
@@ -26,27 +26,17 @@ var _bump := 0.0
 func build(scenery: Node, size: float) -> void:
 	_pot.scale = Vector3.ONE * size
 	add_child(_pot)
-	var iron: StandardMaterial3D = scenery._mat(Color("23222b"), 0.35)
-	iron.metallic = 0.6
-	var belly: MeshInstance3D = scenery.part(scenery.ball(1.7), iron, Vector3(0, 1.75, 0), _pot)
-	belly.scale.y = 0.85
-	var rim := TorusMesh.new()
-	rim.inner_radius = 1.05
-	rim.outer_radius = 1.5
-	scenery.part(rim, iron, Vector3(0, 2.95, 0), _pot)
-	for n in 3:
-		var angle := n / 3.0 * TAU
-		scenery.part(scenery.cylinder(0.2, 0.1, 0.8, 8), iron, Vector3(cos(angle) * 0.9, 0.35, sin(angle) * 0.9), _pot)
+	_pot.add_child(load("res://assets/cauldron/cauldron.glb").instantiate())
 	_surface.shader = load("res://slice/brew.gdshader")
 	var disc := CylinderMesh.new()
-	disc.top_radius = 1.14
-	disc.bottom_radius = 1.14
+	disc.top_radius = 1.6
+	disc.bottom_radius = 1.6
 	disc.height = 0.05
 	disc.radial_segments = 28
 	disc.rings = 1
 	disc.cap_bottom = false
 	var plane := PlaneMesh.new()     # finely divided, so it can ripple
-	plane.size = Vector2(1.62, 1.62)
+	plane.size = Vector2(2.24, 2.24)
 	plane.subdivide_width = 14
 	plane.subdivide_depth = 14
 	scenery.part(disc, _surface, Vector3(0, TOP - 0.04, 0), _pot)
@@ -59,7 +49,7 @@ func build(scenery: Node, size: float) -> void:
 	bubbles.mesh = scenery.ball(0.14)
 	bubbles.material_override = slime
 	bubbles.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	bubbles.emission_sphere_radius = 0.8
+	bubbles.emission_sphere_radius = 1.1
 	bubbles.direction = Vector3.UP
 	bubbles.spread = 12.0
 	bubbles.gravity = Vector3(0, 0.6, 0)
@@ -68,7 +58,7 @@ func build(scenery: Node, size: float) -> void:
 	bubbles.scale_amount_min = 0.4
 	bubbles.scale_amount_max = 1.2
 	_pot.add_child(bubbles)
-	_glow.position = Vector3(0, 2.2, 0)
+	_glow.position = Vector3(0, 1.7, 0)
 	_glow.light_color = Color("7dff4a")
 	_glow.light_energy = 0.8
 	_glow.omni_range = 5.0

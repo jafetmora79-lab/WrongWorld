@@ -19,9 +19,10 @@ func setup(owner_game: Node) -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	_label.text = HELP
-	_label.position = Vector2(18, 250)
-	_label.add_theme_font_size_override("font_size", 16)
-	_label.add_theme_color_override("font_color", Color("fff2d8"))
+	_label.add_theme_font_override("font", load("res://slice/look.gd").bold())
+	_label.position = Vector2(22, 212)
+	_label.add_theme_font_size_override("font_size", 15)
+	_label.add_theme_color_override("font_color", Color("f7f0dd"))
 	_label.add_theme_color_override("font_outline_color", Color(0.1, 0.06, 0.04))
 	_label.add_theme_constant_override("outline_size", 6)
 	layer.add_child(_label)

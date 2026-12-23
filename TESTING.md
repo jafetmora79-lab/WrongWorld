@@ -60,7 +60,7 @@ For each item: does it work, and is it fun or clear? Note the item number.
 
 ## G. The long run, main game
 37. Play the whole thing and note hours to wake each guardian
-    (the model expects about 3.4 and 2.4; the target was 6 to 9 in total).
+    (the model expects about 2.9 and 2.4; the target was 6 to 9 in total).
 
 ## H. New hands, cauldrons and wizard, main game (10 min)
 38. One click takes one handful, then stops. Quick Hands I lets you hold to keep picking.
@@ -68,3 +68,9 @@ For each item: does it work, and is it fun or clear? Note the item number.
 40. Arms and sleeves with every tool (mouse wheel, test build): anything clipping or odd?
 41. Cauldron: nothing goes in until you press `E`. Is the pour satisfying the tenth time too?
 42. Wizard: his head is level when he stands, walks, talks and casts.
+
+## I. HUD, shop and prices, main game (10 min)
+43. HUD: can you read everything at a glance, over sky, moss and grass? Anything in the way?
+44. Shop: every list runs cheap to dear, and only what you can buy now is green.
+45. First ten minutes: is the first upgrade quick enough, and is any wait after it too long?
+46. New cauldron: does it look right from the ground, and does the brew sit inside it?

@@ -1,5 +1,5 @@
-"""Balancing model for Guardian I. Prices come from a target buying schedule;
-the other strategies then check that no order of buying is a trap.
+"""Balancing model for Guardian I. The prices are set by hand below;
+the strategies then check that no order of buying is a trap.
 
     python3 tools/balance.py            # report
     python3 tools/balance.py --write    # also write the prices into upgrades.gd
@@ -22,53 +22,22 @@ MOUNTAIN = [("front right leg", 997, 12.80, 2.06),
             ("southern slope", 5990, 15.23, 2.37),
             ("northern slope", 5137, 14.79, 2.31),
             ("head", 1465, 17.93, 2.72)]
-MOUNTAIN_SCHEDULE = [("keen_eye", 0.02), ("stone_grip", 0.06), ("runed_scraper", 0.12), ("charm1", 0.21), ("stride", 0.30),
-                     ("elders", 0.40), ("charm2", 0.49), ("deep_hands", 0.58), ("sun_staff", 0.67), ("charm3", 0.78)]
 TURN_SECONDS, TURNS = 30.0, 6
-# how much of him a balanced player has cleaned when each thing comes within reach
-SCHEDULE = [
-    ("sprint", 0.002),
-    ("quick1", 0.005),
-    ("cloth_bag", 0.008),
-    ("climb1", 0.012),
-    ("gloves", 0.02),
-    ("boots", 0.045),
-    ("backpack", 0.06),
-    ("scraper", 0.08),
-    ("quick2", 0.1),
-    ("pixie1", 0.12),
-    ("wide_scraper", 0.145),
-    ("climb2", 0.17),
-    ("legs", 0.195),
-    ("backpack2", 0.22),
-    ("brush", 0.245),
-    ("sprint2", 0.27),
-    ("portable", 0.295),
-    ("rotary", 0.325),
-    ("climb3", 0.355),
-    ("pixies", 0.385),
-    ("rotary2", 0.415),
-    ("dexterity", 0.44),
-    ("grapple", 0.465),
-    ("backpack3", 0.49),
-    ("vacuum", 0.515),
-    ("courier", 0.54),
-    ("spider", 0.565),
-    ("cyclone", 0.59),
-    ("bright", 0.615),
-    ("bottomless", 0.64),
-    ("sprayer", 0.66),
-    ("cloak", 0.685),
-    ("compression", 0.71),
-    ("sprayer2", 0.735),
-    ("swarm", 0.76),
-    ("wind_boots", 0.785),
-    ("connection", 0.81),
-    ("wind_staff", 0.835),
-    ("greater", 0.86),
-    ("levitation", 0.875),
-    ("ancient_staff", 0.89),
+# What everything costs, in the order a balanced player buys it. Every price is at
+# least the one before it, so each list in the shop runs from cheap to dear.
+PRICES = [
+    ("quick1", 40), ("sprint", 80), ("cloth_bag", 140), ("climb1", 240), ("gloves", 400),
+    ("boots", 650), ("backpack", 850), ("scraper", 900), ("quick2", 1200), ("pixie1", 1500),
+    ("wide_scraper", 2000), ("climb2", 2450), ("legs", 2700), ("backpack2", 2900), ("brush", 3050),
+    ("sprint2", 3150), ("portable", 3250), ("rotary", 3350), ("climb3", 3450), ("pixies", 3550),
+    ("rotary2", 3600), ("dexterity", 3650), ("grapple", 3700), ("backpack3", 3750), ("vacuum", 3800),
+    ("courier", 3850), ("spider", 3900), ("cyclone", 3950), ("bright", 4000), ("bottomless", 4050),
+    ("sprayer", 4100), ("cloak", 4150), ("compression", 4200), ("sprayer2", 4250), ("swarm", 4300),
+    ("wind_boots", 4350), ("connection", 4400), ("wind_staff", 4450), ("greater", 4500), ("levitation", 4600),
+    ("ancient_staff", 4800),
 ]
+MOUNTAIN_PRICES = [("keen_eye", 3000), ("stone_grip", 5500), ("runed_scraper", 7500), ("charm1", 10000), ("stride", 11500),
+                   ("elders", 12500), ("charm2", 13500), ("deep_hands", 14500), ("sun_staff", 15500), ("charm3", 16500)]
 PIXIE = {"elders": 0.8, "pixie1": 0.08, "pixies": 0.16, "bright": 0.35, "swarm": 0.7, "greater": 0.3}  # m2/s added
 BAGS = {"cloth_bag": 75, "backpack": 150, "backpack2": 350, "backpack3": 750, "bottomless": 1500, "compression": 3000}
 
@@ -166,33 +135,31 @@ def strategy(prices, needs, first):
         owned.add(pick)
 
 
-def mountain(write):
+def write(prices):
+    text = UPGRADES.read_text()
+    for name, price in prices:
+        text = re.sub(r'("id": "%s",[^}]*?"price": )\d+' % name, r"\g<1>%d" % price, text, count=1)
+    UPGRADES.write_text(text)
+
+
+def mountain():
     """Guardian II, starting with everything from the valley."""
     tools, prices, needs = load()
     start = set(prices) | {"hands", "pouch"}
-    order = [k for k, _ in MOUNTAIN_SCHEDULE]
-    planned, total, _, _ = play(tools, needs, order, schedule=dict(MOUNTAIN_SCHEDULE), regions=MOUNTAIN, start=start)
-    if write:
-        text = UPGRADES.read_text()
-        for name, price in planned.items():
-            text = re.sub(r'("id": "%s",[^}]*?"price": )\d+' % name, r"\g<1>%d" % price, text, count=1)
-        UPGRADES.write_text(text)
+    order = [k for k, _ in MOUNTAIN_PRICES]
     later = everything()
     when, total, missed, _ = play(tools, needs, order, prices=later, regions=MOUNTAIN, start=start)
     print("MOUNTAIN finishes %4.0f min, %d of %d bought, total price %d" % (total, len(when), len(order), sum(later.values())))
+    print("  bought at", " ".join("%s %.0f" % (k, t) for k, t in when.items()))
 
 
 def main():
-    tools, prices, needs = load()
-    order = [k for k, _ in SCHEDULE]
-    planned, total, missed, _ = play(tools, needs, order, schedule=dict(SCHEDULE))
+    for table in (PRICES, MOUNTAIN_PRICES):
+        assert all(a[1] <= b[1] for a, b in zip(table, table[1:])), "prices must never fall"
     if "--write" in sys.argv:
-        text = UPGRADES.read_text()
-        for name, price in planned.items():
-            text = re.sub(r'("id": "%s",.*?"price": )\d+' % name, r"\g<1>%d" % price, text, count=1)
-        UPGRADES.write_text(text)
-        tools, prices, needs = load()
-    print("never reached by the schedule:", missed or "nothing")
+        write(PRICES + MOUNTAIN_PRICES)
+    tools, prices, needs = load()
+    order = [k for k, _ in PRICES]
     print("total price of everything:", sum(prices.values()))
     tracks = {"balanced": order, "cheapest first": strategy(prices, needs, set()),
               "equipment first": strategy(prices, needs, set(tools)),
@@ -205,8 +172,10 @@ def main():
         gaps = [b - a for a, b in zip([0] + times, times)]
         print("%-17s finishes %4.0f min, %2d of %d bought, longest wait %4.1f min, climbing at %4.1f"
               % (name, total, len(when), len(track), max(gaps), when.get("climb1", -1)))
+        if name == "balanced":
+            print("  bought at", " ".join("%s %.1f" % (k, t) for k, t in when.items()))
 
 
 if __name__ == "__main__":
     main()
-    mountain("--write" in sys.argv)
+    mountain()

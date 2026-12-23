@@ -4,9 +4,12 @@ extends SceneTree
 ##   godot --headless --path godot --fixed-fps 60 -s res://tests/playthrough.gd -- [minutes]
 
 const Upgrades := preload("res://slice/upgrades.gd")
-const PLAN := ["sprint", "quick1", "cloth_bag", "gloves", "climb1", "scraper", "boots", "backpack", "quick2", "wide_scraper",
-	"climb2", "pixie1", "backpack2", "sprint2", "brush", "legs", "portable", "rotary", "climb3", "dexterity", "pixies",
-	"rotary2", "vacuum", "backpack3", "courier", "cyclone", "sprayer", "connection", "bright", "sprayer2", "wind_staff", "swarm", "ancient_staff"]
+const PLAN := ["quick1", "sprint", "cloth_bag", "climb1", "gloves", "boots", "backpack", "scraper",
+	"quick2", "pixie1", "wide_scraper", "climb2", "legs", "backpack2", "brush", "sprint2",
+	"portable", "rotary", "climb3", "pixies", "rotary2", "dexterity", "grapple", "backpack3",
+	"vacuum", "courier", "spider", "cyclone", "bright", "bottomless", "sprayer", "cloak",
+	"compression", "sprayer2", "swarm", "wind_boots", "connection", "wind_staff", "greater", "levitation",
+	"ancient_staff"]
 
 var game: Node
 var frames := 0

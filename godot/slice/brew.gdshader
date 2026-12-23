@@ -16,12 +16,12 @@ float noise(vec2 p) {
 void vertex() {
 	flat_at = VERTEX.xz;
 	float d = distance(VERTEX.xz, where);
-	VERTEX.y += sin(d * 9.0 - ripple * 14.0) * 0.12 * exp(-ripple * 2.5) - energy * 0.16 * (1.0 - smoothstep(0.0, 1.1, length(VERTEX.xz)));
+	VERTEX.y += sin(d * 9.0 - ripple * 14.0) * 0.12 * exp(-ripple * 2.5) - energy * 0.16 * (1.0 - smoothstep(0.0, 1.5, length(VERTEX.xz)));
 }
 
 void fragment() {
 	float r = length(flat_at);
-	float turn = TIME * 0.5 + (1.2 - r) * (2.0 + energy * 3.0);
+	float turn = TIME * 0.5 + (1.6 - r) * (1.6 + energy * 3.0);
 	mat2 m = mat2(vec2(cos(turn), sin(turn)), vec2(-sin(turn), cos(turn)));
 	vec2 p = m * flat_at;
 	float n = noise(p * 3.5 + TIME * 0.2) * 0.65 + noise(p * 9.0 - TIME * 0.3) * 0.35;

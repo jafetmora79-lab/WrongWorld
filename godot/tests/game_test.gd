@@ -149,6 +149,7 @@ func press(id: String) -> bool:
 	var button: Button = game.shop.buttons.get(id)
 	if button == null or button.disabled:
 		return false
+	game.shop.reveal(id)
 	await wait(2)
 	var at: Vector2 = root.get_final_transform() * button.get_global_rect().get_center()
 	var move := InputEventMouseMotion.new()
@@ -235,6 +236,11 @@ func run() -> void:
 			var up := Upgrades.find(row.id)
 			if not ResourceLoader.exists("res://assets/icons/%s.png" % up.icon) or not up.needs.all(func(n): return not Upgrades.find(n).is_empty()):
 				check(false, "%s has an icon and real prerequisites" % row.id)
+	for c in 4:
+		var rows := Upgrades.list(c)
+		for row in rows:
+			for before_ in Upgrades.find(row.id).needs:
+				check(Upgrades.find(before_).price <= row.price, "%s costs no less than what it needs" % row.id)
 	check(hand.overall() == 0.0, "he starts fully covered")
 	# climbing must never be needed to pay for climbing
 	var low := 0.0
@@ -320,6 +326,16 @@ func run() -> void:
 	await tap(KEY_E)
 	check(game.shop.visible and game.player.frozen, "E at the bench opens the upgrades")
 	await tap(KEY_2)
+	var last := 0
+	var rising := true
+	var honest := true
+	for id in game.shop.buttons:
+		var up := Upgrades.find(id)
+		rising = rising and up.price >= last
+		last = up.price
+		honest = honest and game.shop.buttons[id].disabled != (game.magic >= up.price and game.unlocked(up))
+	check(rising and game.shop.buttons.size() > 10, "the list runs from cheap to dear")
+	check(honest, "only what you can buy now is lit")
 	check(await press("sprint") and game.magic == 2000 - Upgrades.find("sprint").price, "clicking Sprint buys it")
 	check(await press("quick1"), "clicking Quick Hands buys it")
 	check(not game.can_buy("climb2") and not game.can_buy("levitation"), "later steps need the earlier ones")

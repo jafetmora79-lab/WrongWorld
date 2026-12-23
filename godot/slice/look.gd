@@ -1,0 +1,211 @@
+extends RefCounted
+## How everything on screen looks: fonts, colours, and the few shapes it is made of.
+
+const INK := Color("f7f0dd")                 # words
+const QUIET := Color(0.97, 0.94, 0.87, 0.66) # lesser words
+const DARK := Color("15211d")                # cards: the green-black of deep moss
+const MOSS := Color("93e25c")                # magic, clean, yes
+const GOLD := Color("ffcf5a")                # you can have this now
+const RUNE := Color("7fd8ea")                # power for the wizard
+const RED := Color("e8604c")
+
+static var _fonts := {}
+static var _icons := {}
+
+static func _font(file: String) -> Font:
+	if not _fonts.has(file):
+		var f := FontVariation.new()
+		f.base_font = load("res://assets/fonts/%s-normal.woff2" % file)
+		f.opentype_features = {"lnum": 1}    # numbers that stand in line
+		_fonts[file] = f
+	return _fonts[file]
+
+static func body() -> Font: return _font("alegreya-sans-latin-500")
+static func bold() -> Font: return _font("alegreya-sans-latin-700")
+static func heavy() -> Font: return _font("alegreya-sans-latin-800")
+static func title() -> Font: return _font("alegreya-latin-800")
+
+static func theme() -> Theme:
+	var t := Theme.new()
+	t.default_font = body()
+	t.default_font_size = 18
+	t.set_color("font_color", "Label", INK)
+	t.set_font("bold_font", "RichTextLabel", bold())
+	t.set_font("normal_font", "RichTextLabel", body())
+	t.set_color("default_color", "RichTextLabel", INK)
+	t.set_stylebox("panel", "TooltipPanel", card(8, 0.96, 8))
+	t.set_color("font_color", "TooltipLabel", INK)
+	var grip := box(Color(INK, 0.28), 4)
+	for state in ["grabber", "grabber_highlight", "grabber_pressed"]:
+		t.set_stylebox(state, "VScrollBar", grip)
+	var rail := box(Color(0, 0, 0, 0.25), 4)
+	rail.content_margin_left = 4
+	rail.content_margin_right = 4
+	t.set_stylebox("scroll", "VScrollBar", rail)
+	return t
+
+static func box(fill: Color, round_: int, margin := 0.0) -> StyleBoxFlat:
+	var b := StyleBoxFlat.new()
+	b.bg_color = fill
+	b.set_corner_radius_all(round_)
+	b.corner_detail = 8
+	b.set_content_margin_all(margin)
+	return b
+
+## The dark card everything sits on.
+static func card(round_ := 14, alpha := 0.78, margin := 12.0) -> StyleBoxFlat:
+	var b := box(Color(DARK, alpha), round_, margin)
+	b.shadow_color = Color(0, 0, 0, 0.22)
+	b.shadow_size = 6
+	b.shadow_offset = Vector2(0, 2)
+	return b
+
+static func words(text: String, size: int, font: Font = null, colour := INK) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_override("font", font if font != null else body())
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", colour)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return l
+
+## For words with no card behind them.
+static func outline(l: Label, size := 7) -> Label:
+	l.add_theme_color_override("font_outline_color", Color(DARK, 0.85))
+	l.add_theme_constant_override("outline_size", size)
+	return l
+
+## A key you can press, drawn as a key.
+static func key(text: String, size := 16) -> Label:
+	var l := words(text, size, heavy(), DARK)
+	var cap := box(INK, 6)
+	cap.border_color = Color("b9ad8f")
+	cap.border_width_bottom = 3
+	cap.content_margin_left = 8
+	cap.content_margin_right = 8
+	cap.content_margin_top = 0
+	cap.content_margin_bottom = 2
+	l.add_theme_stylebox_override("normal", cap)
+	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	return l
+
+static func icon(file: String, size: float) -> TextureRect:
+	var i := TextureRect.new()
+	i.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	i.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	i.custom_minimum_size = Vector2(size, size)
+	i.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	i.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	show_icon(i, file)
+	return i
+
+## The pictures have uneven empty edges; cut to what is drawn, they sit in the middle.
+static func _trimmed(file: String) -> Texture2D:
+	if not _icons.has(file):
+		var whole: Texture2D = load("res://assets/icons/%s.png" % file)
+		var cut := AtlasTexture.new()
+		cut.atlas = whole
+		cut.region = Rect2(whole.get_image().get_used_rect())
+		_icons[file] = cut
+	return _icons[file]
+
+static func show_icon(i: TextureRect, file: String) -> void:
+	if file != "" and i.get_meta("file", "") != file:
+		i.texture = _trimmed(file)
+		i.set_meta("file", file)
+
+static func row(gap := 10) -> HBoxContainer:
+	var r := HBoxContainer.new()
+	r.add_theme_constant_override("separation", gap)
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return r
+
+static func column(gap := 4) -> VBoxContainer:
+	var c := VBoxContainer.new()
+	c.add_theme_constant_override("separation", gap)
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return c
+
+## 12345 -> 12,345
+static func number(n: int) -> String:
+	var text := str(absi(n))
+	var out := ""
+	while text.length() > 3:
+		out = "," + text.right(3) + out
+		text = text.left(-3)
+	return ("-" if n < 0 else "") + text + out
+
+class Drawn extends Control:
+	func pill(colour: Color, round_: int, where: Rect2) -> void:
+		var b := StyleBoxFlat.new()
+		b.bg_color = colour
+		b.set_corner_radius_all(round_)
+		draw_style_box(b, where)
+
+## A bar that fills smoothly.
+class Meter extends Drawn:
+	var value := 0.0:
+		set(v):
+			value = clampf(v, 0.0, 1.0)
+			if not is_inside_tree():
+				_shown = value
+	var colour := MOSS
+	var _shown := 0.0
+	var _drawn := {}
+
+	func _init(wide := 100.0, tall := 8.0, fill := MOSS) -> void:
+		custom_minimum_size = Vector2(wide, tall)
+		size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		colour = fill
+
+	func _process(delta: float) -> void:
+		_shown = lerpf(_shown, value, 1.0 - exp(-delta * 12.0))
+		var now := {"v": snappedf(_shown, 0.002), "c": colour}
+		if now != _drawn:
+			_drawn = now
+			queue_redraw()
+
+	func _draw() -> void:
+		var round_ := int(size.y / 2.0)
+		pill(Color(0, 0, 0, 0.45), round_, Rect2(Vector2.ZERO, size))
+		if _shown > 0.004:
+			pill(colour, round_, Rect2(0, 0, maxf(size.x * _shown, size.y), size.y))
+
+## Small drawn signs: "magic" a four-pointed spark, "power" a crystal, "lock", "tick".
+class Sign extends Drawn:
+	var kind := ""
+
+	func _init(what: String, big := 20.0) -> void:
+		kind = what
+		custom_minimum_size = Vector2(big, big)
+		size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var c := size / 2.0
+		var r := minf(size.x, size.y) / 2.0
+		match kind:
+			"magic":
+				draw_circle(c, r * 0.62, Color(MOSS, 0.22), true, -1.0, true)
+				_spark(c, r, MOSS)
+				_spark(c, r * 0.5, Color("f0ffd8"))
+			"power":
+				var left := PackedVector2Array([c + Vector2(0, -r), c + Vector2(-r * 0.62, -r * 0.25), c + Vector2(0, r)])
+				var right := PackedVector2Array([c + Vector2(0, -r), c + Vector2(r * 0.62, -r * 0.25), c + Vector2(0, r)])
+				draw_colored_polygon(left, Color("c8f4ff"))
+				draw_colored_polygon(right, RUNE.darkened(0.15))
+			"lock":
+				draw_arc(c + Vector2(0, -r * 0.15), r * 0.42, PI, TAU, 16, QUIET, r * 0.2, true)
+				pill(QUIET, 3, Rect2(c.x - r * 0.62, c.y - r * 0.12, r * 1.24, r * 0.95))
+			"tick":
+				draw_polyline(PackedVector2Array([c + Vector2(-r * 0.6, 0), c + Vector2(-r * 0.12, r * 0.5), c + Vector2(r * 0.65, -r * 0.5)]), MOSS, r * 0.3, true)
+
+	func _spark(c: Vector2, r: float, colour: Color) -> void:
+		var points := PackedVector2Array()
+		for n in 32:
+			var a := n / 32.0 * TAU
+			var near := absf(fposmod(a + PI / 4.0, PI / 2.0) - PI / 4.0) / (PI / 4.0)  # 0 on a point, 1 between
+			points.append(c + Vector2.from_angle(a) * r * lerpf(0.26, 1.0, pow(1.0 - near, 2.2)))
+		draw_colored_polygon(points, colour)

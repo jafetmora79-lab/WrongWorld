@@ -3,6 +3,7 @@ extends Control
 ## frame with markers on top. On it the guardian's growth shows red, and what
 ## you have cleaned shows green, as it happens. His head is at the top.
 
+const Look := preload("res://slice/look.gd")
 const MIDDLE := Vector2(5, -32)      # world x, z at the centre of the map
 const SPAN := Vector2(200, 245)      # metres across and down
 const PIXELS := Vector2i(520, 637)
@@ -61,11 +62,10 @@ func _draw() -> void:
 	if game == null:
 		return
 	draw_texture_rect(source.get_texture(), Rect2(Vector2.ZERO, size), false)
-	draw_rect(Rect2(Vector2.ZERO, size), Color("c99b55"), false, 2.0)
 	for at: Vector3 in game.cauldrons:
 		draw_circle(spot(at), 2.5 if not named else 4.0, Color("9dff8a"))
-	_mark(game.bench, Color("ffd66b"), "Workshop")
-	_mark(game.scenery.wizard.global_position, Color("c46bff"), "Wizard", 19.0)
+	_mark(game.bench, Look.GOLD, "Workshop")
+	_mark(game.scenery.wizard.global_position, Look.RUNE, "Wizard", 19.0)
 	if game.guardian == 1:
 		_mark(Vector3(25, 0, -124), Color(0, 0, 0, 0), "Town")
 	for a: int in can_turn_now:
@@ -87,6 +87,6 @@ func _mark(world: Vector3, colour: Color, label: String, drop := 0.0) -> void:
 		draw_rect(Rect2(at - Vector2(4, 4), Vector2(8, 8)), colour)
 		draw_rect(Rect2(at - Vector2(4, 4), Vector2(8, 8)), Color(0.1, 0.06, 0.04), false, 1.0)
 	if named:
-		var font := get_theme_default_font()
-		draw_string_outline(font, at + Vector2(7, 5 + drop), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 5, Color(0.1, 0.06, 0.04))
-		draw_string(font, at + Vector2(7, 5 + drop), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("fff2d8"))
+		var font := Look.bold()
+		draw_string_outline(font, at + Vector2(7, 5 + drop), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, 5, Color(0.1, 0.06, 0.04))
+		draw_string(font, at + Vector2(7, 5 + drop), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Look.INK)

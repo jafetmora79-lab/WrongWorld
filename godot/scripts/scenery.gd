@@ -247,7 +247,7 @@ func _cauldron(at: Vector3) -> void:
 	add_child(pot)
 	pot.build(self, CAULDRON_SIZE)
 	pots.append(pot)
-	_solid(at, 1.7 * CAULDRON_SIZE, 3.0 * CAULDRON_SIZE)
+	_solid(at, 1.95 * CAULDRON_SIZE, 2.65 * CAULDRON_SIZE)
 
 ## He keeps his own origin, so that he can move from cauldron to cauldron.
 func _wizard(at: Vector3) -> void:

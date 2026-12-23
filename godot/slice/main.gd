@@ -16,6 +16,8 @@ const Village := preload("res://slice/village.gd")
 const Overview := preload("res://slice/overview.gd")
 const Turtle := preload("res://slice/turtle.gd")
 const MapView := preload("res://slice/map.gd")
+const Hud := preload("res://slice/hud.gd")
+const Look := preload("res://slice/look.gd")
 
 const TOOLS := Upgrades.EQUIPMENT
 const FIRST_TURN_CLEAN := 0.7
@@ -78,13 +80,10 @@ var _pop := 0.0                  # the counter jumps as it lands
 var _ending: Camera3D
 var _ending_time := 0.0
 var _eyes: Array = []
-var _stats := Label.new()
-var _next := Label.new()
-var _message := Label.new()
-var _prompt := Label.new()
+var hud := Hud.new()
+var _message: Label = hud.message
 var _end_panel := Label.new()
-var _bar := ProgressBar.new()
-var _cross := ColorRect.new()
+var _cross := Panel.new()
 var _map := MapView.new()
 
 func _ready() -> void:
@@ -292,7 +291,6 @@ func _process(delta: float) -> void:
 	features.update(delta)
 	scenery.wizard.watch = player.global_position
 	_pop = maxf(_pop - delta * 5.0, 0.0)
-	_stats.scale = Vector2.ONE * (1.0 + _pop * 0.03)
 	_check_areas()
 	_update_hint(delta)
 	_message_time -= delta
@@ -713,17 +711,17 @@ func waiting_for(a: int) -> String:
 func next_step(a: int) -> String:
 	if done(a):
 		var found: Vector2i = features.tally(a)
-		return "done" if found.x == found.y else "secrets left"
+		return "Done" if found.x == found.y else "Secrets left"
 	if a == hand.HEAD and not head_open():
-		return "comes last"
+		return "Comes last"
 	var side: int = hand.settled_side(a)
 	var held: Dictionary = features.binding(a, side)
 	if finished[a][side] and hand.can_turn(a):
 		var why := waiting_for(a)
-		return "ask the wizard" if why == "" else why
+		return "Ask the wizard" if why == "" else why.left(1).to_upper() + why.substr(1)
 	if not held.is_empty():
 		return held.name
-	return "clean"
+	return "Clean it"
 
 func ready_to_wake() -> bool:
 	return range(hand.AREAS.size()).all(func(a): return done(a))
@@ -1072,80 +1070,30 @@ func _migrate(data: Dictionary) -> void:
 func _build_hud() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
-	for label: Label in [_stats, _next, _message, _prompt]:
-		label.add_theme_color_override("font_color", Color("fff2d8"))
-		label.add_theme_color_override("font_outline_color", Color(0.12, 0.07, 0.05, 0.9))
-		label.add_theme_constant_override("outline_size", 7)
-		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		layer.add_child(label)
-	var panel := StyleBoxFlat.new()
-	panel.bg_color = Color(0.16, 0.1, 0.08, 0.72)
-	panel.border_color = Color("c99b55")
-	panel.set_border_width_all(2)
-	panel.set_corner_radius_all(10)
-	panel.set_content_margin_all(12)
-	_stats.add_theme_stylebox_override("normal", panel)
-	_stats.position = Vector2(18, 16)
-	_stats.add_theme_font_size_override("font_size", 20)
-	_next.add_theme_stylebox_override("normal", panel)
-	_next.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-	_next.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_next.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_next.offset_left = -18
-	_next.offset_right = -18
-	_next.offset_top = -30
-	_next.offset_bottom = -30
-	_next.add_theme_font_size_override("font_size", 18)
-	_bar.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-	_bar.offset_left = -300
-	_bar.offset_right = -18
-	_bar.offset_top = -24
-	_bar.offset_bottom = -12
-	_bar.show_percentage = false
-	_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	layer.add_child(_bar)
-	for label: Label in [_message, _prompt]:
-		label.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_message.offset_top = 110
-	_message.offset_left = 240     # clear of the panels on both sides
-	_message.offset_right = -240
-	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_message.add_theme_font_size_override("font_size", 25)
-	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_prompt.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	_prompt.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_prompt.offset_top = -270
-	_prompt.offset_bottom = -240
-	_prompt.add_theme_font_size_override("font_size", 22)
-	_cross.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_cross.set_anchors_preset(Control.PRESET_CENTER)
-	_cross.offset_left = -3
-	_cross.offset_top = -3
-	_cross.offset_right = 3
-	_cross.offset_bottom = 3
-	layer.add_child(_cross)
 	_map.setup(self)
-	_map.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	_map.offset_left = -218
-	_map.offset_right = -18
-	_map.offset_top = 16
-	_map.offset_bottom = 261
-	layer.add_child(_map)
+	hud.setup(self, _map)
+	layer.add_child(hud)
+	var dot := Look.box(Color(Look.INK, 0.95), 4)
+	dot.border_color = Color(Look.DARK, 0.7)
+	dot.set_border_width_all(2)
+	_cross.add_theme_stylebox_override("panel", dot)
+	_cross.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(_cross)
+	_cross.set_anchors_preset(Control.PRESET_CENTER)
+	_cross.offset_left = -4
+	_cross.offset_top = -4
+	_cross.offset_right = 4
+	_cross.offset_bottom = 4
+	_end_panel.theme = Look.theme()
+	_end_panel.add_theme_font_override("font", Look.bold())
+	_end_panel.add_theme_font_size_override("font_size", 28)
+	_end_panel.add_theme_stylebox_override("normal", Look.card(20, 0.9, 30))
+	_end_panel.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_end_panel.visible = false
+	layer.add_child(_end_panel)
 	_end_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	_end_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_end_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
-	_end_panel.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_end_panel.add_theme_font_size_override("font_size", 28)
-	var card := StyleBoxFlat.new()
-	card.bg_color = Color(0.16, 0.1, 0.08, 0.88)
-	card.border_color = Color("c99b55")
-	card.set_border_width_all(3)
-	card.set_corner_radius_all(14)
-	card.set_content_margin_all(28)
-	_end_panel.add_theme_stylebox_override("normal", card)
-	_end_panel.visible = false
-	layer.add_child(_end_panel)
 	layer.add_child(shop)
 	shop.setup(self)
 	layer.add_child(overview)
@@ -1157,7 +1105,7 @@ func objective() -> String:
 	if ready_to_wake():
 		return "Ask the wizard to wake him"
 	if not workshop_seen:
-		if magic >= 150:
+		if magic >= next_goal().get("price", 0):
 			return "Spend your magic at the workshop"
 		return "Fill your bag" if bag_room() >= 1.0 else "Take it to a cauldron and press E"
 	var a := current_area()
@@ -1172,10 +1120,8 @@ func objective() -> String:
 		return "Clean his %s, and save for Climbing Gloves" % name_
 	return "Clean his %s" % name_
 
-## The upgrade worth aiming for next: the cheapest one open to you, climbing first.
+## The upgrade worth aiming for next: the cheapest one open to you.
 func next_goal() -> Dictionary:
-	if not owned.has("climb1") and magic >= 450:
-		return Upgrades.find("climb1")
 	var best := {}
 	for c in 4:
 		for row in Upgrades.list(c):
@@ -1188,47 +1134,33 @@ func next_goal() -> Dictionary:
 
 func _update_hud() -> void:
 	var a := current_area()
-	var lines := ["%d magic      %d power" % [maxi(magic - int(_owed), 0), maxi(power - int(_owed), 0)], TOOLS[tool].name]
-	if not owned.has("connection"):
-		lines.append("Bag %d / %d" % [int(capacity()) if bag_room() < 1.0 else int(sack), int(capacity())] + ("   FULL" if bag_room() < 1.0 else ""))
-	lines.append("%s  %d%%" % [hand.AREAS[a].name, int(hand.clean_share(a, hand.settled_side(a)) * 100.0)])
-	lines.append("Giant restored  %d%%" % int(hand.overall() * 100.0))
-	lines.append("> " + objective())
-	_stats.text = "\n".join(lines)
-	lines.append("[M] map")
-	_stats.text = "\n".join(lines)
-	_prompt.text = ""
-	var candidate := turn_candidate() if near_wizard() else -1
-	if near_bench():
-		_prompt.text = "[E] Upgrades"
-	elif near_wizard() and awake:
-		_prompt.text = "[E] Travel to the Mountain Guardian" if guardian == 1 else "[E] Return to the valley"
-	elif near_wizard() and turning < 0:
-		if ready_to_wake():
-			_prompt.text = "[E] Wake him"
-		elif candidate >= 0:
-			_prompt.text = "[E] " + hand.turn_words(candidate)[0].trim_prefix("Ask the wizard to ").capitalize() + ("  (%d power)" % turn_cost(candidate) if turn_cost(candidate) > 0 else "")
-		else:
-			_prompt.text = "[E] Speak to the wizard"
-	elif at_cauldron() >= 0 and pourable(at_cauldron()) >= 1.0 and not cleaning.arms.pouring():
-		_prompt.text = "[E] Pour in your moss  (%d)" % int(pourable(at_cauldron()))
-	elif town_score() >= RUNE_AFTER and at_cauldron() >= 0:
-		_prompt.text = "Travel: 1 right hand  2 left hand  3 right arm  4 left arm  5 right leg  6 left leg  7/8 head  9 feet"
-	var goal := next_goal()
-	if not goal.is_empty():
-		_next.text = "Next: %s   %d magic\n%s" % [goal.name, goal.price, "[Tab] upgrades" if workshop_seen else "Sold at the workshop"]
-		_bar.value = minf(100.0 * magic / goal.price, 100.0)
-	else:
-		_next.text = "You have everything."
-		_bar.value = 100.0
+	hud.update(maxi(magic - int(_owed), 0), maxi(power - int(_owed), 0), next_goal(), a, hand.clean_share(a, hand.settled_side(a)), objective())
+	_update_prompt()
 	_map.can_turn_now = range(hand.AREAS.size()).filter(func(n):
 		return hand.can_turn(n) and not done(n) and finished[n][hand.settled_side(n)])
-	var clear := _ending == null and not shop.visible
-	_map.visible = clear and not overview.visible
-	_stats.visible = clear and not overview.visible
-	_next.visible = clear
-	_bar.visible = clear
-	_prompt.visible = not shop.visible
+	hud.clear_for(shop.visible, overview.visible, _ending != null)
+
+## What E would do where you stand.
+func _update_prompt() -> void:
+	var candidate := turn_candidate() if near_wizard() else -1
+	if near_bench():
+		hud.prompt("E", "Upgrades")
+	elif near_wizard() and awake:
+		hud.prompt("E", "Travel to the Mountain Guardian" if guardian == 1 else "Return to the valley")
+	elif near_wizard() and turning < 0:
+		if ready_to_wake():
+			hud.prompt("E", "Wake him")
+		elif candidate >= 0:
+			var words: String = hand.turn_words(candidate)[0].trim_prefix("Ask the wizard to ")
+			hud.prompt("E", words.left(1).to_upper() + words.substr(1) + ("  (%s power)" % Look.number(turn_cost(candidate)) if turn_cost(candidate) > 0 else ""))
+		else:
+			hud.prompt("E", "Speak to the wizard")
+	elif at_cauldron() >= 0 and pourable(at_cauldron()) >= 1.0 and not cleaning.arms.pouring():
+		hud.prompt("E", "Pour in your moss  (%s)" % Look.number(int(pourable(at_cauldron()))))
+	elif town_score() >= RUNE_AFTER and at_cauldron() >= 0:
+		hud.prompt("1-9", "Travel to:  1 right hand   2 left hand   3 right arm   4 left arm   5 right leg   6 left leg   7, 8 head   9 feet")
+	else:
+		hud.prompt("", "")
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
