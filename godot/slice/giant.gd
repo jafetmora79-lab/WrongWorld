@@ -365,7 +365,10 @@ func pose(a: int, f: float, rise := 0.0, twitch := 0.0) -> void:
 		parts[name_].lifter.basis = Basis(rig.axis.cross(Vector3.UP).normalized(), rise * rig.rise)
 	var part: Dictionary = parts[label]
 	var rig: Dictionary = part.rig
-	part.roll.basis = Basis(rig.axis, PI * f + twitch * sin(Time.get_ticks_msec() * 0.02) * 0.06)
+	# the way a real limb rolls: the top of it goes in toward his body, so the
+	# right side and the left side mirror each other (turning back unwinds it)
+	var inward := -signf(rig.pivot.x) * signf(-rig.axis.z)
+	part.roll.basis = Basis(rig.axis, inward * PI * f + twitch * sin(Time.get_ticks_msec() * 0.02) * 0.06)
 
 ## Everything that moves when an area turns: the piece that spins, and whatever
 ## swings up with it so no joint comes apart.
