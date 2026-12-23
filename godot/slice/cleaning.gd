@@ -5,13 +5,17 @@ extends Node3D
 const Upgrades := preload("res://slice/upgrades.gd")
 const Arms := preload("res://slice/arms.gd")
 const Sponge := preload("res://slice/sponge.gd")
+const Handling := preload("res://slice/handling.gd")
 
 var game: Node
 var held := Node3D.new()          # what you see in your hands (child of the camera)
 var arms := Arms.new()
+var handling := Handling.new()   # how the tool moves
+var _bits_in := 0.0               # until the next puff of scraps
+var _casting := -1.0             # seconds until a staff lets go, or -1
 var stream := CPUParticles3D.new()
+var _wet: StandardMaterial3D
 var cooldown := 0.0
-var _anim := 0.0                  # 1 just after a use, falling to 0
 var _spin := 0.0                  # where the rotary head is in its circle
 var _stroke := {}                 # a scraper stroke in progress
 var _waves: Array = []
@@ -28,6 +32,8 @@ var _scrub_in := 0.0
 func setup(owner_game: Node) -> void:
 	game = owner_game
 	game.player.camera.add_child(held)
+	held.add_child(handling)
+	handling.setup(game)
 	game.player.camera.add_child(arms)
 	arms.setup(game)
 	game.player.camera.add_child(sponge)
@@ -37,9 +43,8 @@ func setup(owner_game: Node) -> void:
 	stream.lifetime = 0.4
 	stream.local_coords = false
 	stream.mesh = game.scenery.ball(0.08)
-	var wet: StandardMaterial3D = game.scenery._mat(Color.WHITE, 0.3, 0.4)
-	wet.vertex_color_use_as_albedo = true
-	stream.material_override = wet
+	_wet = game.scenery._mat(Color.WHITE, 0.3, 0.4)
+	_wet.vertex_color_use_as_albedo = true
 	stream.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
 	stream.emission_sphere_radius = 0.15
 	stream.spread = 5.0
@@ -66,13 +71,15 @@ func bite(share := 1.0) -> Dictionary:
 ## `pressed` is a fresh click; `down` means the button is being held.
 func update(delta: float, pressed: bool, down: bool, can_use: bool) -> void:
 	cooldown -= delta
+	_bits_in -= delta
 	_clicked = _clicked or pressed
 	stream.emitting = false
-	_anim = maxf(_anim - delta * 4.0, 0.0)
 	_wash(delta, down or pressed, can_use)
 	if not can_use or not sign_here.is_empty():
 		_clicked = false
 		_stroke = {}
+		_casting = -1.0
+		handling.stroke = -1.0
 	else:
 		var kind: String = spec().kind
 		# bare hands must click every patch until you have quick hands
@@ -97,8 +104,9 @@ func update(delta: float, pressed: bool, down: bool, can_use: bool) -> void:
 			_clicked = false      # only a click just before the next use is remembered
 	_update_reach(delta, can_use)
 	_update_stroke(delta)
+	_update_cast(delta)
 	_update_waves(delta)
-	_update_held(delta, down and can_use)
+	_update_held(delta)
 
 ## An ancient sign in front of you: the tool goes down and the sponge comes up.
 func _wash(delta: float, on: bool, can_use: bool) -> void:
@@ -119,6 +127,12 @@ func _wash(delta: float, on: bool, can_use: bool) -> void:
 			game.sfx.play("scrub", randf_range(0.85, 1.15))
 		game.features.wash(hit.position, delta)
 	sponge.suds(_washing, hit.get("position", Vector3.ZERO), hit.get("normal", Vector3.UP))
+
+## Tells the hands where the tool meets the stone.
+func _touch(hit: Dictionary) -> void:
+	handling.touching = true
+	handling.touch = hit.position if not hit.is_empty() else game.player.camera.global_position + game.aim_direction() * minf(spec().reach, 12.0)
+	handling.face = hit.normal if not hit.is_empty() else Vector3.UP
 
 # ---------- the tools ----------
 
@@ -168,15 +182,26 @@ func _start_stroke() -> void:
 	if along.length() < 0.3:  # looking straight down on it: pull toward your feet
 		along = game.player.global_basis.z - hit.normal * game.player.global_basis.z.dot(hit.normal)
 	along = along.normalized()
-	_stroke = {"from": hit.position - along * 0.8, "along": along, "normal": hit.normal, "across": along.cross(hit.normal).normalized(), "age": 0.0, "done": 0.0, "bite": bite(0.0)}
+	_stroke = {"from": hit.position - along * 0.8, "along": along, "normal": hit.normal, "across": along.cross(hit.normal).normalized(), "age": 0.0, "done": 0.0, "bite": bite(0.0), "long": wait_time()}
 	cooldown = wait_time()
-	game.sfx.play("scrape", 1.0 if spec().width < 2.0 else 0.75)
+	handling.start()
+	_touch(hit)
+	handling.drag = along
+	handling.blade = _stroke.from
 
 func _update_stroke(delta: float) -> void:
 	if _stroke.is_empty():
 		return
 	_stroke.age += delta
-	var t := clampf(_stroke.age / (wait_time() * 0.8), 0.0, 1.0)
+	# the blade is planted, dragged home, and flicked clean: it cuts only on the way home
+	var f := clampf(_stroke.age / (_stroke.long * 0.97), 0.0, 1.0)
+	handling.stroke = f
+	if f < Handling.PLANT:
+		return
+	if not _stroke.has("sounded"):
+		_stroke.sounded = true
+		game.sfx.play("scrape", 1.0 if spec().width < 2.0 else 0.75)
+	var t := smoothstep(Handling.PLANT, Handling.LIFT, f)
 	var length: float = spec().length
 	var half: float = spec().width * 0.5
 	var from: Vector3 = _stroke.from
@@ -186,35 +211,41 @@ func _update_stroke(delta: float) -> void:
 	var done := length * t
 	# the blade's strength is spread along the stroke
 	_stroke.bite.left += bite(t - _stroke.done).left
+	var cut: bool = t > _stroke.done
 	_stroke.done = t
+	handling.blade = _stroke.from + _stroke.along * length * t
+	var bite_: Dictionary = _stroke.bite
+	if f >= 1.0:
+		_stroke = {}
+		handling.stroke = -1.0
+	if not cut:
+		return
 	var strip := func(p: Vector3) -> bool:
 		var d := p - from
 		var a := d.dot(along)
 		return a >= -0.4 and a <= done and absf(d.dot(across)) <= half and absf(d.dot(normal)) < 1.6
-	var got: Dictionary = game.scrape(from + along * done * 0.5, maxf(done * 0.5, half) + 1.4, normal, strip, _stroke.bite)
+	var got: Dictionary = game.scrape(from + along * done * 0.5, maxf(done * 0.5, half) + 1.4, normal, strip, bite_)
 	_take(got, from + along * done, along)
-	_anim = 1.0 - t
-	if t >= 1.0:
-		_stroke = {}
+	if got.area > 0.0:
+		handling.got = minf(handling.got + got.area / bite().size, 1.0)
 
 ## Scrubbing: cleans wherever the bristles touch, for as long as you hold.
 func _brush() -> void:
 	var hit: Dictionary = game.look_at_point(spec().reach)
 	if hit.is_empty():
 		return
-	_anim = 1.0
+	_touch(hit)
 	if cooldown > 0.0:
 		return
 	cooldown = wait_time()
 	_take(game.scrape(hit.position, spec().radius, hit.normal, Callable(), bite()), hit.position, hit.normal)
-	game.sfx.play("brush")
 
 ## The spinning head travels in a circle around the point you aim at.
 func _rotary() -> void:
 	var hit: Dictionary = game.look_at_point(spec().reach)
 	if hit.is_empty():
 		return
-	_anim = 1.0
+	_touch(hit)
 	if cooldown > 0.0:
 		return
 	cooldown = wait_time()
@@ -233,10 +264,10 @@ func _rotary() -> void:
 ## A cone of suction: a wider bite the further away it reaches.
 func _vacuum() -> void:
 	var hit: Dictionary = game.look_at_point(spec().reach)
-	_anim = 1.0
+	_touch(hit)
 	if hit.is_empty():
 		return
-	var muzzle: Vector3 = game.muzzle()
+	var muzzle: Vector3 = handling.mouth()
 	stream.global_position = hit.position
 	stream.direction = (muzzle - hit.position).normalized()
 	var speed: float = hit.position.distance_to(muzzle) / stream.lifetime
@@ -256,8 +287,8 @@ func _spray() -> void:
 	var hit: Dictionary = game.look_at_point(spec().reach)
 	var camera: Camera3D = game.player.camera
 	var at: Vector3 = hit.position if not hit.is_empty() else camera.global_position + game.aim_direction() * spec().reach
-	var muzzle: Vector3 = game.muzzle()
-	_anim = 1.0
+	_touch(hit)
+	var muzzle: Vector3 = handling.mouth()
 	stream.global_position = muzzle
 	stream.direction = (at - muzzle).normalized()
 	var speed: float = at.distance_to(muzzle) / stream.lifetime
@@ -276,7 +307,22 @@ func _wave() -> void:
 	if cooldown > 0.0:
 		return
 	cooldown = wait_time()
-	_anim = 1.0
+	handling.start()
+	_casting = wait_time() * Handling.LOOSE
+
+func _update_cast(delta: float) -> void:
+	if spec().kind != "staff" or handling.stroke < 0.0:
+		return
+	handling.stroke += delta / wait_time()
+	if handling.stroke >= 1.0:
+		handling.stroke = -1.0
+	if _casting >= 0.0:
+		_casting -= delta
+		if _casting < 0.0:
+			_let_go()
+
+## The spell leaves the staff.
+func _let_go() -> void:
 	var radius: float = spec().radius
 	var aim: Vector3 = game.aim_direction()
 	var side := aim.cross(Vector3.UP).normalized()
@@ -334,14 +380,20 @@ func _take(got: Dictionary, at: Vector3, toward: Vector3) -> void:
 			game.say("Hardened crust. Hands manage it slowly; a scraper bites it far better.", 5.0)
 	if got.area <= 0.0:
 		if got.tough > 0:
-			game.throw_bits(at, toward.normalized(), got)
+			_throw(at, toward, got)
 		return
 	var worth: float = got.worth
 	# he sleeps sweeter under gentle hands: the head pays more to quiet tools
 	if got.head > 0.0 and spec().kind in ["grab", "scraper", "brush", "rotary"]:
 		worth *= 1.25
 	game.collect(game.units(worth))
-	game.throw_bits(at, toward.normalized(), got)
+	_throw(at, toward, got)
+
+## Scraps in puffs: a steady tool must not bury itself in leaves.
+func _throw(at: Vector3, toward: Vector3, got: Dictionary) -> void:
+	if spec().kind in ["grab", "staff"] or _bits_in <= 0.0:
+		_bits_in = 0.22
+		game.throw_bits(at, toward.normalized(), got)
 
 # ---------- what you see ----------
 
@@ -351,27 +403,43 @@ func model(n: int) -> Node3D:
 		var row: Dictionary = Upgrades.EQUIPMENT[n]
 		var out: Node3D = load("res://assets/items/%s.glb" % row.get("model", id)).instantiate()
 		if row.has("tint"):
-			var glow: Material = game.scenery._mat(Color(row.tint), 0.4, 0.6)
+			# the crystal and the steel take the new light; the wood only darkens
 			for mesh: MeshInstance3D in out.find_children("*", "MeshInstance3D", true, false):
-				mesh.material_overlay = null
-				mesh.material_override = glow
+				for k in mesh.mesh.get_surface_count():
+					var was := mesh.mesh.surface_get_material(k) as BaseMaterial3D
+					var cold: bool = was != null and was.albedo_color.b >= was.albedo_color.r * 0.95
+					var colour := Color(row.tint) if cold else was.albedo_color.darkened(0.35)
+					mesh.set_surface_override_material(k, game.scenery._mat(colour, 0.35, 0.7 if cold else 0.0))
 		return out
 	return Node3D.new()           # bare hands are the arms themselves
 
 func show_tool() -> void:
 	_stroke = {}
 	_clicked = false
+	_casting = -1.0
 	for node in held.get_children():
+		if node == handling:
+			continue
 		held.remove_child(node)
 		node.queue_free()
 	_reaching = {}
+	# a vacuum draws moss in, a sprayer throws water
+	stream.mesh = game.hand._sprig if spec().kind == "vacuum" else Handling.droplet(0.014, 0.34)
+	stream.particle_flag_align_y = spec().kind == "sprayer"
+	stream.emission_sphere_radius = 0.6 if spec().kind == "vacuum" else 0.03
+	stream.angle_max = 360.0 if spec().kind == "vacuum" else 0.0
+	stream.spread = 3.0 if spec().kind == "vacuum" else 4.5
+	stream.material_override = null if spec().kind == "vacuum" else _wet
+	stream.scale_amount_min = 0.35 if spec().kind == "vacuum" else 0.5
+	stream.scale_amount_max = 0.75 if spec().kind == "vacuum" else 1.0
 	arms.reset()
 	arms.set_gloves(spec().id == "gloves")
 	if spec().kind != "grab":
 		held.add_child(model(game.tool))
-	_update_held(0.0, false)
+	handling.show_tool(held.get_child(1) if held.get_child_count() > 1 else null, spec().kind, spec().id)
+	_update_held(0.0)
 
-func _update_held(delta: float, _down: bool) -> void:
+func _update_held(delta: float) -> void:
 	var kind: String = spec().kind
 	arms.visible = held.visible
 	var away := smoothstep(0.0, 0.5, _sponge_up)
@@ -385,31 +453,5 @@ func _update_held(delta: float, _down: bool) -> void:
 		sponge.rotation = Vector3(0.12, 0.1 + cos(turn) * 0.1 * rub, 0.1 + sin(turn) * 0.12 * rub)
 		arms.update(delta, sponge, "sponge")
 		return
-	if held.get_child_count() == 0:
-		arms.update(delta, null, kind)
-		return
-	var t := Time.get_ticks_msec() * 0.001
-	var a := _anim
-	var one: Node3D = held.get_child(0)
-	match kind:
-		"scraper":
-			# the blade goes out and comes back with the stroke
-			one.position = Vector3(0.3, -0.36, -0.66 - a * 0.3)
-			one.rotation = Vector3(0.3 - a * 0.25, 0.3, 0)
-		"brush":
-			one.position = Vector3(0.24 + sin(t * 17.0) * 0.07 * a, -0.28, -0.62 + cos(t * 17.0) * 0.05 * a)
-			one.rotation = Vector3(0.25, sin(t * 17.0) * 0.12 * a, 0)
-		"rotary":
-			one.position = Vector3(0.24 + cos(t * 26.0) * 0.015 * a, -0.3 + sin(t * 26.0) * 0.015 * a, -0.6)
-			one.rotation = Vector3(0.35, 0.1, sin(t * 26.0) * 0.08 * a)
-		"vacuum":
-			one.position = Vector3(0.34, -0.34, -0.72) + Vector3(sin(t * 61.0), sin(t * 47.0), 0) * 0.006 * a
-			one.rotation = Vector3(0.05, 0.08, 0)
-		"sprayer":
-			one.position = Vector3(0.28, -0.27, -0.5 + 0.04 * a)
-			one.rotation = Vector3(0.05 + sin(t * 40.0) * 0.008 * a, 0.08, 0)
-		"staff":
-			var swing := sin(a * PI)
-			one.position = Vector3(0.46 - swing * 0.18, -0.5 + swing * 0.1, -0.92 - swing * 0.2)
-			one.rotation = Vector3(-0.15 - swing * 0.8, 0.1, swing * 0.3)
-	arms.update(delta, one, kind)
+	handling.update(delta)
+	arms.update(delta, handling.tool, handling.grip if handling.tool != null else kind)

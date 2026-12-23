@@ -16,11 +16,16 @@ const CONTACT := 0.26            # share of a grab before the fingers close on i
 const GRIPS := {
 	"sponge": [[Vector3(0.0, -0.02, 0.075), Vector3(-0.3, 1.0, 0.0), Vector3(0, 0, -1), 0.22]],
 	"scraper": [[Vector3(0, 0.0, 0.1), Vector3(-0.55, 0.05, -0.8), Vector3(0, -1, 0), 0.85]],
+	# the wide blade wants the other hand on its back
+	"wide": [[Vector3(0, 0.0, 0.09), Vector3(-0.45, 0.05, -0.85), Vector3(0, -1, 0), 0.85],
+		[Vector3(-0.13, -0.045, -0.2), Vector3(0.35, -0.05, -0.95), Vector3(0, -1, 0), 0.25]],
 	"brush": [[Vector3(0, 0.075, 0.03), Vector3(-0.1, -0.1, -1), Vector3(0, -1, 0), 0.4]],
 	"rotary": [[Vector3(0, 0.08, 0.03), Vector3(-0.2, -0.1, -1), Vector3(0, -1, 0), 0.55],
 		[Vector3(-0.15, -0.06, 0.02), Vector3(0.1, 0.0, -1), Vector3(1, 0, 0), 0.35]],
 	"vacuum": [[Vector3(0.0, 0.19, 0.04), Vector3(-0.5, 0, -0.85), Vector3(0, -1, 0), 0.9],
 		[Vector3(-0.15, -0.06, -0.12), Vector3(0.45, 0, -0.9), Vector3(0.8, 0.6, 0), 0.3]],
+	"cyclone": [[Vector3(0.235, 0.05, 0.06), Vector3(-0.15, 0.55, -0.8), Vector3(-1, -0.1, 0), 0.45],
+		[Vector3(-0.17, -0.12, -0.08), Vector3(0.35, 0.2, -0.9), Vector3(0.75, 0.6, 0), 0.4]],
 	"sprayer": [[Vector3(0.02, -0.08, 0.1), Vector3(0, 0.1, -1), Vector3(-1, 0, 0), 0.85],
 		[Vector3(-0.02, -0.03, -0.18), Vector3(0.5, 0, -0.85), Vector3(0.3, 1, 0), 0.6]],
 	"staff": [[Vector3(0.03, -0.1, 0), Vector3(-0.15, 0.0, -1), Vector3(-1, 0, 0), 0.95]],
@@ -141,7 +146,7 @@ func update(delta: float, tool_node: Node3D, kind: String) -> void:
 			if n < grips.size() and tool_node != null:
 				var grip: Array = grips[n]
 				var turn: Basis = tool_node.basis.orthonormalized()
-				pose.at = tool_node.transform * (grip[0] as Vector3)
+				pose.at = tool_node.transform * (grip[0] as Vector3 + (tool_node.get_meta("slide", Vector3.ZERO) if n == 1 else Vector3.ZERO))
 				pose.out = turn * (grip[1] as Vector3)
 				pose.face = turn * (grip[2] as Vector3)
 				pose.curl = grip[3]
