@@ -193,9 +193,10 @@ func approaches(a: int) -> Array:
 			var p := Vector3(mid.x, 1.2, mid.z) + out * float(d)
 			var q := PhysicsRayQueryParameters3D.create(p, p - out * 2.0, 2)
 			var hit: Dictionary = game.get_world_3d().direct_space_state.intersect_ray(q)
-			if not hit.is_empty() and hit.normal.y < 0.68 and hit.normal.y > -0.5:
-				var at: Vector3 = hit.position + out * 1.0
-				found.append(Vector3(at.x, 0.1, at.z))
+			if not hit.is_empty():  # the first thing met is his outside; further in is not a place to stand
+				if hit.normal.y < 0.68 and hit.normal.y > -0.5:
+					var at: Vector3 = hit.position + out * 1.0
+					found.append(Vector3(at.x, 0.1, at.z))
 				break
 	return found
 
@@ -528,32 +529,29 @@ func run() -> void:
 	check([game.tool, game.magic, game.power, hand.turns] == had, "tool, money and poses survive loading")
 	check(bought.all(func(id): return game.owned.has(id)) and game.workshop_seen, "every purchase survives loading (%d)" % bought.size())
 
-	# a save from before the feet were cut off
-	var whole: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("user://game_test.json"))
-	for side in ["r", "l"]:
-		var bytes := {}
-		for label in ["leg_" + side, "foot_" + side]:
-			var has: PackedByteArray = hand.parts[label].has
-			var kept_at: Array = hand._from_whole_leg[label]
-			for k in kept_at.size():
-				bytes[int(kept_at[k])] = has[k]
-		var joined := PackedByteArray()
-		joined.resize(bytes.size())
-		var keys := bytes.keys()
-		keys.sort()
-		for k in keys.size():
-			joined[k] = bytes[keys[k]]
-		whole.moss["leg_" + side] = Marshalls.raw_to_base64(joined.compress(FileAccess.COMPRESSION_DEFLATE))
-		whole.moss.erase("foot_" + side)
-	whole.moss.erase("buried")
-	var old_legs := FileAccess.open("user://game_test.json", FileAccess.WRITE)
-	old_legs.store_string(JSON.stringify(whole))
-	old_legs.close()
+	# a save from before the joints were recut
+	var old_save: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("user://game_test.json"))
+	var points: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/giant/moss_points.json"))
+	var mossy_at := {}
+	for label: String in hand.parts:
+		var piece: Dictionary = hand.parts[label]
+		for i in piece.has.size():
+			if piece.ids[i] >= 0:
+				mossy_at[piece.ids[i]] = piece.has[i]
+	old_save.moss = {}
+	for label: String in points.old_whole:
+		var bytes := PackedByteArray()
+		for id: float in points.old_whole[label]:
+			bytes.append(mossy_at.get(int(id), 1))
+		old_save.moss[label] = Marshalls.raw_to_base64(bytes.compress(FileAccess.COMPRESSION_DEFLATE))
+	var old_file := FileAccess.open("user://game_test.json", FileAccess.WRITE)
+	old_file.store_string(JSON.stringify(old_save))
+	old_file.close()
 	DirAccess.remove_absolute("user://game_test.json.bak")
 	game.free()
 	await wait(3)
 	await start()
-	check(game.load_game(), "a save with one-piece legs loads")
+	check(game.load_game(), "a save from before the recut loads")
 	hand = game.hand
 	var drift := 0.0
 	for a in 8:
