@@ -11,6 +11,7 @@ const Cleaning := preload("res://slice/cleaning.gd")
 const Pixies := preload("res://slice/pixies.gd")
 const Shop := preload("res://slice/shop.gd")
 const Quake := preload("res://slice/quake.gd")
+const Region := preload("res://slice/region.gd")
 const Diagram := preload("res://slice/diagram.gd")
 
 const TOOLS := Upgrades.EQUIPMENT
@@ -41,6 +42,7 @@ var cleaning := Cleaning.new()
 var pixies := Pixies.new()
 var shop := Shop.new()
 var quake := Quake.new()
+var region := Region.new()
 var _shake_left := 0.0
 var owned := {"hands": true, "pouch": true}
 var workshop_seen := false
@@ -109,6 +111,8 @@ func _ready() -> void:
 	add_child(cleaning)
 	cleaning.setup(self)
 	add_child(quake)
+	add_child(region)
+	region.setup(self)
 	add_child(pixies)
 	pixies.setup(self)
 	_build_effects()
@@ -231,6 +235,7 @@ func _process(delta: float) -> void:
 	cleaning.update(delta, pressed, down, can_use)
 	_update_piles()
 	pixies.update(delta)
+	region.update(delta)
 	_feed()
 	_check_areas()
 	_update_hint(delta)
@@ -278,8 +283,8 @@ func ray(from: Vector3, to: Vector3) -> Dictionary:
 	return {}
 
 ## Removes moss, respecting the one rule: his head waits for the end.
-func scrape(at: Vector3, radius: float, facing: Vector3, inside := Callable()) -> Dictionary:
-	return hand.scrape(at, radius, facing, _allowed, inside)
+func scrape(at: Vector3, radius: float, facing: Vector3, inside := Callable(), bite := {}) -> Dictionary:
+	return hand.scrape(at, radius, facing, _allowed, inside, bite)
 
 func _allowed(a: int) -> bool:
 	if a != Giant.HEAD or head_open():
@@ -819,7 +824,7 @@ func save_game() -> bool:
 	var lying: Array = piles.map(func(p): return [p.at.x, p.at.y, p.at.z, p.count])
 	# mid-turn he counts as already turned
 	var data := {"version": 3, "tool": tool, "owned": owned.keys(), "workshop": workshop_seen, "magic": magic, "power": power, "sack": sack, "turns": hand.turns,
-		"finished": finished, "restored": restored, "found": discovered, "awake": awake, "piles": lying, "moss": hand.save_state(),
+		"finished": finished, "restored": restored, "mark": region.found, "stirred": region.stirred, "found": discovered, "awake": awake, "piles": lying, "moss": hand.save_state(),
 		"player": [player.position.x, player.position.y, player.position.z, player.rotation.y]}
 	# write beside the old file first, and keep the old one as a backup
 	var file := FileAccess.open(save_path + ".tmp", FileAccess.WRITE)
@@ -869,6 +874,9 @@ func _restore(data: Dictionary) -> void:
 			hand.pose(a, float(hand.turns[a] % 2))
 		if done(a):
 			_add_villagers(3)
+	if data.get("mark", false):
+		region.reveal(true)
+	region.stirred = data.get("stirred", false)
 	for p in data.piles:
 		var pile := _new_pile(Vector3(p[0], p[1], p[2]))
 		pile.count = p[3]

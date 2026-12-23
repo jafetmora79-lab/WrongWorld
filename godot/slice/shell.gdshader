@@ -11,6 +11,8 @@ varying vec3 local_normal;
 varying float amount;
 varying float cursed;
 varying float depth;
+varying float rooted;
+varying float crust;
 
 float hash(vec3 p) {
 	return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453);
@@ -25,14 +27,21 @@ float noise(vec3 p) {
 }
 
 void vertex() {
-	amount = texelFetch(mask, ivec2(round(UV)), 0).r;
+	float row = floor(UV.y + 0.5);
+	float growth = floor((row + 0.5) / 1000.0);
+	rooted = 1.0 - min(abs(growth - 1.0), 1.0);
+	crust = 1.0 - min(abs(growth - 2.0), 1.0);
+	amount = texelFetch(mask, ivec2(int(UV.x + 0.5), int(row - growth * 1000.0)), 0).r;
 	local = VERTEX;
 	local_normal = NORMAL;
 	cursed = UV2.y;
 	depth = UV2.x;
 	// uneven cushions; flattened toward the cleaned edge
 	float lump = 0.75 + noise(VERTEX * 1.5) * 0.5;
-	VERTEX += NORMAL * (0.025 + layer * UV2.x * lump) * smoothstep(0.35, 1.0, amount);
+	// roots stand thicker; crust is a hard flat slab with broken edges
+	float thick = mix(UV2.x * lump, UV2.x * 1.5 * lump, rooted);
+	thick = mix(thick, 0.34 + step(0.5, noise(VERTEX * 0.9)) * 0.14, crust);
+	VERTEX += NORMAL * (0.025 + layer * thick) * smoothstep(0.35, 1.0, amount);
 }
 
 void fragment() {
@@ -42,7 +51,7 @@ void fragment() {
 		discard;
 	}
 	float strand = noise(local * 12.0) * 0.65 + noise(local * 29.0) * 0.35;
-	if (layer > 0.01 && strand < 0.16 + layer * 0.58) {
+	if (crust < 0.5 && layer > 0.01 && strand < 0.16 + layer * 0.58) {
 		discard;
 	}
 	float patch_ = noise(local * 0.8);
@@ -53,5 +62,15 @@ void fragment() {
 	float curse = smoothstep(0.35, 0.65, cursed + (noise(local * 2.6) - 0.5) * 0.8);
 	ALBEDO = mix(green, purple, curse) * (0.55 + layer * 0.8) * (0.8 + fine * 0.45) * mix(0.35, 1.0, smoothstep(0.08, 0.26, depth));
 	EMISSION = vec3(0.09, 0.02, 0.13) * curse * smoothstep(0.82, 0.95, noise(local * 7.0)) * layer;
-	ROUGHNESS = 1.0;
+	// rooted growth: darker leaf, netted with pale brown roots
+	float net = abs(noise(local * 1.3 + noise(local * 2.0) * 0.8) - 0.5);
+	float root = rooted * (1.0 - smoothstep(0.04, 0.11, net));
+	ALBEDO = mix(ALBEDO, ALBEDO * 0.6, rooted);
+	ALBEDO = mix(ALBEDO, vec3(0.40, 0.23, 0.09) * (0.8 + layer * 0.7), root);
+	// crust: broken plates of dull violet, glowing faintly in the seams
+	float seam = 1.0 - smoothstep(0.015, 0.05, abs(noise(local * 1.9) - 0.5));
+	vec3 slab = mix(vec3(0.085, 0.05, 0.10), vec3(0.16, 0.14, 0.11), noise(local * 3.0)) * (0.7 + fine * 0.6);
+	ALBEDO = mix(ALBEDO, mix(slab, vec3(0.02, 0.01, 0.03), seam), crust);
+	EMISSION = mix(EMISSION, vec3(0.22, 0.03, 0.30) * seam * layer * 0.6, crust);
+	ROUGHNESS = mix(1.0, 0.55, crust);
 }

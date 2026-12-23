@@ -106,3 +106,27 @@ Order matters: each step should be played and judged before the next.
 
 ## Before a store page
 Two quick web searches in December 2026 found no Steam game with this premise. That is not proof, and cleaning incrementals are a busy genre. Check the name and premise again.
+
+## Phase 3: the campaign (direction)
+Target 6 to 9 hours: the Forest Guardian (this giant, 3.5 to 4.5 h), then a
+stone turtle, the Mountain Guardian (2.5 to 4.5 h), built only once the first is
+proven fun. No prestige reset, no respawning moss, no second currency.
+
+- **Growth:** soft, rooted, hardened crust, ancient corruption, deep-rooted
+  curse. Tougher growth takes more uses and pays more magic. Layers only in
+  special places.
+- **Regions** each get their own traversal, cleaning and discovery. The back is
+  hidden until he rolls. A noise or stirring mechanic belongs to the head; it
+  must never cost progress.
+- **Movements:** hand, arm, legs, partial roll, head lifts, awakening.
+- **Village** recovers in six visible stages that give practical help.
+
+### Measured on the current build (150 m giant)
+- 91,700 moss in total (about 23,000 m2 of coat).
+- Perfect-aim removal: hands 9 magic/s, wide scraper 120/s, rotary 380/s,
+  sprayer 1,400/s. At those rates the upgraded tools strip him in minutes.
+  **This, more than size, is why the game is short.** The tool curve has to be
+  compressed and growth toughness raised before content will last.
+- Scale: doubling to 300 m gives 4x the surface but coarser moss and collision
+  detail, and every placed object must move. Not adopted yet; decide after the
+  throughput curve is fixed.

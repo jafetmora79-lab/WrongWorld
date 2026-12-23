@@ -6,19 +6,19 @@ const CATEGORIES := ["Equipment", "Abilities", "Collection", "Companions"]
 
 ## The tool ladder. kind decides how it cleans (see cleaning.gd).
 const EQUIPMENT := [
-	{"id": "hands", "name": "Bare hands", "price": 0, "kind": "grab", "radius": 0.7, "reach": 4.5, "cooldown": 0.34, "text": "Pick one patch at a time."},
-	{"id": "gloves", "name": "Gardening gloves", "price": 350, "kind": "grab", "radius": 1.15, "reach": 4.5, "cooldown": 0.36, "text": "Bigger handfuls with every grab."},
-	{"id": "scraper", "name": "Hand scraper", "price": 1200, "kind": "scraper", "width": 1.1, "length": 4.0, "reach": 5.0, "cooldown": 0.55, "text": "Peels a long strip toward you."},
-	{"id": "wide_scraper", "name": "Wide scraper", "price": 1500, "kind": "scraper", "width": 2.8, "length": 4.8, "reach": 5.5, "cooldown": 0.65, "text": "Lifts broad sheets of moss."},
-	{"id": "brush", "name": "Stone brush", "price": 1300, "kind": "brush", "radius": 1.7, "reach": 5.5, "cooldown": 0.09, "text": "Hold and scrub: cleans wherever it touches."},
-	{"id": "rotary", "name": "Rotary brush", "price": 1600, "kind": "rotary", "radius": 2.4, "reach": 6.0, "cooldown": 0.08, "text": "A spinning head sweeps in circles."},
-	{"id": "rotary2", "name": "Enchanted rotary brush", "price": 1900, "kind": "rotary", "radius": 3.4, "reach": 8.0, "cooldown": 0.07, "text": "Crystal powered, much wider."},
-	{"id": "vacuum", "name": "Moss vacuum", "price": 2200, "kind": "vacuum", "angle": 14.0, "radius": 2.8, "reach": 14.0, "cooldown": 0.1, "text": "Sucks moss off in a cone."},
-	{"id": "cyclone", "name": "Cyclone vacuum", "price": 2500, "kind": "vacuum", "angle": 18.0, "radius": 3.7, "reach": 19.0, "cooldown": 0.09, "text": "Stronger suction, longer reach."},
-	{"id": "sprayer", "name": "Pressure sprayer", "price": 2800, "kind": "sprayer", "radius": 4.2, "reach": 38.0, "cooldown": 0.08, "text": "Blasts moss from far and high."},
-	{"id": "sprayer2", "name": "Enchanted pressure sprayer", "price": 3100, "kind": "sprayer", "radius": 5.2, "reach": 46.0, "cooldown": 0.07, "text": "A wide crystal stream."},
-	{"id": "wind_staff", "name": "Wind staff", "price": 3600, "kind": "staff", "radius": 4.5, "reach": 36.0, "cooldown": 1.1, "text": "A gust tears moss away ahead of you."},
-	{"id": "ancient_staff", "name": "Ancient cleansing staff", "price": 4200, "kind": "staff", "radius": 7.5, "reach": 56.0, "cooldown": 1.0, "text": "The old magic. Clears hillsides."},
+	{"id": "hands", "power": 1.0, "name": "Bare hands", "price": 0, "kind": "grab", "radius": 0.7, "reach": 4.5, "cooldown": 0.34, "text": "Pick one patch at a time."},
+	{"id": "gloves", "power": 1.4, "name": "Gardening gloves", "price": 350, "kind": "grab", "radius": 1.15, "reach": 4.5, "cooldown": 0.36, "text": "Bigger handfuls with every grab."},
+	{"id": "scraper", "power": 2.2, "name": "Hand scraper", "price": 1200, "kind": "scraper", "width": 1.1, "length": 4.0, "reach": 5.0, "cooldown": 0.55, "text": "Peels a long strip toward you."},
+	{"id": "wide_scraper", "power": 2.6, "name": "Wide scraper", "price": 1500, "kind": "scraper", "width": 2.8, "length": 4.8, "reach": 5.5, "cooldown": 0.65, "text": "Lifts broad sheets of moss."},
+	{"id": "brush", "power": 0.55, "name": "Stone brush", "price": 1300, "kind": "brush", "radius": 1.7, "reach": 5.5, "cooldown": 0.09, "text": "Hold and scrub: cleans wherever it touches."},
+	{"id": "rotary", "power": 0.8, "name": "Rotary brush", "price": 1600, "kind": "rotary", "radius": 2.4, "reach": 6.0, "cooldown": 0.08, "text": "A spinning head sweeps in circles."},
+	{"id": "rotary2", "power": 1.2, "name": "Enchanted rotary brush", "price": 1900, "kind": "rotary", "radius": 3.4, "reach": 8.0, "cooldown": 0.07, "text": "Crystal powered, much wider."},
+	{"id": "vacuum", "power": 0.8, "name": "Moss vacuum", "price": 2200, "kind": "vacuum", "angle": 14.0, "radius": 2.8, "reach": 14.0, "cooldown": 0.1, "text": "Sucks moss off in a cone."},
+	{"id": "cyclone", "power": 1.2, "name": "Cyclone vacuum", "price": 2500, "kind": "vacuum", "angle": 18.0, "radius": 3.7, "reach": 19.0, "cooldown": 0.09, "text": "Stronger suction, longer reach."},
+	{"id": "sprayer", "power": 1.5, "name": "Pressure sprayer", "price": 2800, "kind": "sprayer", "radius": 4.2, "reach": 38.0, "cooldown": 0.08, "text": "Blasts moss from far and high."},
+	{"id": "sprayer2", "power": 2.2, "name": "Enchanted pressure sprayer", "price": 3100, "kind": "sprayer", "radius": 5.2, "reach": 46.0, "cooldown": 0.07, "text": "A wide crystal stream."},
+	{"id": "wind_staff", "power": 5.0, "name": "Wind staff", "price": 3600, "kind": "staff", "radius": 4.5, "reach": 36.0, "cooldown": 1.1, "text": "A gust tears moss away ahead of you."},
+	{"id": "ancient_staff", "power": 9.0, "name": "Ancient cleansing staff", "price": 4200, "kind": "staff", "radius": 7.5, "reach": 56.0, "cooldown": 1.0, "text": "The old magic. Clears hillsides."},
 ]
 
 const ABILITIES := [

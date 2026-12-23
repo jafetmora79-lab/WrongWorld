@@ -5,6 +5,8 @@ extends Node3D
 
 signal found(area: int, at: Vector3)  # something lay under the moss here
 
+const Growth := preload("res://slice/infestation.gd")
+
 const SHELLS := 8
 const UNIT_AREA := 0.25          # square metres of coat in one "moss"
 const BUCKET := 1.5
@@ -35,6 +37,7 @@ var _rings := {}                 # joint -> {centre, normal}: where the pieces m
 var _sprig: ArrayMesh
 var _rock: ShaderMaterial
 var _finds := {}                 # part name -> vertex hiding something
+var _noise := FastNoiseLite.new()
 
 func _ready() -> void:
 	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/giant/giant.json"))
@@ -47,6 +50,8 @@ func _ready() -> void:
 		var n: Array = info.rings[key].normal
 		_rings[key] = {"centre": Vector3(c[0], c[1], c[2]), "normal": Vector3(n[0], n[1], n[2])}
 	_sprig = _make_sprig()
+	_noise.seed = 7
+	_noise.frequency = 0.085
 	_rock = ShaderMaterial.new()
 	_rock.shader = load("res://slice/rock.gdshader")
 	_rock.set_shader_parameter("stone", load("res://assets/giant/stone.jpg"))
@@ -187,6 +192,18 @@ func _add_part(label: String, area_index: int) -> void:
 	var pixels := PackedByteArray()
 	pixels.resize(WIDTH * ceili(count / float(WIDTH)))
 	var find_vertex := -1
+	var kind := PackedByteArray()
+	kind.resize(count)
+	var health := PackedFloat32Array()
+	health.resize(count)
+	health.fill(1.0)
+	if Growth.LAYOUT.has(label):
+		for i in count:
+			kind[i] = Growth.kind_at(vertices[i] + part.origin, data[i].g, Growth.LAYOUT[label], _rings, _noise)
+	part.kind = kind
+	part.health = health
+	part.hit = PackedInt32Array()
+	part.hit.resize(count)
 	for i in count:
 		var at: Vector3 = vertices[i] + part.origin
 		var n := normals[i]
@@ -233,7 +250,8 @@ func _add_coat(part: Dictionary, arrays: Array) -> void:
 	shell[Mesh.ARRAY_INDEX] = arrays[Mesh.ARRAY_INDEX]
 	var lookup := PackedVector2Array()
 	for i in part.vertices.size():
-		lookup.append(Vector2(i % WIDTH, i / WIDTH))
+		# the growth kind rides above the row number
+		lookup.append(Vector2(i % WIDTH, i / WIDTH + 1000 * part.kind[i]))
 	shell[Mesh.ARRAY_TEX_UV] = lookup
 	shell[Mesh.ARRAY_TEX_UV2] = part.coat
 	var mesh := ArrayMesh.new()
@@ -280,7 +298,7 @@ func _add_sprigs(part: Dictionary, data: PackedColorArray) -> void:
 	var chosen: Array[int] = []
 	for i in part.vertices.size():
 		# thicker in crevices, sparse on open stone
-		if part.has[i] and rng.randf() < 0.1 + data[i].g * 0.25:
+		if part.has[i] and part.kind[i] != Growth.HARD and rng.randf() < 0.1 + data[i].g * 0.25:
 			chosen.append(i)
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -345,8 +363,10 @@ func moving(a: int) -> Array:
 ## Removes the coat around `centre` on surfaces facing like `facing`.
 ## Returns {area, points, colours} for what actually came off.
 ## `inside` can narrow the shape: it gets a world position and says yes or no.
-func scrape(centre: Vector3, radius: float, facing: Vector3, allowed := Callable(), inside := Callable()) -> Dictionary:
-	var result := {"area": 0.0, "points": [], "colours": []}
+## `bite` is {power, tool, stamp}: tough growth takes several uses, and one use
+## (one stamp) hurts a point only once. Without a bite everything comes off.
+func scrape(centre: Vector3, radius: float, facing: Vector3, allowed := Callable(), inside := Callable(), bite := {}) -> Dictionary:
+	var result := {"area": 0.0, "worth": 0.0, "points": [], "colours": [], "tough": 0, "kind": 0}
 	for part in parts.values():
 		if allowed.is_valid() and not allowed.call(part.area_index):
 			continue
@@ -369,8 +389,24 @@ func scrape(centre: Vector3, radius: float, facing: Vector3, allowed := Callable
 						var world: Vector3 = space * v
 						if not reachable(world, space.basis * part.normals[i]) or (inside.is_valid() and not inside.call(world)):
 							continue
+						var k: int = part.kind[i]
+						if not bite.is_empty() and k != Growth.SOFT:
+							if part.hit[i] == bite.stamp:
+								continue
+							part.hit[i] = bite.stamp
+							var liked := Growth.LIKED if bite.tool in Growth.TYPES[k].likes else 1.0
+							part.health[i] -= bite.power * liked / Growth.TYPES[k].toughness
+							if part.health[i] > 0.001:
+								# it thins and frays before it lets go
+								part.pixels[i] = int(170 + 85 * part.health[i])
+								part.dirty = true
+								result.tough += 1
+								result.kind = maxi(result.kind, k)
+								continue
 						_clear(part, i)
 						result.area += part.share[i]
+						result.worth += part.share[i] * Growth.TYPES[k].value
+						result.kind = maxi(result.kind, k)
 						if result.points.size() < 12 and i % 5 == 0:
 							result.points.append(world)
 							result.colours.append(part.coat[i].y > 0.5)
@@ -416,11 +452,12 @@ func overall() -> float:
 
 ## The last scraps drop off by themselves, so nobody has to hunt for them.
 func shed(a: int, side: int) -> float:
-	var area: float = left[a][side]
+	var area := 0.0
 	for label in AREAS[a].parts:
 		var part: Dictionary = parts[label]
 		for i in part.vertices.size():
 			if part.has[i] and part.side[i] == side:
+				area += part.share[i] * Growth.TYPES[part.kind[i]].value
 				_clear(part, i)
 	left[a][side] = 0.0
 	return area
@@ -437,6 +474,18 @@ func find_moss(a: int, from: Vector3) -> Vector3:
 				if reachable(world, space.basis * part.normals[i]) and world.distance_squared_to(from) < best.distance_squared_to(from):
 					best = world
 	return best
+
+## Share of the coat already gone from around one point of a piece.
+func cleared_around(label: String, i: int, reach: float) -> float:
+	var part: Dictionary = parts[label]
+	var all := 0.0
+	var gone := 0.0
+	for j in part.vertices.size():
+		if part.share[j] > 0.0 and part.side[j] == part.side[i] and part.vertices[j].distance_to(part.vertices[i]) < reach and part.normals[j].dot(part.normals[i]) > 0.3:
+			all += part.share[j]
+			if not part.has[j]:
+				gone += part.share[j]
+	return gone / maxf(all, 0.001)
 
 func centre(a: int) -> Vector3:
 	var sum := Vector3.ZERO

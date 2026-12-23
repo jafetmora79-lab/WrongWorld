@@ -25,6 +25,8 @@ func _ready() -> void:
 	_sounds["breath"] = _noise(3.2, 0.03, 0.55)
 	_sounds["quake"] = _quake(7.4)
 	_sounds["thud"] = _boom(1.4)
+	_sounds["crack"] = _noise(0.09, 0.8, 0.5)
+	_sounds["root"] = _noise(0.2, 0.12, 0.7)
 	_sounds["chime"] = _tones([392.0, 523.0, 659.0, 784.0, 1046.0], 0.14)
 
 func play(sound: String, pitch := 1.0) -> void:

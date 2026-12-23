@@ -13,6 +13,8 @@ var _spin := 0.0                  # where the rotary head is in its circle
 var _stroke := {}                 # a scraper stroke in progress
 var _waves: Array = []
 var _clicked := false
+var _stamp := 0                   # which use this is
+var _crust_told := false
 
 func setup(owner_game: Node) -> void:
 	game = owner_game
@@ -42,6 +44,15 @@ func wait_time() -> float:
 	if game.owned.has("dexterity"):
 		t /= 1.3
 	return t
+
+## How hard one use of the tool in hand bites into tough growth.
+func bite() -> Dictionary:
+	_stamp += 1
+	var power: float = spec().power
+	if spec().kind == "grab" and game.owned.has("dexterity"):
+		power *= 1.3
+	power *= game.region.bite_bonus()
+	return {"power": power, "tool": spec().kind, "stamp": _stamp}
 
 ## `pressed` is a fresh click; `down` means the button is being held.
 func update(delta: float, pressed: bool, down: bool, can_use: bool) -> void:
@@ -84,11 +95,11 @@ func _grab() -> void:
 	var hit: Dictionary = game.look_at_point(spec().reach)
 	if hit.is_empty():
 		return
-	var got: Dictionary = game.scrape(hit.position, spec().radius, hit.normal)
+	var got: Dictionary = game.scrape(hit.position, spec().radius, hit.normal, Callable(), bite())
 	cooldown = wait_time()
 	_anim = 1.0
 	_take(got, hit.position, game.player.camera.global_position - hit.position)
-	if got.area > 0.0:
+	if got.area > 0.0 and got.kind == 0:
 		game.sfx.play("pull", 1.0 if game.tool == 0 else 0.8)
 
 ## A scraper lays its blade where you aim and draws a strip back toward you.
@@ -103,7 +114,7 @@ func _start_stroke() -> void:
 	if along.length() < 0.3:  # looking straight down on it: pull toward your feet
 		along = game.player.global_basis.z - hit.normal * game.player.global_basis.z.dot(hit.normal)
 	along = along.normalized()
-	_stroke = {"from": hit.position - along * 0.8, "along": along, "normal": hit.normal, "across": along.cross(hit.normal).normalized(), "age": 0.0}
+	_stroke = {"from": hit.position - along * 0.8, "along": along, "normal": hit.normal, "across": along.cross(hit.normal).normalized(), "age": 0.0, "bite": bite()}
 	cooldown = wait_time()
 	game.sfx.play("scrape", 1.0 if spec().width < 2.0 else 0.75)
 
@@ -123,7 +134,7 @@ func _update_stroke(delta: float) -> void:
 		var d := p - from
 		var a := d.dot(along)
 		return a >= -0.4 and a <= done and absf(d.dot(across)) <= half and absf(d.dot(normal)) < 1.6
-	var got: Dictionary = game.scrape(from + along * done * 0.5, maxf(done * 0.5, half) + 1.4, normal, strip)
+	var got: Dictionary = game.scrape(from + along * done * 0.5, maxf(done * 0.5, half) + 1.4, normal, strip, _stroke.bite)
 	_take(got, from + along * done, along)
 	_anim = 1.0 - t
 	if t >= 1.0:
@@ -138,7 +149,7 @@ func _brush() -> void:
 	if cooldown > 0.0:
 		return
 	cooldown = wait_time()
-	_take(game.scrape(hit.position, spec().radius, hit.normal), hit.position, hit.normal)
+	_take(game.scrape(hit.position, spec().radius, hit.normal, Callable(), bite()), hit.position, hit.normal)
 	game.sfx.play("brush")
 
 ## The spinning head travels in a circle around the point you aim at.
@@ -154,12 +165,11 @@ func _rotary() -> void:
 	var side: Vector3 = hit.normal.cross(Vector3.UP if absf(hit.normal.y) < 0.9 else Vector3.RIGHT).normalized()
 	var other: Vector3 = hit.normal.cross(side)
 	var reach: float = spec().radius
-	var got := {"area": 0.0, "colours": []}
+	var got := {"area": 0.0, "worth": 0.0, "colours": [], "tough": 0, "kind": 0}
+	var use := bite()
 	for k in 2:  # the two sides of the disc
 		var at: Vector3 = hit.position + (side * cos(_spin + k * PI) + other * sin(_spin + k * PI)) * reach * 0.55
-		var part: Dictionary = game.scrape(at, reach * 0.62, hit.normal)
-		got.area += part.area
-		got.colours.append_array(part.colours)
+		_add(got, game.scrape(at, reach * 0.62, hit.normal, Callable(), use))
 	_take(got, hit.position, hit.normal)
 	game.sfx.play("whirr", 1.0 if game.tool == 5 else 1.35)
 
@@ -183,7 +193,7 @@ func _vacuum() -> void:
 	game.sfx.play("vacuum", 1.4 if game.tool == 7 else 1.1)
 	var far: float = game.player.camera.global_position.distance_to(hit.position)
 	var radius := clampf(far * tan(deg_to_rad(spec().angle)), spec().radius, 6.0)
-	_take(game.scrape(hit.position, radius, hit.normal), hit.position, muzzle - hit.position)
+	_take(game.scrape(hit.position, radius, hit.normal, Callable(), bite()), hit.position, muzzle - hit.position)
 
 func _spray() -> void:
 	var hit: Dictionary = game.look_at_point(spec().reach)
@@ -202,7 +212,7 @@ func _spray() -> void:
 		return
 	cooldown = wait_time()
 	game.sfx.play("spray", 1.0 if game.tool == 9 else 0.8)
-	_take(game.scrape(hit.position, spec().radius, hit.normal), hit.position, hit.position - camera.global_position)
+	_take(game.scrape(hit.position, spec().radius, hit.normal, Callable(), bite()), hit.position, hit.position - camera.global_position)
 
 ## A front of wind that rolls outward, cleaning what it can see as it goes.
 func _wave() -> void:
@@ -214,7 +224,8 @@ func _wave() -> void:
 	var aim: Vector3 = game.aim_direction()
 	var side := aim.cross(Vector3.UP).normalized()
 	var from: Vector3 = game.player.camera.global_position
-	var got := {"area": 0.0, "colours": []}
+	var got := {"area": 0.0, "worth": 0.0, "colours": [], "tough": 0, "kind": 0}
+	var use := bite()
 	var last := Vector3.ZERO
 	for s in int(spec().reach / radius) + 1:
 		var far: float = radius * (0.7 + s)
@@ -224,10 +235,9 @@ func _wave() -> void:
 			var hit: Dictionary = game.ray(from, to + (to - from).normalized() * radius)
 			if hit.is_empty():
 				continue
-			var part: Dictionary = game.scrape(hit.position, radius, hit.normal)
-			if part.area > 0.0:
-				got.area += part.area
-				got.colours.append_array(part.colours)
+			var part: Dictionary = game.scrape(hit.position, radius, hit.normal, Callable(), use)
+			if part.area > 0.0 or part.tough > 0:
+				_add(got, part)
 				last = hit.position
 	_take(got, last, aim)
 	var ring := TorusMesh.new()
@@ -250,10 +260,25 @@ func _update_waves(delta: float) -> void:
 			node.queue_free()
 			_waves.erase(w)
 
+func _add(got: Dictionary, part: Dictionary) -> void:
+	got.area += part.area
+	got.worth += part.worth
+	got.tough += part.tough
+	got.kind = maxi(got.kind, part.kind)
+	got.colours.append_array(part.colours)
+
 func _take(got: Dictionary, at: Vector3, toward: Vector3) -> void:
+	# tough growth is felt even when it holds: a dry crack, a few chips
+	if got.kind > 0:
+		game.sfx.play("crack" if got.kind == 2 else "root", 1.0 if got.area > 0.0 else 1.35)
+		if got.kind == 2 and got.area <= 0.0 and spec().kind == "grab" and not _crust_told:
+			_crust_told = true
+			game.say("Hardened crust. Hands manage it slowly; a scraper bites it far better.", 5.0)
 	if got.area <= 0.0:
+		if got.tough > 0:
+			game.throw_bits(at, toward.normalized(), got)
 		return
-	game.collect(game.units(got.area))
+	game.collect(game.units(got.worth))
 	game.throw_bits(at, toward.normalized(), got)
 
 # ---------- what you see ----------
