@@ -1,4 +1,5 @@
-"""Shrinks a Godot web export so it can be hosted: gzips the engine and unpacks it in the page.
+"""Gets a Godot web export ready to be hosted where no file may be over 32 MB: gzips the engine
+and cuts the game's data in two; the page unpacks the one and joins the other as they load.
 
     godot --headless --path godot --export-release Web <dir>/index.html
     python3 godot/tools_web.py <dir>
@@ -9,12 +10,32 @@ out = pathlib.Path(sys.argv[1])
 wasm = out / "index.wasm"
 (out / "index.wasm.gz").write_bytes(gzip.compress(wasm.read_bytes(), 9))
 wasm.unlink()
+pack = (out / "index.pck").read_bytes()
+half = len(pack) // 2
+(out / "index1.pck").write_bytes(pack[:half])
+(out / "index2.pck").write_bytes(pack[half:])
+(out / "index.pck").unlink()
 
-SHIM = """<meta name="claude:search" content="Godot build of Don't Wake Him, a first-person incremental cleaning game. Pull, rake or wash cursed moss off a huge sleeping stone giant and feed it to cauldrons to buy better tools, in a mountain valley. Stylised 3D, early version.">
+SHIM = r"""<meta name="claude:search" content="Godot build of Don't Wake Him, a first-person incremental cleaning game. Pull, rake or wash cursed moss off a huge sleeping stone giant and feed it to cauldrons to buy better tools, in a mountain valley. Stylised 3D, early version.">
 <script>
-// The engine is stored gzipped; unpack it as Godot asks for it.
+// The engine is stored gzipped and the data in two halves; put them right as Godot asks for them.
 const realFetch = window.fetch.bind(window);
 window.fetch = async (url, options) => {
+  if (String(url).endsWith('index.pck')) {
+    const halves = await Promise.all([1, 2].map(n => realFetch(String(url).replace(/index\.pck$/, 'index' + n + '.pck'), options)));
+    const bad = halves.find(h => !h.ok);
+    if (bad) return bad;
+    return new Response(new ReadableStream({
+      async start(out) {
+        try {
+          for (const half of halves) {
+            const reader = half.body.getReader();
+            for (let next = await reader.read(); !next.done; next = await reader.read()) out.enqueue(next.value);
+          }
+          out.close();
+        } catch (error) { out.error(error); }
+      }}), {headers: {'Content-Type': 'application/octet-stream'}});
+  }
   if (!String(url).endsWith('index.wasm')) return realFetch(url, options);
   const packed = await realFetch(url + '.gz', options);
   if (!packed.ok) return packed;
