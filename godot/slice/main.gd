@@ -23,6 +23,7 @@ const Town := preload("res://slice/town.gd")
 const Thicket := preload("res://slice/thicket.gd")
 const Folk := preload("res://slice/folk.gd")
 const Kit := preload("res://slice/kit.gd")
+const Keeper := preload("res://slice/keeper.gd")
 const Houses := preload("res://slice/houses.gd")
 const Tutorial := preload("res://slice/tutorial.gd")
 
@@ -74,6 +75,7 @@ var save_path := "user://dont_wake_him.json"
 var _clicked := false
 var _tried_capture := false
 var _cursor := Vector2(-1, -1)
+var keeper := Keeper.new()
 var _bench_model := Node3D.new()
 var _bits: Array[CPUParticles3D] = []
 var _bit_next := 0
@@ -626,49 +628,92 @@ func _build_bench() -> void:
 		for z in [-0.42, 0.42]:
 			kit.beam(Vector3(x, 0, z), Vector3(x, 0.92, z), 0.15, kit.vary(Houses.WOOD))
 		kit.beam(Vector3(x, 0.3, -0.42), Vector3(x, 0.3, 0.42), 0.1, Houses.WOOD)
-	for x in [-1.75, 1.75]:                  # a lean-to over it
-		kit.beam(Vector3(x, 0, -1.0), Vector3(x, 2.9, -1.0), 0.17, kit.vary(Houses.WOOD))
+	for x in [-1.9, 1.9]:                    # a lean-to over it, deep enough to live in
+		kit.beam(Vector3(x, 0, -1.95), Vector3(x, 2.9, -1.95), 0.17, kit.vary(Houses.WOOD))
 		kit.beam(Vector3(x, 0, 0.75), Vector3(x, 2.9, 0.75), 0.17, kit.vary(Houses.WOOD))
 		kit.beam(Vector3(x, 2.2, 0.75), Vector3(x * 0.6, 2.85, 0.75), 0.11, Houses.WOOD)
-	kit.beam(Vector3(-1.9, 2.85, 0.75), Vector3(1.9, 2.85, 0.75), 0.16, Houses.WOOD)
-	Houses.boards(kit, 3.5, 2.8, Kit.put(Vector3(0, 0, -1.02)), Houses.PALE.darkened(0.2), 0.27)
-	Houses.roof(kit, 3.7, 2.1, 2.88, 0.95, Color("8d3f34"), Houses.PALE, 0.4, 0.1)
-	kit.box(Vector3(3.2, 0.07, 0.3), Kit.put(Vector3(0, 1.75, -0.85)), Houses.PALE, true)
-	kit.box(Vector3(0.18, 0.26, 0.18), Kit.put(Vector3(-1.45, 2.3, 0.6)), Houses.GLOW, true)
-	kit.box(Vector3(0.24, 0.05, 0.24), Kit.put(Vector3(-1.45, 2.46, 0.6)), Houses.IRON, true)
-	kit.beam(Vector3(-1.45, 2.46, 0.6), Vector3(-1.45, 2.8, 0.6), 0.03, Houses.IRON)
-	kit.box(Vector3(1.75, 0.42, 0.06), Kit.put(Vector3(0, 2.36, 1.5)), Houses.WOOD, true)
+	kit.beam(Vector3(-2.05, 2.85, 0.75), Vector3(2.05, 2.85, 0.75), 0.16, Houses.WOOD)
+	kit.beam(Vector3(-1.9, 2.72, -0.5), Vector3(1.9, 2.72, -0.5), 0.12, Houses.WOOD)
+	Houses.boards(kit, 3.8, 2.8, Kit.put(Vector3(0, 0, -1.97)), Houses.PALE.darkened(0.2), 0.27)
+	Houses.roof(kit, 4.0, 3.2, 2.88, 1.15, Color("8d3f34"), Houses.PALE, 0.4, 0.1)
+	kit.box(Vector3(0.18, 0.26, 0.18), Kit.put(Vector3(-1.6, 2.3, 0.6)), Houses.GLOW, true)
+	kit.box(Vector3(0.24, 0.05, 0.24), Kit.put(Vector3(-1.6, 2.46, 0.6)), Houses.IRON, true)
+	kit.beam(Vector3(-1.6, 2.46, 0.6), Vector3(-1.6, 2.8, 0.6), 0.03, Houses.IRON)
+	kit.box(Vector3(1.75, 0.42, 0.06), Kit.put(Vector3(0, 2.42, 0.95)), Houses.WOOD, true)
 	for x in [-0.7, 0.7]:
-		kit.beam(Vector3(x, 2.5, 1.5), Vector3(x, 2.8, 1.35), 0.04, Houses.IRON)
+		kit.beam(Vector3(x, 2.55, 0.95), Vector3(x, 2.85, 0.84), 0.04, Houses.IRON)
 	var lamp := OmniLight3D.new()
-	lamp.position = Vector3(-0.6, 2.2, 0.7)
+	lamp.position = Vector3(-0.7, 2.2, 0.5)
 	lamp.light_color = Color("ffc070")
-	lamp.light_energy = 1.6
-	lamp.omni_range = 4.0
+	lamp.light_energy = 2.0
+	lamp.omni_range = 4.6
 	root.add_child(lamp)
-	for n in 8:                              # jars on the shelf
-		var tall := kit.rng.randf_range(0.18, 0.32)
-		kit.turned([Vector2(0.08, 0), Vector2(0.09, tall * 0.6), Vector2(0.05, tall * 0.85), Vector2(0.055, tall), Vector2(0, tall)], 8, Kit.put(Vector3(-1.4 + n * 0.4, 1.78, -0.85)), [Color("4f7f5a"), Color("8c5a3a"), Color("4c6f8f")][n % 3])
-	Houses.barrel(kit, Vector3(2.35, 0, -0.5))
-	Houses.crate(kit, Vector3(-2.4, 0, -0.4), 0.7)
-	Houses.crate(kit, Vector3(-2.35, 0.7, -0.45), 0.5)
-	Houses.logs(kit, Kit.put(Vector3(0, 0, -1.55)), 2.6)
-	leafy.ivy(Vector3(1.75, 0, -0.95), Vector3.BACK, Vector3.RIGHT, 1.1, 2.7, 130)
-	leafy.fern(Vector3(2.7, 0, 0.1), 0.5, 7, Color(0.17, 0.31, 0.06))
-	leafy.fern(Vector3(-2.9, 0, 0.1), 0.6, 7, Color(0.17, 0.31, 0.06))
-	for pair in [[kit, Kit.material(0.8)], [leafy, Kit.leaves()]]:
+	for row in [[1.35, 7], [1.95, 9]]:           # two shelves of jars and bottles
+		kit.box(Vector3(2.3 if row[1] == 7 else 3.4, 0.06, 0.28), Kit.put(Vector3(-0.55 if row[1] == 7 else 0.0, row[0], -1.80)), Houses.PALE, true)
+		for n in row[1]:
+			var tall := kit.rng.randf_range(0.16, 0.32)
+			var fat := kit.rng.randf_range(0.055, 0.10)
+			var at := Vector3((-1.58 if row[1] == 7 else -1.55) + n * (0.34 if row[1] == 7 else 0.385), row[0] + 0.03, -1.80)
+			var colour: Color = [Color("4f7f5a"), Color("8c5a3a"), Color("4c6f8f"), Color("a3893f"), Color("7d4a63")][(n * 3 + row[1]) % 5]
+			kit.turned([Vector2(fat * 0.9, 0), Vector2(fat, tall * 0.55), Vector2(fat * 0.45, tall * 0.8), Vector2(fat * 0.5, tall), Vector2(0, tall)], 10, Kit.put(at), colour)
+			kit.ball(Vector3(fat * 0.42, 0.025, fat * 0.42), at + Vector3(0, tall, 0), Color("b08a5a"), 7)
+	for n in 5:                              # herbs hung up to dry
+		var x := -0.6 + n * 0.42
+		kit.beam(Vector3(x, 2.68, -0.5), Vector3(x, 2.5, -0.5), 0.015, Houses.PALE)
+		for k in 6:
+			var a := k * 1.05
+			leafy.leaf(Vector3(x, 2.5, -0.5), Vector3(sin(a) * 0.35, -1.0, cos(a) * 0.35).normalized(), Vector3(cos(a), 0, -sin(a)), 0.26, 0.05, kit.vary([Color(0.25, 0.36, 0.12), Color(0.42, 0.24, 0.40), Color(0.45, 0.38, 0.14)][n % 3]))
+	for n in 4:                              # old tools on the wall
+		var x := 0.75 + n * 0.28
+		kit.beam(Vector3(x, 0.95, -1.88), Vector3(x + 0.03, 1.62, -1.88), 0.035, kit.vary(Houses.PALE))
+		kit.box([Vector3(0.20, 0.07, 0.05), Vector3(0.13, 0.17, 0.03), Vector3(0.04, 0.22, 0.03), Vector3(0.22, 0.05, 0.05)][n], Kit.put(Vector3(x + 0.03, 1.64, -1.87)), Houses.IRON, true)
+	kit.box(Vector3(2.0, 0.17, 0.62), Kit.put(Vector3(-0.1, 0.115, -0.95)), Houses.PALE, true)      # what he stands on to see over
+	# a rug, and the tall mirror, turned a little to the wall
+	kit.box(Vector3(2.3, 0.03, 0.95), Kit.put(Vector3(0, 0.02, -1.15)), Color("7d3a34"), true)
+	kit.box(Vector3(2.0, 0.035, 0.68), Kit.put(Vector3(0, 0.02, -1.15)), Color("c79a4c"), true)
+	kit.box(Vector3(1.85, 0.04, 0.55), Kit.put(Vector3(0, 0.02, -1.15)), Color("54606e"), true)
+	kit.base = Kit.put(Vector3(1.58, 0, -1.25), Vector3(-0.10, -0.95, 0))
+	kit.tube([Vector3(0.28, 0.10, 0), Vector3(0.30, 0.7, 0), Vector3(0.24, 1.35, 0), Vector3(0, 1.62, 0), Vector3(-0.24, 1.35, 0), Vector3(-0.30, 0.7, 0), Vector3(-0.28, 0.10, 0), Vector3(0.28, 0.10, 0)], [0.045, 0.045, 0.045, 0.055, 0.045, 0.045, 0.045, 0.045], 8, Color("c8993f"))
+	kit.box(Vector3(0.52, 1.15, 0.03), Kit.put(Vector3(0, 0.70, -0.01)), Color("a9c4c9"), true)
+	kit.box(Vector3(0.36, 0.26, 0.03), Kit.put(Vector3(0, 1.34, -0.01)), Color("a9c4c9"), true)
+	for crack in [[Vector3(-0.22, 1.12, 0.012), Vector3(-0.02, 0.92, 0.012)], [Vector3(-0.02, 0.92, 0.012), Vector3(0.10, 0.56, 0.012)], [Vector3(-0.02, 0.92, 0.012), Vector3(0.22, 1.05, 0.012)]]:
+		kit.beam(crack[0], crack[1], 0.008, Color("40565c"))
+	kit.base = Transform3D()
+	Houses.barrel(kit, Vector3(2.55, 0, -0.5))
+	Houses.crate(kit, Vector3(-2.6, 0, -0.4), 0.7)
+	Houses.crate(kit, Vector3(-2.55, 0.7, -0.45), 0.5)
+	Houses.logs(kit, Kit.put(Vector3(0, 0, -2.5)), 2.6)
+	leafy.ivy(Vector3(1.9, 0, -1.9), Vector3.BACK, Vector3.RIGHT, 1.1, 2.7, 130)
+	leafy.fern(Vector3(2.9, 0, 0.1), 0.5, 7, Color(0.17, 0.31, 0.06))
+	leafy.fern(Vector3(-3.1, 0, 0.1), 0.6, 7, Color(0.17, 0.31, 0.06))
+	for pair in [[kit, Kit.material(0.3)], [leafy, Kit.leaves()]]:
 		var node := MeshInstance3D.new()
 		node.mesh = pair[0].mesh(pair[1])
 		root.add_child(node)
 	var sign_ := Label3D.new()
-	sign_.text = "WORKSHOP"
+	sign_.text = "BODKIN'S"
+	sign_.modulate = Color("f3dfb0")
 	sign_.font_size = 72
 	sign_.outline_size = 16
-	sign_.position = Vector3(0, 2.36, 1.56)
+	sign_.position = Vector3(0, 2.42, 1.0)
 	root.add_child(sign_)
-	_bench_model.position = Vector3(0, 1.45, 0)
+	_bench_model.position = Vector3(0.62, 1.42, 0.05)
 	root.add_child(_bench_model)
 	scenery._solid(bench, 1.3, 1.1)
+	keeper.game = self
+	root.add_child(keeper)
+	keeper.fill(bought_share(), true)
+
+## How much of everything he sells is yours, 0..1. At 1 his jar is full.
+func bought_share() -> float:
+	var have := 0
+	var all := 0
+	for c in Upgrades.CATEGORIES.size():
+		for row: Dictionary in Upgrades.list(c):
+			if row.get("price", 0) > 0:
+				all += 1
+				have += int(owned.has(row.id))
+	return float(have) / maxf(all, 1.0)
 
 # ---------- buying ----------
 
@@ -690,6 +735,7 @@ func buy(id: String) -> bool:
 	sfx.play("buy")
 	sfx.play("chime", 1.2)
 	say("%s!\n%s" % [up.name, up.text], 5.0)
+	keeper.sold(up)
 	refresh()
 	save_game()
 	return true
@@ -697,6 +743,7 @@ func buy(id: String) -> bool:
 ## Everything that shows what you own.
 func refresh() -> void:
 	cleaning.show_tool()
+	keeper.fill(bought_share())
 	for node in _bench_model.get_children():
 		node.queue_free()
 	if tool + 1 < TOOLS.size() and TOOLS[tool + 1].get("land", 1) <= guardian:
@@ -720,11 +767,12 @@ func open_shop() -> void:
 	if near_bench():
 		workshop_seen = true
 	if not workshop_seen:
-		say("The wizard sells upgrades at the workshop. Go and see.", 3.0)
+		say("Bodkin sells upgrades at his workshop. Go and see.", 3.0)
 		return
 	_clicked = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	player.frozen = true
+	keeper.welcome()
 	shop.open()
 
 func close_shop() -> void:
@@ -925,7 +973,7 @@ func _add_villagers(amount: int) -> void:
 		var at := Vector3(30.0 + (n % 7) * 2.2 + sin(n * 7.3) * 0.7, 0, -62.0 + (n / 7) * 2.3 + cos(n * 4.1) * 0.8)
 		var one := Folk.new()
 		one.game = self
-		one.build(n + 3)
+		one.be(n + 3)
 		one.position = at
 		one.rotation.y = atan2(-at.x, -at.z)
 		one.mood = "cheer" if awake else "watch"
@@ -1142,7 +1190,7 @@ func _migrate(data: Dictionary) -> void:
 		for id in kept[i]:
 			owned[id] = true
 	workshop_seen = int(data.tool) > 0
-	say("Welcome back. The wizard has new tools: your old ones are paid back, %d magic." % refund, 9.0)
+	say("Welcome back. Bodkin has new tools: your old ones are paid back, %d magic." % refund, 9.0)
 
 # ---------- HUD ----------
 
@@ -1231,7 +1279,7 @@ func _update_prompt() -> void:
 		var clean: float = f.points[cleaning.sign_here[1]].sign.washed / features.AncientSign.CLEAN
 		hud.prompt("Hold click", "Wash off the sign" if clean < 0.02 else "Wash off all of it  (%d%%)" % mini(int(clean * 100.0), 99))
 	elif near_bench():
-		hud.prompt("E", "Upgrades")
+		hud.prompt("E", "Trade with Bodkin")
 	elif near_wizard() and awake:
 		hud.prompt("E", "Travel to the Mountain Guardian" if guardian == 1 else "Return to the valley")
 	elif near_wizard() and turning < 0:

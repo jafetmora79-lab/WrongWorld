@@ -39,12 +39,14 @@ func setup(owner_game: Node) -> void:
 	column.custom_minimum_size = Vector2(800, 0)
 	panel.add_child(column)
 	var head := Look.row(8)
-	var title := Look.words("The wizard's workshop", 32, Look.title())
+	var title := Look.words("Bodkin's workshop", 32, Look.title())
 	title.size_flags_horizontal = SIZE_EXPAND_FILL
 	head.add_child(title)
 	head.add_child(Look.Sign.new("magic", 28))
 	head.add_child(_magic)
 	column.add_child(head)
+	_says.custom_minimum_size.y = 26
+	column.add_child(_says)
 	var bar := Look.row(8)
 	column.add_child(bar)
 	for c in Upgrades.CATEGORIES.size():
@@ -68,6 +70,8 @@ func setup(owner_game: Node) -> void:
 	close.size_flags_vertical = SIZE_SHRINK_CENTER
 	foot.add_child(close)
 	column.add_child(foot)
+
+var _says := Look.words("", 18, null, Look.QUIET)
 
 func _tab(c: int) -> Button:
 	var tab := Button.new()
@@ -97,6 +101,10 @@ func _tab(c: int) -> Button:
 	row.add_child(badge)
 	_tabs.append({"button": tab, "badge": badge})
 	return tab
+
+## What the keeper has to say, under his name.
+func speak(text: String) -> void:
+	_says.text = text
 
 func open() -> void:
 	visible = true

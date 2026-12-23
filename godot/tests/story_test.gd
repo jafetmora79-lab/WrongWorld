@@ -158,12 +158,51 @@ func run() -> void:
 	await press(KEY_T)
 	check(not game.tutorial.active(), "T skips it")
 	await town_and_tools()
+	bodkin()
 	print("RESULT %d failures" % failures)
 	game.queue_free()
 	await wait(2)
 	quit(mini(failures, 1))
 
 ## The town stands clear of what matters, and every tool moves in its own way.
+## The hunchback, the wizard and the people are all made here, in one style.
+func bodkin() -> void:
+	var keeper: Node3D = game.keeper
+	check(not FileAccess.file_exists("res://assets/wizard/wizard.glb") and game.scenery.wizard._body.body.mesh != null, "the wizard is made like the townsfolk")
+	check(keeper.global_position.distance_to(game.bench) < 1.0, "Bodkin keeps the workshop")
+	var jar: float = keeper.share
+	var had := {"owned": game.owned.duplicate(), "magic": game.magic, "tool": game.tool, "seen": game.workshop_seen, "at": game.player.position}
+	game.player.position = game.bench + Vector3(1.4, 0.1, 2.4)
+	game.open_shop()
+	check(game.shop.visible and game.shop._says.text.begins_with("Bodkin:") and keeper._talk > 0.0, "he greets you: %s" % game.shop._says.text)
+	var cheapest: Dictionary = game.shop._for_sale(0)[0]
+	game.magic = 9999999
+	check(game.buy(cheapest.id), "he sells %s" % cheapest.name)
+	check(keeper.share > jar and keeper._joy > 0.0 and keeper._motes.emitting, "your magic goes into his jar and he is glad")
+	game.close_shop()
+	for up in Upgrades_all():
+		game.owned[up] = true
+	check(is_equal_approx(game.bought_share(), 1.0), "with everything bought the jar is full")
+	game.owned = had.owned
+	game.magic = had.magic
+	game.tool = had.tool
+	game.workshop_seen = had.seen
+	game.player.position = had.at
+	game.refresh()
+	check(is_equal_approx(keeper.share, jar), "and it goes by what you own")
+	var moods := {}
+	for one in game.scenery.town.folk:
+		moods[one.mood] = true
+	check(moods.has_all(["walk", "chat", "sit", "sweep", "hoe", "play"]), "the town is busy: %s" % ", ".join(moods.keys()))
+	check(game.scenery.town.hens.size() > 10, "and it has hens")
+
+func Upgrades_all() -> Array:
+	var out := []
+	for c in 4:
+		for row in preload("res://slice/upgrades.gd").list(c):
+			out.append(row.id)
+	return out
+
 func town_and_tools() -> void:
 	var town: Node3D = game.scenery.town
 	check(town.homes.size() >= 25, "the town has its houses (%d)" % town.homes.size())

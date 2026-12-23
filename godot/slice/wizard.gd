@@ -1,31 +1,26 @@
 extends Node3D
-## The town wizard: the rigged Meshy figure, moved from code. He breathes and
+## The town wizard, made of the same parts as the townsfolk. He breathes and
 ## strolls when left alone, turns to you and talks with his hands, and calls on
 ## the guardian with raised arms and green light while a limb is moving.
-## The model faces +z.
+## He faces +z.
 
-const Rig := preload("res://slice/rig.gd")
+const Figure := preload("res://slice/figure.gd")
 
-const SIZE := 1.25
-## Meshy built him with his head thrown back. This brings his face level again.
-const LEVEL := 21.0
+const SIZE := 1.2
+const LOOK := {"skin": Color("ecbd9a"), "hair": Color("ece8df"), "style": "long", "beard": "long", "dress": "robe", "top": Color("3d5c94"), "trim": Color("dcb455"), "shawl": Color("2c3f74"), "hat": "wizard", "hat_colour": Color("35508a"),
+	"old": true, "nose": 1.7, "eyes": Color("4f86b5"), "smile": 1.3, "extra": ["shawl", "satchel"], "girth": 1.05}
 const GESTURES := [
-	{"RightArm": [-28, 0, 24], "RightForeArm": [-62, 30, 0], "RightHand": [0, -30, 0], "LeftArm": [-28, 0, -24], "LeftForeArm": [-62, -30, 0], "LeftHand": [0, 30, 0], "nod": 4, "tilt": 3},       # "well now": both palms offered
-	{"RightArm": [-48, 0, 18], "RightForeArm": [-88, 10, 0], "RightHand": [-10, 0, 0], "LeftArm": [4, 0, -34], "LeftForeArm": [-22, 0, 0], "nod": 8, "tilt": -4, "point": "Right"},                     # "mark my words"
-	{"RightArm": [-24, 0, 14], "RightForeArm": [-100, 62, 0], "LeftArm": [4, 0, -34], "LeftForeArm": [-26, 0, 0], "nod": 11, "tilt": 5},                                                         # hand to heart
-	{"RightArm": [2, 0, 34], "RightForeArm": [-24, 0, 0], "LeftArm": [-52, 0, -8], "LeftForeArm": [-46, -26, 0], "LeftHand": [0, 40, 0], "nod": -2, "tilt": -6, "turn": 14},                     # a sweep toward the guardian
-	{"RightArm": [-34, 0, 2], "RightForeArm": [-78, 14, 0], "LeftArm": [-34, 0, -2], "LeftForeArm": [-78, -14, 0], "nod": 2, "tilt": 0},                                                       # shrug, elbows in
+	{"ArmR": Vector3(-30, 0, -14), "ForeR": Vector3(-60, -12, 0), "HandR": Vector3(0, -65, 0), "ArmL": Vector3(-30, 0, 14), "ForeL": Vector3(-60, 12, 0), "HandL": Vector3(0, 65, 0), "Head": Vector3(4, 0, 3)},      # "well now": both palms offered
+	{"ArmR": Vector3(-42, 0, -10), "ForeR": Vector3(-98, 6, 0), "ArmL": Vector3(-8, 0, 12), "ForeL": Vector3(-62, -52, 0), "Head": Vector3(7, 0, -4)},                                                             # "mark my words"
+	{"ArmR": Vector3(-26, 0, -4), "ForeR": Vector3(-104, 58, 0), "ArmL": Vector3(4, 0, 10), "ForeL": Vector3(-24, 0, 0), "Head": Vector3(10, 0, 5)},                                                              # hand to heart
+	{"ArmR": Vector3(4, 0, -10), "ForeR": Vector3(-24, 0, 0), "ArmL": Vector3(-52, 0, 40), "ForeL": Vector3(-28, 0, 0), "HandL": Vector3(0, 60, 0), "Head": Vector3(-3, 22, -5), "Chest": Vector3(0, 10, 0)},       # a sweep toward the guardian
+	{"ArmR": Vector3(-20, 0, -22), "ForeR": Vector3(-84, -22, 0), "HandR": Vector3(0, -80, 0), "ArmL": Vector3(-20, 0, 22), "ForeL": Vector3(-84, 22, 0), "HandL": Vector3(0, 80, 0), "Head": Vector3(0, 0, 8)},      # shrug
 ]
-const REST := {"RightArm": [2, 0, 34], "RightForeArm": [-20, 0, 0], "LeftArm": [2, 0, -34], "LeftForeArm": [-20, 0, 0]}
-const WAVE := {"RightArm": [-30, 0, -62], "RightForeArm": [-70, 0, -30], "LeftArm": [2, 0, -34], "LeftForeArm": [-20, 0, 0]}
-const DRIVEN := ["Hips", "Spine", "Spine1", "Spine2", "Neck", "Head", "LeftShoulder", "RightShoulder", "LeftArm", "RightArm", "LeftForeArm", "RightForeArm", "LeftHand", "RightHand"]
+const WAVE := {"ArmR": Vector3(-12, 0, -122), "ForeR": Vector3(0, 0, -30), "HandR": Vector3(0, -80, 0), "Head": Vector3(0, 0, 5)}
 
 var tint := Color("b6ff8a")      # of his magic; set it before he is added
 var watch := Vector3.INF          # what he turns to face, usually you
-var _rig: Rig
-var _walk: Animation
-var _walk_tracks: Array = []      # [track, bone]
-var _walk_time := 0.0
+var _step := 0.0
 var _walking := 0.0               # how much of him is walking, 0..1
 var _talk := 0.0                  # seconds of talk left
 var _gesture := 0
@@ -39,7 +34,7 @@ var _stroll := Vector3.ZERO       # offset from where he was put
 var _stroll_to := Vector3.ZERO
 var _stroll_in := 8.0
 var _placed := Vector3.INF
-var _body: Node3D
+var _body := Figure.new()
 var _orbs: Array = []
 var _motes: Array = []
 var _stream := CPUParticles3D.new()
@@ -47,20 +42,9 @@ var _circle := Node3D.new()
 var _light := OmniLight3D.new()
 
 func _ready() -> void:
-	_body = load("res://assets/wizard/wizard.glb").instantiate()
+	_body.build(LOOK, "wizard")
 	_body.scale = Vector3.ONE * SIZE
 	add_child(_body)
-	_rig = Rig.new(_body)
-	for mesh: MeshInstance3D in _body.find_children("*", "MeshInstance3D", true, false):
-		mesh.extra_cull_margin = 2.0
-	var player: AnimationPlayer = _body.find_children("*", "AnimationPlayer", true, false)[0]
-	_walk = player.get_animation(player.get_animation_list()[0])
-	for t in _walk.get_track_count():
-		if _walk.track_get_type(t) == Animation.TYPE_ROTATION_3D:
-			var b := _rig.skeleton.find_bone(_walk.track_get_path(t).get_concatenated_subnames())
-			if b >= 0:
-				_walk_tracks.append([t, b])
-	player.active = false
 	_build_light()
 
 func _build_light() -> void:
@@ -165,8 +149,7 @@ func shadow() -> void:
 	soot.rim = 1.0
 	soot.emission_enabled = true
 	soot.emission = Color("2a0414")
-	for mesh: MeshInstance3D in _body.find_children("*", "MeshInstance3D", true, false):
-		mesh.material_override = soot
+	_body.body.material_override = soot
 
 # ---------- what he is asked to do ----------
 
@@ -185,8 +168,7 @@ func busy() -> bool:
 	return _spell >= 0.0 or _talk > 0.0
 
 func hand_at(i: int) -> Vector3:
-	var name_ := "LeftHandMiddle1" if i == 0 else "RightHandMiddle1"
-	return _rig.skeleton.global_transform * _rig.skeleton.get_bone_global_pose(_rig.ids[name_]).origin
+	return _body.at("HandL" if i == 0 else "HandR")
 
 # ---------- moving him ----------
 
@@ -225,7 +207,9 @@ func _wander(delta: float, near: bool) -> void:
 	var moving := step.length() > 0.05
 	_walking = move_toward(_walking, 1.0 if moving else 0.0, delta * 4.0)
 	if moving:
-		_stroll += step.limit_length(1.05 * delta * maxf(_walking, 0.3))
+		var gone := step.limit_length(1.05 * delta * maxf(_walking, 0.3))
+		_stroll += gone
+		_step += gone.length() * 4.4
 	_body.position = _stroll
 
 func _face(delta: float, near: bool) -> void:
@@ -242,108 +226,65 @@ func _face(delta: float, near: bool) -> void:
 
 func _pose(delta: float) -> void:
 	var t := Time.get_ticks_msec() * 0.001
-	var want := {}
-	for bone in DRIVEN:
-		want[bone] = Vector3.ZERO
-	var breath := sin(t * 1.5)
-	want.Spine1 += Vector3(breath * 1.0, 0, 0)
-	want.Spine2 += Vector3(-breath * 1.6, 0, 0)
-	want.LeftShoulder.z += breath * 1.4
-	want.RightShoulder.z -= breath * 1.4
-	want.Hips.z += sin(t * 0.6) * 1.6
-	want.Spine.z -= sin(t * 0.6) * 1.6
-	want.Head += Vector3(sin(t * 0.43) * 2.0, sin(t * 0.31) * 6.0, sin(t * 0.37) * 1.5)
-	var quick := 5.0
-	var curl := [0.3, 0.3]
-	var point := ""
+	var want := _body.want
+	_body.rest(delta)
+	_body.speaking = 0.0
+	var quick := 7.0
+	if _walking > 0.0:
+		_body.walk(_step, _walking)
 	if _spell >= 0.0:
-		quick = 7.0
-		_pose_spell(want, curl, t)
+		quick = 9.0
+		_pose_spell(t)
 	elif _talk > 0.0:
 		_gesture_in -= delta
 		if _gesture_in <= 0.0:
 			_gesture = (_gesture + 1 + randi() % (GESTURES.size() - 1)) % GESTURES.size()
-			_gesture_in = randf_range(0.9, 1.6)
-		var g: Dictionary = GESTURES[_gesture]
-		_add(want, g)
+			_gesture_in = randf_range(1.1, 1.9)
+		for bone: String in GESTURES[_gesture]:
+			if not bone in ["Head", "Chest"]:
+				want[bone] = Vector3.ZERO
+		_body.add(GESTURES[_gesture])
 		# the beat of his speech runs through head, shoulders and hands
 		var beat := sin(t * 9.0) * 0.6 + sin(t * 14.3 + 1.0) * 0.4
-		want.Head += Vector3(g.nod + beat * 3.6, g.get("turn", 0) + sin(t * 2.3) * 5.0, g.tilt)
-		want.Spine2 += Vector3(2.0 + beat * 0.9, g.get("turn", 0) * 0.5, 0)
-		want.RightForeArm.x += beat * 6.0
-		want.LeftForeArm.x += sin(t * 9.0 + 0.9) * 5.0
-		curl = [0.12, 0.12]
-		point = g.get("point", "")
+		want.Head += Vector3(beat * 3.4, sin(t * 2.3) * 4.0, 0)
+		want.Chest.x += 2.0 + beat * 0.9
+		want.ForeR.x += beat * 6.0
+		want.ForeL.x += sin(t * 9.0 + 0.9) * 5.0
+		want.Beard.x += absf(beat) * 6.0
+		_body.speaking = 1.0
 	elif _wave > 0.0:
-		_add(want, WAVE)
-		want.RightForeArm.z += sin(t * 11.0) * 20.0
-		want.Head.z += 5.0
-		curl = [0.3, 0.02]
-	else:
-		_add(want, REST)
-		want.LeftArm.x += sin(t * 0.8) * 1.5
-		want.RightArm.x -= sin(t * 0.8) * 1.5
-	want.Neck.x += LEVEL * 0.4
-	want.Head.x += LEVEL * 0.6
-	var held := {}
-	for bone: String in DRIVEN:
-		var v: Vector3 = want[bone]
-		# hands trail a little behind the arms that carry them
-		_rig.ease_turn(bone, Rig.degrees(v.x, v.y, v.z), quick * (0.7 if bone.ends_with("Hand") else 1.0), delta)
-	for i in 2:
-		_rig.curl("Left" if i == 0 else "Right", curl[i], 0.25)
-	if point != "":
-		_rig.curl(point, 0.85)
-		_rig.set_turn(point + "HandIndex1", Quaternion.IDENTITY)
-		_rig.set_turn(point + "HandIndex2", Quaternion.IDENTITY)
-	var skeleton := _rig.skeleton
-	if _walking > 0.0:
-		_walk_time = fmod(_walk_time + delta * 0.95, _walk.length)
-	for pair: Array in _walk_tracks:
-		var b: int = pair[1]
-		var stand := skeleton.get_bone_pose_rotation(b)
-		if not _rig._now.has(b):
-			stand = skeleton.get_bone_rest(b).basis.get_rotation_quaternion()
-		if _walking <= 0.0:
-			if not _rig._now.has(b):
-				skeleton.set_bone_pose_rotation(b, stand)
-			continue
-		var step := _walk.rotation_track_interpolate(pair[0], _walk_time)
-		for level: Array in [["Neck", 0.4], ["Head", 0.6]]:   # his walk throws the head back too
-			if b == _rig.ids[level[0]]:
-				var above := skeleton.get_bone_global_rest(skeleton.get_bone_parent(b)).basis.get_rotation_quaternion()
-				step = above.inverse() * Rig.degrees(LEVEL * level[1]) * above * step
-		skeleton.set_bone_pose_rotation(b, stand.slerp(step, _walking))
-
-func _add(want: Dictionary, pose: Dictionary) -> void:
-	for bone: String in pose:
-		if want.has(bone):
-			want[bone] += Vector3(pose[bone][0], pose[bone][1], pose[bone][2])
+		for bone: String in WAVE:
+			want[bone] = WAVE[bone]
+		want.ForeR.z -= sin(t * 11.0) * 22.0
+	elif _walking < 0.1:                        # one hand strokes the beard now and then
+		var f := smoothstep(0.55, 0.8, sin(t * 0.37))
+		_body.add({"ArmR": Vector3(-34, 0, 4), "ForeR": Vector3(-88 + sin(t * 2.4) * 9.0, 40, 0), "ArmL": Vector3(-14, 0, -12), "ForeL": Vector3(-60, -56, 0)}, f)
+	if _spell < 0.0 and watch != Vector3.INF and (_met or _talk > 0.0) and _walking < 0.5:
+		_body.look(watch + Vector3(0, 1.6, 0), 0.8)
+	_body.lift(Vector3(0, absf(cos(_step)) * 0.02 * _walking, 0))
+	_body.settle(delta, quick)
 
 ## Gather it in at the heart, throw it up to the sky, hold it shaking while the
 ## stone moves, then lay it gently down.
-func _pose_spell(want: Dictionary, curl: Array, t: float) -> void:
+func _pose_spell(t: float) -> void:
 	var f := _spell
 	var gather := 1.0 - smoothstep(0.13, 0.24, f)
 	var raise := smoothstep(0.13, 0.27, f) * (1.0 - smoothstep(0.78, 0.9, f))
 	var lay := smoothstep(0.78, 0.9, f)
-	var shake := sin(t * 31.0) * 1.6 * raise
+	var shake := sin(t * 31.0) * 1.4 * raise
+	var want := _body.want
 	for side: float in [1.0, -1.0]:
-		var name_ := "Left" if side > 0.0 else "Right"
-		var arm := Vector3(-34, 0, -20 * side) * gather
-		arm += Vector3(-40 + sin(t * 2.4 + side) * 5.0 + shake, 0, 62 * side) * raise
-		arm += Vector3(-44, 0, -4 * side) * lay
-		var fore := Vector3(-92, -46 * side, 0) * gather + Vector3(-22 + shake, 0, 18 * side + sin(t * 2.4) * 7.0) * raise + Vector3(-24, 0, 0) * lay
-		want[name_ + "Arm"] += arm
-		want[name_ + "ForeArm"] += fore
-		want[name_ + "Hand"] += Vector3(-25 * raise + 30 * lay, 0, 0)
-	want.Spine += Vector3(12.0 * gather - 6.0 * raise + 9.0 * lay, 0, 0)
-	want.Spine2 += Vector3(10.0 * gather - 9.0 * raise + 6.0 * lay, sin(t * 1.2) * 5.0 * raise, 0)
-	# his head may look up at the guardian, but not back over his shoulder
-	want.Head += Vector3(20.0 * gather - 8.0 * raise + 14.0 * lay, 0, 0)
-	want.Hips += Vector3(0, sin(t * 1.2) * 4.0 * raise, 0)
-	curl[0] = 0.45 * gather + 0.04 * raise + 0.1 * lay
-	curl[1] = curl[0]
+		var n := "L" if side > 0.0 else "R"
+		want["Arm" + n] = Vector3(-34, 0, 14 * side) * gather + Vector3(-34 + sin(t * 2.4 + side) * 5.0 + shake, 0, 122 * side) * raise + Vector3(-62, 0, 8 * side) * lay
+		want["Fore" + n] = Vector3(-88, -40 * side, 0) * gather + Vector3(-14 + shake, 0, 12 * side + sin(t * 2.4) * 7.0) * raise + Vector3(-20, 0, 0) * lay
+		want["Hand" + n] = Vector3(0, 70 * side, 0) * raise + Vector3(-20, -70 * side, 0) * lay
+	want.Spine += Vector3(8.0 * gather - 4.0 * raise + 8.0 * lay, 0, 0)
+	want.Chest += Vector3(8.0 * gather - 8.0 * raise + 6.0 * lay, sin(t * 1.2) * 5.0 * raise, 0)
+	want.Head += Vector3(16.0 * gather - 14.0 * raise + 12.0 * lay, 0, 0)
+	want.Hips.y += sin(t * 1.2) * 4.0 * raise
+	want.Beard.x += 10.0 * raise + sin(t * 7.0) * 5.0 * raise
+	want.Hat.x += sin(t * 5.0) * 8.0 * raise
+	_body.speaking = 0.8 * raise
 
 func _shine(delta: float) -> void:
 	var on := _spell >= 0.0
@@ -352,7 +293,7 @@ func _shine(delta: float) -> void:
 	for i in 2:
 		var orb: Node3D = _orbs[i]
 		orb.visible = strength > 0.01
-		orb.global_position = hand_at(i) + _body.global_basis.z.normalized() * 0.12
+		orb.global_position = hand_at(i) + Vector3(0, 0.12, 0) + _body.global_basis.z.normalized() * 0.06
 		orb.scale = Vector3.ONE * maxf(strength * (1.0 + sin(t * 17.0 + i * 2.0) * 0.15), 0.01)
 	_light.light_energy = strength * (1.5 + sin(t * 13.0) * 0.4)
 	_circle.visible = strength > 0.01

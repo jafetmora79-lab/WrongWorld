@@ -203,7 +203,7 @@ func _tell() -> void:
 			var price: int = goal.get("price", 0)
 			share = clampf(float(g.magic) / maxf(price, 1.0), 0.0, 1.0)
 			if g.magic >= price:
-				words = "You can afford %s. Get it at the workshop." % goal.get("name", "it")
+				words = "You can afford %s. Get it from Bodkin at the workshop." % goal.get("name", "it")
 				at = g.bench + Vector3(0, 2.4, 0)
 				_show_keys([["E", "open the workshop"]])
 			else:

@@ -10,6 +10,10 @@ var normals := PackedVector3Array()
 var colours := PackedColorArray()
 var uvs := PackedVector2Array()
 var order := PackedInt32Array()
+## For a body: given a place, returns [four bones, four weights].
+var skin := Callable()
+var bones := PackedInt32Array()
+var weights := PackedFloat32Array()
 var base := Transform3D()         # everything is placed inside this
 var rng := RandomNumberGenerator.new()
 var plain := false                # leave out what cannot be seen from far off
@@ -27,6 +31,18 @@ static func material(growth := 1.0, grain := 1.0) -> ShaderMaterial:
 		mat.set_shader_parameter("grain", grain)
 		_mats[key] = mat
 	return _mats[key]
+
+## For things that move: the grain is their own, not the world's.
+static func cloth() -> ShaderMaterial:
+	if not _mats.has("cloth"):
+		var mat := ShaderMaterial.new()
+		mat.shader = Shader.new()                # the same, but cloth has an inside
+		mat.shader.code = (load("res://shaders/town.gdshader") as Shader).code.replace("render_mode ", "render_mode cull_disabled, ")
+		mat.set_shader_parameter("growth", 0.0)
+		mat.set_shader_parameter("grain", 0.42)
+		mat.set_shader_parameter("own", 1.0)
+		_mats.cloth = mat
+	return _mats.cloth
 
 static func leaves() -> ShaderMaterial:
 	if not _mats.has("leaves"):
@@ -46,6 +62,9 @@ func mesh(mat: Material) -> ArrayMesh:
 	arrays[Mesh.ARRAY_COLOR] = colours
 	arrays[Mesh.ARRAY_TEX_UV] = uvs
 	arrays[Mesh.ARRAY_INDEX] = order
+	if not bones.is_empty():
+		arrays[Mesh.ARRAY_BONES] = bones
+		arrays[Mesh.ARRAY_WEIGHTS] = weights
 	var out := ArrayMesh.new()
 	if not points.is_empty():
 		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
@@ -61,7 +80,13 @@ func _corner(at: Vector3, normal: Vector3, colour: Color, sway := 0.0) -> void:
 	points.append(at)
 	normals.append(normal)
 	colours.append(colour)
-	uvs.append(Vector2(0, sway))
+	if skin.is_valid():
+		var held: Array = skin.call(at)
+		bones.append_array(held[0])
+		weights.append_array(held[1])
+		uvs.append(Vector2(at.x + at.z * 0.7, at.y))      # the grain stays put on moving cloth
+	else:
+		uvs.append(Vector2(0, sway))
 
 ## Corners run counter-clockwise as you look at the face.
 func quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, colour: Color) -> void:
@@ -138,6 +163,65 @@ func ball(radius: Vector3, at: Vector3, colour: Color, sides := 10, rough := 0.0
 		var a := PI * r / 6.0 - PI * 0.5
 		profile.append(Vector2(cos(a), sin(a)))
 	turned(profile, sides, Transform3D(Basis.from_scale(radius), at), colour, Vector2.ONE, rough)
+
+## A smooth skin over a grid of points: rows from the bottom up, each running
+## round once from +z toward +x. `paint` is a colour, or (row, column) -> colour.
+func surface(grid: Array, paint: Variant, closed := true) -> void:
+	var k := points.size()
+	var rows := grid.size()
+	var cols: int = grid[0].size()
+	for r in rows:
+		for c in cols:
+			var before := c - 1
+			var after := c + 1
+			if closed:
+				before = cols - 2 if c == 0 else c - 1
+				after = 1 if c == cols - 1 else c + 1
+			var across: Vector3 = grid[r][mini(after, cols - 1)] - grid[r][maxi(before, 0)]
+			var up: Vector3 = grid[mini(r + 1, rows - 1)][c] - grid[maxi(r - 1, 0)][c]
+			var n := across.cross(up)
+			if n.length_squared() < 1e-12:       # a pole: borrow from the row beside it
+				var other := 1 if r == 0 else rows - 2
+				var middle := Vector3.ZERO
+				for p: Vector3 in grid[other]:
+					middle += p / cols
+				n = grid[r][c] - middle
+			_corner(base * (grid[r][c] as Vector3), (base.basis * n).normalized(), paint.call(r, c) if paint is Callable else paint)
+	for r in rows - 1:
+		for c in cols - 1:
+			var a := k + r * cols + c
+			var b := a + cols
+			order.append_array([a, b + 1, a + 1, a, b, b + 1])
+
+## Rings of an oval body: each row is [height, half width, half depth, forward].
+func loft(rows: Array, sides: int, paint: Variant, wrinkle := 0.0, folds := 0.0) -> void:
+	var grid := []
+	for r in rows.size():
+		var ring := PackedVector3Array()
+		var low := 1.0 - float(r) / rows.size()      # folds open out toward the hem
+		for s in sides + 1:
+			var a := TAU * (s % sides) / sides
+			var f := 1.0 + sin(a * 3.0 + r * 1.9) * wrinkle + cos(a * 9.0) * folds * low
+			ring.append(Vector3(sin(a) * rows[r][1] * f, rows[r][0], cos(a) * rows[r][2] * f + rows[r][3]))
+		grid.append(ring)
+	surface(grid, paint)
+
+## A round bar along a path. `radii` has one number per point.
+func tube(path: Array, radii: Array, sides: int, paint: Variant, flat := 1.0) -> void:
+	var grid := []
+	var v := Vector3.ZERO
+	for r in path.size():
+		var way: Vector3 = (path[mini(r + 1, path.size() - 1)] - path[maxi(r - 1, 0)]).normalized()
+		if v == Vector3.ZERO:
+			v = Vector3.BACK if absf(way.z) < 0.8 else Vector3.UP
+		v = (v - way * v.dot(way)).normalized()
+		var u := way.cross(v)
+		var ring := PackedVector3Array()
+		for s in sides + 1:
+			var a := TAU * (s % sides) / sides
+			ring.append(path[r] + (u * sin(a) + v * cos(a) * flat) * float(radii[r]))
+		grid.append(ring)
+	surface(grid, paint)
 
 ## One leaf, folded along its rib. `sway` is how much the wind has of it.
 func leaf(at: Vector3, way: Vector3, up: Vector3, long: float, wide: float, colour: Color, sway := 0.0, light := Vector3.ZERO) -> void:

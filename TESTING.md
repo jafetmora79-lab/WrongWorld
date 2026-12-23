@@ -94,3 +94,10 @@ For each item: does it work, and is it fun or clear? Note the item number.
 59. Near the start and round him: enough growing, or does it hide moss you want to reach?
 60. Restore areas and watch the ruins round the square become the bakery, well, smithy, market, mill and hall.
 61. Frame rate in the street and at the start, compared with before.
+
+## L. Townsfolk, the wizard and Bodkin (10 min)
+62. The people: do you like the look, close up and across the street? This decides the evil wizard's design.
+63. The new wizard: talking, waving, and calling on the giant while a limb turns.
+64. Bodkin: walk up, trade, buy something. Does he wave, talk, clap, and does the magic fly into his jar?
+65. Wait by the workshop: he rubs a bottle, looks in his hand mirror, potters along the bench with a limp.
+66. In the street: someone sweeping, hoeing, sitting; two children playing; hens that run from your feet.

@@ -6,6 +6,7 @@ extends Node3D
 const Kit := preload("res://slice/kit.gd")
 const Houses := preload("res://slice/houses.gd")
 const Folk := preload("res://slice/folk.gd")
+const Hen := preload("res://slice/hen.gd")
 
 const SQUARE := Vector3(81, 0, -72)
 const STREET := [Vector3(62, 0, -64), Vector3(61, 0, -80), Vector3(53, 0, -98), Vector3(34, 0, -111), Vector3(8, 0, -118), Vector3(-22, 0, -117),
@@ -21,6 +22,7 @@ var branch := Curve3D.new()
 var paths: Array = []                # [curve, half width, cobbled]
 var homes: Array = []                # {at, turn, wide, deep}: where the houses stand
 var trees: Array = []                # where the town's own trees stand
+var hens: Array = []
 var folk: Array = []
 var lamps: Array = []
 
@@ -236,6 +238,11 @@ func _furnish() -> void:
 			Houses.barrel(kit, Vector3(w + 0.55, 0, d - 0.6))
 			Houses.barrel(kit, Vector3(w + 0.6, 0, d - 1.45), 0.85)
 			Houses.crate(kit, Vector3(w + 0.55, 0, d - 2.3), 0.6, Color("b8452f") if n % 4 == 1 else Color(0, 0, 0, 0))
+		var bed := -w * 0.62 if n % 2 == 1 else w * 0.62      # flowers under the window
+		for k in 9:
+			var at := Vector3(bed + (k - 4) * 0.16, 0.0, d + 0.24 + 0.09 * (k % 2))
+			leafy.fern(at, 0.17, 4, Color(0.18, 0.33, 0.08))
+			leafy.ball(Vector3(0.045, 0.035, 0.045), at + Vector3(0, 0.20 + 0.04 * (k % 3), 0), Houses.BLOOMS[(n + k) % Houses.BLOOMS.size()], 6)
 		if n % 3 == 1:
 			Houses.seat(kit, Kit.put(Vector3(-w * 0.55 if n % 2 == 0 else w * 0.5, 0, d + 0.75)))
 		# a garden behind, if the ground there is free
@@ -319,10 +326,58 @@ func _people() -> void:
 			one.mood = "chat"
 			one.facing_spot = middle - ahead * 0.55 * s + Vector3(0, 1.5, 0)
 
-func _person(n: int, at: Vector3) -> Node3D:
+	_chores()
+
+## People and hens about their own houses, on the side nearest the road.
+func _chores() -> void:
+	var sitters := [0, 8, 2, 10]
+	for n in homes.size():
+		var h: Dictionary = homes[n]
+		var inside := Transform3D(Basis(Vector3.UP, h.turn), h.at)
+		var w: float = h.wide * 0.5
+		var d: float = h.deep * 0.5
+		var one: Node3D = null
+		if n % 6 == 1:                           # on the bench by the door
+			one = _person(sitters[(n / 6) % 4], inside * Vector3(-w * 0.55 if n % 2 == 0 else w * 0.5, 0, d + 0.75))
+			one.mood = "sit"
+			one.facing_spot = Vector3(0, 30, 0)
+		elif n % 6 == 3:                         # sweeping the step
+			one = _person([1, 7, 13, 11][(n / 6) % 4], inside * Vector3(w * 0.3, 0, d + 1.3), "broom")
+			one.mood = "sweep"
+		elif n % 6 == 4:                         # hoeing between the rows, where there is a garden
+			var back := inside * Vector3(0, 0, -d - 4.5)
+			if worn(back.x, back.z) < 0.02 and not built(back, 2.6):
+				one = _person([8, 10, 0, 2][(n / 6) % 4], inside * Vector3(0.4, 0.05, -d - 4.4), "hoe")
+				one.mood = "hoe"
+		if one != null:
+			one.rotation.y = h.turn + (0.35 if one.mood == "sweep" else 0.0)
+		if n % 4 == 0:
+			for k in 3:
+				var hen := Hen.new()
+				hen.game = scenery.get_parent()
+				hen.home = inside * Vector3(w * 0.4, 0, d + 1.9)
+				hen.position = hen.home + Vector3(k * 0.7 - 0.7, 0, 0.3 * k)
+				hen.hatch(n + k)
+				add_child(hen)
+				hens.append(hen)
+	# two children, on the first clear bit of grass beside the street
+	for along in range(30, 190, 4):
+		var here := street.sample_baked(along)
+		var out := (street.sample_baked(along + 1.0) - here).normalized().cross(Vector3.UP)
+		for side: float in [1.0, -1.0]:
+			var middle := here + out * side * 6.5
+			if worn(middle.x, middle.z) < 0.05 and not built(middle, 3.2):
+				for k in 2:
+					var one := _person(Folk.CHILDREN[k], middle)
+					one.mood = "play"
+					one.facing_spot = middle
+					one.along = k * 2.2
+				return
+
+func _person(n: int, at: Vector3, holds := "") -> Node3D:
 	var one := Folk.new()
 	one.game = scenery.get_parent()
-	one.build(n)
+	one.be(n, holds)
 	one.position = at
 	add_child(one)
 	folk.append(one)

@@ -1,4 +1,5 @@
-"""Makes the town wizard, and the player's own arms, from the rigged Meshy wizard.
+"""Makes the player's own arms from the rigged Meshy wizard. (It also writes
+wizard.glb, which the game no longer uses: delete it after a run.)
 
     pip install pillow; npm install gltfpack
     python3 -I godot/assets/prep_wizard.py path/to/node_modules/.bin/gltfpack
