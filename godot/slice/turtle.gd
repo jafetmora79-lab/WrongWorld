@@ -230,19 +230,19 @@ func ending_views() -> Array:
 func features() -> Array:
 	var out: Array = []
 	for s: Array in [["leg_fr", "front right"], ["leg_fl", "front left"], ["leg_br", "back right"], ["leg_bl", "back left"]]:
-		out.append(_f("heart_" + s[0], "heart", s[0], [Vector3(0.5, 0.95, 0.5)], "Moss heart in his %s leg" % s[1], "The curse around it withers to plain roots.", 900))
-		out.append(_f("joint_" + s[0], "joint", s[0], [Vector3(0.5, 0.8, 0.2)], "His %s knee" % s[1], "The joint grinds free.", 600))
+		out.append(_f("heart_" + s[0], "heart", s[0], [Vector3(0.5, 0.95, 0.5)], "The root sign on his %s leg" % s[1], "The curse around it withers to plain roots.", 900))
+		out.append(_f("joint_" + s[0], "joint", s[0], [Vector3(0.5, 0.8, 0.2)], "The sign on his %s knee" % s[1], "The joint grinds free.", 600))
 	for s: Array in [["shell_f", "south"], ["shell_b", "north"]]:
 		var z := 0.5 if s[0] == "shell_b" else 0.35
-		out.append(_f("heart_" + s[0], "heart", s[0], [Vector3(0.22, 0.6, z)], "The %s slope's heart" % s[1], "The curse around it withers to plain roots.", 1500))
-		out.append(_f("chain_" + s[0], "chain", s[0], [Vector3(0.8, 0.5, z), Vector3(0.62, 0.8, z), Vector3(0.35, 0.8, z)], "The %s slope's chain" % s[1], "The mountain breathes easier.", 1500))
-		out.append(_f("vents_" + s[0], "vent", s[0], [Vector3(0.85, 0.35, z), Vector3(0.15, 0.35, z)], "The %s slope's breath" % s[1], "Warm air rushes out. Step on a pore and fly.", 700))
-	out.append(_f("shrine", "lantern", "shell_f", [Vector3(0.44, 1.0, 0.04), Vector3(0.56, 1.0, 0.04), Vector3(0.5, 1.0, 0.14)], "The summit shrine", "Its three lamps burn again.", 2500, {"perk": "magic"}))
+		out.append(_f("heart_" + s[0], "heart", s[0], [Vector3(0.22, 0.6, z)], "The %s slope's root sign" % s[1], "The curse around it withers to plain roots.", 1500))
+		out.append(_f("chain_" + s[0], "chain", s[0], [Vector3(0.8, 0.5, z), Vector3(0.62, 0.8, z), Vector3(0.35, 0.8, z)], "The %s slope's binding signs" % s[1], "The mountain breathes easier.", 1500))
+		out.append(_f("vents_" + s[0], "vent", s[0], [Vector3(0.85, 0.35, z), Vector3(0.15, 0.35, z)], "The %s slope's breathing signs" % s[1], "Warm air rushes out. Step on one and fly.", 700))
+	out.append(_f("shrine", "lantern", "shell_f", [Vector3(0.44, 1.0, 0.04), Vector3(0.56, 1.0, 0.04), Vector3(0.5, 1.0, 0.14)], "The summit's flame signs", "The shrine's three lamps burn again.", 2500, {"perk": "magic"}))
 	out.append(_f("eagle", "find", "shell_b", [Vector3(0.6, 0.95, 0.3)], "A nest of golden feathers", "You feel lighter on your feet.", 1200, {"perk": "walk"}))
 	out.append(_f("anvil", "find", "shell_f", [Vector3(0.5, 0.35, 0.95)], "The first smith's hammer", "Your tools bite harder.", 1200, {"perk": "bite"}))
 	out.append(_f("cart", "find", "leg_br", [Vector3(0.5, 0.9, 0.8)], "A pedlar's lost cart", "Its sacks fit inside yours.", 900, {"perk": "bag"}))
 	out.append(_f("bell", "find", "leg_fl", [Vector3(0.5, 0.9, 0.8)], "A shepherd's bell", "The pixies come running.", 900, {"perk": "pixie"}))
-	out.append(_f("face", "face", "head", [Vector3(0.22, 0.75, 0.2), Vector3(0.78, 0.75, 0.2), Vector3(0.5, 0.8, 0.12)], "The old mountain's face", "He opens one eye a crack, and closes it, content.", 2000))
+	out.append(_f("face", "face", "head", [Vector3(0.22, 0.75, 0.2), Vector3(0.78, 0.75, 0.2), Vector3(0.5, 0.8, 0.12)], "The signs on his old face", "He opens one eye a crack, and closes it, content.", 2000))
 	return out
 
 func stirrings() -> Array:

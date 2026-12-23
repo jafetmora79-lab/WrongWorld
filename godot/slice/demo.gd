@@ -5,11 +5,12 @@ extends Node
 ## G  +5,000 magic and power      U  own every upgrade sold here
 ## K  finish the moss on the area you are working on
 ## L  finish that area's secrets  J  wake him and go to the other guardian
+## I  play the opening film and the first steps again
 ## H  show or hide this list
 
 const Upgrades := preload("res://slice/upgrades.gd")
 
-const HELP := "TEST BUILD (its own save)\nG  +5000 magic     U  all upgrades\nK  finish this area's moss     L  its secrets\nJ  skip to the other guardian     H  hide this"
+const HELP := "TEST BUILD (its own save)\nG  +5000 magic     U  all upgrades\nK  finish this area's moss     L  its secrets\nJ  skip to the other guardian     H  hide this\nI  play the opening again"
 
 var game: Node
 var _label := Label.new()
@@ -36,6 +37,11 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_K: finish_moss()
 		KEY_L: finish_secrets()
 		KEY_J: skip_guardian()
+		KEY_I:
+			if game.intro == null and game.guardian == 1 and game.turning < 0 and game.hand.turns.max() == 0:
+				game.play_intro()
+			else:
+				game.say("The opening only plays while he has not moved yet.", 3.0)
 		KEY_H: _label.visible = not _label.visible
 
 func grant() -> void:
@@ -69,7 +75,7 @@ func finish_secrets() -> void:
 			continue
 		for p: Dictionary in f.points:
 			p.open = true
-			p.hits = game.features.STRIKES[f.type]
+			p.hits = 1
 		game.features._check_done(f)
 
 func skip_guardian() -> void:

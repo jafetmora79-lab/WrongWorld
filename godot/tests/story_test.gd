@@ -1,0 +1,159 @@
+extends SceneTree
+## The opening film and the first steps, from an empty save.
+##   godot --headless --path godot --fixed-fps 60 -s res://tests/story_test.gd
+
+const SAVE := "user://story_test.json"
+var game: Node
+var failures := 0
+
+func check(ok: bool, what: String) -> void:
+	print(("ok    " if ok else "FAIL  ") + what)
+	failures += int(not ok)
+
+func wait(frames: int) -> void:
+	for n in frames:
+		await process_frame
+
+func press(code: Key) -> void:
+	var event := InputEventKey.new()
+	event.physical_keycode = code
+	event.pressed = true
+	Input.parse_input_event(event)
+	await wait(2)
+	event = event.duplicate()
+	event.pressed = false
+	Input.parse_input_event(event)
+	await wait(2)
+
+func open() -> void:
+	if game != null:
+		game.queue_free()
+		await wait(3)
+	game = load("res://slice/hand.tscn").instantiate()
+	game.save_path = SAVE
+	root.add_child(game)
+	await wait(3)
+
+func put_back(how: String) -> void:
+	check(game.intro == null and not game.player.frozen and game.player.camera.current, "%s: you have your own eyes and legs" % how)
+	check(game.hand._sat == 0.0 and game.hand._nod == 0.0, "%s: he lies as he should" % how)
+	var whole := true
+	for part: Dictionary in game.hand.parts.values():
+		whole = whole and part.sprig_node.visible and part.shells.all(func(s): return s.visible)
+		whole = whole and part.shells[0].material_override.get_shader_parameter("grown") == 1.0
+	check(whole, "%s: all his moss is there" % how)
+	check(game._villagers.is_empty(), "%s: the crowd has gone" % how)
+	check(game.tutorial.id() == "walk", "%s: the first step begins" % how)
+
+func step(want: String) -> void:
+	await wait(40)
+	check(game.tutorial.id() == want, "next step: %s (%s)" % [want, game.tutorial._text.text])
+
+func _initialize() -> void:
+	run()
+
+func run() -> void:
+	for end in ["", ".bak", ".tmp"]:
+		if FileAccess.file_exists(SAVE + end):
+			DirAccess.remove_absolute(SAVE + end)
+	await open()
+	check(game.intro != null and game.player.frozen and not game.hud.visible, "a new game opens with the film")
+	check(game.hand._sat == 1.0, "he sits up, awake, at the start of it")
+	await wait(60)
+	await press(KEY_E)
+	await press(KEY_TAB)
+	check(game.intro != null and not game.shop.visible, "the game's own keys do nothing during it")
+	check(not FileAccess.file_exists(SAVE), "nothing is saved during it")
+	for t: float in [10.0, 18.0, 24.0, 30.0, 35.0]:
+		game.intro.time = t
+		await wait(6)
+	game.intro.time = game.intro.LENGTH - 0.3
+	await wait(40)
+	put_back("played out")
+	await open()
+	check(game.intro != null, "left before the first save, it plays again")
+	game.intro.time = 22.0
+	await wait(10)
+	await press(KEY_SPACE)
+	put_back("skipped")
+
+	var first: Vector3 = game.hand.find_moss(0, game.player.position)
+	check(game.tutorial.marker.at != Vector3.INF and game.tutorial.visible and not game.hud._task.visible, "the card and the marker are up")
+	game.player.position = Vector3(first.x + 2.5, 0.1, first.z - 1.0)
+	await step("pull")
+	game.collect(7.0)
+	await step("bag")
+	game.collect(60.0)
+	await step("pour")
+	var pot: Vector3 = game.tutorial.marker.at
+	game.player.position = Vector3(pot.x + 2.0, 0.1, pot.z)
+	await wait(3)
+	await press(KEY_E)
+	await step("buy")
+	game.magic = 200
+	await wait(30)
+	check(game.tutorial.marker.at.distance_to(game.bench) < 4.0, "with the money for it, it points to the workshop")
+	check(game.buy(game.next_goal().id), "the first upgrade is bought")
+	await step("find")
+	var chain: Dictionary = game.features.find("chain_r")
+	check(chain.points.any(func(_p): return true) and chain.points[0].veil != null, "purple light shows where the signs are")
+	check(range(3).any(func(k): return game.features.spot(chain, k).distance_to(game.tutorial.marker.at) < 0.1), "the marker is on a sign")
+
+	# half way: the save remembers the step
+	game.save_game()
+	await open()
+	check(game.intro == null and game.tutorial.id() == "find", "coming back, there is no film and the same step waits")
+	chain = game.features.find("chain_r")
+	var part: Dictionary = game.hand.parts.hand_r
+	var out: Vector3 = part.node.global_transform.basis * part.normals[chain.points[0].i]
+	game.hand.scrape(game.features.spot(chain, 0), 2.6, out)
+	await wait(30)
+	check(game.sponge_known, "the first sign brings the wizard's sponge")
+	await step("wash")
+	for p: Dictionary in chain.points:
+		p.open = true
+		p.hits = 1
+		if p == chain.points[0]:
+			await step("turn")
+	game.features._check_done(chain)
+	await wait(30)
+	check("%" in game.tutorial._text.text, "it says how much moss is left to clear")
+	for i in part.vertices.size():
+		if i % 100 == 0 and game.hand.clean_share(0, 0) >= 0.72:
+			break
+		if part.has[i] and part.side[i] == 0:
+			game.hand.scrape(part.node.global_transform * part.vertices[i], 1.2, part.node.global_transform.basis * part.normals[i])
+	game.power = 0
+	await wait(30)
+	check("power" in game.tutorial._text.text, "it says what the wizard needs")
+	game.power = 5000
+	await wait(30)
+	check(game.tutorial.marker.at.distance_to(game.scenery.wizard.global_position) < 4.0, "then it points to the wizard")
+	game.player.position = game.scenery.wizard.global_position + Vector3(2, 0, 0)
+	await wait(3)
+	await press(KEY_E)
+	check(game.turning == 0, "he turns the hand")
+	await wait(int(game.TURN_SECONDS * 60) + 40)
+	check(game.tutorial.id() == "end", "the last card sums it up")
+	await wait(60 * 15)
+	check(not game.tutorial.active() and game.hud._task.visible, "and then it leaves you to it")
+	game.save_game()
+	await open()
+	check(game.intro == null and not game.tutorial.active(), "it does not come back")
+
+	# a save from before there was a tutorial
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
+	data.erase("tutorial")
+	data.erase("sponge")
+	var file := FileAccess.open(SAVE, FileAccess.WRITE)
+	file.store_string(JSON.stringify(data))
+	file.close()
+	await open()
+	check(game.intro == null and not game.tutorial.active() and game.magic > 0, "an older save goes straight on, with neither")
+	game.tutorial.begin(3)
+	await press(KEY_T)
+	check(not game.tutorial.active(), "T skips it")
+	print("RESULT %d failures" % failures)
+	game.queue_free()
+	await wait(2)
+	quit(mini(failures, 1))

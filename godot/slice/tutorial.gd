@@ -1,0 +1,243 @@
+extends PanelContainer
+## The first quarter of an hour, one job at a time. Each step says what to do,
+## which key does it and, with a marker in the world, where. A step is over when
+## you have done the thing itself, so a quick player runs straight through.
+
+const Look := preload("res://slice/look.gd")
+const Upgrades := preload("res://slice/upgrades.gd")
+
+const DONE := -1
+## id, title, words, keys: [key, what it does]
+const STEPS := [
+	["walk", "Go to his hand", "The giant sleeps under cursed moss. Your job is to clean him.", [["Mouse", "look"], ["W A S D", "walk"]]],
+	["pull", "Pull off the moss", "Aim at the moss and click to tear off a handful.", [["Click", "pull"]]],
+	["bag", "Fill your bag", "What you pull goes into your bag.", [["Click", "pull"]]],
+	["pour", "Turn moss into magic", "Take it to a cauldron and pour it in.", [["E", "pour"]]],
+	["buy", "Buy your first upgrade", "", []],
+	["find", "Find an ancient sign", "The curse holds him with signs cut into the stone. Clear the moss where purple light shines through.", [["Click", "pull"]]],
+	["wash", "Wash the sign off", "Your moon sponge comes out by itself. Wipe the whole sign until it breaks.", [["Hold click", "wash"]]],
+	["turn", "Free his hand", "", []],
+	["end", "That is the work", "Clean every side of him and wash off every sign. Then the wizard can wake him.", [["M", "map"], ["Tab", "upgrades"]]],
+]
+
+## The arrow on the screen that shows where the job is.
+class Marker extends Control:
+	var at := Vector3.INF
+	var game: Node
+	func _draw() -> void:
+		if at == Vector3.INF:
+			return
+		var camera: Camera3D = game.player.camera
+		var away: float = camera.global_position.distance_to(at)
+		if away < 3.2:
+			return
+		var middle := size / 2.0
+		var spot := camera.unproject_position(at)
+		var behind := camera.is_position_behind(at)
+		if behind:
+			spot = middle - (spot - middle)
+			spot = middle + (spot - middle + Vector2(0, 1)).normalized() * size.length()
+		var room := Rect2(Vector2(250, 200), size - Vector2(500, 350))   # clear of the cards in the corners
+		var off := not room.has_point(spot)
+		var seen := Vector2(clampf(spot.x, room.position.x, room.end.x), clampf(spot.y, room.position.y, room.end.y)) if off else spot
+		var way := (spot - middle).normalized() if off else Vector2.DOWN
+		var bob := way * (sin(Time.get_ticks_msec() * 0.005) * 5.0 - (0.0 if off else 26.0))
+		var c := seen + bob
+		var side := Vector2(-way.y, way.x)
+		for layer: Array in [[21.0, Color(Look.DARK, 0.85)], [15.0, Look.GOLD]]:
+			var r: float = layer[0]
+			draw_colored_polygon(PackedVector2Array([c + way * r, c + side * r * 0.85 - way * r * 0.55, c - way * r * 0.2, c - side * r * 0.85 - way * r * 0.55]), layer[1])
+		var font := Look.heavy()
+		var text := "%d m" % roundi(away)
+		var wide := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
+		var under := c + Vector2(-wide / 2.0, -26.0 if way.y > 0.3 else 40.0)
+		draw_string_outline(font, under, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 7, Color(Look.DARK, 0.9))
+		draw_string(font, under, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Look.INK)
+
+var game: Node
+var step := DONE
+var marker := Marker.new()
+var _count := Look.words("", 15, Look.bold(), Look.MOSS)
+var _name := Look.words("", 24, Look.title())
+var _text := Look.words("", 18)
+var _keys := Look.row(16)
+var _meter := Look.Meter.new(330, 7)
+var _look_in := 0.0
+var _age := 0.0
+
+func setup(owner_game: Node) -> void:
+	game = owner_game
+	marker.game = game
+	mouse_filter = MOUSE_FILTER_IGNORE
+	size_flags_horizontal = SIZE_SHRINK_CENTER
+	var card := Look.card(14, 0.86, 14)
+	card.border_color = Color(Look.MOSS, 0.55)
+	card.set_border_width_all(2)
+	add_theme_stylebox_override("panel", card)
+	var rows := Look.column(4)
+	var top := Look.row(10)
+	_count.size_flags_horizontal = SIZE_EXPAND_FILL
+	top.add_child(_count)
+	top.add_child(Look.key("T", 12))
+	top.add_child(Look.words("skip", 14, null, Look.QUIET))
+	rows.add_child(top)
+	rows.add_child(_name)
+	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_text.custom_minimum_size.x = 430
+	rows.add_child(_text)
+	rows.add_child(_meter)
+	rows.add_child(_keys)
+	add_child(rows)
+	visible = false
+
+func active() -> bool:
+	return step != DONE
+
+func begin(at := 0) -> void:
+	step = at
+	_open()
+
+func id() -> String:
+	return STEPS[step][0] if active() else ""
+
+func skip() -> void:
+	if not active():
+		return
+	step = DONE
+	marker.at = Vector3.INF
+	game.save_game()
+
+func _open() -> void:
+	_age = 0.0
+	_look_in = 0.0
+	_name.text = STEPS[step][1]
+	_count.text = "First steps   %d / %d" % [step + 1, STEPS.size()]
+	_show_keys(STEPS[step][3])
+
+func _show_keys(keys: Array) -> void:
+	if _keys.has_meta("keys") and _keys.get_meta("keys") == keys:
+		return
+	_keys.set_meta("keys", keys)
+	for node in _keys.get_children():
+		_keys.remove_child(node)
+		node.queue_free()
+	for pair: Array in keys:
+		var one := Look.row(7)
+		one.add_child(Look.key(pair[0], 15))
+		one.add_child(Look.words(pair[1], 17, null, Look.QUIET))
+		_keys.add_child(one)
+	_keys.visible = not keys.is_empty()
+
+func update(delta: float) -> void:
+	marker.visible = active() and visible
+	if not active():
+		return
+	_age += delta
+	while active() and _over():
+		game.sfx.play("buy", 1.2)
+		step += 1
+		if step >= STEPS.size():
+			skip()
+			return
+		_open()
+		game.save_game()
+	_look_in -= delta
+	if _look_in <= 0.0:
+		_look_in = 0.4
+		_tell()
+	marker.queue_redraw()
+
+## Has the player done it? Later progress counts too, so nothing can hold you up.
+func _over() -> bool:
+	var g := game
+	var bought: bool = g.owned.size() > 2
+	var turned: bool = g.hand.turns.any(func(n): return n > 0)
+	match id():
+		"walk": return g.sack > 0.0 or bought or g.magic > 0 or g.player.position.distance_to(g.hand.find_moss(0, g.player.position)) < 5.0
+		"pull": return g.sack >= 6.0 or bought or g.magic > 0
+		"bag": return g.bag_room() < 1.0 or bought or g.magic > 0
+		"pour": return bought or g.magic > 0
+		"buy": return bought
+		"find": return turned or _any("open")
+		"wash": return turned or _any("hits")
+		"turn": return turned
+		"end": return _age > 14.0
+	return true
+
+func _any(what: String) -> bool:
+	return game.features.list.any(func(f): return f.points.any(func(p): return int(p[what]) > 0))
+
+## The closest binding sign on his right hand still to do.
+func _sign(open: bool) -> Vector3:
+	var best := Vector3.INF
+	var from: Vector3 = game.player.position
+	for f: Dictionary in game.features.list:
+		if f.type != "chain" or game.hand.parts[f.part].area_index != 0:
+			continue
+		for k in f.points.size():
+			var at: Vector3 = game.features.spot(f, k)
+			if f.points[k].hits < 1 and (f.points[k].open or not open) and at.distance_squared_to(from) < best.distance_squared_to(from):
+				best = at
+	return best
+
+func _moss() -> Vector3:
+	return game.hand.find_moss(0, game.player.position)
+
+## The words, the meter and the marker, kept up to date with how far you are.
+func _tell() -> void:
+	var g := game
+	var words: String = STEPS[step][2]
+	var share := -1.0
+	var at := Vector3.INF
+	var bag: float = 1.0 - g.bag_room() / g.capacity() if g.bag_room() != INF else 1.0
+	match id():
+		"walk", "pull":
+			at = _moss()
+		"bag":
+			at = _moss()
+			share = bag
+		"pour":
+			at = g.nearest_cauldron(g.player.position) + Vector3(0, 1.4, 0)
+		"buy":
+			var goal: Dictionary = g.next_goal()
+			var price: int = goal.get("price", 0)
+			share = clampf(float(g.magic) / maxf(price, 1.0), 0.0, 1.0)
+			if g.magic >= price:
+				words = "You can afford %s. Get it at the workshop." % goal.get("name", "it")
+				at = g.bench + Vector3(0, 2.4, 0)
+				_show_keys([["E", "open the workshop"]])
+			else:
+				words = "%s costs %d magic, and you have %d. Bring more moss." % [goal.get("name", "It"), price, g.magic]
+				at = g.nearest_cauldron(g.player.position) + Vector3(0, 1.4, 0) if g.bag_room() < 1.0 or g.magic + g.sack >= price else _moss()
+				_show_keys([["Click", "pull"], ["E", "pour"]])
+		"find":
+			at = _sign(false)
+		"wash":
+			at = _sign(true)
+		"turn":
+			var chain: Dictionary = g.features.find("chain_r")
+			var clean: float = g.hand.clean_share(0, 0)
+			var cost: int = g.turn_cost(0)
+			share = minf(clean / g.FIRST_TURN_CLEAN, 1.0)
+			if not chain.is_empty() and not chain.done:
+				words = "Three signs hold his right hand. %d of 3 washed off." % g.features.washed_count(chain)
+				at = _sign(false)
+				share = g.features.washed_count(chain) / 3.0
+				_show_keys([["Hold click", "wash"]])
+			elif clean < g.FIRST_TURN_CLEAN:
+				words = "He cannot feel the wizard through this moss. %d%% cleaned, %d%% is enough." % [int(clean * 100.0), int(g.FIRST_TURN_CLEAN * 100.0)]
+				at = _moss()
+				_show_keys([["Click", "pull"]])
+			elif g.power < cost:
+				words = "The wizard needs %d power to reach him. You have %d. Feed the cauldrons." % [cost, g.power]
+				at = g.nearest_cauldron(g.player.position) + Vector3(0, 1.4, 0)
+				share = float(g.power) / cost
+				_show_keys([["E", "pour"]])
+			else:
+				words = "Go to the wizard and ask him to turn the hand over."
+				at = g.scenery.wizard.global_position + Vector3(0, 2.6, 0)
+				_show_keys([["E", "ask"]])
+	_text.text = words
+	_meter.visible = share >= 0.0
+	_meter.value = maxf(share, 0.0)
+	marker.at = at

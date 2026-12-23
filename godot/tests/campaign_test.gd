@@ -38,8 +38,17 @@ func open(guardian: int, load_it := false) -> void:
 func complete(f: Dictionary) -> void:
 	for p: Dictionary in f.points:
 		p.open = true
-		p.hits = game.features.STRIKES[f.type]
+		p.hits = 1
 	game.features._check_done(f)
+
+func wash(f: Dictionary, k: int) -> void:
+	var part: Dictionary = game.hand.parts[f.part]
+	for n in 500:
+		if f.points[k].hits > 0:
+			return
+		var s: Node3D = f.points[k].sign
+		var way: Vector3 = (s._right * cos(n * 0.11) + s._down * sin(n * 0.11)) * fmod(n * 0.013, 1.15)
+		game.features.wash(part.node.global_transform * (s.centre + way), 1.0 / 60.0)
 
 ## Take the moss off one side of an area and let the game notice.
 func finish(a: int) -> void:
@@ -104,14 +113,26 @@ func run() -> void:
 	game.player.position = at + out.normalized() * 3.0 - Vector3(0, 1.6, 0)
 	await wait(3)
 	game.player.camera.look_at(at)
-	game._clicked = true
-	await wait(20)
-	check(chain.points[0].hits == 1, "a real click on a chain anchor strikes it")
+	check(chain.points[0].sign != null and chain.points[0].sign.mesh.get_surface_count() == 1, "the uncovered sign lies on the stone")
+	game.cleaning.update(0.2, true, true, true)
+	check(not game.cleaning.sign_here.is_empty(), "looking at a sign brings out the sponge")
+	var side: Vector3 = game.player.camera.global_basis.x
+	var over: Vector3 = game.player.camera.global_basis.y
+	for n in 400:
+		var angle := n * 0.11
+		game.player.camera.look_at(at + (side * cos(angle) + over * sin(angle)) * fmod(n * 0.013, 1.15))
+		game.cleaning.update(1.0 / 60.0, false, true, true)
+		if n == 20:
+			check(chain.points[0].hits == 0 and chain.points[0].sign.washed > 0.02, "it washes off bit by bit (%d%%)" % (chain.points[0].sign.washed * 100))
+		if chain.points[0].hits > 0:
+			print("       washed off in %.1f seconds" % (n / 60.0))
+			break
+	check(chain.points[0].hits == 1, "wiping the whole sign breaks it")
 	game.player.frozen = false
 	game.player.position = game.start
 	for k in range(1, chain.points.size()):
-		game.features.strike(game.features.spot(chain, k))
-	check(chain.done and game.waiting_for(0) == "", "striking its three anchors breaks the chain")
+		wash(chain, k)
+	check(chain.done and game.waiting_for(0) == "", "washing off all three signs frees the hand")
 
 	# a heart withers the curse around it
 	var heart: Dictionary = game.features.find("heart_thigh_r")

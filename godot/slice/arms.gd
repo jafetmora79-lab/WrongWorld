@@ -14,6 +14,7 @@ const CONTACT := 0.26            # share of a grab before the fingers close on i
 ## Where the hands go on each kind of tool, in the tool's space: palm, the way the
 ## fingers point, the way the palm faces, how tightly it closes. Right, then left.
 const GRIPS := {
+	"sponge": [[Vector3(0.0, -0.02, 0.075), Vector3(-0.3, 1.0, 0.0), Vector3(0, 0, -1), 0.22]],
 	"scraper": [[Vector3(0, 0.0, 0.1), Vector3(-0.55, 0.05, -0.8), Vector3(0, -1, 0), 0.85]],
 	"brush": [[Vector3(0, 0.075, 0.03), Vector3(-0.1, -0.1, -1), Vector3(0, -1, 0), 0.4]],
 	"rotary": [[Vector3(0, 0.08, 0.03), Vector3(-0.2, -0.1, -1), Vector3(0, -1, 0), 0.55],

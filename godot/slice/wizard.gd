@@ -20,6 +20,7 @@ const REST := {"RightArm": [2, 0, 34], "RightForeArm": [-20, 0, 0], "LeftArm": [
 const WAVE := {"RightArm": [-30, 0, -62], "RightForeArm": [-70, 0, -30], "LeftArm": [2, 0, -34], "LeftForeArm": [-20, 0, 0]}
 const DRIVEN := ["Hips", "Spine", "Spine1", "Spine2", "Neck", "Head", "LeftShoulder", "RightShoulder", "LeftArm", "RightArm", "LeftForeArm", "RightForeArm", "LeftHand", "RightHand"]
 
+var tint := Color("b6ff8a")      # of his magic; set it before he is added
 var watch := Vector3.INF          # what he turns to face, usually you
 var _rig: Rig
 var _walk: Animation
@@ -65,12 +66,12 @@ func _ready() -> void:
 func _build_light() -> void:
 	var green := StandardMaterial3D.new()
 	green.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	green.albedo_color = Color("b6ff8a")
+	green.albedo_color = tint
 	var veil := StandardMaterial3D.new()
 	veil.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	veil.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	veil.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	veil.albedo_color = Color(0.25, 0.9, 0.2, 0.35)
+	veil.albedo_color = Color(tint.r * 0.35, tint.g * 0.9, tint.b * 0.37, 0.35) if tint == Color("b6ff8a") else Color(tint, 0.35)
 	var ball := func(r: float, mat: Material) -> MeshInstance3D:
 		var mesh := SphereMesh.new()
 		mesh.radius = r
@@ -149,11 +150,23 @@ func _build_light() -> void:
 		_circle.add_child(mark)
 	_circle.visible = false
 	add_child(_circle)
-	_light.light_color = Color("8dff5a")
+	_light.light_color = Color("8dff5a") if tint == Color("b6ff8a") else tint
 	_light.omni_range = 9.0
 	_light.light_energy = 0.0
 	_light.position = Vector3(0, 2.4, 0.8)
 	add_child(_light)
+
+## The other wizard, the wicked one: the same robes gone to soot and ember.
+func shadow() -> void:
+	var soot := StandardMaterial3D.new()
+	soot.albedo_color = Color("1a0f1f")
+	soot.roughness = 0.9
+	soot.rim_enabled = true
+	soot.rim = 1.0
+	soot.emission_enabled = true
+	soot.emission = Color("2a0414")
+	for mesh: MeshInstance3D in _body.find_children("*", "MeshInstance3D", true, false):
+		mesh.material_override = soot
 
 # ---------- what he is asked to do ----------
 

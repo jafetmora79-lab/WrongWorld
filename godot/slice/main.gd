@@ -18,6 +18,8 @@ const Turtle := preload("res://slice/turtle.gd")
 const MapView := preload("res://slice/map.gd")
 const Hud := preload("res://slice/hud.gd")
 const Look := preload("res://slice/look.gd")
+const Intro := preload("res://slice/intro.gd")
+const Tutorial := preload("res://slice/tutorial.gd")
 
 const TOOLS := Upgrades.EQUIPMENT
 const FIRST_TURN_CLEAN := 0.7
@@ -47,6 +49,7 @@ var start := Vector3.ZERO
 var _shake_left := 0.0
 var owned := {"hands": true, "pouch": true}
 var workshop_seen := false
+var sponge_known := false        # the wizard has given you his moon sponge
 
 var tool := 0
 var magic := 0
@@ -81,6 +84,8 @@ var _ending: Camera3D
 var _ending_time := 0.0
 var _eyes: Array = []
 var hud := Hud.new()
+var tutorial := Tutorial.new()
+var intro: Intro                  # the opening film, while it runs
 var _message: Label = hud.message
 var _end_panel := Label.new()
 var _cross := Panel.new()
@@ -142,8 +147,19 @@ func _ready() -> void:
 	elif guardian == 2:
 		say("The mountain to the north has been sleeping longer than anyone remembers.", 8.0)
 	else:
-		say("Click to start. Pull the cursed moss off him and pour it into a cauldron with E.", 8.0)
+		if autosave:
+			play_intro()
 	grow_village(true)
+	hud.visible = intro == null
+
+## A new game opens with the story, then the first steps.
+func play_intro() -> void:
+	intro = Intro.new()
+	add_child(intro)
+	intro.over.connect(tutorial.begin)
+	intro.setup(self)
+	cleaning.held.visible = false
+	cleaning.arms.visible = false
 
 ## Restored areas across both guardians.
 func town_score() -> int:
@@ -185,6 +201,11 @@ func _input(event: InputEvent) -> void:
 		_cursor = event.position
 
 func _unhandled_input(event: InputEvent) -> void:
+	if intro != null:
+		if event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+			_tried_capture = true
+		return
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_M and not shop.visible:
 		overview.toggle()
 		return
@@ -211,6 +232,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_TAB: open_shop()
 			KEY_C: portable()
 			KEY_R: unstick()
+			KEY_T: tutorial.skip()
 			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9:
 				travel(event.physical_keycode - KEY_1)
 			KEY_F5:
@@ -272,6 +294,11 @@ func travel(n: int) -> void:
 	sfx.play("chime", 1.4)
 
 func _process(delta: float) -> void:
+	if intro != null:
+		hud.visible = false
+		_cross.visible = false
+		intro.update(delta)
+		return
 	var down := _tried_capture and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or (Input.is_physical_key_pressed(KEY_E) and at_cauldron() < 0)
 	var pressed := _clicked
 	_clicked = false
@@ -298,6 +325,9 @@ func _process(delta: float) -> void:
 		_message.text = ""
 	_cross.visible = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	_update_hud()
+	tutorial.update(delta)
+	if tutorial.active() and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not shop.visible and _message_time <= 0.0:
+		_message.text = "Click to take control"
 	if player.position.y < -12.0:
 		unstick()
 	_breath_in -= delta
@@ -705,7 +735,7 @@ func waiting_for(a: int) -> String:
 		if not done(other):
 			return "restore his %s first" % hand.AREAS[other].name.to_lower()
 	var held: Dictionary = features.binding(a, hand.settled_side(a))
-	return "" if held.is_empty() else "break what binds it: %s" % held.name.to_lower()
+	return "" if held.is_empty() else "wash off %s" % (held.name.left(1).to_lower() + held.name.substr(1))
 
 ## One short line for the map.
 func next_step(a: int) -> String:
@@ -939,7 +969,7 @@ func save_game() -> bool:
 	# mid-turn he counts as already turned
 	lands[str(guardian)] = {"turns": hand.turns, "finished": finished, "restored": restored, "awake": awake, "piles": lying,
 		"moss": hand.save_state(), "features": features.save_state(), "player": [player.position.x, player.position.y, player.position.z, player.rotation.y]}
-	var data := {"version": 4, "guardian": guardian, "tool": tool, "owned": owned.keys(), "workshop": workshop_seen, "magic": magic, "power": power, "sack": sack, "lands": lands}
+	var data := {"version": 4, "guardian": guardian, "tool": tool, "owned": owned.keys(), "workshop": workshop_seen, "sponge": sponge_known, "tutorial": tutorial.step, "magic": magic, "power": power, "sack": sack, "lands": lands}
 	# write beside the old file first, and keep the old one as a backup
 	var file := FileAccess.open(save_path + ".tmp", FileAccess.WRITE)
 	if file == null or not file.store_string(JSON.stringify(data)):
@@ -999,6 +1029,9 @@ func _restore_shared(data: Dictionary) -> void:
 				owned[id] = true
 		tool = int(data.tool)
 		workshop_seen = data.workshop
+		sponge_known = data.get("sponge", false)
+		if int(data.get("tutorial", -1)) >= 0:
+			tutorial.begin(int(data.tutorial))
 	refresh()
 
 func _restore_land(land: Dictionary, version: int) -> void:
@@ -1071,7 +1104,11 @@ func _build_hud() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	_map.setup(self)
+	tutorial.setup(self)
 	hud.setup(self, _map)
+	layer.add_child(tutorial.marker)
+	tutorial.marker.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tutorial.marker.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	layer.add_child(hud)
 	var dot := Look.box(Color(Look.INK, 0.95), 4)
 	dot.border_color = Color(Look.DARK, 0.7)
@@ -1143,7 +1180,11 @@ func _update_hud() -> void:
 ## What E would do where you stand.
 func _update_prompt() -> void:
 	var candidate := turn_candidate() if near_wizard() else -1
-	if near_bench():
+	if not cleaning.sign_here.is_empty():
+		var f: Dictionary = cleaning.sign_here[0]
+		var clean: float = f.points[cleaning.sign_here[1]].sign.washed / features.AncientSign.CLEAN
+		hud.prompt("Hold click", "Wash off the sign" if clean < 0.02 else "Wash off all of it  (%d%%)" % mini(int(clean * 100.0), 99))
+	elif near_bench():
 		hud.prompt("E", "Upgrades")
 	elif near_wizard() and awake:
 		hud.prompt("E", "Travel to the Mountain Guardian" if guardian == 1 else "Return to the valley")

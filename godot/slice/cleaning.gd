@@ -4,6 +4,7 @@ extends Node3D
 
 const Upgrades := preload("res://slice/upgrades.gd")
 const Arms := preload("res://slice/arms.gd")
+const Sponge := preload("res://slice/sponge.gd")
 
 var game: Node
 var held := Node3D.new()          # what you see in your hands (child of the camera)
@@ -17,12 +18,20 @@ var _waves: Array = []
 var _clicked := false
 var _reaching := {}               # a hand on its way: {"left": seconds, "hit": ray hit}
 var _crust_told := false
+var sponge := Sponge.new()       # comes out by itself for an ancient sign
+var sign_here := []              # the sign you are looking at, as features.sign_at gives it
+var _sponge_up := 0.0            # 0 the tool, 1 the sponge
+var _washing := false
+var _wash_far := 1.0
+var _scrub_in := 0.0
 
 func setup(owner_game: Node) -> void:
 	game = owner_game
 	game.player.camera.add_child(held)
 	game.player.camera.add_child(arms)
 	arms.setup(game)
+	game.player.camera.add_child(sponge)
+	sponge.visible = false
 	stream.emitting = false
 	stream.amount = 110
 	stream.lifetime = 0.4
@@ -60,19 +69,12 @@ func update(delta: float, pressed: bool, down: bool, can_use: bool) -> void:
 	_clicked = _clicked or pressed
 	stream.emitting = false
 	_anim = maxf(_anim - delta * 4.0, 0.0)
-	if not can_use:
+	_wash(delta, down or pressed, can_use)
+	if not can_use or not sign_here.is_empty():
 		_clicked = false
 		_stroke = {}
 	else:
 		var kind: String = spec().kind
-		# something uncovered is struck, whatever you are holding
-		if _clicked:
-			var aimed: Dictionary = game.look_at_point(maxf(spec().reach, 7.0))
-			if not aimed.is_empty() and game.features.strike(aimed.position):
-				_clicked = false
-				cooldown = maxf(cooldown, 0.3)
-				down = false
-				_anim = 1.0
 		# bare hands must click every patch until you have quick hands
 		var use: bool = _clicked or (down and (kind != "grab" or game.owned.has("quick1")))
 		if use and game.bag_room() <= 0.0:
@@ -97,6 +99,26 @@ func update(delta: float, pressed: bool, down: bool, can_use: bool) -> void:
 	_update_stroke(delta)
 	_update_waves(delta)
 	_update_held(delta, down and can_use)
+
+## An ancient sign in front of you: the tool goes down and the sponge comes up.
+func _wash(delta: float, on: bool, can_use: bool) -> void:
+	sign_here = []
+	_washing = false
+	var hit := {}
+	if can_use and game.features.any_near(game.player.global_position):
+		hit = game.look_at_point(game.features.REACH)
+		if not hit.is_empty():
+			sign_here = game.features.sign_at(hit.position)
+	_sponge_up = move_toward(_sponge_up, 0.0 if sign_here.is_empty() else 1.0, delta * 5.0)
+	if on and not sign_here.is_empty() and _sponge_up > 0.6:
+		_washing = true
+		_wash_far = game.player.camera.global_position.distance_to(hit.position)
+		_scrub_in -= delta
+		if _scrub_in <= 0.0:
+			_scrub_in = 0.17
+			game.sfx.play("scrub", randf_range(0.85, 1.15))
+		game.features.wash(hit.position, delta)
+	sponge.suds(_washing, hit.get("position", Vector3.ZERO), hit.get("normal", Vector3.UP))
 
 # ---------- the tools ----------
 
@@ -352,7 +374,17 @@ func show_tool() -> void:
 func _update_held(delta: float, _down: bool) -> void:
 	var kind: String = spec().kind
 	arms.visible = held.visible
-	held.position.y = -0.7 if arms.pouring() else 0.0    # the tool goes down while both hands pour
+	var away := smoothstep(0.0, 0.5, _sponge_up)
+	held.position.y = -0.7 if arms.pouring() else -0.7 * away    # the tool goes down while the hands do something else
+	sponge.visible = held.visible and _sponge_up > 0.45 and not arms.pouring()
+	if sponge.visible:
+		var rise := smoothstep(0.45, 1.0, _sponge_up)
+		var turn := Time.get_ticks_msec() * 0.001 * 9.0
+		var rub := 1.0 if _washing else 0.0
+		sponge.position = Vector3(0.12 + cos(turn) * 0.08 * rub, -0.17 + sin(turn) * 0.055 * rub - 0.6 * (1.0 - rise), -0.62 - 0.14 * rub * clampf(_wash_far - 1.0, 0.0, 1.0))
+		sponge.rotation = Vector3(0.12, 0.1 + cos(turn) * 0.1 * rub, 0.1 + sin(turn) * 0.12 * rub)
+		arms.update(delta, sponge, "sponge")
+		return
 	if held.get_child_count() == 0:
 		arms.update(delta, null, kind)
 		return

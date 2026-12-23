@@ -425,6 +425,7 @@ func _add_sprigs(part: Dictionary, data: PackedColorArray) -> void:
 	node.layers = 2
 	part.node.add_child(node)
 	part.multimesh = mm
+	part.sprig_node = node
 
 # ---------- posing ----------
 
@@ -541,15 +542,15 @@ func features() -> Array:
 		var side: String = s[0]
 		var word: String = s[1]
 		out.append(_f("chain_" + side, "chain", "hand_" + side, [Vector3(0.3, 0.8, 0.3), Vector3(0.5, 0.8, 0.55), Vector3(0.7, 0.8, 0.75)],
-			"The chain on his %s hand" % word, "It snaps and falls away. His hand is free to turn.", 200))
+			"The binding signs on his %s hand" % word, "The last one breaks. His hand is free to turn.", 200))
 		out.append(_f("wrist_" + side, "joint", "forearm_" + side, [Vector3(0.5, 0.85, 0.2)],
-			"His %s wrist" % word, "The joint grinds free.", 150))
+			"The sign on his %s wrist" % word, "The joint grinds free.", 150))
 		out.append(_f("elbow_" + side, "joint", "upperarm_" + side, [Vector3(0.5, 0.85, 0.15)],
-			"His %s elbow" % word, "The joint grinds free.", 200))
+			"The sign on his %s elbow" % word, "The joint grinds free.", 200))
 		out.append(_f("heart_thigh_" + side, "heart", "leg_" + side, [Vector3(0.5, 0.9, 0.7)],
-			"Moss heart in his %s thigh" % word, "The curse around it withers to plain roots.", 350))
+			"The root sign on his %s thigh" % word, "The curse around it withers to plain roots.", 350))
 		out.append(_f("heart_shin_" + side, "heart", "leg_" + side, [Vector3(0.5, 0.9, 0.25)],
-			"Moss heart in his %s shin" % word, "The curse around it withers to plain roots.", 350))
+			"The root sign on his %s shin" % word, "The curse around it withers to plain roots.", 350))
 	out.append(_f("mark", "find", "forearm_r", [Vector3(0.5, 0.9, 0.5)], "A mason's mark", "Carved when he was young: your tools bite harder.", 250, {"perk": "bite"}))
 	out.append(_f("horse", "find", "hand_l", [Vector3(0.5, 0.9, 0.2)], "A child's wooden horse", "The pixies are delighted with it.", 100, {"perk": "pixie"}))
 	out.append(_f("clapper", "find", "forearm_l", [Vector3(0.5, 0.9, 0.55)], "The town's lost bell clapper", "The cauldrons ring with it: more magic.", 250, {"perk": "magic"}))
@@ -558,14 +559,14 @@ func features() -> Array:
 	out.append(_f("boot", "find", "foot_r", [Vector3(0.5, 0.9, 0.6)], "A pilgrim's boot", "Its twin fits you: you walk faster.", 200, {"perk": "walk"}))
 	out.append(_f("letter", "find", "foot_l", [Vector3(0.5, 0.9, 0.6)], "A letter nobody delivered", "The town reads it aloud: more magic.", 200, {"perk": "magic"}))
 	out.append(_f("lanterns", "lantern", "torso", [Vector3(0.12, 0.9, 0.85), Vector3(0.88, 0.9, 0.85), Vector3(0.5, 0.9, 0.92)],
-		"The festival lanterns", "All three burn again, as they did on his feast day.", 600, {"perk": "magic"}))
+		"The festival flame signs", "All three burn again, as they did on his feast day.", 600, {"perk": "magic"}))
 	out.append(_f("vents", "vent", "torso", [Vector3(0.38, 0.95, 0.55), Vector3(0.62, 0.95, 0.55), Vector3(0.5, 0.95, 0.2)],
-		"His breathing", "Air rushes from the pores. Step on one and fly.", 300))
+		"The breathing signs", "Air rushes out of the stone. Step on one and fly.", 300))
 	out.append(_f("chain_of_office", "find", "torso", [Vector3(0.5, 0.9, 0.72)], "The mayor's chain of office", "The mayor gives you a deeper sack in thanks.", 400, {"perk": "bag"}))
 	out.append(_f("seals", "seal", "torso", [Vector3(0.3, 0.1, 0.35), Vector3(0.7, 0.1, 0.45), Vector3(0.5, 0.1, 0.75)],
-		"The curse seals on his back", "The last of the wizard's marks breaks. His head is all that holds him.", 900, {"side": 1}))
+		"The evil wizard's seals on his back", "The last of the wizard's marks breaks. His head is all that holds him.", 900, {"side": 1}))
 	out.append(_f("face", "face", "head", [Vector3(0.42, 0.9, 0.5), Vector3(0.58, 0.9, 0.5), Vector3(0.5, 0.95, 0.3)],
-		"His face", "Eyes and mouth clear. He smiles in his sleep.", 500))
+		"The signs on his face", "Eyes and mouth clear. He smiles in his sleep.", 500))
 	out.append(_f("wand", "find", "head", [Vector3(0.5, 0.9, 0.75)], "A sliver of the evil wizard's wand", "Its power is yours now: your tools bite harder.", 500, {"perk": "bite"}))
 	return out
 

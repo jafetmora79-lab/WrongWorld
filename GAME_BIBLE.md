@@ -120,8 +120,11 @@ No prestige reset, no respawning moss, one currency.
 - **Growth:** soft, rooted, hardened crust, ancient corruption, deep-rooted
   curse. Grip rises through the job (`hardness()`), far higher on the mountain.
 - **Secrets and mechanisms** (`slice/features.gd`, data in each guardian):
-  finds, moss hearts, chains, joints, lanterns, vents, seals, faces. Chains and
-  hearts hold a limb until broken.
+  keeper's signs (finds), root signs (hearts), binding signs (chains), joint,
+  flame, breathing and face signs, and the evil wizard's seals. All are carved in
+  his stone (`slice/sign.gd`, pictures from `assets/make_signs.py`). Clear the moss
+  and wash them off with the moon sponge, which comes out by itself. The curse's
+  own signs glow through the moss. Binding and root signs hold a limb until clean.
 - **Town** (`slice/village.gd`): six stages, each with a perk.
 - **Maps** (corner and `M`): a second camera looks straight down (`slice/map.gd`);
   growth is painted red and clean stone green, live. **Saves** (version 4) hold both guardians; older saves load
@@ -138,6 +141,15 @@ No prestige reset, no respawning moss, one currency.
 - Secrets are simple glowing markers; no new art or music.
 - Scale stays at 150 m; 250 to 350 m was not adopted.
 - Frame rate on real hardware is unmeasured.
+
+## Opening and first steps
+
+A new game plays a 43 second film made with the real valley (`slice/intro.gd`):
+he watches over the town, the evil wizard cuts his signs, moss grows, he falls
+asleep. `Space` skips it and nothing is saved until it is over. Then
+`slice/tutorial.gd` gives nine first steps, each with a key, a meter and a marker
+in the world; a step ends when the thing is done, `T` skips the rest, and the
+save remembers the step. Older saves see neither.
 
 ## Screen and prices
 - `slice/look.gd` holds every font, colour and shape; `hud.gd` is the play screen, `shop.gd` the workshop. Change the look there, never in the screens.

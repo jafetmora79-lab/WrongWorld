@@ -7,7 +7,7 @@ const PLUCKS := 6
 ## no louder than this, where 1 is as loud as can be].
 const SOFT := {
 	"pull": [900.0, 0.10], "root": [700.0, 0.11], "crack": [1300.0, 0.12], "scrape": [1200.0, 0.11],
-	"brush": [1400.0, 0.06], "whirr": [500.0, 0.06], "spray": [1600.0, 0.06], "vacuum": [600.0, 0.07],
+	"brush": [1400.0, 0.06], "scrub": [1000.0, 0.07], "whirr": [500.0, 0.06], "spray": [1600.0, 0.06], "vacuum": [600.0, 0.07],
 	"wave": [700.0, 0.16], "plop": [1200.0, 0.14], "cauldron": [1200.0, 0.14], "rake": [900.0, 0.10],
 	# rarer, so they may stand out, but never enough to make anyone jump
 	"chime": [4000.0, 0.12], "buy": [3000.0, 0.12], "quake": [2500.0, 0.38], "thud": [1500.0, 0.34],
@@ -28,6 +28,7 @@ func _ready() -> void:
 	_sounds["buy"] = _tones([520.0, 660.0, 880.0], 0.08)
 	_sounds["scrape"] = _noise(0.35, 0.55, 0.3)
 	_sounds["brush"] = _noise(0.09, 0.7, 0.18)
+	_sounds["scrub"] = _noise(0.24, 0.45, 0.25)
 	_sounds["whirr"] = _tones([95.0, 118.0, 104.0], 0.04)
 	_sounds["spray"] = _noise(0.2, 0.8, 0.22)
 	_sounds["vacuum"] = _noise(0.25, 0.18, 0.25)

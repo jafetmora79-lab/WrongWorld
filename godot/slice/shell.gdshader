@@ -5,6 +5,7 @@ render_mode cull_back, diffuse_lambert_wrap, specular_disabled;
 
 uniform sampler2D mask : filter_nearest, repeat_disable;
 uniform float layer = 0.0;
+uniform float grown = 1.0;   // below 1 only while the curse is spreading, in the opening film
 
 varying vec3 local;
 varying vec3 local_normal;
@@ -36,6 +37,9 @@ void vertex() {
 	corrupt = 1.0 - min(abs(growth - 3.0), 1.0);
 	curse_root = 1.0 - min(abs(growth - 4.0), 1.0);
 	amount = texelFetch(mask, ivec2(int(UV.x + 0.5), int(row - growth * 1000.0)), 0).r;
+	if (grown < 1.0) {
+		amount *= smoothstep(0.0, 0.14, grown * 1.14 - noise(VERTEX * 0.13) * 0.75 - noise(VERTEX * 0.7) * 0.25);
+	}
 	local = VERTEX;
 	local_normal = NORMAL;
 	cursed = UV2.y;

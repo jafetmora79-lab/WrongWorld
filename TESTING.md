@@ -20,9 +20,9 @@ For each item: does it work, and is it fun or clear? Note the item number.
 8. Is rooted moss and crust a welcome change, or just slower?
 
 ## B. Secrets and mechanisms, test build (30 min)
-9. Chain on a hand: uncover the three anchors, click each. Is it obvious?
-10. With the chain unbroken, the wizard should refuse to turn the hand and say why.
-11. Moss heart on a leg: find the red glow, uncover it, strike 3 times. Does the growth around it change?
+9. Binding signs on a hand: follow the purple light, clear the moss, wash off all three. Is it obvious?
+10. With a sign left, the wizard should refuse to turn the hand and say why.
+11. Root sign on a leg: find the red light, uncover it, wash it off. Does the growth around it change?
 12. Elbow and wrist joints: clearing over one makes the arm shift.
 13. Vents on the chest: clear them, step on one. Fun or annoying? Too high?
 14. Festival lanterns near his shoulders: uncover and light all three.
@@ -74,3 +74,11 @@ For each item: does it work, and is it fun or clear? Note the item number.
 44. Shop: every list runs cheap to dear, and only what you can buy now is green.
 45. First ten minutes: is the first upgrade quick enough, and is any wait after it too long?
 46. New cauldron: does it look right from the ground, and does the brew sit inside it?
+
+## J. Signs, opening and first steps, a new game (15 min)
+47. Opening film: does it tell the story without any help? Too long, too short? Sound? `Space` skips it.
+48. First steps: could someone who knows nothing follow them? Where did you hesitate?
+49. Moon sponge: is wiping a sign satisfying? Two or three seconds each: too slow, too quick?
+50. Do the signs look carved into the stone, on flat spots, bends and the turtle's shell?
+51. A save from before this update: no film, no first steps, and the signs you had broken stay broken.
+    (Test build: `I` plays the opening again, until he has moved.)

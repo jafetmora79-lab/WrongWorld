@@ -1,25 +1,32 @@
 extends Node3D
 ## Everything in a region beyond cleaning it. Each feature is a row of data: one
-## or more points buried in the growth. Uncover a point, then (some kinds) strike
-## it. The stirrings, his first movements as you work, live here too.
+## or more ancient signs cut into his stone, buried in the growth. Clear the moss
+## off a sign, then wash it out with the moon sponge. The stirrings, his first
+## movements as you work, live here too.
 ##
-## find    a buried thing: reward and a lasting perk
-## heart   a knot of deep-rooted curse; break it and the growth around it withers
-## chain   three cursed anchors on a hand; he will not turn it while they hold
-## joint   a clogged elbow, wrist or knee: clear it and the limb shifts
-## lantern old festival lamps on his shoulders
-## vent    breathing pores: once clear they throw you high
-## seal    the curse's own marks, on his back
-## face    his closed eyes and mouth
+## find    a keeper's sign: something was left there, with a lasting perk
+## heart   a root sign the curse grows from; wash it and the growth withers
+## chain   three binding signs on a limb; he will not turn it while they hold
+## joint   a sign on an elbow, wrist or knee: wash it and the limb shifts
+## lantern flame signs on his shoulders
+## vent    breathing signs: once clean they throw you high
+## seal    the evil wizard's own marks, on his back
+## face    the signs over his eyes and mouth
 
 const Growth := preload("res://slice/infestation.gd")
+const AncientSign := preload("res://slice/sign.gd")
 
-const STRIKES := {"find": 0, "heart": 3, "chain": 1, "joint": 0, "lantern": 1, "vent": 0, "seal": 2, "face": 0}
 const BINDING := ["heart", "chain"]   # a limb cannot turn while one of these holds
+const SEEPING := ["heart", "chain", "seal"]   # these glow up through the moss
 const CURSE_REACH := 4.5
-const EXPOSED := 0.65                 # share cleared around a point before it shows
-const COLOURS := {"find": Color("7fe8ff"), "heart": Color("ff2a4a"), "chain": Color("ffb03a"), "joint": Color("9dff8a"),
-	"lantern": Color("ffe27a"), "vent": Color("cfeeff"), "seal": Color("c46bff"), "face": Color("ffd0a0")}
+const EXPOSED := 0.65                 # share cleared around a sign before it shows
+const REACH := 7.0                    # how far off a sign can be washed
+const COLOURS := {"find": Color("38c8ff"), "heart": Color("ff1f3a"), "chain": Color("a63dff"), "joint": Color("54e05a"),
+	"lantern": Color("ffb52e"), "vent": Color("8fd8ff"), "seal": Color("ff2ea6"), "face": Color("ffc27a")}
+const PICTURES := {"find": "find", "heart": "root", "joint": "joint", "lantern": "flame", "vent": "wind", "seal": "seal", "face": "face"}
+## How fast the ink comes out. The curse's own marks hold on.
+const WASH := {"heart": 1.5, "seal": 1.5, "chain": 3.2}
+const EASY := 3.6
 
 var game: Node
 var list: Array = []             # the features, with their points and progress
@@ -42,7 +49,7 @@ func setup(owner_game: Node) -> void:
 			if i < 0:
 				continue
 			_taken[[f.part, i]] = true
-			f.points.append({"i": i, "hits": 0, "open": false, "node": null, "near": _around(f.part, i, 4.0 if f.type == "joint" else 2.4)})
+			f.points.append({"i": i, "hits": 0, "open": false, "sign": null, "veil": null, "n": f.points.size(), "near": _around(f.part, i, 4.0 if f.type == "joint" else 2.4)})
 			if f.type == "heart":
 				for j in part.vertices.size():
 					if part.has[j] and part.vertices[j].distance_to(part.vertices[i]) < CURSE_REACH:
@@ -53,8 +60,9 @@ func setup(owner_game: Node) -> void:
 	for label in cursed:
 		game.hand.rekind(label)
 	for f in list:
-		if f.type == "heart":
-			_show(f, f.points[0])
+		if f.type in SEEPING:
+			for p: Dictionary in f.points:
+				_show(f, p)
 
 ## The growth lying over a point, noted once so checking it costs nothing.
 func _around(label: String, i: int, reach: float) -> PackedInt32Array:
@@ -141,34 +149,99 @@ func nearest_open(from: Vector3) -> Vector3:
 			continue
 		for k in f.points.size():
 			var at := spot(f, k)
-			if (not f.points[k].open or f.points[k].hits < STRIKES[f.type]) and game.hand.reachable(at, Vector3.UP) and at.distance_squared_to(from) < best.distance_squared_to(from):
+			if f.points[k].hits < 1 and game.hand.reachable(at, Vector3.UP) and at.distance_squared_to(from) < best.distance_squared_to(from):
 				best = at
 	return best
 
-# ---------- striking ----------
+# ---------- washing ----------
 
-## A click or E on something uncovered. True if it was used up.
-func strike(at: Vector3) -> bool:
+## What a sign is called. A keeper's sign tells nothing until it is clean.
+func title(f: Dictionary) -> String:
+	return "A keeper's sign" if f.type == "find" and not f.done else f.name
+
+func washed_count(f: Dictionary) -> int:
+	return f.points.filter(func(p): return p.hits > 0).size()
+
+## Is there anything to wash close to here? Cheap enough to ask every frame.
+func any_near(from: Vector3) -> bool:
 	for f in list:
-		if f.done or STRIKES[f.type] == 0:
+		if f.done:
 			continue
 		for k in f.points.size():
-			var p: Dictionary = f.points[k]
-			if not p.open or p.hits >= STRIKES[f.type] or spot(f, k).distance_to(at) > 2.0:
-				continue
-			p.hits += 1
-			game.sfx.play("crack", 0.7 + 0.2 * p.hits)
-			game.throw_bits(at, Vector3.UP, {"colours": [true]})
-			if p.hits >= STRIKES[f.type]:
-				_show(f, p)
-				_check_done(f)
-			else:
-				game.say("%s: %d more." % [f.name, STRIKES[f.type] - p.hits], 1.5)
-			return true
+			if f.points[k].open and f.points[k].hits < 1 and spot(f, k).distance_to(from) < REACH + 3.0:
+				return true
 	return false
 
+## The uncovered sign at this spot, as [feature, point], or nothing.
+func sign_at(at: Vector3) -> Array:
+	var best := []
+	var gap: float = AncientSign.RADIUS + 0.35
+	for f in list:
+		if f.done:
+			continue
+		for k in f.points.size():
+			var d := spot(f, k).distance_to(at)
+			if f.points[k].open and f.points[k].hits < 1 and d < gap:
+				gap = d
+				best = [f, k]
+	return best
+
+## The sponge on a sign for this many seconds. True if there was a sign there.
+func wash(at: Vector3, seconds: float) -> bool:
+	var found := sign_at(at)
+	if found.is_empty():
+		return false
+	var f: Dictionary = found[0]
+	var p: Dictionary = f.points[found[1]]
+	var node: Node3D = game.hand.parts[f.part].node
+	p.sign.wipe(node.global_transform.affine_inverse() * at, seconds * WASH.get(f.type, EASY))
+	if p.sign.washed >= AncientSign.CLEAN:
+		p.hits = 1
+		_break(f, p)
+	return true
+
+## The sign lets go of him: its light goes up and out.
+func _break(f: Dictionary, p: Dictionary) -> void:
+	var part: Dictionary = game.hand.parts[f.part]
+	var space: Transform3D = part.node.global_transform
+	var out: Vector3 = (space.basis * part.normals[p.i]).normalized()
+	_show(f, p)
+	p.sign.finish(_shine(f))
+	var sparks := CPUParticles3D.new()
+	var speck := BoxMesh.new()
+	speck.size = Vector3(0.03, 0.12, 0.03)
+	sparks.mesh = speck
+	sparks.material_override = game.scenery._mat(COLOURS[f.type], 0.3, 3.0)
+	sparks.one_shot = true
+	sparks.explosiveness = 0.9
+	sparks.amount = 70
+	sparks.lifetime = 1.3
+	sparks.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	sparks.emission_sphere_radius = 0.9
+	sparks.direction = out
+	sparks.spread = 50.0
+	sparks.gravity = Vector3(0, 1.5, 0)
+	sparks.initial_velocity_min = 1.5
+	sparks.initial_velocity_max = 6.0
+	sparks.damping_min = 2.0
+	sparks.damping_max = 4.0
+	sparks.particle_flag_align_y = true
+	var fade := Curve.new()
+	fade.add_point(Vector2(0, 1))
+	fade.add_point(Vector2(1, 0))
+	sparks.scale_amount_curve = fade
+	add_child(sparks)
+	sparks.global_position = space * part.vertices[p.i] + out * 0.2
+	sparks.emitting = true
+	get_tree().create_timer(2.5).timeout.connect(sparks.queue_free)
+	game.sfx.play("crack", 0.6)
+	game.sfx.play("chime", 0.9 + 0.15 * washed_count(f))
+	_check_done(f)
+	if not f.done:
+		game.say("The sign breaks.  %d of %d washed off." % [washed_count(f), f.points.size()], 3.0)
+
 func _check_done(f: Dictionary, quiet := false) -> void:
-	if f.done or not f.points.all(func(p): return p.open and p.hits >= STRIKES[f.type]):
+	if f.done or not f.points.all(func(p): return p.open and p.hits >= 1):
 		return
 	f.done = true
 	if f.type == "heart":
@@ -200,49 +273,47 @@ func _wither(f: Dictionary) -> void:
 
 # ---------- what you see ----------
 
+## The curse's marks go dark for good; the old kindly ones keep a little light.
+func _shine(f: Dictionary) -> float:
+	return 0.0 if f.type in SEEPING else 0.45
+
 func _show(f: Dictionary, p: Dictionary) -> void:
 	var part: Dictionary = game.hand.parts[f.part]
-	if p.node != null:
-		p.node.queue_free()
-		p.node = null
-	if f.type == "heart" and f.done:
+	var picture: String = "bind%d" % (p.n % 3) if f.type == "chain" else PICTURES[f.type]
+	if not p.open:
+		if p.veil == null:
+			p.veil = AncientSign.new(part, p.i, picture, COLOURS[f.type], true)
+			p.veil.visibility_range_end = 90.0
+			part.node.add_child(p.veil)
 		return
-	var n: Vector3 = part.normals[p.i].normalized()
-	var node := Node3D.new()
-	node.transform = Transform3D(Basis(Quaternion(Vector3.UP, n)) if n.y > -0.99 else Basis(Vector3.RIGHT, PI), part.vertices[p.i] + n * 0.15)
-	part.node.add_child(node)
-	p.node = node
-	var lit: bool = f.done or p.hits >= maxi(STRIKES[f.type], 1)
-	var colour: Color = COLOURS[f.type]
-	var glow: Material = game.scenery._mat(colour, 0.3, 2.4 if lit or f.type in ["heart", "find"] else 0.7)
-	var add := func(mesh: Mesh, at: Vector3) -> MeshInstance3D:
-		return game.scenery.part(mesh, glow, at, node)
-	var ring := TorusMesh.new()
-	ring.inner_radius = 0.85
-	ring.outer_radius = 1.05
-	match f.type:
-		"heart":
-			add.call(game.scenery.ball(0.85), Vector3(0, 0.6, 0))
-			add.call(ring, Vector3(0, 0.6, 0)).rotation.x = 1.0
-		"chain":
-			for k in 3:
-				add.call(ring, Vector3(k * 0.7 - 0.7, 0.3, 0)).scale = Vector3.ONE * 0.45 if not lit else Vector3.ONE * 0.2
-		"lantern":
-			add.call(game.scenery.cylinder(0.35, 0.5, 1.2, 8), Vector3(0, 0.6, 0))
-			add.call(game.scenery.cylinder(0.05, 0.6, 0.45, 8), Vector3(0, 1.4, 0))
-		"vent":
-			ring.inner_radius = 1.2
-			ring.outer_radius = 1.6
-			add.call(ring, Vector3.ZERO)
-		"face":
-			add.call(ring, Vector3.ZERO).scale = Vector3(1.4, 0.5, 0.4)
-		_:
-			add.call(ring, Vector3.ZERO)
-			for stroke: Array in [[Vector3(0, 0, 0), Vector2(0.18, 1.3), 0.0], [Vector3(0.25, 0, -0.25), Vector2(0.16, 0.65), 0.8],
-					[Vector3(-0.25, 0, -0.25), Vector2(0.16, 0.65), -0.8]]:
-				var bar := BoxMesh.new()
-				bar.size = Vector3(stroke[1].x, 0.12, stroke[1].y)
-				add.call(bar, stroke[0]).rotation.y = stroke[2]
+	if p.veil != null:
+		p.veil.queue_free()
+		p.veil = null
+	if p.sign == null:
+		p.sign = AncientSign.new(part, p.i, picture, COLOURS[f.type])
+		part.node.add_child(p.sign)
+	if (f.done or p.hits > 0) and p.sign.washed < 1.0:
+		p.sign.finish(_shine(f), true)
+
+## The last of the moss drops off a sign as it comes to light.
+func _uncover(f: Dictionary, k: int) -> void:
+	var p: Dictionary = f.points[k]
+	p.open = true
+	_show(f, p)
+	var part: Dictionary = game.hand.parts[f.part]
+	var out: Vector3 = part.node.global_transform.basis * part.normals[p.i]
+	var got: Dictionary = game.scrape(spot(f, k), AncientSign.RADIUS * 1.25, out)
+	if got.area > 0.0:
+		game.collect(game.units(got.worth))
+		game.throw_bits(spot(f, k), out, got)
+	game.sfx.play("chime", 0.6)
+	if not game.sponge_known:
+		game.sponge_known = true
+		game.say("Wizard: That is an ancient sign, and the curse holds on by it. Take my moon sponge. Aim at the sign, hold the button and wash it all off.", 9.0)
+	elif f.points.size() > 1:
+		game.say("%s: a sign uncovered.  %d of %d washed off." % [title(f), washed_count(f), f.points.size()], 4.0)
+	else:
+		game.say("%s uncovered. Wash it off." % title(f), 4.0)
 
 # ---------- every frame ----------
 
@@ -261,10 +332,7 @@ func update(delta: float) -> void:
 			var p: Dictionary = f.points[k]
 			if p.open or uncovered(f, k) < EXPOSED:
 				continue
-			p.open = true
-			_show(f, p)
-			if STRIKES[f.type] > 0:
-				game.say("%s uncovered: aim at it and click." % f.name, 4.0)
+			_uncover(f, k)
 		_check_done(f)
 	for event: Dictionary in game.hand.stirrings():
 		var side: int = game.hand.settled_side(event.area)
@@ -331,9 +399,9 @@ func load_state(data: Dictionary) -> void:
 		if had.is_empty():
 			continue
 		for k in mini(f.points.size(), had.hits.size()):
-			f.points[k].hits = int(had.hits[k])
+			f.points[k].hits = mini(int(had.hits[k]), 1)   # older saves counted blows
 			f.points[k].open = had.open[k]
-			if had.open[k] or f.type == "heart":
+			if had.open[k] or f.type in SEEPING:
 				_show(f, f.points[k])
 		if had.done:
 			f.done = true

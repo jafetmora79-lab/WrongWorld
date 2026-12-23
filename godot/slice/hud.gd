@@ -116,6 +116,7 @@ func _build_task() -> void:
 	_task.size_flags_horizontal = SIZE_SHRINK_CENTER
 	_task.mouse_filter = MOUSE_FILTER_IGNORE
 	middle.add_child(_task)
+	middle.add_child(game.tutorial)
 	# things said to you hang just under it
 	Look.outline(message, 8)
 	message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -237,6 +238,8 @@ func update(magic: int, power: int, goal: Dictionary, area: int, share: float, o
 	_whole.text = "Restored  %d%%" % int(overall * 100.0)
 	_whole_meter.value = overall
 	var held: Dictionary = Upgrades.find(Upgrades.EQUIPMENT[game.tool].id)
+	if not game.cleaning.sign_here.is_empty():
+		held = {"icon": "sponge", "name": "Moon sponge"}
 	Look.show_icon(_tool_icon, held.icon)
 	_tool_name.text = held.name
 	_tool_hint.visible = Upgrades.EQUIPMENT.filter(func(t): return game.owned.has(t.id)).size() > 1
@@ -267,5 +270,7 @@ func clear_for(menu: bool, map_open: bool, ending: bool) -> void:
 	visible = not menu
 	for node: Control in [_task, _map_side, _tool, _goal, _bag.get_parent()]:
 		node.visible = not ending and not map_open
+	_task.visible = _task.visible and not game.tutorial.active()
+	game.tutorial.visible = not ending and not map_open and game.tutorial.active()
 	if ending or map_open:
 		_prompt.visible = false
