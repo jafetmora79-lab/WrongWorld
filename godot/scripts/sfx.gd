@@ -21,6 +21,7 @@ var _pluck_last := 0
 func _ready() -> void:
 	for i in 8:
 		var p := AudioStreamPlayer.new()
+		p.bus = "Sound"
 		add_child(p)
 		_players.append(p)
 	_sounds["pull"] = _noise(0.13, 0.35, 0.5)

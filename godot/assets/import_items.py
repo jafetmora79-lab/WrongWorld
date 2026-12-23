@@ -1,4 +1,4 @@
-"""Turns the equipment pack in source_assets/equipment_pack/ into game models and icons.
+"""Turns the equipment pack in source_assets/equipment_pack/ into game models (its pictures: make_pictures.py).
 
     pip install bpy        (Python 3.13)
     python3 godot/assets/import_items.py [name ...]
@@ -16,7 +16,6 @@ from mathutils import Matrix, Vector
 HERE = pathlib.Path(__file__).resolve().parent
 PACK = HERE.parent.parent / "source_assets" / "equipment_pack" / "glb"
 MODELS = HERE / "items"
-ICONS = HERE / "icons"
 
 RENAME = {"quick_i": "quick1", "quick_ii": "quick2", "climb_i": "climb1", "climb_ii": "climb2", "climb_iii": "climb3",
           "backpack": "backpack", "backpack_ii": "backpack2", "backpack_iii": "backpack3", "sprint_ii": "sprint2",
@@ -84,57 +83,12 @@ def export_held(name, source):
     bpy.ops.export_scene.gltf(filepath=str(MODELS / f"{name}.glb"), use_selection=True, export_yup=True)
 
 
-def icon(name, source, tint=None):
-    meshes = load(source)
-    if tint:
-        for m in bpy.data.materials:
-            b = m.node_tree.nodes.get("Principled BSDF")
-            if b and b.inputs["Emission Strength"].default_value > 0 and sum(b.inputs["Emission Color"].default_value[:3]) > 0:
-                b.inputs["Base Color"].default_value = (*tint, 1)
-                b.inputs["Emission Color"].default_value = (*tint, 1)
-    pts = [o.matrix_world @ Vector(c) for o in meshes for c in o.bound_box]
-    middle = (Vector(map(min, zip(*pts))) + Vector(map(max, zip(*pts)))) / 2
-    direction = Vector((0.55, -1.0, 0.6)).normalized()
-    cam = bpy.data.cameras.new("c")
-    cam.type = "ORTHO"
-    eye = bpy.data.objects.new("c", cam)
-    bpy.context.collection.objects.link(eye)
-    eye.location = middle + direction * 8
-    eye.rotation_euler = (-direction).to_track_quat("-Z", "Y").to_euler()
-    axes = [eye.rotation_euler.to_matrix() @ Vector(a) for a in ((1, 0, 0), (0, 1, 0))]
-    cam.ortho_scale = 1.1 * max(max((p - middle).dot(a) for p in pts) - min((p - middle).dot(a) for p in pts) for a in axes)
-    for energy, rot in ((3.0, (0.7, 0.2, 0.6)), (1.2, (1.2, -0.6, -1.2))):
-        sun = bpy.data.lights.new("s", "SUN")
-        sun.energy = energy
-        s = bpy.data.objects.new("s", sun)
-        s.rotation_euler = rot
-        bpy.context.collection.objects.link(s)
-    scene = bpy.context.scene
-    scene.camera = eye
-    scene.render.engine = "CYCLES"
-    scene.cycles.samples = 20
-    scene.cycles.seed = 1
-    scene.render.film_transparent = True
-    scene.render.resolution_x = scene.render.resolution_y = 128
-    scene.view_settings.view_transform = "Standard"
-    world = bpy.data.worlds.new("w")
-    world.use_nodes = True
-    world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.35, 0.38, 0.5, 1)
-    scene.world = world
-    scene.render.filepath = str(ICONS / f"{name}.png")
-    bpy.ops.render.render(write_still=True)
-
-
 def main():
     MODELS.mkdir(exist_ok=True)
-    ICONS.mkdir(exist_ok=True)
     sources = {RENAME.get(p.stem, p.stem): p.stem for p in PACK.glob("*.glb")}
-    # the pack's "greater" is a backpack; the upgrade is Greater pixies
-    sources["greater"] = "pixie"
     for name in sys.argv[1:] or sorted(sources):
         if name in HELD:
             export_held(name, sources[name])
-        icon(name, sources[name], (0.55, 0.2, 1.0) if name == "greater" else None)
         print("BUILT", name)
 
 

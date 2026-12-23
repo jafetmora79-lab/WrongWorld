@@ -7,12 +7,12 @@ extends Node
 ## L  finish that area's secrets  J  wake him and go to the other guardian
 ## I  a new game from the opening film, in a save of its own; reload the page to
 ##    be back in the ordinary test save
-## R  the gargoyles come now
+## R  the gargoyles come now     N  three hours later
 ## H  show or hide this list
 
 const Upgrades := preload("res://slice/upgrades.gd")
 
-const HELP := "TEST BUILD (its own save)\nG  +5000 magic     U  all upgrades\nK  finish this area's moss     L  its secrets\nJ  skip to the other guardian     H  hide this\nR  gargoyle raid now\nI  new game with the opening (your save is kept)"
+const HELP := "TEST BUILD (its own save)\nG  +5000 magic     U  all upgrades\nK  finish this area's moss     L  its secrets\nJ  skip to the other guardian     H  hide this\nR  gargoyle raid now     N  later in the day\nI  new game with the opening (your save is kept)"
 
 var game: Node
 var _label := Label.new()
@@ -23,7 +23,7 @@ func setup(owner_game: Node) -> void:
 	add_child(layer)
 	_label.text = HELP
 	_label.add_theme_font_override("font", load("res://slice/look.gd").bold())
-	_label.position = Vector2(22, 212)
+	_label.position = Vector2(22, 190)
 	_label.add_theme_font_size_override("font_size", 15)
 	_label.add_theme_color_override("font_color", Color("f7f0dd"))
 	_label.add_theme_color_override("font_outline_color", Color(0.1, 0.06, 0.04))
@@ -41,6 +41,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_J: skip_guardian()
 		KEY_I: fresh_start()
 		KEY_R: game.raid.begin()
+		KEY_N: game.day.hour = fposmod(game.day.hour + 0.125, 1.0)
 		KEY_H: _label.visible = not _label.visible
 
 func grant() -> void:
@@ -90,4 +91,4 @@ func fresh_start() -> void:
 		if FileAccess.file_exists(game.OPENING_SAVE + end):
 			DirAccess.remove_absolute(game.OPENING_SAVE + end)
 	game.fresh = true
-	game.get_tree().reload_current_scene()
+	game.reload(true)

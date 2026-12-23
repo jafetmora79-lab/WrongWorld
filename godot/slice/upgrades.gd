@@ -61,7 +61,7 @@ const COLLECTION := [
 ]
 
 const COMPANIONS := [
-	{"id": "pixie1", "name": "First pixie", "price": 1500, "needs": [], "icon": "pixie1", "text": "A helper that cleans small patches near you."},
+	{"id": "pixie1", "name": "First pixie", "price": 1500, "needs": [], "icon": "pixie", "text": "A helper that cleans small patches near you."},
 	{"id": "pixies", "name": "Pixie companions", "price": 3550, "needs": ["pixie1"], "icon": "pixies", "text": "Two more helpers."},
 	{"id": "courier", "name": "Pixie courier", "price": 3850, "needs": ["pixie1"], "icon": "courier", "text": "Carries your bag to the cauldron every 20 seconds."},
 	{"id": "bright", "name": "Improved pixies", "price": 4000, "needs": ["pixies"], "icon": "bright", "text": "Pixies work twice as fast."},
@@ -84,7 +84,7 @@ static func find(id: String) -> Dictionary:
 				# equipment is one ladder: each step needs the one before
 				if c == 0:
 					row.needs = [] if i == 0 else [rows[i - 1].id]
-					row.icon = "gloves" if id == "hands" else row.get("model", id)
+					row.icon = row.get("model", id)
 				return row
 	return {}
 

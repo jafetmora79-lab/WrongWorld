@@ -3,6 +3,7 @@ shader_type spatial;
 // ("shells"), each keeping fewer strands, and removed wherever the mask says clean.
 render_mode cull_back, diffuse_lambert_wrap, specular_disabled;
 
+global uniform float night;
 uniform sampler2D mask : filter_nearest, repeat_disable;
 uniform float layer = 0.0;
 uniform float grown = 1.0;   // below 1 only while the curse is spreading, in the opening film
@@ -72,6 +73,8 @@ void fragment() {
 	float curse = smoothstep(0.35, 0.65, cursed + (noise(local * 2.6) - 0.5) * 0.8);
 	ALBEDO = mix(green, purple, curse) * (0.55 + layer * 0.8) * (0.8 + fine * 0.45) * mix(0.35, 1.0, smoothstep(0.08, 0.26, depth));
 	EMISSION = vec3(0.09, 0.02, 0.13) * curse * smoothstep(0.82, 0.95, noise(local * 7.0)) * layer;
+	// at night the moss gives off a light of its own
+	EMISSION += mix(vec3(0.030, 0.085, 0.018), vec3(0.075, 0.022, 0.120), curse) * night * layer * (0.35 + 0.65 * patch_);
 	// rooted growth: darker leaf, netted with pale brown roots
 	float net = abs(noise(local * 1.3 + noise(local * 2.0) * 0.8) - 0.5);
 	float root = rooted * (1.0 - smoothstep(0.04, 0.11, net));

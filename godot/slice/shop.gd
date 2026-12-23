@@ -6,7 +6,7 @@ extends Control
 const Upgrades := preload("res://slice/upgrades.gd")
 const Look := preload("res://slice/look.gd")
 const ROW := 76.0
-const TALL := 5.35                # rows on screen; the part row says there is more
+const TALL := 4.55                # rows on screen; the part row says there is more
 
 var game: Node
 var category := 0
@@ -33,7 +33,7 @@ func setup(owner_game: Node) -> void:
 	add_child(middle)
 	middle.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", Look.card(20, 0.97, 22))
+	panel.add_theme_stylebox_override("panel", Look.plate("panel", 32))
 	middle.add_child(panel)
 	var column := Look.column(14)
 	column.custom_minimum_size = Vector2(800, 0)
@@ -78,11 +78,11 @@ func _tab(c: int) -> Button:
 	tab.focus_mode = FOCUS_NONE
 	tab.toggle_mode = true
 	tab.size_flags_horizontal = SIZE_EXPAND_FILL
-	tab.custom_minimum_size.y = 42
-	tab.add_theme_stylebox_override("normal", Look.box(Color(Look.INK, 0.06), 10))
-	tab.add_theme_stylebox_override("hover", Look.box(Color(Look.INK, 0.12), 10))
-	tab.add_theme_stylebox_override("pressed", Look.box(Color(Look.MOSS, 0.24), 10))
-	tab.add_theme_stylebox_override("hover_pressed", Look.box(Color(Look.MOSS, 0.24), 10))
+	tab.custom_minimum_size.y = 46
+	tab.add_theme_stylebox_override("normal", Look.plate("button", 6))
+	tab.add_theme_stylebox_override("hover", Look.plate("button", 6, Color(1.35, 1.3, 1.2)))
+	tab.add_theme_stylebox_override("pressed", Look.plate("button_on", 6))
+	tab.add_theme_stylebox_override("hover_pressed", Look.plate("button_on", 6))
 	tab.pressed.connect(show_category.bind(c))
 	var row := Look.row(8)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -182,9 +182,9 @@ func _row(up: Dictionary) -> Control:
 	var open_: bool = game.unlocked(up)
 	var can: bool = game.can_buy(up.id)
 	var frame := PanelContainer.new()
-	var back := Look.box(Color(Look.MOSS, 0.17) if can else Color(Look.INK, 0.07 if open_ else 0.03), 12)
-	back.content_margin_left = 10
-	back.content_margin_right = 12
+	var back := Look.plate("board_gold" if can else "board", 6, Color.WHITE if open_ else Color(0.8, 0.8, 0.8, 0.7))
+	back.content_margin_left = 13
+	back.content_margin_right = 16
 	frame.add_theme_stylebox_override("panel", back)
 	frame.custom_minimum_size = Vector2(0, ROW)
 	frame.mouse_filter = MOUSE_FILTER_PASS
@@ -192,12 +192,12 @@ func _row(up: Dictionary) -> Control:
 	frame.add_child(line)
 	# the picture sits inside its own square, with room to spare
 	var well := PanelContainer.new()
-	well.add_theme_stylebox_override("panel", Look.box(Color(0, 0, 0, 0.28), 10, 5))
-	well.custom_minimum_size = Vector2(60, 60)
+	well.add_theme_stylebox_override("panel", Look.plate("slot", 7))
+	well.custom_minimum_size = Vector2(64, 64)
 	well.size_flags_vertical = SIZE_SHRINK_CENTER
 	well.mouse_filter = MOUSE_FILTER_IGNORE
 	var icon := Look.icon(up.icon, 50)
-	icon.modulate = Color.WHITE if can else Color(1, 1, 1, 0.7) if open_ else Color(0.25, 0.3, 0.28, 0.8)
+	icon.modulate = Color.WHITE if can else Color(1, 1, 1, 0.7) if open_ else Color(0.52, 0.56, 0.54, 0.9)
 	well.add_child(icon)
 	line.add_child(well)
 	var words := Look.column(0)

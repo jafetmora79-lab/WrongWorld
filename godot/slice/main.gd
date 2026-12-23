@@ -27,6 +27,11 @@ const Raid := preload("res://slice/raid.gd")
 const Keeper := preload("res://slice/keeper.gd")
 const Houses := preload("res://slice/houses.gd")
 const Tutorial := preload("res://slice/tutorial.gd")
+const Menu := preload("res://slice/menu.gd")
+const Settings := preload("res://slice/settings.gd")
+const Day := preload("res://slice/day.gd")
+const Music := preload("res://slice/music.gd")
+const SAVE := "user://dont_wake_him.json"
 
 const TOOLS := Upgrades.EQUIPMENT
 const FIRST_TURN_CLEAN := 0.7
@@ -71,7 +76,14 @@ var awake := false
 var turning := -1                 # which area is moving
 var turn_time := 0.0
 var autosave := true
-var save_path := "user://dont_wake_him.json"
+var save_path := SAVE
+var base_path := SAVE            # the first slot; the others are named after it
+var menu := Menu.new()
+var day := Day.new()
+var music := Music.new()
+var _had_mouse := false
+var with_title := false          # the title, even with another save (for its test)
+static var straight_in := false  # the scene starts again without the title
 
 var _clicked := false
 var _tried_capture := false
@@ -103,8 +115,14 @@ var _cross := Panel.new()
 var _map := MapView.new()
 
 func _ready() -> void:
+	# with a save of its own (the tests) it goes straight to the game
+	var titled := autosave and (save_path == SAVE or with_title)
 	if OS.has_feature("demo"):
 		save_path = OPENING_SAVE if fresh else "user://test_build.json"
+	base_path = save_path
+	if titled and not fresh:
+		save_path = Settings.path(base_path, int(Settings.value("slot")))
+	Settings.apply(get_tree())
 	var saved := _read_save() if autosave else {}
 	if guardian == 0:
 		guardian = int(saved.get("guardian", 1))
@@ -156,6 +174,13 @@ func _ready() -> void:
 	add_child(raid)
 	raid.setup(self)
 	raid.on = autosave
+	add_child(day)
+	day.setup(self)
+	add_child(menu)
+	menu.setup(self)
+	add_child(music)
+	music.setup(self)
+	apply_settings()
 	_build_effects()
 	_build_hud()
 	refresh()
@@ -168,11 +193,41 @@ func _ready() -> void:
 			say("Welcome back.", 3.0)
 	elif guardian == 2:
 		say("The mountain to the north has been sleeping longer than anyone remembers.", 8.0)
-	else:
-		if autosave:
-			play_intro()
+	elif titled and not straight_in:
+		menu.newcomer = true
+	elif autosave:
+		play_intro()
+		if titled:
+			intro.begin()
 	grow_village(true)
 	hud.visible = intro == null
+	if titled and not straight_in:
+		hud.visible = false
+		_message.text = ""
+		menu.title()
+	straight_in = false
+
+## The scene from the start: to the title, or straight into the game.
+func reload(into: bool) -> void:
+	straight_in = into
+	get_tree().paused = false
+	if get_tree().current_scene != null:
+		get_tree().reload_current_scene()
+
+func apply_settings() -> void:
+	player.hand_speed = float(Settings.value("mouse"))
+	player.camera.fov = float(Settings.value("view"))
+	if not OS.has_feature("web") and DisplayServer.get_name() != "headless":
+		var want := DisplayServer.WINDOW_MODE_FULLSCREEN if Settings.value("wide") else DisplayServer.WINDOW_MODE_WINDOWED
+		var is_wide := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+		if is_wide != bool(Settings.value("wide")):
+			DisplayServer.window_set_mode(want)
+
+## The menu caught the mouse for us: the next click already cleans.
+func took_mouse() -> void:
+	_tried_capture = true
+	_clicked = false
+	_had_mouse = false
 
 ## A new game opens with the story, then the first steps.
 func play_intro() -> void:
@@ -249,7 +304,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		switch_tool(1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1)
 	elif event is InputEventKey and event.pressed and not event.echo:
 		match event.physical_keycode:
-			KEY_ESCAPE: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+			KEY_ESCAPE: menu.pause()
 			KEY_E: interact()
 			KEY_Q: grapple()
 			KEY_TAB: open_shop()
@@ -317,6 +372,18 @@ func travel(n: int) -> void:
 	sfx.play("chime", 1.4)
 
 func _process(delta: float) -> void:
+	if menu.at_title():
+		hud.visible = false
+		_cross.visible = false
+		cleaning.held.visible = false
+		cleaning.arms.visible = false
+		day.update(delta)
+		return
+	# a browser frees the mouse on Esc and keeps the key to itself
+	var has_mouse := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	if _had_mouse and not has_mouse and not shop.visible and intro == null:
+		menu.pause()
+	_had_mouse = has_mouse
 	if intro != null:
 		hud.visible = false
 		_cross.visible = false
@@ -340,6 +407,7 @@ func _process(delta: float) -> void:
 	pixies.update(delta)
 	features.update(delta)
 	raid.update(delta)
+	day.update(delta)
 	scenery.wizard.watch = player.global_position
 	_pop = maxf(_pop - delta * 5.0, 0.0)
 	_check_areas()
@@ -350,7 +418,7 @@ func _process(delta: float) -> void:
 	_cross.visible = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	_update_hud()
 	tutorial.update(delta)
-	if tutorial.active() and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not shop.visible and _message_time <= 0.0:
+	if autosave and _ending == null and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not shop.visible and _message_time <= 0.0:
 		_message.text = "Click to take control"
 	if player.position.y < -12.0:
 		unstick()
@@ -990,6 +1058,8 @@ func _add_villagers(amount: int) -> void:
 
 func wake() -> void:
 	awake = true
+	day.hour = 0.985                             # he wakes as the sun comes up
+	day.rush = 6.0
 	say("Wizard: \"It is done. Wake, old friend. Your town has missed you.\"", 7.0)
 	sfx.play("rumble", 0.6)
 	hand.wake_pose(0.0)
@@ -1037,6 +1107,7 @@ func _update_ending(delta: float) -> void:
 		_end_panel.visible = false
 		_ending.queue_free()
 		_ending = null
+		day.rush = 1.0
 		player.frozen = false
 		player.camera.make_current()
 
@@ -1063,13 +1134,13 @@ func _update_hint(delta: float) -> void:
 
 func save_game() -> bool:
 	_save_in = 20.0
-	if not autosave:
+	if not autosave or menu.newcomer or intro != null:
 		return false
 	var lying: Array = piles.map(func(p): return [p.at.x, p.at.y, p.at.z, p.count])
 	# mid-turn he counts as already turned
-	lands[str(guardian)] = {"turns": hand.turns, "finished": finished, "restored": restored, "awake": awake, "piles": lying,
+	lands[str(guardian)] = {"turns": hand.turns, "finished": finished, "restored": restored, "awake": awake, "share": hand.overall(), "piles": lying,
 		"moss": hand.save_state(), "features": features.save_state(), "player": [player.position.x, player.position.y, player.position.z, player.rotation.y]}
-	var data := {"version": 4, "guardian": guardian, "tool": tool, "owned": owned.keys(), "workshop": workshop_seen, "sponge": sponge_known, "tutorial": tutorial.step, "magic": magic, "power": power, "sack": sack, "lands": lands}
+	var data := {"version": 4, "guardian": guardian, "tool": tool, "owned": owned.keys(), "workshop": workshop_seen, "sponge": sponge_known, "tutorial": tutorial.step, "magic": magic, "power": power, "sack": sack, "hour": day.hour, "lands": lands}
 	# write beside the old file first, and keep the old one as a backup
 	var file := FileAccess.open(save_path + ".tmp", FileAccess.WRITE)
 	if file == null or not file.store_string(JSON.stringify(data)):
@@ -1082,7 +1153,10 @@ func save_game() -> bool:
 
 ## The save on disk, newest first, or empty.
 func _read_save() -> Dictionary:
-	for path in [save_path, save_path + ".bak"]:
+	return read_save(save_path)
+
+func read_save(file: String) -> Dictionary:
+	for path in [file, file + ".bak"]:
 		if FileAccess.file_exists(path):
 			var data = JSON.parse_string(FileAccess.get_file_as_string(path))
 			if data is Dictionary and int(data.get("version", 0)) in [2, 3, 4]:
@@ -1123,6 +1197,7 @@ func _restore_shared(data: Dictionary) -> void:
 	power = int(data.power)
 	sack = data.sack
 	lands = data.get("lands", {})
+	day.hour = clampf(float(data.get("hour", day.MORNING)), 0.0, 1.0)
 	if int(data.version) >= 3:
 		for id in data.owned:
 			if not Upgrades.find(id).is_empty():
@@ -1170,8 +1245,7 @@ func travel_to(n: int) -> void:
 	save_game()
 	guardian = n
 	_switch_save(n)
-	if get_tree().current_scene != null:
-		get_tree().reload_current_scene()
+	reload(true)
 
 ## Note in the save which guardian to wake up beside.
 func _switch_save(n: int) -> void:
@@ -1224,7 +1298,7 @@ func _build_hud() -> void:
 	_end_panel.theme = Look.theme()
 	_end_panel.add_theme_font_override("font", Look.bold())
 	_end_panel.add_theme_font_size_override("font_size", 28)
-	_end_panel.add_theme_stylebox_override("normal", Look.card(20, 0.9, 30))
+	_end_panel.add_theme_stylebox_override("normal", Look.plate("panel", 44))
 	_end_panel.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_end_panel.visible = false
 	layer.add_child(_end_panel)

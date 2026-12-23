@@ -32,7 +32,7 @@ var _beam := MeshInstance3D.new()
 var _eyes: Array = []
 var _bars: Array = []
 var _line := Look.words("", 27, Look.bold())
-var _title := Look.words("Don't Wake Him", 92, Look.title(), Look.GOLD)
+var _title := Look.picture("logo", 900, 183)
 var _black := ColorRect.new()
 var _env: Environment
 var _sun: DirectionalLight3D
@@ -48,6 +48,8 @@ func setup(owner_game: Node) -> void:
 			_env = node.environment
 		elif node is DirectionalLight3D and _sun == null:
 			_sun = node
+	game.day.held = game.day.AFTERNOON
+	game.day.show_hour()
 	_was = {"ambient": _env.ambient_light_color, "sky": _env.background_energy_multiplier, "sun": _sun.light_color, "energy": _sun.light_energy, "fog": _env.fog_light_color}
 	for at: Vector3 in game.hand.eyes():
 		var head: Node3D = game.hand.parts.head.node
@@ -110,15 +112,14 @@ func _build_screen() -> void:
 		bar.offset_top = -92 if low else 0
 		bar.offset_bottom = 0 if low else 64
 		_bars.append(bar)
-	for one: Label in [_line, _title]:
-		one.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		one.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		root.add_child(one)
+	_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_line.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	root.add_child(_line)
+	root.add_child(_title)
 	_line.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	_line.offset_top = -92
 	_line.offset_bottom = 0
-	Look.outline(_title, 18)
-	_title.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_title.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_MINSIZE)
 	_skip.add_child(Look.key("Space", 14))
 	_skip.add_child(Look.words("Skip", 16, null, Look.QUIET))
 	root.add_child(_skip)
@@ -321,6 +322,7 @@ func finish() -> void:
 		return
 	game.intro = null
 	_dark(0.0)
+	game.day.held = -1.0
 	_moss(1.0)
 	game.hand._nod = 0.0
 	game.hand.sit(0.0)

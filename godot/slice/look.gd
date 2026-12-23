@@ -8,6 +8,9 @@ const MOSS := Color("93e25c")                # magic, clean, yes
 const GOLD := Color("ffcf5a")                # you can have this now
 const RUNE := Color("7fd8ea")                # power for the wizard
 const RED := Color("e8604c")
+const PEN := Color("3b2413")                 # words on parchment
+const FAINT := Color("7a5a38")               # lesser words on parchment
+const LEAF := Color("4f8a1f")                # clean, on parchment
 
 static var _fonts := {}
 static var _icons := {}
@@ -50,6 +53,49 @@ static func box(fill: Color, round_: int, margin := 0.0) -> StyleBoxFlat:
 	b.set_corner_radius_all(round_)
 	b.corner_detail = 8
 	b.set_content_margin_all(margin)
+	return b
+
+static func art(file: String) -> Texture2D:
+	return load("res://assets/hud/%s.png" % file)
+
+## A drawn board that stretches between its corners. See assets/make_hud.py.
+const EDGES := {"panel": 46.0, "board": 24.0, "board_gold": 24.0, "button": 22.0, "button_on": 22.0, "parchment": 30.0, "slot": 0.0, "slot_on": 0.0}
+
+static func plate(file: String, margin := 14.0, tint := Color.WHITE) -> StyleBoxTexture:
+	var b := StyleBoxTexture.new()
+	b.texture = art(file)
+	b.set_texture_margin_all(EDGES[file])
+	b.set_content_margin_all(margin)
+	b.modulate_color = tint
+	return b
+
+static func picture(file: String, wide: float, tall: float) -> TextureRect:
+	var t := TextureRect.new()
+	t.texture = art(file)
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	t.custom_minimum_size = Vector2(wide, tall)
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return t
+
+## A wooden button.
+static func button(text: String, size := 24, wide := 300.0) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(wide, size * 2.2)
+	b.add_theme_font_override("font", title())
+	b.add_theme_font_size_override("font_size", size)
+	b.add_theme_color_override("font_color", INK)
+	b.add_theme_color_override("font_hover_color", Color("fff3c4"))
+	b.add_theme_color_override("font_pressed_color", GOLD)
+	b.add_theme_color_override("font_disabled_color", Color(INK, 0.4))
+	b.add_theme_color_override("font_outline_color", Color(0.09, 0.05, 0.02, 0.85))
+	b.add_theme_constant_override("outline_size", 5)
+	b.add_theme_stylebox_override("normal", plate("button", 10))
+	b.add_theme_stylebox_override("hover", plate("button_on", 10))
+	b.add_theme_stylebox_override("pressed", plate("button_on", 10, Color(0.85, 0.8, 0.75)))
+	b.add_theme_stylebox_override("disabled", plate("button", 10, Color(1, 1, 1, 0.6)))
 	return b
 
 ## The dark card everything sits on.
@@ -151,6 +197,7 @@ class Meter extends Drawn:
 			if not is_inside_tree():
 				_shown = value
 	var colour := MOSS
+	var track := Color(0, 0, 0, 0.5)
 	var _shown := 0.0
 	var _drawn := {}
 
@@ -169,9 +216,12 @@ class Meter extends Drawn:
 
 	func _draw() -> void:
 		var round_ := int(size.y / 2.0)
-		pill(Color(0, 0, 0, 0.45), round_, Rect2(Vector2.ZERO, size))
+		pill(track, round_, Rect2(Vector2.ZERO, size))
 		if _shown > 0.004:
-			pill(colour, round_, Rect2(0, 0, maxf(size.x * _shown, size.y), size.y))
+			var full := Rect2(1, 1, maxf(size.x * _shown, size.y) - 2, size.y - 2)
+			pill(colour.darkened(0.25), round_, full)
+			pill(colour, round_, Rect2(full.position, Vector2(full.size.x, full.size.y * 0.72)))
+			pill(Color(1, 1, 1, 0.32), round_, Rect2(full.position + Vector2(3, 1), Vector2(maxf(full.size.x - 6, 1), full.size.y * 0.26)))
 
 ## Small drawn signs: "magic" a four-pointed spark, "power" a crystal, "lock", "tick".
 class Sign extends Drawn:

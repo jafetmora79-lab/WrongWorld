@@ -111,3 +111,13 @@ For each item: does it work, and is it fun or clear? Note the item number.
 72. Button the cat: watches you, blinks slowly, washes a paw.
 
 Automatic raid test: `godot --headless --path godot --fixed-fps 20 -s res://tests/raid_test.gd`
+
+## N. Title, music, days and what you carry (15 min; test build: `N` moves the day on)
+1. Title: is it inviting? Play a new game, Esc, "Save and leave", then Continue: same place, magic and time of day?
+2. Saved games: start a second game in another place. Is the first untouched? Remove one: does it ask first?
+3. Settings: do music, sounds, mouse and view change at once, and stay after closing the game?
+4. Music: pleasant, or tiring after half an hour? Too loud or too quiet against the sounds? Any hitch when a piece begins (browser)?
+5. Fill your bag from empty: does the moss grow in it, and is "Full" plain? Buy the next bag: does the picture change to it?
+6. Do the pictures of the tools and in the shop look right, and can you tell each one at a glance?
+7. Sunset, night and dawn (`N`): can you still see what you are cleaning at night? Is the sunset too dark at any point?
+8. Browser: after Esc, does "Keep cleaning" take the mouse again?

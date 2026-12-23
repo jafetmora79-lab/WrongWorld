@@ -19,7 +19,7 @@ func setup(owner_game: Node) -> void:
 	middle.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(middle)
 	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", Look.card(20, 0.96, 24))
+	panel.add_theme_stylebox_override("panel", Look.plate("panel", 36))
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	middle.add_child(panel)
 	_text.bbcode_enabled = true

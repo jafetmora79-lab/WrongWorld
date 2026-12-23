@@ -1,0 +1,337 @@
+extends CanvasLayer
+## The title screen, the pause menu, the three saved games and the settings.
+## Behind the title the real valley turns slowly in the evening light.
+
+const Look := preload("res://slice/look.gd")
+const Settings := preload("res://slice/settings.gd")
+const EVENING := 0.622           # the hour behind the title
+
+var game: Node
+var page := ""                   # "", "title", "pause", "games", "settings", "sure"
+var newcomer := false            # nothing saved in this slot yet: Play starts the story
+var _home := "title"             # where Back goes
+var _camera := Camera3D.new()
+var _root := Control.new()
+var _shade := TextureRect.new()
+var _dim := ColorRect.new()
+var _logo := Look.picture("logo", 640, 130)
+var _side := Look.column(10)     # the title's buttons
+var _middle := CenterContainer.new()
+var _time := 0.0
+var _sure := Callable()
+var _drawn := 0
+
+func setup(owner_game: Node) -> void:
+	game = owner_game
+	layer = 20
+	process_mode = PROCESS_MODE_ALWAYS
+	visible = false
+	add_child(_root)
+	_root.theme = Look.theme()
+	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_dim.color = Color(0.03, 0.03, 0.02, 0.62)
+	_root.add_child(_dim)
+	_dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	# dark on the left, under the words, and clear on the right
+	var fade := Gradient.new()
+	fade.offsets = PackedFloat32Array([0.0, 0.3, 0.55])
+	fade.colors = PackedColorArray([Color(0.03, 0.03, 0.04, 0.62), Color(0.03, 0.03, 0.04, 0.26), Color(0.03, 0.03, 0.04, 0.0)])
+	var across := GradientTexture2D.new()
+	across.gradient = fade
+	_shade.texture = across
+	_shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_root.add_child(_shade)
+	_shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_root.add_child(_logo)
+	_logo.position = Vector2(44, 54)
+	_logo.size = Vector2(640, 130)
+	_root.add_child(_side)
+	_side.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT)
+	_side.grow_vertical = Control.GROW_DIRECTION_BOTH
+	_side.offset_left = 74
+	_side.offset_right = 384
+	_side.offset_top += 88
+	_side.offset_bottom += 88
+	_root.add_child(_middle)
+	_middle.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_middle.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_camera.far = 900.0
+	_camera.fov = 50.0
+	_camera.cull_mask &= ~game.MapView.PAINT
+	add_child(_camera)
+
+func at_title() -> bool:
+	return visible and _home == "title"
+
+# ---------- coming and going ----------
+
+func title() -> void:
+	_home = "title"
+	visible = true
+	game.player.frozen = true
+	game.day.held = EVENING
+	_camera.make_current()
+	_process(0.0)
+	show_page("title")
+
+func pause() -> void:
+	if visible or game.intro != null or game._ending != null:
+		return
+	_home = "pause"
+	visible = true
+	game.save_game()
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	get_tree().paused = true
+	show_page("pause")
+
+func resume() -> void:
+	visible = false
+	page = ""
+	get_tree().paused = false
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	game.took_mouse()
+
+func play() -> void:
+	visible = false
+	page = ""
+	_home = ""
+	game.day.held = -1.0
+	game.player.frozen = false
+	game.player.camera.make_current()
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	game.took_mouse()
+	if newcomer:
+		newcomer = false
+		game.play_intro()
+		game.intro.begin()
+
+func leave() -> void:
+	game.save_game()
+	get_tree().paused = false
+	game.reload(false)
+
+func quit() -> void:
+	if _home == "pause":
+		game.save_game()
+	get_tree().quit()
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not visible:
+		return
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.physical_keycode == KEY_ESCAPE:
+			if page == "pause":
+				resume()
+			elif page != "title":
+				show_page("games" if page == "sure" else _home)
+		elif event.physical_keycode in [KEY_ENTER, KEY_SPACE] and page == "title":
+			play()
+	get_viewport().set_input_as_handled()
+
+func _process(delta: float) -> void:
+	if not at_title():
+		return
+	_time += delta
+	# a slow drift over the town, looking to where he sleeps
+	var a := sin(_time * 0.035) * 0.16
+	var from := Vector3(66, 25, -97) + Vector3(sin(a) * 40.0, sin(_time * 0.05) * 2.0, (1.0 - cos(a)) * 40.0)
+	_camera.look_at_from_position(from, Vector3(27, 4, -8))
+
+# ---------- pages ----------
+
+func show_page(what: String) -> void:
+	page = what
+	for holder: Control in [_side, _middle]:
+		for node in holder.get_children():
+			holder.remove_child(node)
+			node.queue_free()
+	var front := what == "title"
+	_logo.visible = _home == "title" and front
+	_shade.visible = _home == "title"
+	_dim.visible = not front
+	match what:
+		"title": _title_page()
+		"pause": _pause_page()
+		"games": _games_page()
+		"settings": _settings_page()
+
+func _add(holder: Control, text: String, what: Callable, size := 25, wide := 310.0) -> Button:
+	var b := Look.button(text, size, wide)
+	b.pressed.connect(func():
+		game.sfx.play("plop", 1.3, -4.0)
+		what.call())
+	holder.add_child(b)
+	return b
+
+func _title_page() -> void:
+	_add(_side, "Play" if newcomer else "Continue", play, 30)
+	if not newcomer:
+		var about := Look.words(_about(Settings.value("slot")), 17, Look.bold(), Color(Look.INK, 0.8))
+		about.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_side.add_child(about)
+	_add(_side, "Saved games" if not newcomer or _any() else "New game", show_page.bind("games"))
+	_add(_side, "Settings", show_page.bind("settings"))
+	if not OS.has_feature("web"):
+		_add(_side, "Quit", quit)
+
+func _panel(heading: String, wide := 560.0) -> VBoxContainer:
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", Look.plate("panel", 38))
+	_middle.add_child(panel)
+	var rows := Look.column(12)
+	rows.custom_minimum_size.x = wide
+	panel.add_child(rows)
+	var name_ := Look.outline(Look.words(heading, 38, Look.title(), Look.GOLD), 6)
+	name_.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rows.add_child(name_)
+	return rows
+
+func _centred(node: Control) -> Control:
+	node.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	return node
+
+func _pause_page() -> void:
+	var rows := _panel("He sleeps on", 420.0)
+	var kept := Look.words("Your game is saved." if game.autosave else "", 18, null, Look.QUIET)
+	kept.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rows.add_child(kept)
+	_centred(_add(rows, "Keep cleaning", resume, 28))
+	_centred(_add(rows, "Settings", show_page.bind("settings")))
+	_centred(_add(rows, "Main menu", leave))
+	if not OS.has_feature("web"):
+		_centred(_add(rows, "Save and quit", quit))
+	var keys := GridContainer.new()
+	keys.columns = 4
+	keys.add_theme_constant_override("h_separation", 12)
+	keys.add_theme_constant_override("v_separation", 7)
+	for pair: Array in [["W A S D", "walk"], ["Shift", "run"], ["Click", "clean"], ["Wheel", "change tool"], ["E", "use"], ["Tab", "upgrades"], ["M", "big map"], ["R", "back to the start"]]:
+		var cap := Look.key(pair[0], 14)
+		cap.size_flags_horizontal = Control.SIZE_SHRINK_END
+		keys.add_child(cap)
+		keys.add_child(Look.words(pair[1], 17, null, Look.QUIET))
+	rows.add_child(_centred(keys))
+
+func _any() -> bool:
+	return range(1, 4).any(func(n): return not _saved(n).is_empty())
+
+func _saved(slot: int) -> Dictionary:
+	return game.read_save(Settings.path(game.base_path, slot))
+
+func _about(slot: int) -> String:
+	var data := _saved(slot)
+	if data.is_empty():
+		return "Empty"
+	var land: Dictionary = data.get("lands", {}).get(str(int(data.get("guardian", 1))), {})
+	var who := "The giant" if int(data.get("guardian", 1)) == 1 else "The Mountain Guardian"
+	if data.has("restored") and not land.has("share"):
+		return "Game %d" % slot
+	return "%s, %d%% restored    %s magic" % [who, int(float(land.get("share", 0.0)) * 100.0), Look.number(int(data.magic))]
+
+func _games_page() -> void:
+	var rows := _panel("Saved games", 620.0)
+	for n in range(1, 4):
+		var data := _saved(n)
+		var card := PanelContainer.new()
+		card.add_theme_stylebox_override("panel", Look.plate("board_gold" if n == int(Settings.value("slot")) and not data.is_empty() else "board", 16))
+		var row := Look.row(14)
+		card.add_child(row)
+		var words := Look.column(-1)
+		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		words.add_child(Look.words("Game %d" % n, 23, Look.title()))
+		words.add_child(Look.words(_about(n) if not data.is_empty() else "Nothing here yet", 17, null, Look.QUIET))
+		row.add_child(words)
+		if not data.is_empty():
+			_add(row, "Remove", _ask_remove.bind(n), 17, 104.0).size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		_add(row, "Play" if not data.is_empty() else "New game", _choose.bind(n), 21, 146.0).size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		rows.add_child(card)
+	_centred(_add(rows, "Back", show_page.bind(_home), 22, 200.0))
+
+func _choose(slot: int) -> void:
+	if slot == int(Settings.value("slot")):
+		play()
+		return
+	Settings.choose("slot", slot)
+	game.reload(true)
+
+func _ask_remove(slot: int) -> void:
+	show_page("sure")
+	var rows := _panel("Remove game %d?" % slot, 480.0)
+	var words := Look.words("%s\nIt will be gone from this list." % _about(slot), 20)
+	words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rows.add_child(words)
+	var row := Look.row(14)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_add(row, "Keep it", show_page.bind("games"), 22, 190.0)
+	_add(row, "Remove it", func():
+		remove(slot)
+		show_page("games"), 22, 190.0)
+	rows.add_child(row)
+
+## Out of the list, but never off the disk: the file is only renamed.
+func remove(slot: int) -> void:
+	var file: String = Settings.path(game.base_path, slot)
+	for end in ["", ".bak"]:
+		if FileAccess.file_exists(file + end):
+			DirAccess.rename_absolute(file + end, "%s%s.removed-%d" % [file, end, int(Time.get_unix_time_from_system())])
+	if slot == int(Settings.value("slot")):
+		game.reload(false)
+
+func _settings_page() -> void:
+	var rows := _panel("Settings", 600.0)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 26)
+	grid.add_theme_constant_override("v_separation", 14)
+	rows.add_child(_centred(grid))
+	_slide(grid, "Music", "music", 0.0, 1.0, 0.05)
+	_slide(grid, "Sounds", "sound", 0.0, 1.0, 0.05)
+	_slide(grid, "Mouse speed", "mouse", 0.3, 2.5, 0.1)
+	_slide(grid, "Width of view", "view", 60.0, 100.0, 1.0)
+	_pick(grid, "Picture", "picture", [["Fast", 0.6], ["Good", 0.8], ["Best", 1.0]])
+	_pick(grid, "Time of day", "nights", [["Day and night", true], ["Always day", false]])
+	if not OS.has_feature("web"):
+		_pick(grid, "Screen", "wide", [["Window", false], ["Full screen", true]])
+	_centred(_add(rows, "Back", show_page.bind(_home), 22, 200.0))
+
+func _change(key: String, what: Variant) -> void:
+	Settings.choose(key, what)
+	Settings.apply(get_tree())
+	game.apply_settings()
+
+func _label(grid: Control, text: String) -> void:
+	var l := Look.words(text, 21, Look.bold())
+	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	grid.add_child(l)
+
+func _slide(grid: Control, text: String, key: String, low: float, high: float, step: float) -> void:
+	_label(grid, text)
+	var bar := HSlider.new()
+	bar.focus_mode = Control.FOCUS_NONE
+	bar.min_value = low
+	bar.max_value = high
+	bar.step = step
+	bar.value = Settings.value(key)
+	bar.custom_minimum_size = Vector2(340, 38)
+	bar.add_theme_stylebox_override("slider", Look.box(Color(0, 0, 0, 0.55), 6, 6))
+	bar.add_theme_stylebox_override("grabber_area", Look.box(Look.MOSS.darkened(0.15), 6, 6))
+	bar.add_theme_stylebox_override("grabber_area_highlight", Look.box(Look.MOSS, 6, 6))
+	for state in ["grabber", "grabber_highlight"]:
+		bar.add_theme_icon_override(state, Look.art("sun"))
+	bar.value_changed.connect(func(v): _change(key, v))
+	grid.add_child(bar)
+
+func _pick(grid: Control, text: String, key: String, options: Array) -> void:
+	_label(grid, text)
+	var row := Look.row(8)
+	row.custom_minimum_size.x = 340
+	for option: Array in options:
+		var b := Look.button(option[0], 18, 0.0)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if Settings.value(key) == option[1]:
+			b.add_theme_stylebox_override("normal", Look.plate("button_on", 10))
+			b.add_theme_color_override("font_color", Look.GOLD)
+		b.pressed.connect(func():
+			_change(key, option[1])
+			show_page("settings"))
+		row.add_child(b)
+	grid.add_child(row)

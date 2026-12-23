@@ -57,11 +57,11 @@ class Marker extends Control:
 var game: Node
 var step := DONE
 var marker := Marker.new()
-var _count := Look.words("", 15, Look.bold(), Look.MOSS)
-var _name := Look.words("", 24, Look.title())
-var _text := Look.words("", 18)
+var _count := Look.words("", 16, Look.heavy(), Look.LEAF)
+var _name := Look.words("", 27, Look.title(), Look.PEN)
+var _text := Look.words("", 19, Look.bold(), Look.FAINT)
 var _keys := Look.row(16)
-var _meter := Look.Meter.new(330, 7)
+var _meter := Look.Meter.new(330, 11, Color("6fae2c"))
 var _look_in := 0.0
 var _age := 0.0
 
@@ -70,16 +70,17 @@ func setup(owner_game: Node) -> void:
 	marker.game = game
 	mouse_filter = MOUSE_FILTER_IGNORE
 	size_flags_horizontal = SIZE_SHRINK_CENTER
-	var card := Look.card(14, 0.86, 14)
-	card.border_color = Color(Look.MOSS, 0.55)
-	card.set_border_width_all(2)
+	var card := Look.plate("parchment", 17)
+	card.content_margin_left = 30
+	card.content_margin_right = 30
+	_meter.track = Color(0.23, 0.14, 0.07, 0.42)
 	add_theme_stylebox_override("panel", card)
 	var rows := Look.column(4)
 	var top := Look.row(10)
 	_count.size_flags_horizontal = SIZE_EXPAND_FILL
 	top.add_child(_count)
 	top.add_child(Look.key("T", 12))
-	top.add_child(Look.words("skip", 14, null, Look.QUIET))
+	top.add_child(Look.words("skip", 15, Look.bold(), Look.FAINT))
 	rows.add_child(top)
 	rows.add_child(_name)
 	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -124,7 +125,7 @@ func _show_keys(keys: Array) -> void:
 	for pair: Array in keys:
 		var one := Look.row(7)
 		one.add_child(Look.key(pair[0], 15))
-		one.add_child(Look.words(pair[1], 17, null, Look.QUIET))
+		one.add_child(Look.words(pair[1], 18, Look.bold(), Look.FAINT))
 		_keys.add_child(one)
 	_keys.visible = not keys.is_empty()
 

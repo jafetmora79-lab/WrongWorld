@@ -171,3 +171,10 @@ save remembers the step. Older saves see neither.
 - **The valley** (`slice/thicket.gd`): bushes, ferns, brambles, saplings, tall grass, mossy rocks and low rises. Only low plants grow against him, so he can always be seen and reached.
 - **Making it:** everything is built in code from small painted pieces (`slice/kit.gd`, `slice/houses.gd`). Far houses use a plain copy.
 - **Tools** (`slice/handling.gd`): each has a motion of its own. A stroke or a spell takes exactly as long as before, so the balance is unchanged; a scraper cuts only on the way home, and a staff looses a third of the way in.
+
+## Title, days and nights, music, and what you carry (as built)
+- **Title:** opens over a slow view of the valley. Continue or Play, Saved games (three places), Settings (music, sounds, mouse, view, picture quality, always day, full screen). Esc pauses and saves. "Remove" only sets a save aside under another name; it is never erased.
+- **What you carry:** the top left shows the cauldron with your magic, and under it the very sack or backpack you own. Moss wells up in it in five steps from empty to full, and pushes up the flap of a backpack. Once moss turns to magic by itself there is no bag to show. No bottles or jars: moss goes in sacks and packs, magic in the cauldron.
+- **Pictures:** `assets/make_pictures.py` renders every item, the cauldron and the filling bags from the 3D models. The bare hands are the player's own (`assets/make_hands_picture.py`).
+- **Days:** a full day takes 15 minutes. The night is bright blue moonlight with a lamp of your own, town lamps, lit windows, fireflies and faintly glowing moss, never too dark to clean by. "Always day" turns nights off. He always wakes at sunrise.
+- **Music:** one lullaby in four settings (title, day, night, raid), written for the game by `assets/make_music.py`, with quiet stretches between pieces.

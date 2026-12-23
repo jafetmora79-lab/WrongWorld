@@ -84,6 +84,7 @@ func _sky_and_light() -> void:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED   # nothing here mirrors the sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("93a6d6")
 	env.ambient_light_energy = 0.55

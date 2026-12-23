@@ -16,6 +16,7 @@ enum {WALK, CLIMB, MANTLE, PULL}
 var camera := Camera3D.new()
 var owned: Dictionary = {}      # shared with the game: id -> true
 var frozen := false
+var hand_speed := 1.0           # of the mouse, from the settings
 var state := WALK
 var normal := Vector3.UP        # of the surface being climbed
 var float_energy := 1.0
@@ -62,8 +63,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and event.relative.length() > 220.0:
 		return
 	if event is InputEventMouseMotion and (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or event.button_mask & MOUSE_BUTTON_MASK_RIGHT):
-		rotate_y(-event.relative.x * 0.0025)
-		camera.rotation.x = clampf(camera.rotation.x - event.relative.y * 0.0025, -1.45, 1.45)
+		rotate_y(-event.relative.x * 0.0025 * hand_speed)
+		camera.rotation.x = clampf(camera.rotation.x - event.relative.y * 0.0025 * hand_speed, -1.45, 1.45)
 
 # ---------- what has been bought ----------
 
