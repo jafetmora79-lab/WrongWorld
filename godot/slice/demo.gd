@@ -8,11 +8,12 @@ extends Node
 ## I  a new game from the opening film, in a save of its own; reload the page to
 ##    be back in the ordinary test save
 ## R  the gargoyles come now     N  three hours later
+## B  everything bought: Bodkin casts his spell (again, if he has already)
 ## H  show or hide this list
 
 const Upgrades := preload("res://slice/upgrades.gd")
 
-const HELP := "TEST BUILD (its own save)\nG  +5000 magic     U  all upgrades\nK  finish this area's moss     L  its secrets\nJ  skip to the other guardian     H  hide this\nR  gargoyle raid now     N  later in the day\nI  new game with the opening (your save is kept)"
+const HELP := "TEST BUILD (its own save)\nG  +5000 magic     U  all upgrades\nK  finish this area's moss     L  its secrets\nJ  skip to the other guardian     H  hide this\nR  gargoyle raid now     N  later in the day\nB  Bodkin's spell\nI  new game with the opening (your save is kept)"
 
 var game: Node
 var _label := Label.new()
@@ -42,6 +43,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_I: fresh_start()
 		KEY_R: game.raid.begin()
 		KEY_N: game.day.hour = fposmod(game.day.hour + 0.125, 1.0)
+		KEY_B: bodkin()
 		KEY_H: _label.visible = not _label.visible
 
 func grant() -> void:
@@ -60,6 +62,21 @@ func own_all() -> void:
 			game.tool = i
 	game.refresh()
 	game.say("Every upgrade sold here is yours. Mouse wheel changes tools.", 3.0)
+
+func bodkin() -> void:
+	if game.spell != null or game.intro != null or game.turning >= 0 or game.shop.visible:
+		return
+	for c in 4:
+		for row in Upgrades.list(c):
+			game.owned[row.id] = true
+	game.workshop_seen = true
+	game.beautiful = false
+	game.keeper.become(false)
+	game.refresh()
+	game.player.let_go()
+	game.player.position = game.keeper.to_global(Vector3(0.6, 0.1, 3.0))
+	if game.spell_ready():
+		game.begin_spell()
 
 ## The area you are on: the nearest unfinished one.
 func finish_moss() -> void:

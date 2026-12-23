@@ -251,8 +251,54 @@ def raid():
     return p
 
 
+def spell():
+    """Bodkin's great moment, 32 seconds: hushed, winding up, and at 18 seconds the sun comes out."""
+    p = Piece(90, 16, 3, 11)
+    box = p.part(CELESTA, 84, 78, 100)
+    pizz = p.part(PIZZ, 72, 50, 60)
+    shiver = p.part(TREMOLO, 60, 64, 90)
+    choir = p.part(CHOIR, 72, 64, 110)
+    horn = p.part(HORN, 78, 74, 90)
+    strings = p.part(SLOW, 82, 64, 90)
+    harp = p.part(HARP, 92, 48, 90)
+    flute = p.part(FLUTE, 72, 82, 100)
+    glock = p.part(GLOCK, 48, 96, 100)
+    low = p.part(CELLO, 74, 44, 80)
+    # he tiptoes out with the jar
+    for bar, (a, b, c) in enumerate([("B2", "D4", "F#4"), ("G2", "D4", "B3"), ("E3", "G3", "B3"), ("F#2", "C#4", "A#3")]):
+        p.play(pizz, bar * 3, 0.5, a, 62)
+        p.play(pizz, bar * 3 + 1, 0.5, b, 50)
+        p.play(pizz, bar * 3 + 2, 0.5, c, 50)
+    p.tune(box, 0, "F#5:1 B5:1 C#6:1  D6:2 B5:1  G5:1 B5:1 E6:1  C#6:3", 60, 0, 1.3)
+    # round and round, a little higher every time
+    rise = [("B2", "F#4", "B4", "D5"), ("C#3", "G4", "B4", "E5"), ("D3", "A4", "D5", "F#5"), ("E3", "B4", "E5", "G5"), ("A2", "C#5", "E5", "A5")]
+    for n, (a, b, c, d) in enumerate(rise):
+        bar = 4 + n
+        p.play(low, bar * 3, 3, a, 54 + n * 5)
+        for x in (b, c, d):
+            p.play(shiver, bar * 3, 3.05, x, 34 + n * 9, 0.02)
+        if n > 1:
+            p.play(choir, bar * 3, 3.05, d, 40 + n * 7, 0.02)
+            p.play(choir, bar * 3, 3.05, b, 38 + n * 7, 0.02)
+        for k in range(6):
+            p.play(harp, bar * 3 + k * 0.5, 1.2, pitch((b, c, d)[k % 3]) + 12 * (k // 3), 46 + n * 6 + k)
+    for k in range(9):                                 # up the harp, into the light
+        p.play(harp, 26 + k / 9, 1.5, ["A3", "C#4", "E4", "G4", "A4", "C#5", "E5", "G5", "A5"][k], 62 + k * 2)
+    # and there he is
+    chords = ["D", "G", "D/F#", "A", "G", "A", "D"]
+    rocking(p, harp, 9, chords, 66)
+    held(p, strings, 9, chords, 66)
+    held(p, choir, 9, chords[:4], 56, 12)
+    roots(p, low, 9, chords, 66)
+    p.tune(horn, 9, "A3:1 D4:1 E4:1  F#4:2 A4:1  B4:1.5 A4:0.5 F#4:1  E4:3", 76)
+    p.tune(flute, 9, "A5:1 D6:1 E6:1  F#6:2 E6:1  D6:1.5 A5:0.5 B5:1  C#6:3  B5:1 D6:1 F#6:1  E6:1.5 D6:0.5 C#6:1  D6:3", 66)
+    for at, note in ((27, "D6"), (27.5, "F#6"), (28, "A6"), (33.4, "A6"), (45, "D6")):
+        p.play(glock, at, 2, note, 60)
+    return p
+
+
 # how loud each is on average, in decibels under full: all soft, the raid no louder than the rest
-PIECES = {"title": (title, -23), "day": (day, -25), "night": (night, -26), "raid": (raid, -25)}
+PIECES = {"title": (title, -23), "day": (day, -25), "night": (night, -26), "raid": (raid, -25), "spell": (spell, -23)}
 
 
 def render(name):

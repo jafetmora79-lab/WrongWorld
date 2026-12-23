@@ -178,3 +178,9 @@ save remembers the step. Older saves see neither.
 - **Pictures:** `assets/make_pictures.py` renders every item, the cauldron and the filling bags from the 3D models. The bare hands are the player's own (`assets/make_hands_picture.py`).
 - **Days:** a full day takes 15 minutes. The night is bright blue moonlight with a lamp of your own, town lamps, lit windows, fireflies and faintly glowing moss, never too dark to clean by. "Always day" turns nights off. He always wakes at sunrise.
 - **Music:** one lullaby in four settings (title, day, night, raid), written for the game by `assets/make_music.py`, with quiet stretches between pieces.
+
+## Bodkin's spell (as built)
+- When you own everything he sells (the last things are sold at the Mountain Guardian) his jar is full. Buy the last one at his bench and it starts as the shop closes; buy it anywhere else and he waits for you to come. Older saves that already own everything get it on their next visit. Never during a raid.
+- `slice/beauty.gd` is the scene, 32 seconds, Space skips: he hugs the jar, carries it outside, draws a ring of runes, the day goes dark, the magic streams up round him, he rises and turns, and at 18 seconds he comes down handsome in a new morning. Neighbours cheer, Button the cat stares, he bows to you. It has its own setting of the lullaby (`spell` in `make_music.py`), which lands on the change.
+- Afterwards he stays that way (saved the moment he changes): straight back, long chestnut hair, a cape, the wart now a beauty mark, new lines, a bow instead of a hop. The jar is empty and the cracked mirror is mended.
+- Light swells once and slowly at the change; it never flickers.

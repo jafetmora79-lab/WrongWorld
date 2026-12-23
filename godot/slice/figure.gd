@@ -208,6 +208,8 @@ static func _make_head(kit: Kit, look: Dictionary, skin: Color) -> void:
 	var bumps := [[Vector3(0.52, -0.28, 0.8), 0.010, 0.30], [Vector3(-0.52, -0.28, 0.8), 0.010, 0.30], [Vector3(0.38, 0.12, 0.92), -0.014, 0.20], [Vector3(-0.38, 0.12, 0.92), -0.014, 0.20],
 		[Vector3(0, -0.72, 0.62), 0.012 if not girl else 0.006, 0.26], [Vector3(0, 0.33, 0.95), 0.006 if not girl else 0.002, 0.34], [Vector3(0, -0.38, 0.95), 0.006, 0.22],
 		[Vector3(0.75, -0.6, 0.2), -0.010 if girl else 0.004, 0.4], [Vector3(-0.75, -0.6, 0.2), -0.010 if girl else 0.004, 0.4], [Vector3(0, 0.0, -1), 0.012, 0.6]]
+	if look.get("jaw", false):                        # a chin they wrote songs about
+		bumps.append_array([[Vector3(0, -0.80, 0.60), 0.016, 0.20], [Vector3(0.62, -0.66, 0.42), 0.013, 0.24], [Vector3(-0.62, -0.66, 0.42), 0.013, 0.24], [Vector3(0, -0.80, 0.62), -0.006, 0.05]])
 	if old:
 		bumps.append_array([[Vector3(0.6, -0.42, 0.7), -0.012, 0.16], [Vector3(-0.6, -0.42, 0.7), -0.012, 0.16]])
 	if look.get("gaunt", false):
@@ -332,6 +334,24 @@ static func _make_hair(kit: Kit, look: Dictionary, skin: Color) -> void:
 			for n in 5:
 				var x := 0.055 - n * 0.026
 				kit.tube([HEAD + Vector3(0.05, 0.163, 0.03), HEAD + Vector3(x, 0.150, 0.095), HEAD + Vector3(x - 0.028, 0.105, 0.135)], [0.018, 0.022, 0.005], 6, _shade(hair, 0.9 + n * 0.05), 0.7)
+		"waves":                                 # parted to one side, down to the shoulders, never out of place
+			var part := HEAD + Vector3(0.036, 0.176, 0.0)
+			for x in [-1.0, 1.0]:
+				for n in 9:
+					var f := n / 8.0
+					var z := lerpf(0.070, -0.115, f)
+					var wide := 1.0 - 0.42 * maxf(f - 0.55, 0.0) / 0.45
+					var bob := 0.012 * sin(n * 2.1)
+					_lock(kit, [part + Vector3(0, -0.004 - absf(z) * 0.10, z * 0.75), HEAD + Vector3(x * 0.080 * wide + 0.012, 0.150 - f * 0.012, z), HEAD + Vector3(x * 0.138 * wide, 0.082, z - 0.012), HEAD + Vector3(x * 0.156 * wide, 0.005, z - 0.026), HEAD + Vector3(x * 0.147 * wide, -0.066 + bob, z - 0.034), HEAD + Vector3(x * 0.163 * wide, -0.130 + bob, z - 0.030), HEAD + Vector3(x * 0.152 * wide, -0.185 + bob, z - 0.024), HEAD + Vector3(x * 0.176 * wide, -0.222 + bob, z - 0.018)],
+						[0.010, 0.024, 0.027, 0.028, 0.027, 0.026, 0.017, 0.002], 9, _shade(hair, 0.90 + 0.13 * (n % 3) * 0.5 + 0.05 * float(n % 2)), 0.72)
+			for n in 7:                              # and down the back
+				var x := lerpf(-0.095, 0.095, n / 6.0)
+				_lock(kit, [HEAD + Vector3(x * 0.5, 0.165, -0.060), HEAD + Vector3(x * 0.9, 0.085, -0.150), HEAD + Vector3(x, -0.02, -0.168), HEAD + Vector3(x * 1.05, -0.10, -0.150), HEAD + Vector3(x * 1.1, -0.17, -0.158), HEAD + Vector3(x * 1.2, -0.232 + 0.01 * (n % 2), -0.176)], [0.016, 0.029, 0.031, 0.029, 0.022, 0.002], 9, _shade(hair, 0.88 + 0.06 * (n % 3)), 0.7)
+			for n in 4:                              # the front lifts off the brow and falls to one side
+				var f := n / 3.0
+				_lock(kit, [part + Vector3(0.006, 0.002, 0.050 - f * 0.03), HEAD + Vector3(0.004 - f * 0.02, 0.192 - f * 0.006, 0.112 - f * 0.035), HEAD + Vector3(-0.058 - f * 0.012, 0.172 + f * 0.006, 0.128 - f * 0.045), HEAD + Vector3(-0.112 - f * 0.006, 0.112 + f * 0.022, 0.096 - f * 0.045), HEAD + Vector3(-0.146, 0.040 + f * 0.02, 0.052 - f * 0.04)], [0.012, 0.024, 0.027, 0.022, 0.003], 9, _shade(hair, 1.08 - 0.07 * n), 0.75)
+			for n in 2:
+				_lock(kit, [part + Vector3(0.008, 0.0, 0.058 - n * 0.025), HEAD + Vector3(0.080, 0.158, 0.098 - n * 0.03), HEAD + Vector3(0.126, 0.095, 0.074 - n * 0.03), HEAD + Vector3(0.150, 0.020, 0.040 - n * 0.03)], [0.012, 0.022, 0.021, 0.003], 9, _shade(hair, 1.05 - 0.08 * n), 0.75)
 		"bun":
 			kit.ball(Vector3(0.062, 0.058, 0.058), HEAD + Vector3(0, 0.135, -0.125), hair, 12, 0.03)
 			kit.tube([HEAD + Vector3(0.05, 0.115, -0.115), HEAD + Vector3(0, 0.095, -0.14), HEAD + Vector3(-0.05, 0.115, -0.115)], [0.008, 0.009, 0.008], 6, look.get("trim", LINEN))
@@ -355,6 +375,19 @@ static func _make_hair(kit: Kit, look: Dictionary, skin: Color) -> void:
 					continue
 				kit.ball(Vector3.ONE * kit.rng.randf_range(0.030, 0.042), HEAD + Vector3(cos(up) * sin(a), sin(up), cos(up) * cos(a)) * SKULL * 1.10, _shade(hair, kit.rng.randf_range(0.8, 1.15)), 7)
 	_make_beard(kit, look, hair)
+
+## One strand, bent smoothly through its points.
+static func _lock(kit: Kit, path: Array, radii: Array, sides: int, paint: Variant, flat: float) -> void:
+	var line := []
+	var thick := []
+	for n in path.size() - 1:
+		for k in 3:
+			var f := k / 3.0
+			line.append((path[n] as Vector3).cubic_interpolate(path[n + 1], path[maxi(n - 1, 0)], path[mini(n + 2, path.size() - 1)], f))
+			thick.append(lerpf(radii[n], radii[n + 1], f))
+	line.append(path[-1])
+	thick.append(radii[-1])
+	kit.tube(line, thick, sides, paint, flat)
 
 ## Strands that frame the face.
 static func _locks(kit: Kit, hair: Color, count: int, long: float, covered := false) -> void:
@@ -625,6 +658,36 @@ static func _make_leg(kit: Kit, look: Dictionary, side: String) -> void:
 static func _make_extras(kit: Kit, look: Dictionary, g: float) -> void:
 	var trim: Color = look.get("trim", LINEN)
 	var extra: Array = look.get("extra", [])
+	if "mole" in extra:                               # what is left of a wart
+		kit.skin = _one("Head")
+		kit.ball(Vector3.ONE * 0.0042, HEAD + Vector3(0.056, -0.050, 0.1255), Color("4a2a1e"), 7)
+	if "cravat" in extra:
+		kit.skin = _trunk
+		for n in 3:
+			kit.ball(Vector3(0.044 - n * 0.004, 0.024, 0.020), Vector3(0, 1.372 - n * 0.030, 0.092 + n * 0.014), _shade(LINEN, 1.05 - n * 0.03), 12, 0.03)
+		kit.ball(Vector3(0.012, 0.014, 0.007), Vector3(0, 1.372, 0.114), Color("4fae6a"), 8)
+	if "cape" in extra:                               # thrown back from the shoulders, lined with gold
+		var cape: Color = look.get("cape", trim)
+		kit.skin = func(p: Vector3) -> Array:
+			return _mix("Hips", "Chest", smoothstep(0.75, 1.15, p.y))
+		for lining in [false, true]:
+			var grid := []
+			for row in [[0.30, 0.330, 0.300, 1.62], [0.31, 0.325, 0.295, 1.62], [0.55, 0.292, 0.258, 1.64], [0.80, 0.262, 0.224, 1.68], [1.02, 0.240, 0.192, 1.74], [1.20, 0.236, 0.162, 1.66], [1.29, 0.216, 0.138, 1.46], [1.345, 0.150, 0.108, 1.22], [1.385, 0.092, 0.086, 1.05]]:
+				var ring := PackedVector3Array()
+				for s in 29:
+					var a: float = lerpf(row[3], TAU - row[3], s / 28.0)
+					var fold: float = 1.0 + 0.055 * cos(s * 1.55) * clampf((1.2 - row[0]) * 1.4, 0.0, 1.0)
+					var thin := 0.004 if lining else 0.0
+					ring.append(Vector3(sin(a) * (row[1] * fold - thin), row[0], cos(a) * (row[2] * fold - thin) - 0.004))
+				if lining:
+					ring.reverse()
+				grid.append(ring)
+			var tone: Color = trim if lining else cape
+			kit.surface(grid, func(r: int, c: int) -> Color: return _shade(trim, 0.95) if r < 2 and not lining else _shade(tone, 0.90 + 0.10 * cos(c * 1.55)), false)
+		for x in [-1.0, 1.0]:
+			kit.skin = _one("Chest")
+			kit.ball(Vector3(0.022, 0.022, 0.012), Vector3(x * 0.088, 1.345, 0.088), Color("d9ae45"), 10)
+		kit.tube([Vector3(-0.088, 1.345, 0.096), Vector3(-0.04, 1.322, 0.122), Vector3(0.04, 1.322, 0.122), Vector3(0.088, 1.345, 0.096)], [0.005, 0.006, 0.006, 0.005], 6, Color("d9ae45"))
 	if "satchel" in extra:
 		kit.skin = _trunk
 		kit.tube([Vector3(0.18 * g, 0.93, 0.03), Vector3(0.10, 1.10, 0.150), Vector3(-0.03, 1.25, 0.142), Vector3(-0.115, 1.35, 0.02), Vector3(-0.03, 1.25, -0.132), Vector3(0.10, 1.10, -0.138), Vector3(0.18 * g, 0.93, -0.03)], [0.016, 0.016, 0.016, 0.016, 0.016, 0.016, 0.016], 6, LEATHER, 0.4)

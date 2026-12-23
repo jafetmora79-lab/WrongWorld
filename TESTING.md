@@ -121,3 +121,11 @@ Automatic raid test: `godot --headless --path godot --fixed-fps 20 -s res://test
 6. Do the pictures of the tools and in the shop look right, and can you tell each one at a glance?
 7. Sunset, night and dawn (`N`): can you still see what you are cleaning at night? Is the sunset too dark at any point?
 8. Browser: after Esc, does "Keep cleaning" take the mouse again?
+
+## O. Bodkin's spell (5 min; test build: `B` plays it, as often as you like)
+1. Watch it through: is each part clear, and is the change itself exciting? Too bright at any point?
+2. Does the music land on the change? Any stutter just before it (the browser most of all)?
+3. New Bodkin: handsome enough? Walk up and talk to him a few times.
+4. Press Space in the middle: is he beautiful all the same, and is the game yours again?
+5. Press Esc in the middle, then "Keep cleaning": does it go on?
+6. Leave and come back: is he still beautiful?

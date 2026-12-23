@@ -25,6 +25,7 @@ const Folk := preload("res://slice/folk.gd")
 const Kit := preload("res://slice/kit.gd")
 const Raid := preload("res://slice/raid.gd")
 const Keeper := preload("res://slice/keeper.gd")
+const Beauty := preload("res://slice/beauty.gd")
 const Houses := preload("res://slice/houses.gd")
 const Tutorial := preload("res://slice/tutorial.gd")
 const Menu := preload("res://slice/menu.gd")
@@ -89,6 +90,8 @@ var _clicked := false
 var _tried_capture := false
 var _cursor := Vector2(-1, -1)
 var keeper := Keeper.new()
+var beautiful := false            # Bodkin has cast his spell
+var spell: Beauty                 # while he is casting it
 var raid := Raid.new()
 var _bench_model := Node3D.new()
 var _bits: Array[CPUParticles3D] = []
@@ -278,6 +281,13 @@ func _input(event: InputEvent) -> void:
 		_cursor = event.position
 
 func _unhandled_input(event: InputEvent) -> void:
+	if spell != null:
+		if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_ESCAPE:
+			menu.pause()
+		elif event is InputEventMouseButton and event.pressed:
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+			_tried_capture = true
+		return
 	if intro != null:
 		if event is InputEventMouseButton and event.pressed:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -388,6 +398,15 @@ func _process(delta: float) -> void:
 		hud.visible = false
 		_cross.visible = false
 		intro.update(delta)
+		return
+	if spell != null:
+		hud.visible = false
+		_cross.visible = false
+		cleaning.held.visible = false
+		cleaning.arms.visible = false
+		_clicked = false
+		spell.update(delta)
+		day.update(delta)
 		return
 	var down := _tried_capture and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or (Input.is_physical_key_pressed(KEY_E) and at_cauldron() < 0)
 	var pressed := _clicked
@@ -750,8 +769,6 @@ func _build_bench() -> void:
 	kit.tube([Vector3(0.28, 0.10, 0), Vector3(0.30, 0.7, 0), Vector3(0.24, 1.35, 0), Vector3(0, 1.62, 0), Vector3(-0.24, 1.35, 0), Vector3(-0.30, 0.7, 0), Vector3(-0.28, 0.10, 0), Vector3(0.28, 0.10, 0)], [0.045, 0.045, 0.045, 0.055, 0.045, 0.045, 0.045, 0.045], 8, Color("c8993f"))
 	kit.box(Vector3(0.52, 1.15, 0.03), Kit.put(Vector3(0, 0.70, -0.01)), Color("a9c4c9"), true)
 	kit.box(Vector3(0.36, 0.26, 0.03), Kit.put(Vector3(0, 1.34, -0.01)), Color("a9c4c9"), true)
-	for crack in [[Vector3(-0.22, 1.12, 0.012), Vector3(-0.02, 0.92, 0.012)], [Vector3(-0.02, 0.92, 0.012), Vector3(0.10, 0.56, 0.012)], [Vector3(-0.02, 0.92, 0.012), Vector3(0.22, 1.05, 0.012)]]:
-		kit.beam(crack[0], crack[1], 0.008, Color("40565c"))
 	kit.base = Transform3D()
 	Houses.barrel(kit, Vector3(2.55, 0, -0.5))
 	Houses.crate(kit, Vector3(-2.6, 0, -0.4), 0.7)
@@ -810,9 +827,42 @@ func buy(id: String) -> bool:
 	sfx.play("chime", 1.2)
 	say("%s!\n%s" % [up.name, up.text], 5.0)
 	keeper.sold(up)
+	if spell_ready() and not near_bench():
+		say("Bodkin's jar is full! Go and see him at the workshop.", 7.0)
 	refresh()
 	save_game()
 	return true
+
+## Everything is bought and he has not cast it yet.
+func spell_ready() -> bool:
+	return not beautiful and spell == null and turning < 0 and _ending == null and intro == null and not raid.active and bought_share() >= 1.0
+
+func begin_spell() -> void:
+	shop.visible = false
+	player.let_go()
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	took_mouse()
+	hud.visible = false
+	tutorial.marker.visible = false
+	_message.text = ""
+	_message_time = 0.0
+	spell = Beauty.new()
+	add_child(spell)
+	spell.setup(self)
+
+## The moment he changes. Kept at once, whatever happens to the rest of the film.
+func now_beautiful() -> void:
+	if beautiful:
+		return
+	beautiful = true
+	keeper.become()
+	save_game()
+
+func spell_over() -> void:
+	hud.visible = true
+	_clicked = false
+	save_game()
+	say("Bodkin is beautiful again.", 5.0)
 
 ## Everything that shows what you own.
 func refresh() -> void:
@@ -843,6 +893,9 @@ func open_shop() -> void:
 	if not workshop_seen:
 		say("Bodkin sells upgrades at his workshop. Go and see.", 3.0)
 		return
+	if near_bench() and spell_ready():
+		begin_spell()
+		return
 	_clicked = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	player.frozen = true
@@ -854,6 +907,8 @@ func close_shop() -> void:
 	player.frozen = false
 	_clicked = false
 	_tried_capture = false
+	if near_bench() and spell_ready():
+		begin_spell()
 
 # ---------- the wizard and the turning ----------
 
@@ -1140,7 +1195,7 @@ func save_game() -> bool:
 	# mid-turn he counts as already turned
 	lands[str(guardian)] = {"turns": hand.turns, "finished": finished, "restored": restored, "awake": awake, "share": hand.overall(), "piles": lying,
 		"moss": hand.save_state(), "features": features.save_state(), "player": [player.position.x, player.position.y, player.position.z, player.rotation.y]}
-	var data := {"version": 4, "guardian": guardian, "tool": tool, "owned": owned.keys(), "workshop": workshop_seen, "sponge": sponge_known, "tutorial": tutorial.step, "magic": magic, "power": power, "sack": sack, "hour": day.hour, "lands": lands}
+	var data := {"version": 4, "guardian": guardian, "tool": tool, "owned": owned.keys(), "workshop": workshop_seen, "sponge": sponge_known, "beautiful": beautiful, "tutorial": tutorial.step, "magic": magic, "power": power, "sack": sack, "hour": day.hour, "lands": lands}
 	# write beside the old file first, and keep the old one as a backup
 	var file := FileAccess.open(save_path + ".tmp", FileAccess.WRITE)
 	if file == null or not file.store_string(JSON.stringify(data)):
@@ -1205,6 +1260,8 @@ func _restore_shared(data: Dictionary) -> void:
 		tool = int(data.tool)
 		workshop_seen = data.workshop
 		sponge_known = data.get("sponge", false)
+		beautiful = data.get("beautiful", false)
+		keeper.become(beautiful)
 		if int(data.get("tutorial", -1)) >= 0:
 			tutorial.begin(int(data.tutorial))
 	refresh()
@@ -1359,7 +1416,7 @@ func _update_prompt() -> void:
 		var clean: float = f.points[cleaning.sign_here[1]].sign.washed / features.AncientSign.CLEAN
 		hud.prompt("Hold click", "Wash off the sign" if clean < 0.02 else "Wash off all of it  (%d%%)" % mini(int(clean * 100.0), 99))
 	elif near_bench():
-		hud.prompt("E", "Trade with Bodkin")
+		hud.prompt("E", "See what Bodkin does with a full jar" if spell_ready() else "Trade with Bodkin")
 	elif near_wizard() and awake:
 		hud.prompt("E", "Travel to the Mountain Guardian" if guardian == 1 else "Return to the valley")
 	elif near_wizard() and turning < 0:
