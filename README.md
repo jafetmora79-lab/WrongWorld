@@ -29,7 +29,7 @@ godot --headless --path godot --import
 godot --headless --path godot --fixed-fps 60 -s res://tests/game_test.gd
 godot --headless --path godot --fixed-fps 60 -s res://tests/climb_probe.gd     # climbing all round him
 godot --headless --path godot --fixed-fps 60 -s res://tests/playthrough.gd -- 45  # a bot plays with no cheats
-python3 godot/assets/blender_items.py   # equipment models and icons (pip install bpy, Python 3.13)
+python3 godot/assets/import_items.py    # rebuild tool models and icons from source_assets/equipment_pack (pip install bpy, Python 3.13)
 ```
 `godot/assets/prep_giant.py` rebuilds the giant's regions from `source_assets/` (needs numpy).
 The previous version of the game is still in `godot/main.tscn`.

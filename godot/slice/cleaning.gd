@@ -307,8 +307,8 @@ func _update_held(delta: float, _down: bool) -> void:
 				glove.rotation = Vector3(0.25, side * 0.25, 0)
 		"scraper":
 			# the blade goes out and comes back with the stroke
-			one.position = Vector3(0.22, -0.3, -0.55 - a * 0.3)
-			one.rotation = Vector3(-0.2 - a * 0.15, 0.12, 0)
+			one.position = Vector3(0.3, -0.36, -0.66 - a * 0.3)
+			one.rotation = Vector3(0.3 - a * 0.25, 0.3, 0)
 		"brush":
 			one.position = Vector3(0.24 + sin(t * 17.0) * 0.07 * a, -0.28, -0.62 + cos(t * 17.0) * 0.05 * a)
 			one.rotation = Vector3(0.25, sin(t * 17.0) * 0.12 * a, 0)
@@ -316,12 +316,12 @@ func _update_held(delta: float, _down: bool) -> void:
 			one.position = Vector3(0.24 + cos(t * 26.0) * 0.015 * a, -0.3 + sin(t * 26.0) * 0.015 * a, -0.6)
 			one.rotation = Vector3(0.35, 0.1, sin(t * 26.0) * 0.08 * a)
 		"vacuum":
-			one.position = Vector3(0.3, -0.28, -0.55) + Vector3(sin(t * 61.0), sin(t * 47.0), 0) * 0.006 * a
+			one.position = Vector3(0.34, -0.34, -0.72) + Vector3(sin(t * 61.0), sin(t * 47.0), 0) * 0.006 * a
 			one.rotation = Vector3(0.05, 0.08, 0)
 		"sprayer":
 			one.position = Vector3(0.28, -0.27, -0.5 + 0.04 * a)
 			one.rotation = Vector3(0.05 + sin(t * 40.0) * 0.008 * a, 0.08, 0)
 		"staff":
 			var swing := sin(a * PI)
-			one.position = Vector3(0.38 - swing * 0.15, -0.3 + swing * 0.08, -0.7 - swing * 0.2)
+			one.position = Vector3(0.46 - swing * 0.18, -0.5 + swing * 0.1, -0.92 - swing * 0.2)
 			one.rotation = Vector3(-0.15 - swing * 0.8, 0.1, swing * 0.3)

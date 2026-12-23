@@ -23,6 +23,8 @@ func _ready() -> void:
 	_sounds["wave"] = _noise(0.8, 0.06, 0.6)
 	_sounds["rumble"] = _noise(2.5, 0.015, 1.0)
 	_sounds["breath"] = _noise(3.2, 0.03, 0.55)
+	_sounds["quake"] = _quake(7.4)
+	_sounds["thud"] = _boom(1.4)
 	_sounds["chime"] = _tones([392.0, 523.0, 659.0, 784.0, 1046.0], 0.14)
 
 func play(sound: String, pitch := 1.0) -> void:
@@ -41,6 +43,38 @@ func _noise(length: float, brightness: float, volume: float) -> AudioStreamWAV:
 		last = lerpf(last, randf_range(-1.0, 1.0), brightness)
 		var t := float(i) / count
 		samples.append(last * volume * minf(t * 12.0, 1.0) * pow(1.0 - t, 2.0))
+	return _wav(samples)
+
+## Seven seconds of the ground grinding: deep tones, grit and irregular knocks.
+func _quake(length: float) -> AudioStreamWAV:
+	var samples := PackedFloat32Array()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var low := 0.0
+	var grit := 0.0
+	var knock := 0.0
+	var count := int(length * RATE)
+	for i in count:
+		var t := float(i) / count
+		var s := float(i) / RATE
+		low = lerpf(low, rng.randf_range(-1.0, 1.0), 0.025)
+		grit = lerpf(grit, rng.randf_range(-1.0, 1.0), 0.35)
+		if rng.randf() < 4.0 / RATE:
+			knock = 1.0
+		knock *= 0.9993
+		var swell := minf(t * 7.0, 1.0) * minf((1.0 - t) * 5.0, 1.0)
+		samples.append((low * 2.6 + sin(TAU * 38.0 * s) * 0.35 + sin(TAU * 57.0 * s) * 0.2 * low * 6.0 + grit * (0.1 + knock * 0.55)) * swell * 0.75)
+	return _wav(samples)
+
+## The limb coming to rest.
+func _boom(length: float) -> AudioStreamWAV:
+	var samples := PackedFloat32Array()
+	var low := 0.0
+	var count := int(length * RATE)
+	for i in count:
+		var t := float(i) / count
+		low = lerpf(low, randf_range(-1.0, 1.0), 0.06)
+		samples.append((low * 1.8 + sin(TAU * (48.0 - 22.0 * t) * i / RATE) * 0.8) * pow(1.0 - t, 2.5) * minf(t * 60.0, 1.0))
 	return _wav(samples)
 
 ## A quick run of rising notes.

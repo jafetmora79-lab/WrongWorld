@@ -1,0 +1,522 @@
+{
+  "assets": [
+    {
+      "id": "ancient_staff",
+      "name": "Ancient Staff",
+      "file": "glb/ancient_staff.glb",
+      "objects": 21,
+      "triangles": 4584,
+      "dimensions_m": [
+        0.691,
+        0.294,
+        2.109
+      ]
+    },
+    {
+      "id": "backpack",
+      "name": "Backpack",
+      "file": "glb/backpack.glb",
+      "objects": 28,
+      "triangles": 5408,
+      "dimensions_m": [
+        1.32,
+        1.153,
+        1.423
+      ]
+    },
+    {
+      "id": "backpack_ii",
+      "name": "Backpack II",
+      "file": "glb/backpack_ii.glb",
+      "objects": 33,
+      "triangles": 7564,
+      "dimensions_m": [
+        1.32,
+        1.153,
+        1.47
+      ]
+    },
+    {
+      "id": "backpack_iii",
+      "name": "Backpack III",
+      "file": "glb/backpack_iii.glb",
+      "objects": 48,
+      "triangles": 9956,
+      "dimensions_m": [
+        1.32,
+        1.339,
+        1.47
+      ]
+    },
+    {
+      "id": "boots",
+      "name": "Boots",
+      "file": "glb/boots.glb",
+      "objects": 42,
+      "triangles": 9168,
+      "dimensions_m": [
+        1.328,
+        1.014,
+        0.97
+      ]
+    },
+    {
+      "id": "bottomless",
+      "name": "Bottomless",
+      "file": "glb/bottomless.glb",
+      "objects": 17,
+      "triangles": 4400,
+      "dimensions_m": [
+        1.259,
+        0.969,
+        1.166
+      ]
+    },
+    {
+      "id": "bright",
+      "name": "Bright",
+      "file": "glb/bright.glb",
+      "objects": 13,
+      "triangles": 3024,
+      "dimensions_m": [
+        0.795,
+        0.795,
+        1.383
+      ]
+    },
+    {
+      "id": "brush",
+      "name": "Brush",
+      "file": "glb/brush.glb",
+      "objects": 48,
+      "triangles": 8964,
+      "dimensions_m": [
+        1.38,
+        0.787,
+        0.819
+      ]
+    },
+    {
+      "id": "climb_i",
+      "name": "Climb I",
+      "file": "glb/climb_i.glb",
+      "objects": 22,
+      "triangles": 3064,
+      "dimensions_m": [
+        0.905,
+        1.433,
+        0.7
+      ]
+    },
+    {
+      "id": "climb_ii",
+      "name": "Climb II",
+      "file": "glb/climb_ii.glb",
+      "objects": 22,
+      "triangles": 3064,
+      "dimensions_m": [
+        0.905,
+        1.433,
+        0.7
+      ]
+    },
+    {
+      "id": "climb_iii",
+      "name": "Climb III",
+      "file": "glb/climb_iii.glb",
+      "objects": 26,
+      "triangles": 3496,
+      "dimensions_m": [
+        0.905,
+        1.433,
+        0.7
+      ]
+    },
+    {
+      "id": "cloak",
+      "name": "Cloak",
+      "file": "glb/cloak.glb",
+      "objects": 20,
+      "triangles": 6432,
+      "dimensions_m": [
+        1.682,
+        0.93,
+        1.38
+      ]
+    },
+    {
+      "id": "cloth_bag",
+      "name": "Cloth Bag",
+      "file": "glb/cloth_bag.glb",
+      "objects": 12,
+      "triangles": 3680,
+      "dimensions_m": [
+        1.259,
+        0.948,
+        1.166
+      ]
+    },
+    {
+      "id": "compression",
+      "name": "Compression",
+      "file": "glb/compression.glb",
+      "objects": 42,
+      "triangles": 5060,
+      "dimensions_m": [
+        1.39,
+        1.18,
+        1.268
+      ]
+    },
+    {
+      "id": "connection",
+      "name": "Connection",
+      "file": "glb/connection.glb",
+      "objects": 25,
+      "triangles": 3484,
+      "dimensions_m": [
+        1.537,
+        0.974,
+        1.618
+      ]
+    },
+    {
+      "id": "courier",
+      "name": "Courier",
+      "file": "glb/courier.glb",
+      "objects": 38,
+      "triangles": 6904,
+      "dimensions_m": [
+        1.917,
+        1.153,
+        1.423
+      ]
+    },
+    {
+      "id": "cyclone",
+      "name": "Cyclone",
+      "file": "glb/cyclone.glb",
+      "objects": 19,
+      "triangles": 4956,
+      "dimensions_m": [
+        1.103,
+        1.602,
+        0.933
+      ]
+    },
+    {
+      "id": "dexterity",
+      "name": "Dexterity",
+      "file": "glb/dexterity.glb",
+      "objects": 23,
+      "triangles": 4156,
+      "dimensions_m": [
+        1.21,
+        0.289,
+        1.213
+      ]
+    },
+    {
+      "id": "gloves",
+      "name": "Gloves",
+      "file": "glb/gloves.glb",
+      "objects": 26,
+      "triangles": 3424,
+      "dimensions_m": [
+        1.825,
+        1.433,
+        0.7
+      ]
+    },
+    {
+      "id": "grapple",
+      "name": "Grapple",
+      "file": "glb/grapple.glb",
+      "objects": 13,
+      "triangles": 4240,
+      "dimensions_m": [
+        1.222,
+        1.116,
+        1.451
+      ]
+    },
+    {
+      "id": "greater",
+      "name": "Greater",
+      "file": "glb/greater.glb",
+      "objects": 48,
+      "triangles": 9956,
+      "dimensions_m": [
+        1.32,
+        1.339,
+        1.47
+      ]
+    },
+    {
+      "id": "legs",
+      "name": "Legs",
+      "file": "glb/legs.glb",
+      "objects": 44,
+      "triangles": 9384,
+      "dimensions_m": [
+        1.328,
+        1.014,
+        1.27
+      ]
+    },
+    {
+      "id": "levitation",
+      "name": "Levitation",
+      "file": "glb/levitation.glb",
+      "objects": 5,
+      "triangles": 1032,
+      "dimensions_m": [
+        1.36,
+        1.06,
+        1.29
+      ]
+    },
+    {
+      "id": "pixie",
+      "name": "Pixie",
+      "file": "glb/pixie.glb",
+      "objects": 16,
+      "triangles": 1884,
+      "dimensions_m": [
+        1.394,
+        0.621,
+        0.891
+      ]
+    },
+    {
+      "id": "pixie_i",
+      "name": "Pixie I",
+      "file": "glb/pixie_i.glb",
+      "objects": 32,
+      "triangles": 3768,
+      "dimensions_m": [
+        1.899,
+        0.589,
+        0.943
+      ]
+    },
+    {
+      "id": "pixies",
+      "name": "Pixies",
+      "file": "glb/pixies.glb",
+      "objects": 48,
+      "triangles": 5652,
+      "dimensions_m": [
+        2.023,
+        0.594,
+        1.238
+      ]
+    },
+    {
+      "id": "portable",
+      "name": "Portable",
+      "file": "glb/portable.glb",
+      "objects": 24,
+      "triangles": 5984,
+      "dimensions_m": [
+        1.132,
+        1.181,
+        1.243
+      ]
+    },
+    {
+      "id": "pouch",
+      "name": "Pouch",
+      "file": "glb/pouch.glb",
+      "objects": 12,
+      "triangles": 3680,
+      "dimensions_m": [
+        1.259,
+        0.948,
+        1.166
+      ]
+    },
+    {
+      "id": "quick_i",
+      "name": "Quick I",
+      "file": "glb/quick_i.glb",
+      "objects": 16,
+      "triangles": 1718,
+      "dimensions_m": [
+        1.515,
+        1.433,
+        0.7
+      ]
+    },
+    {
+      "id": "quick_ii",
+      "name": "Quick II",
+      "file": "glb/quick_ii.glb",
+      "objects": 25,
+      "triangles": 3070,
+      "dimensions_m": [
+        1.515,
+        1.433,
+        0.7
+      ]
+    },
+    {
+      "id": "rotary",
+      "name": "Rotary",
+      "file": "glb/rotary.glb",
+      "objects": 56,
+      "triangles": 10652,
+      "dimensions_m": [
+        1.08,
+        1.04,
+        0.918
+      ]
+    },
+    {
+      "id": "rotary_ii",
+      "name": "Rotary II",
+      "file": "glb/rotary_ii.glb",
+      "objects": 57,
+      "triangles": 11304,
+      "dimensions_m": [
+        1.04,
+        1.04,
+        1.252
+      ]
+    },
+    {
+      "id": "scraper",
+      "name": "Scraper",
+      "file": "glb/scraper.glb",
+      "objects": 10,
+      "triangles": 1064,
+      "dimensions_m": [
+        0.82,
+        0.448,
+        1.312
+      ]
+    },
+    {
+      "id": "spider",
+      "name": "Spider",
+      "file": "glb/spider.glb",
+      "objects": 17,
+      "triangles": 4948,
+      "dimensions_m": [
+        1.283,
+        1.519,
+        0.925
+      ]
+    },
+    {
+      "id": "sprayer",
+      "name": "Sprayer",
+      "file": "glb/sprayer.glb",
+      "objects": 21,
+      "triangles": 3700,
+      "dimensions_m": [
+        0.5,
+        1.273,
+        0.99
+      ]
+    },
+    {
+      "id": "sprayer_ii",
+      "name": "Sprayer II",
+      "file": "glb/sprayer_ii.glb",
+      "objects": 23,
+      "triangles": 5348,
+      "dimensions_m": [
+        1.146,
+        1.363,
+        1.241
+      ]
+    },
+    {
+      "id": "sprint",
+      "name": "Sprint",
+      "file": "glb/sprint.glb",
+      "objects": 24,
+      "triangles": 4590,
+      "dimensions_m": [
+        1.114,
+        1.265,
+        0.97
+      ]
+    },
+    {
+      "id": "sprint_ii",
+      "name": "Sprint II",
+      "file": "glb/sprint_ii.glb",
+      "objects": 32,
+      "triangles": 5550,
+      "dimensions_m": [
+        1.348,
+        1.265,
+        1.106
+      ]
+    },
+    {
+      "id": "swarm",
+      "name": "Swarm",
+      "file": "glb/swarm.glb",
+      "objects": 64,
+      "triangles": 7536,
+      "dimensions_m": [
+        1.737,
+        0.674,
+        1.131
+      ]
+    },
+    {
+      "id": "vacuum",
+      "name": "Vacuum",
+      "file": "glb/vacuum.glb",
+      "objects": 11,
+      "triangles": 4456,
+      "dimensions_m": [
+        0.86,
+        1.493,
+        1.162
+      ]
+    },
+    {
+      "id": "wide_scraper",
+      "name": "Wide Scraper",
+      "file": "glb/wide_scraper.glb",
+      "objects": 10,
+      "triangles": 1064,
+      "dimensions_m": [
+        1.47,
+        0.448,
+        1.312
+      ]
+    },
+    {
+      "id": "wind_boots",
+      "name": "Wind Boots",
+      "file": "glb/wind_boots.glb",
+      "objects": 29,
+      "triangles": 5544,
+      "dimensions_m": [
+        1.513,
+        1.014,
+        1.106
+      ]
+    },
+    {
+      "id": "wind_staff",
+      "name": "Wind Staff",
+      "file": "glb/wind_staff.glb",
+      "objects": 23,
+      "triangles": 11776,
+      "dimensions_m": [
+        1.365,
+        0.679,
+        2.109
+      ]
+    }
+  ],
+  "count": 43,
+  "notes": "Unrigged static meshes; Blender Z-up, glTF Y-up; root at base center. Dimensions are design scale, not final game units."
+}

@@ -25,6 +25,7 @@ SHOULDER = np.array([-0.33, -0.43])
 ELBOW = np.array([-0.43, -0.25])
 WRIST = np.array([-0.555, -0.01])
 HIP_Z = 0.17
+ANKLE = 61.0          # metres down the body (game -z) where a foot begins
 NECK_Z = -0.50
 
 
@@ -151,7 +152,14 @@ def main():
     welded = pos[first]
 
     scale = LENGTH / (pos[:, 2].max() - pos[:, 2].min())
-    region = classify(pos[tri].mean(1))
+    centres = pos[tri].mean(1)
+    region = classify(centres)
+    # the feet are cut from the legs: they stay as they lie while a leg rolls
+    legs = {}
+    for side in ("r", "l"):
+        leg = region == "leg_" + side
+        legs[side] = np.unique(tri[leg])
+        region[leg & (centres[:, 2] * scale > ANKLE)] = "foot_" + side
 
     def to_game(p):
         return np.stack([-p[:, 0], p[:, 1], -p[:, 2]], -1) * scale
@@ -184,7 +192,20 @@ def main():
     thick = np.clip(0.14 + 0.3 * value_noise(game, 0.45, 51) - 0.3 * np.clip(crevice - 0.15, 0, 1), 0.07, 0.42)
     cursed = np.clip((value_noise(game, 0.14, 61) * 0.8 + crevice * 0.55 - 0.66) * 5.0, 0, 1)
 
-    info = {"regions": {}, "scale": scale}
+    info = {"regions": {}, "scale": scale, "rings": {}, "from_whole_leg": {}}
+    for side in ("r", "l"):
+        # which points of the old whole leg each piece kept, so old saves still load
+        for piece in ("leg_", "foot_"):
+            used = np.unique(tri[region == piece + side])
+            info["from_whole_leg"][piece + side] = np.searchsorted(legs[side], used).tolist()
+        # the ring of points two pieces share is the joint: its middle and the way it faces
+        for joint, a, b in (("wrist", "forearm_", "hand_"), ("elbow", "upperarm_", "forearm_"),
+                            ("hip", "torso", "leg_"), ("ankle", "leg_", "foot_")):
+            first = a if a == "torso" else a + side
+            ring = game[np.intersect1d(weld[tri[region == first]], weld[tri[region == b + side]])]
+            middle = (ring.min(0) + ring.max(0)) / 2
+            normal_ = np.linalg.svd(ring - ring.mean(0))[2][2]
+            info["rings"][f"{joint}_{side}"] = {"centre": middle.round(3).tolist(), "normal": normal_.round(4).tolist(), "points": len(ring)}
     for name in sorted(set(region)):
         faces = tri[region == name]
         used, local = np.unique(faces, return_inverse=True)

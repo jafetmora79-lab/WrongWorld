@@ -18,8 +18,8 @@ const AREAS := [
 	{"name": "Left hand", "parts": ["hand_l"], "turns": "hand_l"},
 	{"name": "Right arm", "parts": ["forearm_r", "upperarm_r"], "turns": "forearm_r"},
 	{"name": "Left arm", "parts": ["forearm_l", "upperarm_l"], "turns": "forearm_l"},
-	{"name": "Right leg", "parts": ["leg_r"], "turns": "leg_r"},
-	{"name": "Left leg", "parts": ["leg_l"], "turns": "leg_l"},
+	{"name": "Right leg", "parts": ["leg_r", "foot_r"], "turns": "leg_r"},
+	{"name": "Left leg", "parts": ["leg_l", "foot_l"], "turns": "leg_l"},
 	{"name": "Chest and belly", "parts": ["torso"], "turns": ""},
 	{"name": "Head", "parts": ["head"], "turns": ""},
 ]
@@ -31,6 +31,8 @@ var left: Array = []
 var turns: Array = []            # per area: how often it has turned
 var joints := {}
 var _foot := PackedFloat32Array()
+var _rings := {}                 # joint -> {centre, normal}: where the pieces meet
+var _from_whole_leg := {}
 var _sprig: ArrayMesh
 var _rock: ShaderMaterial
 var _finds := {}                 # part name -> vertex hiding something
@@ -41,6 +43,11 @@ func _ready() -> void:
 		var at: Array = info.joints_right[key]
 		joints[key + "_r"] = Vector3(at[0], at[1], at[2])
 		joints[key + "_l"] = Vector3(-at[0], at[1], at[2])
+	for key: String in info.rings:
+		var c: Array = info.rings[key].centre
+		var n: Array = info.rings[key].normal
+		_rings[key] = {"centre": Vector3(c[0], c[1], c[2]), "normal": Vector3(n[0], n[1], n[2])}
+	_from_whole_leg = info.from_whole_leg
 	_sprig = _make_sprig()
 	_rock = ShaderMaterial.new()
 	_rock.shader = load("res://slice/rock.gdshader")
@@ -57,16 +64,27 @@ func _ready() -> void:
 
 # ---------- building ----------
 
-## Which joint a turning part pivots on, or an empty dictionary if it lies still.
+## How a piece moves, or an empty dictionary if it lies still. Every part rolls
+## about the middle of the joint it is attached by, so the joint stays closed.
+## `base` is where the limb swings up from, `roll` whether this piece spins.
 func _rig(label: String) -> Dictionary:
 	var side := label.right(1)
 	if label.begins_with("hand") or label.begins_with("forearm"):
-		var elbow: Vector3 = joints["elbow_" + side]
-		var wrist: Vector3 = joints["wrist_" + side]
-		return {"base": elbow, "pivot": wrist if label.begins_with("hand") else elbow, "axis": (wrist - elbow).normalized(), "rise": 0.4}
-	if label.begins_with("leg"):
-		var hip := Vector3(14.0 if side == "r" else -14.0, 4.0, -13.0)
-		return {"base": hip, "pivot": hip, "axis": Vector3.FORWARD, "rise": 0.2}
+		var elbow: Vector3 = _rings["elbow_" + side].centre
+		var wrist: Vector3 = _rings["wrist_" + side].centre
+		var along := (wrist - elbow).normalized()
+		if label.begins_with("forearm"):
+			# down the middle of the arm, through both its joints
+			return {"base": elbow, "pivot": elbow, "axis": along, "rise": 0.4, "roll": true}
+		# square to the wrist, pointing out toward the fingers
+		var out: Vector3 = _rings["wrist_" + side].normal
+		return {"base": elbow, "pivot": wrist, "axis": out * signf(out.dot(along)), "rise": 0.4, "roll": true}
+	if label.begins_with("leg") or label.begins_with("foot"):
+		var hip: Vector3 = _rings["hip_" + side].centre
+		var ankle: Vector3 = _rings["ankle_" + side].centre
+		# the foot is lifted with its leg but never spins
+		return {"base": hip, "pivot": hip if label.begins_with("leg") else ankle, "axis": (ankle - hip).normalized(),
+			"rise": 0.14, "roll": label.begins_with("leg")}
 	return {}
 
 func _add_part(label: String, area_index: int) -> void:
@@ -87,11 +105,10 @@ func _add_part(label: String, area_index: int) -> void:
 		"buckets": {}, "dirty": false, "sprigs": {}, "origin": Vector3.ZERO, "rig": _rig(label)}
 	var node := Node3D.new()
 	var flip := Basis.IDENTITY
-	var rest := 0.0
 	if part.rig.is_empty():
 		add_child(node)
 	else:
-		# lifter (swings up about the near joint) > rest (keeps it out of the ground) > roll
+		# lifter (swings the limb up) > roll (spins about the joint)
 		var rig: Dictionary = part.rig
 		part.origin = rig.pivot
 		part.lifter = Node3D.new()
@@ -102,13 +119,6 @@ func _add_part(label: String, area_index: int) -> void:
 		part.lifter.add_child(part.roll)
 		part.roll.add_child(node)
 		flip = Basis(rig.axis, PI)
-		var lowest := INF
-		var turned_lowest := INF
-		for v in vertices:
-			lowest = minf(lowest, v.y)
-			turned_lowest = minf(turned_lowest, (flip * (v - rig.pivot)).y + rig.pivot.y)
-		rest = maxf(lowest - turned_lowest, 0.0)
-		part.rest = rest
 		for i in count:
 			vertices[i] -= part.origin
 		arrays[Mesh.ARRAY_VERTEX] = vertices
@@ -162,16 +172,17 @@ func _add_part(label: String, area_index: int) -> void:
 		var at: Vector3 = vertices[i] + part.origin
 		var n := normals[i]
 		_stamp(at)
-		# no moss on the cut faces or deep in the earth
-		if data[i].r > 0.5 or at.y < -1.0:
+		# no moss on the cut faces, or deep in the earth on stone that never turns up
+		var turns_over: bool = not part.rig.is_empty() and part.rig.roll
+		if data[i].r > 0.5 or (at.y < -1.0 and not turns_over):
 			continue
 		# count it on the side where it can actually be reached
 		var first := reachable(at, n)
 		var second := false
 		var over_n := Vector3.DOWN
-		if not part.rig.is_empty():
+		if not part.rig.is_empty() and part.rig.roll:
 			over_n = flip * n
-			second = reachable(flip * vertices[i] + part.origin + Vector3(0, rest, 0), over_n)
+			second = reachable(flip * vertices[i] + part.origin, over_n)
 		if not first and not second:
 			continue
 		var side := 0 if first and (not second or n.y >= over_n.y) else 1
@@ -349,20 +360,24 @@ func pose(a: int, f: float, rise := 0.0, twitch := 0.0) -> void:
 	var label: String = AREAS[a].turns
 	if label == "":
 		return
-	var moving: Array = [label]
-	# hand and forearm swing up together so the wrist stays joined
-	if label.begins_with("hand"):
-		moving.append(label.replace("hand", "forearm"))
-	elif label.begins_with("forearm"):
-		moving.append(label.replace("forearm", "hand"))
-	for name_ in moving:
-		var part: Dictionary = parts[name_]
-		var rig: Dictionary = part.rig
-		part.lifter.basis = Basis(rig.axis.cross(Vector3.UP).normalized(), rise * rig.rise)
+	for name_ in moving(a):
+		var rig: Dictionary = parts[name_].rig
+		parts[name_].lifter.basis = Basis(rig.axis.cross(Vector3.UP).normalized(), rise * rig.rise)
 	var part: Dictionary = parts[label]
 	var rig: Dictionary = part.rig
 	part.roll.basis = Basis(rig.axis, PI * f + twitch * sin(Time.get_ticks_msec() * 0.02) * 0.06)
-	part.roll.position = rig.pivot - rig.base + Vector3(0, part.rest * smoothstep(0.0, 1.0, f), 0)
+
+## Everything that moves when an area turns: the piece that spins, and whatever
+## swings up with it so no joint comes apart.
+func moving(a: int) -> Array:
+	var label: String = AREAS[a].turns
+	if label.begins_with("hand"):
+		return [label, label.replace("hand", "forearm")]
+	if label.begins_with("forearm"):
+		return [label, label.replace("forearm", "hand")]
+	if label.begins_with("leg"):
+		return [label, label.replace("leg", "foot")]
+	return []
 
 # ---------- cleaning ----------
 
@@ -472,13 +487,14 @@ func centre(a: int) -> Vector3:
 # ---------- saving ----------
 
 func save_state() -> Dictionary:
-	var data := {}
+	var data := {"buried": "1"}  # this save knows about the moss under him
 	for label in parts:
 		data[label] = Marshalls.raw_to_base64(parts[label].has.compress(FileAccess.COMPRESSION_DEFLATE))
 	return data
 
 ## All or nothing: a damaged save changes nothing.
 func load_state(data: Dictionary) -> bool:
+	data = _split_old_legs(data)
 	var stored := {}
 	for label in parts:
 		var packed := Marshalls.base64_to_raw(data.get(label, ""))
@@ -491,9 +507,31 @@ func load_state(data: Dictionary) -> bool:
 	for label in parts:
 		var part: Dictionary = parts[label]
 		for i in part.vertices.size():
-			if part.has[i] and not stored[label][i]:
+			# an older save says nothing about the coat under him: leave that alone
+			if part.has[i] and not stored[label][i] and (data.has("buried") or (part.vertices[i] + part.origin).y >= -1.0):
 				_clear(part, i, true)
 	return true
+
+## Saves from before the feet were cut off hold each leg in one piece.
+func _split_old_legs(data: Dictionary) -> Dictionary:
+	var out := data.duplicate()
+	for side in ["r", "l"]:
+		var leg: String = "leg_" + side
+		if data.has("foot_" + side) or not data.has(leg):
+			continue
+		var both := {}
+		for label in [leg, "foot_" + side]:
+			for i: float in _from_whole_leg[label]:
+				both[int(i)] = true
+		var whole := Marshalls.base64_to_raw(data[leg]).decompress(both.size(), FileAccess.COMPRESSION_DEFLATE)
+		if whole.size() != both.size():
+			continue
+		for label in [leg, "foot_" + side]:
+			var piece := PackedByteArray()
+			for i: float in _from_whole_leg[label]:
+				piece.append(whole[int(i)])
+			out[label] = Marshalls.raw_to_base64(piece.compress(FileAccess.COMPRESSION_DEFLATE))
+	return out
 
 # ---------- ground contact ----------
 

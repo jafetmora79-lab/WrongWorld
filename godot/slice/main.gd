@@ -10,6 +10,7 @@ const Upgrades := preload("res://slice/upgrades.gd")
 const Cleaning := preload("res://slice/cleaning.gd")
 const Pixies := preload("res://slice/pixies.gd")
 const Shop := preload("res://slice/shop.gd")
+const Quake := preload("res://slice/quake.gd")
 const Diagram := preload("res://slice/diagram.gd")
 
 const TOOLS := Upgrades.EQUIPMENT
@@ -39,6 +40,8 @@ var sfx: Node
 var cleaning := Cleaning.new()
 var pixies := Pixies.new()
 var shop := Shop.new()
+var quake := Quake.new()
+var _shake_left := 0.0
 var owned := {"hands": true, "pouch": true}
 var workshop_seen := false
 
@@ -105,6 +108,7 @@ func _ready() -> void:
 	_build_bench()
 	add_child(cleaning)
 	cleaning.setup(self)
+	add_child(quake)
 	add_child(pixies)
 	pixies.setup(self)
 	_build_effects()
@@ -640,16 +644,23 @@ func turn(a: int) -> void:
 			piles.erase(pile)
 	var middle: Vector3 = hand.centre(a)
 	var out := 1.0 if middle.x >= 0.0 else -1.0
-	var spot := Vector3(middle.x + out * 38.0, 0.1, middle.z - 20.0)
+	var spot := Vector3(middle.x + out * 30.0, 0.1, middle.z - 18.0)
 	player.position = spot
 	player.velocity = Vector3.ZERO
 	player.rotation.y = atan2(-(middle.x - spot.x), -(middle.z - spot.z))
 	player.camera.rotation.x = 0.14
-	scenery.wizard.position = spot + Vector3(-out * 4.0, -0.1, 2.5)
+	scenery.wizard.position = spot + Vector3(-out * 11.0, -0.1, 7.0)
 	say("Wizard: \"Old friend, hear me in your dream. Turn your %s...\"" % Giant.AREAS[a].name.to_lower(), TURN_SECONDS)
-	sfx.play("rumble", 0.8)
+	sfx.play("quake")
+	var pieces: Array = hand.moving(a).map(func(n): return hand.parts[n])
+	quake.start(pieces)
 
 func _update_turn(delta: float) -> void:
+	if _shake_left > 0.0:  # the jolt of the limb landing, dying away
+		_shake_left -= delta
+		var jolt := maxf(_shake_left, 0.0) * 0.35
+		player.camera.h_offset = randf_range(-jolt, jolt)
+		player.camera.v_offset = randf_range(-jolt, jolt)
 	if turning < 0:
 		return
 	turn_time += delta
@@ -660,17 +671,17 @@ func _update_turn(delta: float) -> void:
 	var twitch := sin(clampf(t / 0.2, 0.0, 1.0) * PI)
 	var lift := smoothstep(0.15, 0.4, t) * (1.0 - smoothstep(0.72, 0.95, t))
 	hand.pose(a, lerpf(1.0 - to, to, smoothstep(0.35, 0.75, t)), lift, twitch)
-	var shake := 0.07 * lift
+	var strength := clampf(maxf(lift, twitch * 0.6), 0.0, 1.0)
+	var shake := 0.06 + 0.2 * strength
 	player.camera.h_offset = randf_range(-shake, shake)
 	player.camera.v_offset = randf_range(-shake, shake)
-	if lift > 0.3 and randf() < 0.3:
-		var at: Vector3 = hand.centre(a) + Vector3(randf_range(-8, 8), randf_range(0, 6), randf_range(-10, 10))
-		throw_bits(at, Vector3.DOWN * 2.0, {"colours": []})
+	quake.update(delta, strength)
 	if turn_time >= TURN_SECONDS:
 		turning = -1
 		hand.pose(a, to)
-		player.camera.h_offset = 0.0
-		player.camera.v_offset = 0.0
+		quake.land()
+		_shake_left = 0.9
+		sfx.play("thud")
 		scenery.wizard.position = scenery.wizard_home
 		say("His %s has turned. A fresh side to clean!" % Giant.AREAS[a].name.to_lower(), 4.0)
 		sfx.play("pull", 0.3)

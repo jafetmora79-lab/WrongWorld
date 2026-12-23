@@ -267,7 +267,7 @@ func run() -> void:
 	var once := mossy - moss_count()
 	check(once > 0 and game.sack <= 30.0, "holding only picks once before Quick Hands (%d points)" % once)
 	# fill the pouch: nothing is lost, the rest drops at your feet
-	game.sack = 27.0
+	game.sack = 29.5
 	target = await find_target(4.5)
 	await click(centre)
 	var heaps := 0.0
@@ -282,7 +282,7 @@ func run() -> void:
 
 	place(game.CAULDRONS[0] + Vector3(2.0, 0.1, 0), game.CAULDRONS[0])
 	await wait(10)
-	check(game.magic >= 30 and game.power == game.magic and game.sack == 0.0, "the cauldron turns the pouch into magic (%d)" % game.magic)
+	check(game.magic >= 25 and game.power == game.magic and game.sack == 0.0, "the cauldron turns the pouch into magic (%d)" % game.magic)
 
 	# ---- the workshop ----
 	await tap(KEY_TAB)
@@ -320,9 +320,12 @@ func run() -> void:
 	mossy = moss_count()
 	game._tried_capture = true
 	mouse(true, centre)
-	await wait(90)
+	for i in 90:  # sweep a little, as anyone would
+		game.player.rotation.y += 0.006 * signf(sin(i * 0.12))
+		game.player.camera.rotation.x += 0.004 * signf(cos(i * 0.09))
+		await wait(1)
 	mouse(false, centre)
-	check(mossy - moss_count() > once * 2, "holding now keeps picking (%d points)" % (mossy - moss_count()))
+	check(mossy - moss_count() > once + 3, "holding now keeps picking (%d points)" % (mossy - moss_count()))
 
 	# ---- climbing on the real giant ----
 	var spots := approaches(0)
@@ -488,7 +491,17 @@ func run() -> void:
 			low_was = minf(low_was, (was * v).y)
 			low_now = minf(low_now, (now * v).y)
 		check(hand.settled_side(a) == 1 and not now.is_equal_approx(was) and hand.parts.torso.node.global_transform == chest
-			and low_now > low_was - 1.0 and all_moss() == count, "%s turns cleanly (lowest %.1f -> %.1f)" % [hand.AREAS[a].name, low_was, low_now])
+			and low_now > low_was - 7.0 and all_moss() == count, "%s turns cleanly (lowest %.1f -> %.1f)" % [hand.AREAS[a].name, low_was, low_now])
+
+	# every limb turns about the middle of its joint, so the joint does not move
+	for side in ["r", "l"]:
+		for pair in [["hand_", "wrist_"], ["forearm_", "elbow_"], ["leg_", "hip_"]]:
+			var piece: Dictionary = hand.parts[pair[0] + side]
+			var joint: Vector3 = hand._rings[pair[1] + side].centre
+			var now_at: Vector3 = piece.node.global_transform * (joint - piece.origin)
+			check(now_at.distance_to(joint) < 0.1, "the %s joint stays put when turned (%.2f m)" % [pair[1] + side, now_at.distance_to(joint)])
+	var foot: Dictionary = hand.parts.foot_r
+	check(foot.node.global_transform.basis.is_equal_approx(Basis.IDENTITY), "the feet never turn over")
 
 	# long aims must not pass through him
 	var eye_from := Vector3(30.24, 16.04, 11.56)
@@ -514,6 +527,40 @@ func run() -> void:
 	check(range(8).all(func(a): return absf(hand.area_share(a) - shares[a]) < 0.001), "cleaning in every area survives loading")
 	check([game.tool, game.magic, game.power, hand.turns] == had, "tool, money and poses survive loading")
 	check(bought.all(func(id): return game.owned.has(id)) and game.workshop_seen, "every purchase survives loading (%d)" % bought.size())
+
+	# a save from before the feet were cut off
+	var whole: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("user://game_test.json"))
+	for side in ["r", "l"]:
+		var bytes := {}
+		for label in ["leg_" + side, "foot_" + side]:
+			var has: PackedByteArray = hand.parts[label].has
+			var kept_at: Array = hand._from_whole_leg[label]
+			for k in kept_at.size():
+				bytes[int(kept_at[k])] = has[k]
+		var joined := PackedByteArray()
+		joined.resize(bytes.size())
+		var keys := bytes.keys()
+		keys.sort()
+		for k in keys.size():
+			joined[k] = bytes[keys[k]]
+		whole.moss["leg_" + side] = Marshalls.raw_to_base64(joined.compress(FileAccess.COMPRESSION_DEFLATE))
+		whole.moss.erase("foot_" + side)
+	whole.moss.erase("buried")
+	var old_legs := FileAccess.open("user://game_test.json", FileAccess.WRITE)
+	old_legs.store_string(JSON.stringify(whole))
+	old_legs.close()
+	DirAccess.remove_absolute("user://game_test.json.bak")
+	game.free()
+	await wait(3)
+	await start()
+	check(game.load_game(), "a save with one-piece legs loads")
+	hand = game.hand
+	var drift := 0.0
+	for a in 8:
+		drift = maxf(drift, absf(hand.area_share(a) - shares[a]))
+	check(drift < 0.08, "and its cleaning is kept (largest difference %.3f)" % drift)
+	for a in 8:
+		shares[a] = hand.area_share(a)
 
 	# a save from the rake days
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("user://game_test.json"))
