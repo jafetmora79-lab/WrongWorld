@@ -32,7 +32,6 @@ var turns: Array = []            # per area: how often it has turned
 var joints := {}
 var _foot := PackedFloat32Array()
 var _rings := {}                 # joint -> {centre, normal}: where the pieces meet
-var _from_whole_leg := {}
 var _sprig: ArrayMesh
 var _rock: ShaderMaterial
 var _finds := {}                 # part name -> vertex hiding something
@@ -47,7 +46,6 @@ func _ready() -> void:
 		var c: Array = info.rings[key].centre
 		var n: Array = info.rings[key].normal
 		_rings[key] = {"centre": Vector3(c[0], c[1], c[2]), "normal": Vector3(n[0], n[1], n[2])}
-	_from_whole_leg = info.from_whole_leg
 	_sprig = _make_sprig()
 	_rock = ShaderMaterial.new()
 	_rock.shader = load("res://slice/rock.gdshader")
@@ -87,6 +85,24 @@ func _rig(label: String) -> Dictionary:
 			"rise": 0.14, "roll": label.begins_with("leg")}
 	return {}
 
+## A hand's fingers lie lower than its wrist, so once rolled over they would hang
+## in the air. The wrist relaxes by this turn to lay them back on the ground.
+func _droop(label: String, axis: Vector3, vertices: PackedVector3Array) -> Array:
+	var bend := axis.cross(Vector3.UP).normalized()
+	if not label.begins_with("hand"):
+		return [Basis.IDENTITY, bend, 0.0]
+	var middle := Vector3.ZERO
+	for v in vertices:
+		middle += v
+	middle /= vertices.size()
+	var turned := Basis(axis, PI) * middle
+	var along := middle.dot(bend.cross(Vector3.UP))  # how far out from the wrist, level with the ground
+	var out := turned.dot(bend.cross(Vector3.UP))
+	var angle := atan2(middle.y, absf(along)) - atan2(turned.y, absf(out))
+	# tipping up about `bend` raises whatever lies toward bend x up
+	angle *= -signf(out)
+	return [Basis(bend, angle), bend, angle]
+
 func _add_part(label: String, area_index: int) -> void:
 	var scene: Node = load("res://assets/giant/%s.glb" % label).instantiate()
 	var source: MeshInstance3D = scene.find_children("*", "MeshInstance3D", true, false)[0]
@@ -97,6 +113,9 @@ func _add_part(label: String, area_index: int) -> void:
 	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
 	var data: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
 	var count := vertices.size()
+	var ids := PackedInt32Array()  # which source point each vertex is; -1 on cut faces
+	for tag: Vector2 in arrays[Mesh.ARRAY_TEX_UV2]:
+		ids.append(roundi(tag.x) + roundi(tag.y) * 256 - 1)
 	var coat := PackedVector2Array()
 	for c in data:
 		coat.append(Vector2(c.b, c.a))  # thickness, cursed
@@ -118,9 +137,10 @@ func _add_part(label: String, area_index: int) -> void:
 		part.roll.position = rig.pivot - rig.base
 		part.lifter.add_child(part.roll)
 		part.roll.add_child(node)
-		flip = Basis(rig.axis, PI)
 		for i in count:
 			vertices[i] -= part.origin
+		part.droop = _droop(label, rig.axis, vertices)
+		flip = part.droop[0] * Basis(rig.axis, PI)
 		arrays[Mesh.ARRAY_VERTEX] = vertices
 	part.node = node
 
@@ -147,8 +167,6 @@ func _add_part(label: String, area_index: int) -> void:
 	body.collision_layer = 2
 	body.add_child(shape)
 	node.add_child(body)
-	_close_holes(part, node, faces)
-	concave.set_faces(faces)
 
 	# how much surface each point stands for
 	var share := PackedFloat32Array()
@@ -163,6 +181,7 @@ func _add_part(label: String, area_index: int) -> void:
 	part.normals = normals
 	part.share = share
 	part.coat = coat
+	part.ids = ids
 	part.has.resize(count)
 	part.side.resize(count)
 	var pixels := PackedByteArray()
@@ -286,67 +305,6 @@ func _add_sprigs(part: Dictionary, data: PackedColorArray) -> void:
 	part.node.add_child(node)
 	part.multimesh = mm
 
-## Where a turning part was cut free and not capped in the model, close the hole,
-## so nobody can see or climb inside him once it moves.
-func _close_holes(part: Dictionary, node: Node3D, faces: PackedVector3Array) -> void:
-	if part.rig.is_empty() or part.name in ["hand_r", "forearm_r"]:
-		return
-	var ids := {}
-	var at: Array[Vector3] = []
-	var edges := {}
-	for t in range(0, faces.size(), 3):
-		var tri := []
-		for k in 3:
-			var v := faces[t + k]
-			var key := Vector3i((v * 1000.0).round())
-			if not ids.has(key):
-				ids[key] = at.size()
-				at.append(v)
-			tri.append(ids[key])
-		for k in 3:
-			edges[Vector2i(tri[k], tri[(k + 1) % 3])] = true
-	var after := {}
-	for edge: Vector2i in edges:
-		if not edges.has(Vector2i(edge.y, edge.x)):
-			after[edge.y] = after.get(edge.y, []) + [edge.x]
-	var cap := PackedVector3Array()
-	while not after.is_empty():
-		var start: int = after.keys()[0]
-		var loop := [start]
-		var here := start
-		while after.has(here):
-			var next: int = after[here].pop_back()
-			if after[here].is_empty():
-				after.erase(here)
-			here = next
-			if here == start:
-				break
-			loop.append(here)
-		if loop.size() < 3:
-			continue
-		var middle := Vector3.ZERO
-		for i in loop:
-			middle += at[i]
-		middle /= loop.size()
-		for i in loop.size():
-			# the same winding as the surface it closes
-			cap.append_array([at[loop[(i + 1) % loop.size()]], at[loop[i]], middle])
-	if cap.is_empty():
-		return
-	faces.append_array(cap)
-	var tool := SurfaceTool.new()
-	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	tool.set_smooth_group(-1)
-	for v in cap:
-		tool.set_color(Color(1.0, 0.6, 0.0, 0.0))
-		tool.set_uv(Vector2.ZERO)
-		tool.add_vertex(v)
-	tool.generate_normals()
-	var lid := MeshInstance3D.new()
-	lid.mesh = tool.commit()
-	lid.material_override = _rock
-	node.add_child(lid)
-
 # ---------- posing ----------
 
 func can_turn(a: int) -> bool:
@@ -368,7 +326,7 @@ func pose(a: int, f: float, rise := 0.0, twitch := 0.0) -> void:
 	# the way a real limb rolls: the top of it goes in toward his body, so the
 	# right side and the left side mirror each other (turning back unwinds it)
 	var inward := -signf(rig.pivot.x) * signf(-rig.axis.z)
-	part.roll.basis = Basis(rig.axis, inward * PI * f + twitch * sin(Time.get_ticks_msec() * 0.02) * 0.06)
+	part.roll.basis = Basis(part.droop[1], part.droop[2] * smoothstep(0.0, 1.0, f)) * Basis(rig.axis, inward * PI * f + twitch * sin(Time.get_ticks_msec() * 0.02) * 0.06)
 
 ## Everything that moves when an area turns: the piece that spins, and whatever
 ## swings up with it so no joint comes apart.
@@ -490,14 +448,14 @@ func centre(a: int) -> Vector3:
 # ---------- saving ----------
 
 func save_state() -> Dictionary:
-	var data := {"buried": "1"}  # this save knows about the moss under him
+	var data := {"buried": "1", "cut": "2"}  # which rules this save was made under
 	for label in parts:
 		data[label] = Marshalls.raw_to_base64(parts[label].has.compress(FileAccess.COMPRESSION_DEFLATE))
 	return data
 
 ## All or nothing: a damaged save changes nothing.
 func load_state(data: Dictionary) -> bool:
-	data = _split_old_legs(data)
+	data = _from_old_cut(data)
 	var stored := {}
 	for label in parts:
 		var packed := Marshalls.base64_to_raw(data.get(label, ""))
@@ -515,25 +473,31 @@ func load_state(data: Dictionary) -> bool:
 				_clear(part, i, true)
 	return true
 
-## Saves from before the feet were cut off hold each leg in one piece.
-func _split_old_legs(data: Dictionary) -> Dictionary:
+## Saves from before the joints were recut list moss against the old pieces.
+## Carry each entry over to the point of the new piece that stands where it did.
+func _from_old_cut(data: Dictionary) -> Dictionary:
+	if data.has("cut"):
+		return data
+	var points: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/giant/moss_points.json"))
+	var moss := {}  # source point -> still mossy
+	for label: String in data:
+		var table: Dictionary = points.old
+		if label.begins_with("leg_") and not data.has("foot_" + label.right(1)):
+			table = points.old_whole
+		if not table.has(label):
+			continue
+		var ids: Array = table[label]
+		var raw := Marshalls.base64_to_raw(data[label]).decompress_dynamic(1 << 20, FileAccess.COMPRESSION_DEFLATE)
+		if raw.size() < ids.size():
+			return data  # not a save of this giant: let the size check refuse it
+		for i in ids.size():
+			moss[int(ids[i])] = raw[i]
 	var out := data.duplicate()
-	for side in ["r", "l"]:
-		var leg: String = "leg_" + side
-		if data.has("foot_" + side) or not data.has(leg):
-			continue
-		var both := {}
-		for label in [leg, "foot_" + side]:
-			for i: float in _from_whole_leg[label]:
-				both[int(i)] = true
-		var whole := Marshalls.base64_to_raw(data[leg]).decompress(both.size(), FileAccess.COMPRESSION_DEFLATE)
-		if whole.size() != both.size():
-			continue
-		for label in [leg, "foot_" + side]:
-			var piece := PackedByteArray()
-			for i: float in _from_whole_leg[label]:
-				piece.append(whole[int(i)])
-			out[label] = Marshalls.raw_to_base64(piece.compress(FileAccess.COMPRESSION_DEFLATE))
+	for label: String in parts:
+		var has := PackedByteArray()
+		for id: int in parts[label].ids:
+			has.append(moss.get(id, 1) if id >= 0 else 0)
+		out[label] = Marshalls.raw_to_base64(has.compress(FileAccess.COMPRESSION_DEFLATE))
 	return out
 
 # ---------- ground contact ----------
