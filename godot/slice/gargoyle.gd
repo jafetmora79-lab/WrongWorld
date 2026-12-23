@@ -99,7 +99,7 @@ static func _carve() -> void:
 			kit.ball(Vector3(0.026, 0.017, 0.018), Vector3(x * 0.060, 0.072, 0.200), EMBER, 9)
 			kit.tube([Vector3(x * 0.085, 0.13, 0.08), Vector3(x * 0.155, 0.225, 0.05), Vector3(x * 0.185, 0.315, -0.03), Vector3(x * 0.150, 0.390, -0.12)], [0.042, 0.034, 0.021, 0.001], 9, func(r: int, c: int) -> Color: return Color("2e2c35") if (r + c) % 2 else Color("3d3a45"))
 			kit.tube([Vector3(x * 0.115, 0.05, 0.05), Vector3(x * 0.215, 0.085, 0.0), Vector3(x * 0.285, 0.125, -0.06)], [0.042, 0.030, 0.001], 7, _rock, 0.4)
-			kit.ball(Vector3(0.011, 0.009, 0.012), Vector3(x * 0.020, 0.040, 0.350), Color("23222a"), 6)
+			kit.ball(Vector3(0.011, 0.009, 0.012), Vector3(x * 0.022, 0.034, 0.306), Color("23222a"), 6)
 			for n in 3:                          # teeth, the front ones worst
 				var long: float = [0.062, 0.034, 0.028][n]
 				kit.tube([Vector3(x * (0.030 + n * 0.012), -0.012, 0.300 - n * 0.045), Vector3(x * (0.031 + n * 0.012), -0.012 - long, 0.306 - n * 0.045)], [0.011, 0.001], 6, Color("e6dcc2"))
