@@ -11,7 +11,10 @@ const Cleaning := preload("res://slice/cleaning.gd")
 const Pixies := preload("res://slice/pixies.gd")
 const Shop := preload("res://slice/shop.gd")
 const Quake := preload("res://slice/quake.gd")
-const Region := preload("res://slice/region.gd")
+const Features := preload("res://slice/features.gd")
+const Village := preload("res://slice/village.gd")
+const Overview := preload("res://slice/overview.gd")
+const Turtle := preload("res://slice/turtle.gd")
 const Diagram := preload("res://slice/diagram.gd")
 
 const TOOLS := Upgrades.EQUIPMENT
@@ -19,22 +22,10 @@ const FIRST_TURN_CLEAN := 0.7
 const DONE_CLEAN := 0.93          # past this the last scraps drop off
 const TURN_PRICE := 0.25          # of the moss on the side facing up
 const TURN_SECONDS := 7.0
-const CAULDRONS := [
-	Vector3(63, 0, -17), Vector3(32, 0, -18), Vector3(-63, 0, -17), Vector3(-32, 0, -18),
-	Vector3(56, 0, 22), Vector3(-56, 0, 22), Vector3(46, 0, 48), Vector3(-46, 0, 48),
-	Vector3(36, 0, -48), Vector3(-36, 0, -48), Vector3(0, 0, -84),
-	Vector3(27, 0, -6), Vector3(-27, 0, -6), Vector3(21, 0, 12), Vector3(-21, 0, 12)]  # in the gaps between arm and body
-const BENCH := Vector3(43, 0, -34)
-const START := Vector3(55, 0.1, -39)
 const RUNE_AFTER := 3            # restored areas before cauldrons can carry you
 const RESTORE_BONUS := 150
 ## What the old save's tool ladder cost, so an old save can be paid back.
 const OLD_PRICES := [0, 30, 130, 350, 700, 1200, 2000, 3000, 4000, 5000, 6000, 7000, 8500, 10000]
-const FINDS := [
-	"a child's wooden horse", "the town's lost bell clapper", "a carved stone medallion", "an old stonemason's chisel",
-	"a banner from his last festival", "a letter nobody delivered", "the mayor's chain of office", "a sliver of the evil wizard's wand",
-]
-
 var hand: Node3D                  # the giant (the name is from the first slice)
 var player: CharacterBody3D
 var scenery: Node3D
@@ -43,7 +34,14 @@ var cleaning := Cleaning.new()
 var pixies := Pixies.new()
 var shop := Shop.new()
 var quake := Quake.new()
-var region := Region.new()
+var features := Features.new()
+var village := Village.new()
+var overview := Overview.new()
+var guardian := 0                 # 1 the giant, 2 the turtle; 0 reads the save
+var lands := {}                   # guardian number (as text) -> how far that one is
+var cauldrons: Array = []
+var bench := Vector3.ZERO
+var start := Vector3.ZERO
 var _shake_left := 0.0
 var owned := {"hands": true, "pouch": true}
 var workshop_seen := false
@@ -55,7 +53,6 @@ var sack := 0.0                   # moss carried, in units
 var piles: Array = []             # {at, count, node}
 var finished: Array = []          # per area: [side 0 done, side 1 done]
 var restored := 0                 # areas finished
-var discovered: Array = []
 var awake := false
 var turning := -1                 # which area is moving
 var turn_time := 0.0
@@ -88,32 +85,42 @@ var _cross := ColorRect.new()
 var _diagram := Diagram.new()
 
 func _ready() -> void:
+	if OS.has_feature("demo"):
+		save_path = "user://test_build.json"
+	var saved := _read_save() if autosave else {}
+	if guardian == 0:
+		guardian = int(saved.get("guardian", 1))
+	hand = Turtle.new() if guardian == 2 else Giant.new()
+	var places: Dictionary = hand.places()
+	cauldrons = places.cauldrons.duplicate()
+	bench = places.bench
+	start = places.start
 	scenery = Scenery.new()
-	scenery.cauldrons = CAULDRONS
-	scenery.wizard_home = Vector3(48.5, 0, -34)
+	scenery.cauldrons = cauldrons
+	scenery.wizard_home = places.wizard
 	scenery.clearing = Rect2(-95, -150, 190, 260)
 	scenery.village_offset = Vector3(25, 0, -55)
 	scenery.meadow = Rect2i(-6, -8, 12, 14)
 	add_child(scenery)
-	hand = Giant.new()
 	add_child(hand)
 	scenery.dress(hand)
-	for a in Giant.AREAS.size():
+	for a in hand.AREAS.size():
 		finished.append([false, false])
-	hand.found.connect(_found)
 	sfx = Sfx.new()
 	add_child(sfx)
 	player = Player.new()
-	player.position = START
-	player.rotation.y = atan2(-(46.0 - START.x), -(-10.0 - START.z))
+	player.position = start
+	player.rotation.y = atan2(-(46.0 - 55.0), -(-10.0 + 39.0))
 	add_child(player)
 	player.owned = owned
 	_build_bench()
 	add_child(cleaning)
 	cleaning.setup(self)
 	add_child(quake)
-	add_child(region)
-	region.setup(self)
+	add_child(features)
+	features.setup(self)
+	add_child(village)
+	village.setup(self)
 	add_child(pixies)
 	pixies.setup(self)
 	_build_effects()
@@ -126,8 +133,34 @@ func _ready() -> void:
 	if autosave and load_game():
 		if _message.text == "":
 			say("Welcome back.", 3.0)
+	elif guardian == 2:
+		say("The mountain to the north has been sleeping longer than anyone remembers.", 8.0)
 	else:
 		say("Click to start. Pull the cursed moss off him and feed it to a cauldron.", 8.0)
+	grow_village(true)
+
+## Restored areas across both guardians.
+func town_score() -> int:
+	var score := restored
+	for key: String in lands:
+		if key != str(guardian):
+			score += int(lands[key].get("restored", 0))
+	return score
+
+func grow_village(quiet := false) -> void:
+	village.grow(town_score(), quiet)
+	apply_bonuses()
+
+## What everything found and rebuilt is worth, for one kind of bonus.
+func bonus(kind: String) -> float:
+	return features.bonus(kind) * village.bonus(kind)
+
+func apply_bonuses() -> void:
+	player.boost = bonus("walk")
+
+func add_cauldron(at: Vector3) -> void:
+	cauldrons.append(at)
+	scenery._cauldron(at)
 
 func say(text: String, seconds := 3.0) -> void:
 	_message.text = text
@@ -143,6 +176,9 @@ func _input(event: InputEvent) -> void:
 		_cursor = event.position
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_M and not shop.visible:
+		overview.toggle()
+		return
 	if shop.visible:
 		if event is InputEventKey and event.pressed and not event.echo:
 			match event.physical_keycode:
@@ -173,7 +209,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				say("Saved.", 1.5)
 
 func near_bench() -> bool:
-	return Vector2(player.position.x - BENCH.x, player.position.z - BENCH.z).length() < 3.5
+	return Vector2(player.position.x - bench.x, player.position.z - bench.z).length() < 3.5
 
 func near_wizard() -> bool:
 	return player.global_position.distance_to(scenery.wizard.global_position) < 4.0
@@ -189,7 +225,7 @@ func interact() -> void:
 
 func unstick() -> void:
 	player.let_go()
-	player.position = START
+	player.position = start
 	player.velocity = Vector3.ZERO
 
 ## Draws you to the stone you aim at.
@@ -203,17 +239,17 @@ func grapple() -> void:
 	sfx.play("wave", 2.0)
 
 func at_cauldron() -> int:
-	for c in CAULDRONS.size():
-		if Vector2(player.position.x - CAULDRONS[c].x, player.position.z - CAULDRONS[c].z).length() < 4.0:
+	for c in cauldrons.size():
+		if Vector2(player.position.x - cauldrons[c].x, player.position.z - cauldrons[c].z).length() < 4.0:
 			return c
 	return -1
 
 ## Rune travel: from any cauldron to the cauldron by another part of him.
 func travel(n: int) -> void:
 	const PLACES := [0, 2, 4, 5, 8, 9, 6, 7, 10]
-	if restored < RUNE_AFTER or at_cauldron() < 0 or n < 0 or n >= PLACES.size():
+	if town_score() < RUNE_AFTER or at_cauldron() < 0 or n < 0 or n >= PLACES.size():
 		return
-	var to: Vector3 = CAULDRONS[PLACES[n]]
+	var to: Vector3 = cauldrons[PLACES[n]]
 	player.let_go()
 	player.position = to + Vector3(2.0 if to.x >= 0 else -2.0, 0.2, 0)
 	player.velocity = Vector3.ZERO
@@ -236,7 +272,7 @@ func _process(delta: float) -> void:
 	cleaning.update(delta, pressed, down, can_use)
 	_update_piles()
 	pixies.update(delta)
-	region.update(delta)
+	features.update(delta)
 	_feed()
 	_check_areas()
 	_update_hint(delta)
@@ -288,23 +324,24 @@ func scrape(at: Vector3, radius: float, facing: Vector3, inside := Callable(), b
 	return hand.scrape(at, radius, facing, _allowed, inside, bite)
 
 func _allowed(a: int) -> bool:
-	if a != Giant.HEAD or head_open():
+	if a != hand.HEAD or head_open():
 		return true
 	if _hint_in > -1.0 and at_head():
 		say("The curse holds fast here. Restore the rest of him first.", 2.5)
 	return false
 
 func head_open() -> bool:
-	for a in Giant.AREAS.size():
-		if a != Giant.HEAD and not done(a):
+	for a in hand.AREAS.size():
+		if a != hand.HEAD and not done(a):
 			return false
 	return true
 
 func at_head() -> bool:
-	return player.position.z > 28.0 and absf(player.position.x) < 40.0
+	var head_: Vector3 = hand.centre(hand.HEAD)
+	return Vector2(player.position.x - head_.x, player.position.z - head_.z).length() < 30.0
 
 func area_open(a: int) -> bool:
-	return a != Giant.HEAD or head_open()
+	return a != hand.HEAD or head_open()
 
 func done(a: int) -> bool:
 	return finished[a][0] and (finished[a][1] or not hand.can_turn(a))
@@ -319,7 +356,7 @@ func capacity() -> float:
 	for row in Upgrades.COLLECTION:
 		if owned.has(row.id):
 			most = maxf(most, row.get("capacity", 0))
-	return most
+	return most * bonus("bag")
 
 func bag_room() -> float:
 	return INF if owned.has("connection") else maxf(capacity() - sack, 0.0)
@@ -328,7 +365,7 @@ func bag_room() -> float:
 ## by your feet: nothing is ever lost.
 func collect(amount: float) -> void:
 	if owned.has("connection"):
-		earn(amount)
+		earn(amount * bonus("magic"))
 		return
 	var fits := minf(amount, bag_room())
 	sack += fits
@@ -358,19 +395,20 @@ func portable() -> void:
 		deposit()
 
 func nearest_cauldron(at: Vector3) -> Vector3:
-	var best: Vector3 = CAULDRONS[0]
-	for c in CAULDRONS:
+	var best: Vector3 = cauldrons[0]
+	for c in cauldrons:
 		if at.distance_squared_to(c) < at.distance_squared_to(best):
 			best = c
 	return best
 
 func _near_cauldron(at: Vector3, within: float) -> bool:
-	for c in CAULDRONS:
+	for c in cauldrons:
 		if Vector2(at.x - c.x, at.z - c.z).length() < within:
 			return true
 	return false
 
 func _gain(amount: int, loud := true) -> void:
+	amount = roundi(amount * bonus("magic"))
 	magic += amount
 	power += amount
 	if loud:
@@ -490,7 +528,7 @@ func _build_bench() -> void:
 	var wood: Material = scenery._mat(Color("7a4f2e"))
 	var dark: Material = scenery._mat(Color("4c301c"))
 	var root := Node3D.new()
-	root.position = BENCH
+	root.position = bench
 	root.rotation.y = 0.5
 	add_child(root)
 	var top := BoxMesh.new()
@@ -514,7 +552,7 @@ func _build_bench() -> void:
 	root.add_child(sign_)
 	_bench_model.position = Vector3(0, 1.45, 0)
 	root.add_child(_bench_model)
-	scenery._solid(BENCH, 1.3, 1.1)
+	scenery._solid(bench, 1.3, 1.1)
 
 # ---------- buying ----------
 
@@ -523,7 +561,7 @@ func unlocked(up: Dictionary) -> bool:
 
 func can_buy(id: String) -> bool:
 	var up := Upgrades.find(id)
-	return not owned.has(id) and unlocked(up) and magic >= up.price
+	return not owned.has(id) and up.get("land", 1) <= guardian and unlocked(up) and magic >= up.price
 
 func buy(id: String) -> bool:
 	if not can_buy(id):
@@ -545,7 +583,7 @@ func refresh() -> void:
 	cleaning.show_tool()
 	for node in _bench_model.get_children():
 		node.queue_free()
-	if tool + 1 < TOOLS.size():
+	if tool + 1 < TOOLS.size() and TOOLS[tool + 1].get("land", 1) <= guardian:
 		var next: Node3D = cleaning.model(tool + 1)
 		next.scale = Vector3.ONE * 1.6
 		next.rotation.x = 0.5 if TOOLS[tool + 1].kind == "staff" else 0.0
@@ -585,7 +623,7 @@ func close_shop() -> void:
 func current_area() -> int:
 	var best := 0
 	var distance := INF
-	for a in Giant.AREAS.size():
+	for a in hand.AREAS.size():
 		if done(a):
 			continue
 		var centre: Vector3 = hand.centre(a)
@@ -604,29 +642,63 @@ func turn_cost(a: int) -> int:
 func turn_candidate() -> int:
 	var best := -1
 	var distance := INF
-	for a in Giant.AREAS.size():
+	for a in hand.AREAS.size():
 		if not hand.can_turn(a) or done(a):
 			continue
 		var side: int = hand.settled_side(a)
 		var ready: bool = finished[a][side] or (hand.turns[a] > 0) or hand.clean_share(a, side) >= FIRST_TURN_CLEAN
+		ready = ready and waiting_for(a).is_empty()
 		var gap: float = player.position.distance_to(hand.centre(a))
 		if ready and gap < distance:
 			distance = gap
 			best = a
 	return best
 
+## Why an area cannot move yet, in words, or nothing.
+func waiting_for(a: int) -> String:
+	if hand.turns[a] > 0:
+		return ""
+	for other: int in hand.turn_requires(a):
+		if not done(other):
+			return "restore his %s first" % hand.AREAS[other].name.to_lower()
+	var held: Dictionary = features.binding(a, hand.settled_side(a))
+	return "" if held.is_empty() else "break what binds it: %s" % held.name.to_lower()
+
+## One short line for the map.
+func next_step(a: int) -> String:
+	if done(a):
+		var found: Vector2i = features.tally(a)
+		return "done" if found.x == found.y else "secrets left"
+	if a == hand.HEAD and not head_open():
+		return "comes last"
+	var side: int = hand.settled_side(a)
+	var held: Dictionary = features.binding(a, side)
+	if finished[a][side] and hand.can_turn(a):
+		var why := waiting_for(a)
+		return "ask the wizard" if why == "" else why
+	if not held.is_empty():
+		return held.name
+	return "clean"
+
 func ready_to_wake() -> bool:
-	return range(Giant.AREAS.size()).all(func(a): return done(a))
+	return range(hand.AREAS.size()).all(func(a): return done(a))
 
 func ask_wizard() -> void:
-	if turning >= 0 or awake:
+	if turning >= 0:
+		return
+	if awake:
+		travel_to(2 if guardian == 1 else 1)
 		return
 	if ready_to_wake():
 		wake()
 		return
 	var a := turn_candidate()
 	if a < 0:
-		say("Wizard: He cannot feel me through the curse. Clear %d%% of a hand, arm or leg first." % roundi(FIRST_TURN_CLEAN * 100), 4.0)
+		for n in hand.AREAS.size():
+			if hand.can_turn(n) and not done(n) and hand.clean_share(n, hand.settled_side(n)) >= FIRST_TURN_CLEAN and waiting_for(n) != "":
+				say("Wizard: Not yet. For his %s, %s." % [hand.AREAS[n].name.to_lower(), waiting_for(n)], 4.0)
+				return
+		say("Wizard: He cannot feel me through the curse. Clear %d%% of a part first." % roundi(FIRST_TURN_CLEAN * 100), 4.0)
 		return
 	turn(a)
 
@@ -635,7 +707,7 @@ func turn(a: int) -> void:
 		return
 	var cost := turn_cost(a)
 	if power < cost:
-		say("Wizard: I need %d more power to reach his %s. Feed the cauldrons." % [cost - power, Giant.AREAS[a].name.to_lower()], 3.5)
+		say("Wizard: I need %d more power to reach his %s. Feed the cauldrons." % [cost - power, hand.AREAS[a].name.to_lower()], 3.5)
 		return
 	power -= cost
 	turning = a
@@ -649,14 +721,14 @@ func turn(a: int) -> void:
 			pile.node.queue_free()
 			piles.erase(pile)
 	var middle: Vector3 = hand.centre(a)
+	var spot: Vector3 = hand.watch_spot(a)
 	var out := 1.0 if middle.x >= 0.0 else -1.0
-	var spot := Vector3(middle.x + out * 30.0, 0.1, middle.z - 18.0)
 	player.position = spot
 	player.velocity = Vector3.ZERO
 	player.rotation.y = atan2(-(middle.x - spot.x), -(middle.z - spot.z))
-	player.camera.rotation.x = 0.14
+	player.camera.rotation.x = 0.14 if a != 6 else 0.4
 	scenery.wizard.position = spot + Vector3(-out * 11.0, -0.1, 7.0)
-	say("Wizard: \"Old friend, hear me in your dream. Turn your %s...\"" % Giant.AREAS[a].name.to_lower(), TURN_SECONDS)
+	say(hand.turn_words(a)[1], TURN_SECONDS)
 	sfx.play("quake")
 	var pieces: Array = hand.moving(a).map(func(n): return hand.parts[n])
 	quake.start(pieces)
@@ -689,14 +761,14 @@ func _update_turn(delta: float) -> void:
 		_shake_left = 0.9
 		sfx.play("thud")
 		scenery.wizard.position = scenery.wizard_home
-		say("His %s has turned. A fresh side to clean!" % Giant.AREAS[a].name.to_lower(), 4.0)
+		say(hand.turn_words(a)[2], 4.0)
 		sfx.play("pull", 0.3)
 		save_game()
 
 func _check_areas() -> void:
 	if turning >= 0:
 		return
-	for a in Giant.AREAS.size():
+	for a in hand.AREAS.size():
 		if done(a):
 			continue
 		var side: int = hand.settled_side(a)
@@ -707,18 +779,19 @@ func _check_areas() -> void:
 		if done(a):
 			_restored(a)
 		else:
-			say("That side of his %s is clean. The wizard can turn it." % Giant.AREAS[a].name.to_lower(), 5.0)
+			var why := waiting_for(a)
+			say("That side of his %s is clean. " % hand.AREAS[a].name.to_lower() + ("The wizard can move it." if why == "" else "To move it, %s." % why), 5.0)
 			sfx.play("buy", 0.8)
 		save_game()
 
 func _restored(a: int) -> void:
-	var text := "%s restored!  +%d magic" % [Giant.AREAS[a].name, RESTORE_BONUS]
+	var text := "%s restored!  +%d magic" % [hand.AREAS[a].name, RESTORE_BONUS]
 	magic += RESTORE_BONUS
 	power += RESTORE_BONUS
 	restored += 1
 	if restored == RUNE_AFTER:
 		text += "\nRune travel: stand at a cauldron and press a number to cross the valley."
-	if head_open() and not done(Giant.HEAD):
+	if head_open() and not done(hand.HEAD):
 		text += "\nOnly the head is left. The curse there is weakening."
 	if ready_to_wake():
 		text = "He is clean. Go to the wizard."
@@ -726,6 +799,7 @@ func _restored(a: int) -> void:
 	say(text, 8.0)
 	sfx.play("chime")
 	_add_villagers(3)
+	grow_village()
 
 ## The town comes back out to watch as he is restored.
 func _add_villagers(amount: int) -> void:
@@ -740,30 +814,15 @@ func _add_villagers(amount: int) -> void:
 		scenery.part(scenery.ball(0.24), scenery._mat(Color("dca884")), Vector3(0, 1.4, 0), one)
 		_villagers.append(one)
 
-func _found(a: int, at: Vector3) -> void:
-	if a in discovered:
-		return
-	discovered.append(a)
-	var medal: MeshInstance3D = scenery.part(scenery.ball(0.45), scenery._mat(Color("ffd66b"), 0.25, 1.4), at + Vector3(0, 1.0, 0), self)
-	medal.scale.y = 0.3
-	var tween := create_tween()
-	tween.tween_property(medal, "position", at + Vector3(0, 3.0, 0), 1.5)
-	tween.parallel().tween_property(medal, "rotation:x", TAU, 1.5)
-	tween.tween_callback(medal.queue_free)
-	say("Under the moss: %s. (%d of %d found)" % [FINDS[a], discovered.size(), FINDS.size()], 5.0)
-	sfx.play("chime", 1.3)
-
 # ---------- the awakening ----------
 
 func wake() -> void:
 	awake = true
 	say("Wizard: \"It is done. Wake, old friend. Your town has missed you.\"", 7.0)
 	sfx.play("rumble", 0.6)
-	for side in [-1.0, 1.0]:
-		var from := Vector3(side * 3.4, 80, 60.5)
-		var hit := ray(from, from + Vector3.DOWN * 90.0)
-		var at: Vector3 = hit.position if not hit.is_empty() else Vector3(side * 3.4, 30, 60.5)
-		var eye: MeshInstance3D = scenery.part(scenery.ball(1.0), scenery._mat(Color("ffe08a"), 0.3, 3.0), at + Vector3(0, 0.1, 0), self)
+	hand.wake_pose(0.0)
+	for at: Vector3 in hand.eyes():
+		var eye: MeshInstance3D = scenery.part(scenery.ball(1.0), scenery._mat(Color("ffe08a"), 0.3, 3.0), at, self)
 		eye.scale = Vector3(1.6, 0.3, 0.02)
 		_eyes.append(eye)
 	_ending = Camera3D.new()
@@ -785,13 +844,20 @@ func _update_ending(delta: float) -> void:
 	for eye: MeshInstance3D in _eyes:
 		eye.scale = Vector3(1.6, 0.3, lerpf(0.02, 0.9, open))
 	var away := smoothstep(8.0, 14.0, t)
-	var from := Vector3(16, 62, 34).lerp(Vector3(120, 70, -110), away)
-	var to := Vector3(0, 28, 60).lerp(Vector3(0, 10, 5), away)
+	var views: Array = hand.ending_views()
+	var from: Vector3 = views[0].lerp(views[2], away)
+	var to: Vector3 = views[1].lerp(views[3], away)
 	_ending.look_at_from_position(from, to)
+	hand.wake_pose(smoothstep(6.0, 12.0, t))
+	var lifted: Array = hand.eyes()
+	for n in _eyes.size():
+		_eyes[n].position = lifted[n]
 	if t > 14.0:
 		_end_panel.visible = true
 		_message.text = ""
-		_end_panel.text = "He is awake.\n\nThe curse is broken and the town has its guardian back.\nFound %d of %d lost things.\n\nPress E to walk the restored valley." % [discovered.size(), FINDS.size()]
+		var tally: Vector2i = features.total_tally()
+		_end_panel.text = "%s is awake.\n\nSecrets uncovered: %d of %d.\n\n%s\n\nPress E to walk the restored valley." % [hand.title(), tally.x, tally.y,
+			"The wizard speaks of another: a mountain that breathes. Ask him when you are ready." if guardian == 1 else "Both guardians watch over the town again. The curse is gone."]
 	if t > 15.0 and Input.is_physical_key_pressed(KEY_E):
 		_end_panel.visible = false
 		_ending.queue_free()
@@ -810,7 +876,9 @@ func _update_hint(delta: float) -> void:
 	var a := current_area()
 	var side: int = hand.settled_side(a)
 	var spot := Vector3.INF
-	if not done(a) and not finished[a][side] and hand.clean_share(a, side) > 0.7 and area_open(a):
+	if owned.has("keen_eye"):
+		spot = features.nearest_open(player.position)
+	if spot == Vector3.INF and not done(a) and not finished[a][side] and hand.clean_share(a, side) > 0.7 and area_open(a):
 		spot = hand.find_moss(a, player.position)
 	_beacon.visible = spot != Vector3.INF
 	if _beacon.visible:
@@ -824,9 +892,9 @@ func save_game() -> bool:
 		return false
 	var lying: Array = piles.map(func(p): return [p.at.x, p.at.y, p.at.z, p.count])
 	# mid-turn he counts as already turned
-	var data := {"version": 3, "tool": tool, "owned": owned.keys(), "workshop": workshop_seen, "magic": magic, "power": power, "sack": sack, "turns": hand.turns,
-		"finished": finished, "restored": restored, "mark": region.found, "stirred": region.stirred, "found": discovered, "awake": awake, "piles": lying, "moss": hand.save_state(),
-		"player": [player.position.x, player.position.y, player.position.z, player.rotation.y]}
+	lands[str(guardian)] = {"turns": hand.turns, "finished": finished, "restored": restored, "awake": awake, "piles": lying,
+		"moss": hand.save_state(), "features": features.save_state(), "player": [player.position.x, player.position.y, player.position.z, player.rotation.y]}
+	var data := {"version": 4, "guardian": guardian, "tool": tool, "owned": owned.keys(), "workshop": workshop_seen, "magic": magic, "power": power, "sack": sack, "lands": lands}
 	# write beside the old file first, and keep the old one as a backup
 	var file := FileAccess.open(save_path + ".tmp", FileAccess.WRITE)
 	if file == null or not file.store_string(JSON.stringify(data)):
@@ -837,6 +905,15 @@ func save_game() -> bool:
 		DirAccess.rename_absolute(save_path, save_path + ".bak")
 	return DirAccess.rename_absolute(save_path + ".tmp", save_path) == OK
 
+## The save on disk, newest first, or empty.
+func _read_save() -> Dictionary:
+	for path in [save_path, save_path + ".bak"]:
+		if FileAccess.file_exists(path):
+			var data = JSON.parse_string(FileAccess.get_file_as_string(path))
+			if data is Dictionary and int(data.get("version", 0)) in [2, 3, 4]:
+				return data
+	return {}
+
 func load_game() -> bool:
 	var seen := false
 	for path in [save_path, save_path + ".bak"]:
@@ -844,8 +921,21 @@ func load_game() -> bool:
 			continue
 		seen = true
 		var data = JSON.parse_string(FileAccess.get_file_as_string(path))
-		if data is Dictionary and int(data.get("version", 0)) in [2, 3] and hand.load_state(data.get("moss", {})):
-			_restore(data)
+		if not (data is Dictionary) or not int(data.get("version", 0)) in [2, 3, 4]:
+			continue
+		if int(data.version) < 4 and not FileAccess.file_exists(save_path + ".before-phase3"):
+			DirAccess.copy_absolute(path, save_path + ".before-phase3")  # keep the old one for good
+		var land: Dictionary = data.get("lands", {}).get(str(guardian), {}) if int(data.version) == 4 else data
+		if guardian == 2 and int(data.version) == 4 and land.is_empty():
+			_restore_shared(data)  # first visit to the mountain
+			grow_village(true)
+			return true
+		if not land.is_empty() and hand.load_state(land.get("moss", {})):
+			_restore_shared(data)
+			_restore_land(land, int(data.version))
+			if int(data.version) == 2:
+				_migrate(data)
+			grow_village(true)
 			return true
 	if seen:
 		# never overwrite progress we could not read
@@ -853,38 +943,66 @@ func load_game() -> bool:
 		say("Your save could not be read. It has been left untouched.", 10.0)
 	return false
 
-func _restore(data: Dictionary) -> void:
+func _restore_shared(data: Dictionary) -> void:
 	magic = int(data.magic)
 	power = int(data.power)
 	sack = data.sack
-	finished = data.finished
-	discovered = data.found.map(func(a): return int(a))
-	awake = data.awake
-	if int(data.version) == 3:
+	lands = data.get("lands", {})
+	if int(data.version) >= 3:
 		for id in data.owned:
 			if not Upgrades.find(id).is_empty():
 				owned[id] = true
 		tool = int(data.tool)
 		workshop_seen = data.workshop
-		restored = int(data.restored)
-	else:
-		_migrate(data)
-	for a in Giant.AREAS.size():
-		hand.turns[a] = int(data.turns[a])
+	refresh()
+
+func _restore_land(land: Dictionary, version: int) -> void:
+	finished = land.finished
+	while finished.size() < hand.AREAS.size():
+		finished.append([false, false])
+	awake = land.awake
+	if version >= 3:
+		restored = int(land.restored)
+	for a in hand.AREAS.size():
+		hand.turns[a] = int(land.turns[a])
 		if hand.can_turn(a):
 			hand.pose(a, float(hand.turns[a] % 2))
 		if done(a):
 			_add_villagers(3)
-	if data.get("mark", false):
-		region.reveal(true)
-	region.stirred = data.get("stirred", false)
-	for p in data.piles:
+	features.load_state(land.get("features", {}))
+	if land.get("mark", false):  # saves from the arm trial
+		var mark: Dictionary = features.find("mark")
+		mark.points[0].open = true
+		features._check_done(mark, true)
+	if awake:
+		hand.wake_pose(1.0)
+	for p in land.piles:
 		var pile := _new_pile(Vector3(p[0], p[1], p[2]))
 		pile.count = p[3]
 		_shape_pile(pile)
-	player.position = Vector3(data.player[0], data.player[1] + 0.3, data.player[2])
-	player.rotation.y = data.player[3]
+	player.position = Vector3(land.player[0], land.player[1] + 0.3, land.player[2])
+	player.rotation.y = land.player[3]
 	refresh()
+
+## To the other guardian: what you own and have earned goes with you.
+func travel_to(n: int) -> void:
+	sack = 0.0 if sack < 1.0 else sack
+	deposit(false)
+	piles.clear()
+	save_game()
+	guardian = n
+	_switch_save(n)
+	get_tree().reload_current_scene()
+
+## Note in the save which guardian to wake up beside.
+func _switch_save(n: int) -> void:
+	var data := _read_save()
+	if data.is_empty():
+		return
+	data.guardian = n
+	var file := FileAccess.open(save_path, FileAccess.WRITE)
+	if file != null:
+		file.store_string(JSON.stringify(data))
 
 ## A save from the rake days: the moss you cleaned stays clean, every tool you
 ## bought is paid back in magic, and movement you had earned is kept.
@@ -980,10 +1098,12 @@ func _build_hud() -> void:
 	layer.add_child(_end_panel)
 	layer.add_child(shop)
 	shop.setup(self)
+	layer.add_child(overview)
+	overview.setup(self)
 
 func objective() -> String:
 	if awake:
-		return "He is awake"
+		return "He is awake. The wizard knows of another." if guardian == 1 else "Both guardians are awake"
 	if ready_to_wake():
 		return "Ask the wizard to wake him"
 	if not workshop_seen:
@@ -992,11 +1112,12 @@ func objective() -> String:
 		return "Fill your bag and feed a cauldron"
 	var a := current_area()
 	var side: int = hand.settled_side(a)
-	var name_: String = Giant.AREAS[a].name.to_lower()
-	if a == Giant.HEAD and not head_open():
+	var name_: String = hand.AREAS[a].name.to_lower()
+	if a == hand.HEAD and not head_open():
 		return "Restore the rest of him first"
 	if finished[a][side] and hand.can_turn(a):
-		return "Ask the wizard to turn his %s" % name_
+		var why := waiting_for(a)
+		return hand.turn_words(a)[0] if why == "" else "To move his %s, %s" % [name_, why]
 	if not owned.has("climb1"):
 		return "Clean his %s, and save for Climbing Gloves" % name_
 	return "Clean his %s" % name_
@@ -1011,7 +1132,7 @@ func next_goal() -> Dictionary:
 			if owned.has(row.id):
 				continue
 			var up := Upgrades.find(row.id)
-			if unlocked(up) and (best.is_empty() or up.price < best.price):
+			if up.get("land", 1) <= guardian and unlocked(up) and (best.is_empty() or up.price < best.price):
 				best = up
 	return best
 
@@ -1020,22 +1141,26 @@ func _update_hud() -> void:
 	var lines := ["%d magic      %d power" % [magic, power], TOOLS[tool].name]
 	if not owned.has("connection"):
 		lines.append("Bag %d / %d" % [int(sack), int(capacity())] + ("   FULL" if bag_room() < 1.0 else ""))
-	lines.append("%s  %d%%" % [Giant.AREAS[a].name, int(hand.clean_share(a, hand.settled_side(a)) * 100.0)])
+	lines.append("%s  %d%%" % [hand.AREAS[a].name, int(hand.clean_share(a, hand.settled_side(a)) * 100.0)])
 	lines.append("Giant restored  %d%%" % int(hand.overall() * 100.0))
 	lines.append("> " + objective())
+	_stats.text = "\n".join(lines)
+	lines.append("[M] map")
 	_stats.text = "\n".join(lines)
 	_prompt.text = ""
 	var candidate := turn_candidate() if near_wizard() else -1
 	if near_bench():
 		_prompt.text = "[E] Upgrades"
-	elif near_wizard() and turning < 0 and not awake:
+	elif near_wizard() and awake:
+		_prompt.text = "[E] Travel to the Mountain Guardian" if guardian == 1 else "[E] Return to the valley"
+	elif near_wizard() and turning < 0:
 		if ready_to_wake():
 			_prompt.text = "[E] Wake him"
 		elif candidate >= 0:
-			_prompt.text = "[E] Turn his %s" % Giant.AREAS[candidate].name.to_lower() + ("  (%d power)" % turn_cost(candidate) if turn_cost(candidate) > 0 else "")
+			_prompt.text = "[E] " + hand.turn_words(candidate)[0].trim_prefix("Ask the wizard to ").capitalize() + ("  (%d power)" % turn_cost(candidate) if turn_cost(candidate) > 0 else "")
 		else:
 			_prompt.text = "[E] Speak to the wizard"
-	elif restored >= RUNE_AFTER and at_cauldron() >= 0:
+	elif town_score() >= RUNE_AFTER and at_cauldron() >= 0:
 		_prompt.text = "Travel: 1 right hand  2 left hand  3 right arm  4 left arm  5 right leg  6 left leg  7/8 head  9 feet"
 	var goal := next_goal()
 	if not goal.is_empty():
@@ -1044,11 +1169,11 @@ func _update_hud() -> void:
 	else:
 		_next.text = "You have everything."
 		_bar.value = 100.0
-	_diagram.can_turn_now = range(Giant.AREAS.size()).filter(func(n):
+	_diagram.can_turn_now = range(hand.AREAS.size()).filter(func(n):
 		return hand.can_turn(n) and not done(n) and finished[n][hand.settled_side(n)])
 	var clear := _ending == null and not shop.visible
 	_diagram.visible = clear
-	_stats.visible = clear
+	_stats.visible = clear and not overview.visible
 	_next.visible = clear
 	_bar.visible = clear
 	_prompt.visible = not shop.visible

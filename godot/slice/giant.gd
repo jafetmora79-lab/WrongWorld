@@ -3,8 +3,6 @@ extends Node3D
 ## them, and how his hands, arms and legs turn. Moss state is kept per surface
 ## point, in each region's own space, so it stays put whatever pose he is in.
 
-signal found(area: int, at: Vector3)  # something lay under the moss here
-
 const Growth := preload("res://slice/infestation.gd")
 
 const SHELLS := 8
@@ -15,17 +13,26 @@ const FROM := Vector2(-70, -90)  # footprint, for the ground shading
 const TO := Vector2(70, 90)
 const CELLS := Vector2i(281, 361)
 
-const AREAS := [
+const GIANT_AREAS := [
 	{"name": "Right hand", "parts": ["hand_r"], "turns": "hand_r"},
 	{"name": "Left hand", "parts": ["hand_l"], "turns": "hand_l"},
 	{"name": "Right arm", "parts": ["forearm_r", "upperarm_r"], "turns": "forearm_r"},
 	{"name": "Left arm", "parts": ["forearm_l", "upperarm_l"], "turns": "forearm_l"},
 	{"name": "Right leg", "parts": ["leg_r", "foot_r"], "turns": "leg_r"},
 	{"name": "Left leg", "parts": ["leg_l", "foot_l"], "turns": "leg_l"},
-	{"name": "Chest and belly", "parts": ["torso"], "turns": ""},
+	{"name": "Chest and back", "parts": ["torso"], "turns": "sit"},
 	{"name": "Head", "parts": ["head"], "turns": ""},
 ]
-const HEAD := 7
+const SIT := deg_to_rad(75.0)   # how far he sits up to show his back
+const HIPS := Vector3(0, 6.5, -13)
+const NECK := Vector3(0, 10, 38)
+
+var AREAS: Array = GIANT_AREAS
+var HEAD := 7
+var _upper := {}                 # "body", "head", "arm_r", "arm_l": what sits up
+var _seats := {}                 # arm side -> [shoulder, hand] at rest
+var _nod := 0.0                  # a passing lift of the head
+var _sat := 0.0
 
 var parts := {}                  # name -> Dictionary
 var total: Array = []            # per area: [coat area on side 0, on side 1]
@@ -36,19 +43,10 @@ var _foot := PackedFloat32Array()
 var _rings := {}                 # joint -> {centre, normal}: where the pieces meet
 var _sprig: ArrayMesh
 var _rock: ShaderMaterial
-var _finds := {}                 # part name -> vertex hiding something
 var _noise := FastNoiseLite.new()
 
 func _ready() -> void:
-	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/giant/giant.json"))
-	for key in ["wrist", "elbow"]:
-		var at: Array = info.joints_right[key]
-		joints[key + "_r"] = Vector3(at[0], at[1], at[2])
-		joints[key + "_l"] = Vector3(-at[0], at[1], at[2])
-	for key: String in info.rings:
-		var c: Array = info.rings[key].centre
-		var n: Array = info.rings[key].normal
-		_rings[key] = {"centre": Vector3(c[0], c[1], c[2]), "normal": Vector3(n[0], n[1], n[2])}
+	_load_info()
 	_sprig = _make_sprig()
 	_noise.seed = 7
 	_noise.frequency = 0.085
@@ -63,7 +61,86 @@ func _ready() -> void:
 		for label in AREAS[a].parts:
 			_add_part(label, a)
 	left = total.duplicate(true)
+	_build_upper()
 	_close_gaps()
+
+# ---------- what kind of guardian this is ----------
+
+func title() -> String:
+	return "The Forest Guardian"
+
+func _load_info() -> void:
+	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/giant/giant.json"))
+	for key in ["wrist", "elbow"]:
+		var at: Array = info.joints_right[key]
+		joints[key + "_r"] = Vector3(at[0], at[1], at[2])
+		joints[key + "_l"] = Vector3(-at[0], at[1], at[2])
+	for key: String in info.rings:
+		var c: Array = info.rings[key].centre
+		var n: Array = info.rings[key].normal
+		_rings[key] = {"centre": Vector3(c[0], c[1], c[2]), "normal": Vector3(n[0], n[1], n[2])}
+## Where things stand in this valley.
+func places() -> Dictionary:
+	return {"bench": Vector3(43, 0, -34), "start": Vector3(55, 0.1, -39), "wizard": Vector3(48.5, 0, -34), "cauldrons": [
+		Vector3(63, 0, -17), Vector3(32, 0, -18), Vector3(-63, 0, -17), Vector3(-32, 0, -18),
+		Vector3(56, 0, 22), Vector3(-56, 0, 22), Vector3(46, 0, 48), Vector3(-46, 0, 48),
+		Vector3(36, 0, -48), Vector3(-36, 0, -48), Vector3(0, 0, -84),
+		Vector3(27, 0, -6), Vector3(-27, 0, -6), Vector3(21, 0, 12), Vector3(-21, 0, 12)]}  # the last four stand between arm and body
+
+## Where a point of a piece ends up once it has moved, or nothing if it never does.
+func _turned(label: String, part: Dictionary, at: Vector3, n: Vector3) -> Array:
+	if label == "torso":
+		var up := _about(HIPS, Basis(Vector3.RIGHT, -SIT))
+		return [up * at, up.basis * n]
+	if part.rig.is_empty() or not part.rig.roll:
+		return []
+	var flip: Basis = part.droop[0] * Basis(part.rig.axis, PI)
+	return [flip * (at - part.origin) + part.origin, flip * n]
+
+func _plan(label: String) -> Dictionary:
+	return Growth.LAYOUT.get(label, {})
+
+## Areas that must be restored before this one can move.
+func turn_requires(a: int) -> Array:
+	return [0, 1, 2, 3] if AREAS[a].turns == "sit" else []
+
+## What the wizard offers, says, and what you are told afterwards.
+func turn_words(a: int) -> Array:
+	if AREAS[a].turns == "sit":
+		return ["Ask the wizard to sit him up", "Wizard: \"Rise a little, old friend, and let us reach your back...\"",
+			"He sits, fast asleep. His whole back is yours to clean!"]
+	var what: String = AREAS[a].name.to_lower()
+	return ["Ask the wizard to turn his %s" % what, "Wizard: \"Old friend, hear me in your dream. Turn your %s...\"" % what,
+		"His %s has turned. A fresh side to clean!" % what]
+
+## Where to stand to watch an area move.
+func watch_spot(a: int) -> Vector3:
+	if AREAS[a].turns == "sit":
+		return Vector3(55, 0.1, 30)
+	var middle := centre(a)
+	return Vector3(middle.x + (30.0 if middle.x >= 0.0 else -30.0), 0.1, middle.z - 18.0)
+
+func eyes() -> Array:
+	var head: Dictionary = parts.head
+	var out: Array = []
+	for side in [-1.0, 1.0]:
+		var best := Vector3.ZERO
+		var high := -INF
+		var space: Transform3D = head.node.global_transform
+		for i in head.vertices.size():
+			var v: Vector3 = head.vertices[i]
+			if absf(v.x - side * 3.4) < 0.8 and absf(v.z - 60.5) < 0.8 and v.y > high:
+				high = v.y
+				best = space * v
+		out.append(best + Vector3(0, 0.1, 0))
+	return out
+
+func wake_pose(f: float) -> void:
+	nod(0.16 * smoothstep(0.0, 1.0, f))
+
+func ending_views() -> Array:
+	var face: Vector3 = centre(HEAD)
+	return [face + Vector3(14, 16, -46), face + Vector3(0, 2, 0), Vector3(140, 90, -130), Vector3(0, 30, 10)]
 
 # ---------- building ----------
 
@@ -109,10 +186,7 @@ func _droop(label: String, axis: Vector3, vertices: PackedVector3Array) -> Array
 	return [Basis(bend, angle), bend, angle]
 
 func _add_part(label: String, area_index: int) -> void:
-	var scene: Node = load("res://assets/giant/%s.glb" % label).instantiate()
-	var source: MeshInstance3D = scene.find_children("*", "MeshInstance3D", true, false)[0]
-	var arrays := source.mesh.surface_get_arrays(0)
-	scene.free()
+	var arrays := _mesh_arrays(label)
 	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
 	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
@@ -128,7 +202,6 @@ func _add_part(label: String, area_index: int) -> void:
 	var part := {"name": label, "area_index": area_index, "has": PackedByteArray(), "side": PackedByteArray(),
 		"buckets": {}, "dirty": false, "sprigs": {}, "origin": Vector3.ZERO, "rig": _rig(label)}
 	var node := Node3D.new()
-	var flip := Basis.IDENTITY
 	if part.rig.is_empty():
 		add_child(node)
 	else:
@@ -145,7 +218,6 @@ func _add_part(label: String, area_index: int) -> void:
 		for i in count:
 			vertices[i] -= part.origin
 		part.droop = _droop(label, rig.axis, vertices)
-		flip = part.droop[0] * Basis(rig.axis, PI)
 		arrays[Mesh.ARRAY_VERTEX] = vertices
 	part.node = node
 
@@ -191,15 +263,15 @@ func _add_part(label: String, area_index: int) -> void:
 	part.side.resize(count)
 	var pixels := PackedByteArray()
 	pixels.resize(WIDTH * ceili(count / float(WIDTH)))
-	var find_vertex := -1
 	var kind := PackedByteArray()
 	kind.resize(count)
 	var health := PackedFloat32Array()
 	health.resize(count)
 	health.fill(1.0)
-	if Growth.LAYOUT.has(label):
+	var plan := _plan(label)
+	if not plan.is_empty():
 		for i in count:
-			kind[i] = Growth.kind_at(vertices[i] + part.origin, data[i].g, Growth.LAYOUT[label], _rings, _noise)
+			kind[i] = Growth.kind_at(vertices[i] + part.origin, data[i].g, plan, _rings, _noise)
 	part.kind = kind
 	part.health = health
 	for i in count:
@@ -207,19 +279,20 @@ func _add_part(label: String, area_index: int) -> void:
 		var n := normals[i]
 		_stamp(at)
 		# no moss on the cut faces, or deep in the earth on stone that never turns up
-		var turns_over: bool = not part.rig.is_empty() and part.rig.roll
+		var turned := _turned(label, part, at, n)
+		var turns_over := not turned.is_empty()
 		if data[i].r > 0.5 or (at.y < -1.0 and not turns_over):
 			continue
 		# count it on the side where it can actually be reached
 		var first := reachable(at, n)
 		var second := false
 		var over_n := Vector3.DOWN
-		if not part.rig.is_empty() and part.rig.roll:
-			over_n = flip * n
-			second = reachable(flip * vertices[i] + part.origin, over_n)
+		if turns_over:
+			over_n = turned[1]
+			second = reachable(turned[0], over_n)
 		if not first and not second:
 			continue
-		var side := 0 if first and (not second or n.y >= over_n.y) else 1
+		var side := 0 if first and (label == "torso" or not second or n.y >= over_n.y) else 1
 		part.has[i] = 1
 		pixels[i] = 255
 		part.side[i] = side
@@ -228,10 +301,6 @@ func _add_part(label: String, area_index: int) -> void:
 		if not part.buckets.has(cell):
 			part.buckets[cell] = PackedInt32Array()
 		part.buckets[cell].append(i)
-		if find_vertex < 0 and side == 0 and n.y > 0.9 and i > count / 3 and at.y > 2.0:
-			find_vertex = i
-	if find_vertex >= 0 and not _finds.values().any(func(f): return f[0] == area_index):
-		_finds[label] = [area_index, find_vertex]
 	part.image = Image.create_from_data(WIDTH, pixels.size() / WIDTH, false, Image.FORMAT_R8, pixels)
 	part.texture = ImageTexture.create_from_image(part.image)
 	part.pixels = pixels
@@ -240,7 +309,8 @@ func _add_part(label: String, area_index: int) -> void:
 	parts[label] = part
 
 ## The same surface again, several times, each a little further out.
-func _add_coat(part: Dictionary, arrays: Array) -> void:
+func _coat_mesh(part: Dictionary) -> ArrayMesh:
+	var arrays: Array = part.arrays
 	var shell := []
 	shell.resize(Mesh.ARRAY_MAX)
 	shell[Mesh.ARRAY_VERTEX] = arrays[Mesh.ARRAY_VERTEX]
@@ -254,6 +324,12 @@ func _add_coat(part: Dictionary, arrays: Array) -> void:
 	shell[Mesh.ARRAY_TEX_UV2] = part.coat
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, shell)
+	return mesh
+
+func _add_coat(part: Dictionary, arrays: Array) -> void:
+	part.arrays = arrays
+	part.shells = []
+	var mesh := _coat_mesh(part)
 	for s in SHELLS:
 		var mat := ShaderMaterial.new()
 		mat.shader = load("res://slice/shell.gdshader")
@@ -264,6 +340,14 @@ func _add_coat(part: Dictionary, arrays: Array) -> void:
 		node.material_override = mat
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		part.node.add_child(node)
+		part.shells.append(node)
+
+func _mesh_arrays(label: String) -> Array:
+	var scene: Node = load("res://assets/giant/%s.glb" % label).instantiate()
+	var source: MeshInstance3D = scene.find_children("*", "MeshInstance3D", true, false)[0]
+	var arrays := source.mesh.surface_get_arrays(0)
+	scene.free()
+	return arrays
 
 ## Little leaves and shoots standing out of the coat.
 func _make_sprig() -> ArrayMesh:
@@ -296,7 +380,7 @@ func _add_sprigs(part: Dictionary, data: PackedColorArray) -> void:
 	var chosen: Array[int] = []
 	for i in part.vertices.size():
 		# thicker in crevices, sparse on open stone
-		if part.has[i] and part.kind[i] != Growth.HARD and rng.randf() < 0.1 + data[i].g * 0.25:
+		if part.has[i] and part.kind[i] < Growth.HARD and rng.randf() < 0.1 + data[i].g * 0.25:
 			chosen.append(i)
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -334,6 +418,9 @@ func pose(a: int, f: float, rise := 0.0, twitch := 0.0) -> void:
 	var label: String = AREAS[a].turns
 	if label == "":
 		return
+	if label == "sit":
+		sit(f)
+		return
 	for name_ in moving(a):
 		var rig: Dictionary = parts[name_].rig
 		parts[name_].lifter.basis = Basis(rig.axis.cross(Vector3.UP).normalized(), rise * rig.rise)
@@ -348,6 +435,8 @@ func pose(a: int, f: float, rise := 0.0, twitch := 0.0) -> void:
 ## swings up with it so no joint comes apart.
 func moving(a: int) -> Array:
 	var label: String = AREAS[a].turns
+	if label == "sit":
+		return ["torso", "head", "upperarm_r", "upperarm_l"]
 	if label.begins_with("hand"):
 		return [label, label.replace("hand", "forearm")]
 	if label.begins_with("forearm"):
@@ -355,6 +444,139 @@ func moving(a: int) -> Array:
 	if label.begins_with("leg"):
 		return [label, label.replace("leg", "foot")]
 	return []
+
+# ---------- sitting up ----------
+
+## Torso, head and arms hang from their own holders, so he can sit up whole.
+func _build_upper() -> void:
+	if not parts.has("torso"):
+		return
+	for key in ["body", "head", "arm_r", "arm_l"]:
+		_upper[key] = Node3D.new()
+		add_child(_upper[key])
+	var holders := {"torso": "body", "head": "head"}
+	for side in ["r", "l"]:
+		for name_ in ["hand_", "forearm_", "upperarm_"]:
+			holders[name_ + side] = "arm_" + side
+	for label: String in holders:
+		var part: Dictionary = parts[label]
+		var top: Node3D = part.lifter if part.has("lifter") else part.node
+		var at := top.transform
+		remove_child(top)
+		_upper[holders[label]].add_child(top)
+		top.transform = at
+	for side in ["r", "l"]:
+		# the shoulder: the end of the upper arm furthest from the elbow
+		var part: Dictionary = parts["upperarm_" + side]
+		var elbow: Vector3 = _rings["elbow_" + side].centre
+		var far := 0.0
+		for v in part.vertices:
+			far = maxf(far, v.distance_to(elbow))
+		var sum := Vector3.ZERO
+		var n := 0
+		for v in part.vertices:
+			if v.distance_to(elbow) > far - 5.0:
+				sum += v
+				n += 1
+		_seats[side] = [sum / n, _rings["wrist_" + side].centre]
+
+static func _about(pivot: Vector3, turn: Basis) -> Transform3D:
+	return Transform3D(Basis.IDENTITY, pivot) * Transform3D(turn, Vector3.ZERO) * Transform3D(Basis.IDENTITY, -pivot)
+
+## 0 lying, 1 sitting: his back comes up off the ground.
+func sit(f: float) -> void:
+	_sat = f
+	var k := smoothstep(0.0, 1.0, f)
+	var body := _about(HIPS, Basis(Vector3.RIGHT, -SIT * k))
+	_upper.body.transform = body
+	_upper.head.transform = body * _about(NECK, Basis(Vector3.RIGHT, SIT * 0.65 * k - _nod))
+	for side in ["r", "l"]:
+		# the arm swings from the shoulder so the hand stays on the ground
+		var shoulder: Vector3 = _seats[side][0]
+		var reach: Vector3 = _seats[side][1] - shoulder
+		var up: Vector3 = body * shoulder
+		var down := clampf((5.0 - up.y) / reach.length(), -1.0, 1.0)
+		var out := Vector3(signf(shoulder.x) * 0.35, 0.0, -0.6).normalized() * sqrt(1.0 - down * down)
+		var want := Vector3(out.x, down, out.z).normalized()
+		var carried: Vector3 = (body.basis * reach).normalized()
+		var swing := Basis.IDENTITY.slerp(Basis(Quaternion(carried, want)), k)
+		_upper["arm_" + side].transform = Transform3D(swing * body.basis, up) * Transform3D(Basis.IDENTITY, -shoulder)
+
+## A sleeper's nod: the head lifts a little and settles.
+func nod(angle: float) -> void:
+	_nod = angle
+	sit(_sat)
+
+# ---------- what each region holds ----------
+
+func _f(id: String, type: String, part: String, at: Array, name_: String, text: String, reward: int, extra := {}) -> Dictionary:
+	var row := {"id": id, "type": type, "part": part, "at": at, "name": name_, "text": text, "reward": reward}
+	row.merge(extra)
+	return row
+
+func features() -> Array:
+	var out: Array = []
+	for s: Array in [["r", "right", 0.0], ["l", "left", 1.0]]:
+		var side: String = s[0]
+		var word: String = s[1]
+		out.append(_f("chain_" + side, "chain", "hand_" + side, [Vector3(0.3, 0.8, 0.3), Vector3(0.5, 0.8, 0.55), Vector3(0.7, 0.8, 0.75)],
+			"The chain on his %s hand" % word, "It snaps and falls away. His hand is free to turn.", 200))
+		out.append(_f("wrist_" + side, "joint", "forearm_" + side, [Vector3(0.5, 0.85, 0.2)],
+			"His %s wrist" % word, "The joint grinds free.", 150))
+		out.append(_f("elbow_" + side, "joint", "upperarm_" + side, [Vector3(0.5, 0.85, 0.15)],
+			"His %s elbow" % word, "The joint grinds free.", 200))
+		out.append(_f("heart_thigh_" + side, "heart", "leg_" + side, [Vector3(0.5, 0.9, 0.7)],
+			"Moss heart in his %s thigh" % word, "The curse around it withers to plain roots.", 350))
+		out.append(_f("heart_shin_" + side, "heart", "leg_" + side, [Vector3(0.5, 0.9, 0.25)],
+			"Moss heart in his %s shin" % word, "The curse around it withers to plain roots.", 350))
+	out.append(_f("mark", "find", "forearm_r", [Vector3(0.5, 0.9, 0.5)], "A mason's mark", "Carved when he was young: your tools bite harder.", 250, {"perk": "bite"}))
+	out.append(_f("horse", "find", "hand_l", [Vector3(0.5, 0.9, 0.2)], "A child's wooden horse", "The pixies are delighted with it.", 100, {"perk": "pixie"}))
+	out.append(_f("clapper", "find", "forearm_l", [Vector3(0.5, 0.9, 0.55)], "The town's lost bell clapper", "The cauldrons ring with it: more magic.", 250, {"perk": "magic"}))
+	out.append(_f("chisel", "find", "leg_r", [Vector3(0.7, 0.8, 0.45)], "An old stonemason's chisel", "Your tools bite harder.", 300, {"perk": "bite"}))
+	out.append(_f("banner", "find", "leg_l", [Vector3(0.3, 0.8, 0.55)], "A banner from his last festival", "Cloth enough for a bigger bag.", 300, {"perk": "bag"}))
+	out.append(_f("boot", "find", "foot_r", [Vector3(0.5, 0.9, 0.6)], "A pilgrim's boot", "Its twin fits you: you walk faster.", 200, {"perk": "walk"}))
+	out.append(_f("letter", "find", "foot_l", [Vector3(0.5, 0.9, 0.6)], "A letter nobody delivered", "The town reads it aloud: more magic.", 200, {"perk": "magic"}))
+	out.append(_f("lanterns", "lantern", "torso", [Vector3(0.12, 0.9, 0.85), Vector3(0.88, 0.9, 0.85), Vector3(0.5, 0.9, 0.92)],
+		"The festival lanterns", "All three burn again, as they did on his feast day.", 600, {"perk": "magic"}))
+	out.append(_f("vents", "vent", "torso", [Vector3(0.38, 0.95, 0.55), Vector3(0.62, 0.95, 0.55), Vector3(0.5, 0.95, 0.2)],
+		"His breathing", "Air rushes from the pores. Step on one and fly.", 300))
+	out.append(_f("chain_of_office", "find", "torso", [Vector3(0.5, 0.9, 0.72)], "The mayor's chain of office", "The mayor gives you a deeper sack in thanks.", 400, {"perk": "bag"}))
+	out.append(_f("seals", "seal", "torso", [Vector3(0.3, 0.1, 0.35), Vector3(0.7, 0.1, 0.45), Vector3(0.5, 0.1, 0.75)],
+		"The curse seals on his back", "The last of the wizard's marks breaks. His head is all that holds him.", 900, {"side": 1}))
+	out.append(_f("face", "face", "head", [Vector3(0.42, 0.9, 0.5), Vector3(0.58, 0.9, 0.5), Vector3(0.5, 0.95, 0.3)],
+		"His face", "Eyes and mouth clear. He smiles in his sleep.", 500))
+	out.append(_f("wand", "find", "head", [Vector3(0.5, 0.9, 0.75)], "A sliver of the evil wizard's wand", "Its power is yours now: your tools bite harder.", 500, {"perk": "bite"}))
+	return out
+
+## His stirrings: each happens once, when an area is this far done.
+func stirrings() -> Array:
+	return [
+		{"id": "stir_hand_r", "area": 0, "share": 0.4, "text": "The ground shivers. His fingers lift: he can feel you working."},
+		{"id": "stir_arm_r", "area": 2, "share": 0.45, "text": "His right arm shifts in his sleep."},
+		{"id": "stir_arm_l", "area": 3, "share": 0.45, "text": "His left arm shifts in his sleep."},
+		{"id": "stir_leg_r", "area": 4, "share": 0.5, "text": "He draws up his right leg, dreaming."},
+		{"id": "stir_leg_l", "area": 5, "share": 0.5, "text": "He draws up his left leg, dreaming."},
+		{"id": "stir_chest", "area": 6, "share": 0.4, "text": "He takes a long breath, and the whole valley hears it."},
+		{"id": "stir_head", "area": HEAD, "share": 0.5, "text": "His head lifts from the earth a moment. He is nearly awake."},
+	]
+
+## A passing movement: `swell` goes 0 to 1 and back.
+func stir_pose(a: int, swell: float) -> void:
+	if a == HEAD:
+		nod(swell * 0.12)
+	elif AREAS[a].turns == "sit":
+		_upper.body.transform = _about(HIPS, Basis(Vector3.RIGHT, -swell * 0.02 - SIT * smoothstep(0.0, 1.0, _sat)))
+		if swell == 0.0:
+			sit(_sat)
+	elif AREAS[a].turns != "":
+		pose(a, float(turns[a] % 2), swell * 0.11, swell)
+
+## Rebuild a piece's coat after its growth has changed.
+func rekind(label: String) -> void:
+	var part: Dictionary = parts[label]
+	var mesh: ArrayMesh = _coat_mesh(part)
+	for node in part.shells:
+		node.mesh = mesh
 
 # ---------- cleaning ----------
 
@@ -365,7 +587,7 @@ func moving(a: int) -> Array:
 ## every call of the same use. Nearest comes off first and tough growth costs
 ## more. Without a bite everything in reach comes off.
 func scrape(centre: Vector3, radius: float, facing: Vector3, allowed := Callable(), inside := Callable(), bite := {}) -> Dictionary:
-	var result := {"area": 0.0, "worth": 0.0, "points": [], "colours": [], "tough": 0, "kind": 0}
+	var result := {"area": 0.0, "worth": 0.0, "points": [], "colours": [], "tough": 0, "kind": 0, "head": 0.0}
 	var reached: Array = []  # [distance, part, vertex]
 	for part in parts.values():
 		if allowed.is_valid() and not allowed.call(part.area_index):
@@ -420,6 +642,8 @@ func scrape(centre: Vector3, radius: float, facing: Vector3, allowed := Callable
 		result.area += part.share[i]
 		result.worth += part.share[i] * Growth.TYPES[k].value
 		result.kind = maxi(result.kind, k)
+		if part.area_index == HEAD:
+			result.head += part.share[i]
 		if result.points.size() < 12 and i % 5 == 0:
 			result.points.append(part.node.global_transform * part.vertices[i])
 			result.colours.append(part.coat[i].y > 0.5)
@@ -429,7 +653,7 @@ func scrape(centre: Vector3, radius: float, facing: Vector3, allowed := Callable
 func reachable(world: Vector3, normal: Vector3) -> bool:
 	return world.y > 0.2 and normal.y > -0.45
 
-func _clear(part: Dictionary, i: int, quiet := false) -> void:
+func _clear(part: Dictionary, i: int) -> void:
 	part.has[i] = 0
 	part.pixels[i] = 0
 	part.dirty = true
@@ -438,8 +662,6 @@ func _clear(part: Dictionary, i: int, quiet := false) -> void:
 	left[a][side] = maxf(left[a][side] - part.share[i], 0.0)
 	if part.sprigs.has(i):
 		part.multimesh.set_instance_transform(part.sprigs[i], Transform3D(Basis().scaled(Vector3.ZERO), part.vertices[i]))
-	if not quiet and _finds.has(part.name) and _finds[part.name][1] == i:
-		found.emit(a, part.node.global_transform * part.vertices[i])
 
 func _process(_delta: float) -> void:
 	for part in parts.values():
@@ -532,13 +754,13 @@ func load_state(data: Dictionary) -> bool:
 		for i in part.vertices.size():
 			# an older save says nothing about the coat under him: leave that alone
 			if part.has[i] and not stored[label][i] and (data.has("buried") or (part.vertices[i] + part.origin).y >= -1.0):
-				_clear(part, i, true)
+				_clear(part, i)
 	return true
 
 ## Saves from before the joints were recut list moss against the old pieces.
 ## Carry each entry over to the point of the new piece that stands where it did.
 func _from_old_cut(data: Dictionary) -> Dictionary:
-	if data.has("cut"):
+	if data.has("cut") or not parts.has("torso"):
 		return data
 	var points: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/giant/moss_points.json"))
 	var moss := {}  # source point -> still mossy

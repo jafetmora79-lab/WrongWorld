@@ -72,6 +72,8 @@ func show_category(c: int) -> void:
 	var bought: Array = []
 	for row in rows:
 		var up := Upgrades.find(row.id)
+		if up.get("land", 1) > game.guardian and not game.owned.has(row.id):
+			continue  # sold only under the mountain
 		if game.owned.has(row.id):
 			if row.price > 0:
 				bought.append(up)

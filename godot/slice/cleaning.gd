@@ -46,7 +46,7 @@ func wait_time() -> float:
 
 ## What one use of the tool in hand can lift, in square metres of soft moss.
 func bite(share := 1.0) -> Dictionary:
-	var size: float = spec().area * game.region.bite_bonus()
+	var size: float = spec().area * game.bonus("bite") * (1.15 if game.owned.has("deep_hands") else 1.0)
 	return {"left": size * share, "size": size, "tool": spec().kind}
 
 ## `pressed` is a fresh click; `down` means the button is being held.
@@ -60,6 +60,14 @@ func update(delta: float, pressed: bool, down: bool, can_use: bool) -> void:
 		_stroke = {}
 	else:
 		var kind: String = spec().kind
+		# something uncovered is struck, whatever you are holding
+		if _clicked:
+			var aimed: Dictionary = game.look_at_point(maxf(spec().reach, 7.0))
+			if not aimed.is_empty() and game.features.strike(aimed.position):
+				_clicked = false
+				cooldown = maxf(cooldown, 0.3)
+				down = false
+				_anim = 1.0
 		# bare hands must click every patch until you have quick hands
 		var use: bool = _clicked or (down and (kind != "grab" or game.owned.has("quick1")))
 		if use and game.bag_room() <= 0.0:
@@ -163,7 +171,7 @@ func _rotary() -> void:
 	var side: Vector3 = hit.normal.cross(Vector3.UP if absf(hit.normal.y) < 0.9 else Vector3.RIGHT).normalized()
 	var other: Vector3 = hit.normal.cross(side)
 	var reach: float = spec().radius
-	var got := {"area": 0.0, "worth": 0.0, "colours": [], "tough": 0, "kind": 0}
+	var got := {"area": 0.0, "worth": 0.0, "colours": [], "tough": 0, "kind": 0, "head": 0.0}
 	var use := bite()
 	for k in 2:  # the two sides of the disc
 		var at: Vector3 = hit.position + (side * cos(_spin + k * PI) + other * sin(_spin + k * PI)) * reach * 0.55
@@ -222,7 +230,7 @@ func _wave() -> void:
 	var aim: Vector3 = game.aim_direction()
 	var side := aim.cross(Vector3.UP).normalized()
 	var from: Vector3 = game.player.camera.global_position
-	var got := {"area": 0.0, "worth": 0.0, "colours": [], "tough": 0, "kind": 0}
+	var got := {"area": 0.0, "worth": 0.0, "colours": [], "tough": 0, "kind": 0, "head": 0.0}
 	var use := bite()
 	var last := Vector3.ZERO
 	for s in int(spec().reach / radius) + 1:
@@ -262,21 +270,26 @@ func _add(got: Dictionary, part: Dictionary) -> void:
 	got.area += part.area
 	got.worth += part.worth
 	got.tough += part.tough
+	got.head += part.head
 	got.kind = maxi(got.kind, part.kind)
 	got.colours.append_array(part.colours)
 
 func _take(got: Dictionary, at: Vector3, toward: Vector3) -> void:
 	# tough growth is felt even when it holds: a dry crack, a few chips
 	if got.kind > 0:
-		game.sfx.play("crack" if got.kind == 2 else "root", 1.0 if got.area > 0.0 else 1.35)
-		if got.kind == 2 and got.area <= 0.0 and spec().kind == "grab" and not _crust_told:
+		game.sfx.play("crack" if got.kind >= 2 else "root", 1.0 if got.area > 0.0 else 1.35)
+		if got.kind >= 2 and got.area <= 0.0 and spec().kind == "grab" and not _crust_told:
 			_crust_told = true
 			game.say("Hardened crust. Hands manage it slowly; a scraper bites it far better.", 5.0)
 	if got.area <= 0.0:
 		if got.tough > 0:
 			game.throw_bits(at, toward.normalized(), got)
 		return
-	game.collect(game.units(got.worth))
+	var worth: float = got.worth
+	# he sleeps sweeter under gentle hands: the head pays more to quiet tools
+	if got.head > 0.0 and spec().kind in ["grab", "scraper", "brush", "rotary"]:
+		worth *= 1.25
+	game.collect(game.units(worth))
 	game.throw_bits(at, toward.normalized(), got)
 
 # ---------- what you see ----------
@@ -284,14 +297,24 @@ func _take(got: Dictionary, at: Vector3, toward: Vector3) -> void:
 func model(n: int) -> Node3D:
 	var id: String = Upgrades.EQUIPMENT[n].id
 	if id != "hands":
-		return load("res://assets/items/%s.glb" % id).instantiate()
+		var row: Dictionary = Upgrades.EQUIPMENT[n]
+		var out: Node3D = load("res://assets/items/%s.glb" % row.get("model", id)).instantiate()
+		if row.has("tint"):
+			var glow: Material = game.scenery._mat(Color(row.tint), 0.4, 0.6)
+			for mesh: MeshInstance3D in out.find_children("*", "MeshInstance3D", true, false):
+				mesh.material_overlay = null
+				mesh.material_override = glow
+		return out
 	# bare hands: the giant's own anatomy, very small, makes a fine pair
 	var root := Node3D.new()
 	var skin: StandardMaterial3D = game.scenery._mat(Color("c98f6b"), 0.7)
 	var scene: Node = load("res://assets/giant/hand_r.glb").instantiate()
 	var mesh: MeshInstance3D = scene.find_children("*", "MeshInstance3D", true, false)[0]
-	var wrist: Vector3 = game.hand.joints.wrist_r
-	var turn := Basis(Vector3.FORWARD, PI) * Basis(Quaternion((wrist - game.hand.joints.elbow_r).normalized(), Vector3.FORWARD))
+	var rings: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/giant/giant.json")).rings
+	var at: Array = rings.wrist_r.centre
+	var back: Array = rings.elbow_r.centre
+	var wrist := Vector3(at[0], at[1], at[2])
+	var turn := Basis(Vector3.FORWARD, PI) * Basis(Quaternion((wrist - Vector3(back[0], back[1], back[2])).normalized(), Vector3.FORWARD))
 	var small := turn.scaled(Vector3.ONE * 0.0095)
 	var copy: MeshInstance3D = game.scenery.part(mesh.mesh, skin, Vector3.ZERO, root)
 	copy.transform = Transform3D(small, -(small * wrist))

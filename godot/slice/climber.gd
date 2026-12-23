@@ -30,6 +30,8 @@ var _regrab := 0.0
 var _stall := 0.0
 var _last := Vector3.ZERO
 
+var boost := 1.0                  # from things found and rebuilt
+
 func _ready() -> void:
 	var capsule := CapsuleShape3D.new()
 	capsule.radius = 0.35
@@ -63,7 +65,7 @@ func _unhandled_input(event: InputEvent) -> void:
 # ---------- what has been bought ----------
 
 func walk_speed() -> float:
-	return 5.2 * (1.3 if owned.has("boots") else 1.0) * (1.45 if owned.has("wind_boots") else 1.0)
+	return 5.2 * boost * (1.2 if owned.has("stride") else 1.0) * (1.3 if owned.has("boots") else 1.0) * (1.45 if owned.has("wind_boots") else 1.0)
 
 func run_speed() -> float:
 	if owned.has("sprint2"):
@@ -73,7 +75,7 @@ func run_speed() -> float:
 func climb_speed() -> float:
 	if not owned.has("climb1"):
 		return 0.0
-	return 6.0 if owned.has("climb3") else 4.5 if owned.has("climb2") else 3.0
+	return 8.5 if owned.has("stone_grip") else 6.0 if owned.has("climb3") else 4.5 if owned.has("climb2") else 3.0
 
 func jump_speed() -> float:
 	return 13.5 if owned.has("wind_boots") else 10.5 if owned.has("legs") else 6.8

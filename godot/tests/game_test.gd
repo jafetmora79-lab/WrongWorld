@@ -238,7 +238,7 @@ func run() -> void:
 	check(game.scenery.find_children("*Ladder*", "", true, false).is_empty() and not ("scaffold" in game), "no ladders or scaffolds")
 
 	# ---- an ordinary person ----
-	place(game.START, game.START + Vector3(0, 0, -10))
+	place(game.start, game.start + Vector3(0, 0, -10))
 	var before: Vector3 = game.player.position
 	key(KEY_W, true)
 	await wait(60)
@@ -246,7 +246,7 @@ func run() -> void:
 	await wait(10)
 	var walked: float = before.distance_to(game.player.position)
 	check(walked > 4.0 and walked < 6.0, "walking is %.1f m a second" % walked)
-	place(game.START, game.START + Vector3(0, 0, -10))
+	place(game.start, game.start + Vector3(0, 0, -10))
 	before = game.player.position
 	key(KEY_SHIFT, true)
 	key(KEY_W, true)
@@ -286,7 +286,7 @@ func run() -> void:
 	await click(centre)
 	check(moss_count() == mossy, "a full pouch stops you picking")
 
-	place(game.CAULDRONS[0] + Vector3(2.0, 0.1, 0), game.CAULDRONS[0])
+	place(game.cauldrons[0] + Vector3(2.0, 0.1, 0), game.cauldrons[0])
 	await wait(10)
 	check(game.magic >= 25 and game.power == game.magic and game.sack == 0.0, "the cauldron turns the pouch into magic (%d)" % game.magic)
 
@@ -294,7 +294,7 @@ func run() -> void:
 	await tap(KEY_TAB)
 	check(not game.shop.visible, "the menu is closed until the workshop has been found")
 	game.magic = 2000
-	place(game.BENCH + Vector3(0, 0.1, -2.2), game.BENCH)
+	place(game.bench + Vector3(0, 0.1, -2.2), game.bench)
 	await wait(5)
 	await tap(KEY_E)
 	check(game.shop.visible and game.player.frozen, "E at the bench opens the upgrades")
@@ -308,7 +308,7 @@ func run() -> void:
 	check(await press("gloves") and game.tool == 1, "gardening gloves are bought and worn")
 	await tap(KEY_TAB)
 	check(not game.shop.visible and not game.player.frozen, "Tab closes it")
-	place(game.START, game.START + Vector3(0, 0, -10))
+	place(game.start, game.start + Vector3(0, 0, -10))
 	await tap(KEY_TAB)
 	check(game.shop.visible, "and from then on it opens anywhere")
 	await tap(KEY_ESCAPE)
@@ -419,7 +419,7 @@ func run() -> void:
 	own(["portable"])
 	game.sack = 50.0
 	var money: int = game.magic
-	place(game.START, game.START + Vector3(0, 0, -10))
+	place(game.start, game.start + Vector3(0, 0, -10))
 	await tap(KEY_C)
 	check(game.magic == money + 50 and game.sack == 0.0, "the portable cauldron works anywhere")
 	own(["pixie1", "courier"])
@@ -612,10 +612,10 @@ func run() -> void:
 		check(game.done(a), "%s can be finished" % hand.AREAS[a].name)
 	check(game.restored == 8 and hand.overall() > 0.999 and game.ready_to_wake(), "he is completely clean")
 
-	place(game.CAULDRONS[0] + Vector3(2, 0.2, 0), game.CAULDRONS[0])
+	place(game.cauldrons[0] + Vector3(2, 0.2, 0), game.cauldrons[0])
 	await wait(10)
 	await tap(KEY_3)
-	check(game.player.position.distance_to(game.CAULDRONS[4]) < 4.0, "rune travel crosses the valley")
+	check(game.player.position.distance_to(game.cauldrons[4]) < 4.0, "rune travel crosses the valley")
 	own(["climb1", "grapple"])
 	place(Vector3(0, 0.2, -95), Vector3(14, 8, -70))
 	game.player.camera.look_at(Vector3(14, 6, -73))

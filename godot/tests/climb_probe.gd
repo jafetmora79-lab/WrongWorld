@@ -40,7 +40,7 @@ func run() -> void:
 	var climbed := 0
 	var stuck := 0
 	var topped := 0
-	for a in Giant.AREAS.size():
+	for a in hand.AREAS.size():
 		var centre: Vector3 = giant.centre(a)
 		for dir in 8:
 			var out := Vector3(cos(dir * TAU / 8.0), 0, sin(dir * TAU / 8.0))
@@ -92,7 +92,7 @@ func run() -> void:
 			var standing: bool = player.state == Climber.WALK and player.is_on_floor() and player.position.y > 2.0
 			if standing:
 				topped += 1
-			print("CLIMB %-16s dir %d  top %5.1f  end y %5.1f  %s%s" % [Giant.AREAS[a].name, dir, top, player.position.y,
+			print("CLIMB %-16s dir %d  top %5.1f  end y %5.1f  %s%s" % [hand.AREAS[a].name, dir, top, player.position.y,
 				["walk", "climb", "mantle", "pull"][player.state], "  STUCK" if still > 180 else ""])
 	print("SUMMARY tried %d grabbed %d stuck %d ended standing on him %d" % [total, climbed, stuck, topped])
 	quit()

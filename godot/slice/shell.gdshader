@@ -13,6 +13,8 @@ varying float cursed;
 varying float depth;
 varying float rooted;
 varying float crust;
+varying float corrupt;
+varying float curse_root;
 
 float hash(vec3 p) {
 	return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453);
@@ -31,6 +33,8 @@ void vertex() {
 	float growth = floor((row + 0.5) / 1000.0);
 	rooted = 1.0 - min(abs(growth - 1.0), 1.0);
 	crust = 1.0 - min(abs(growth - 2.0), 1.0);
+	corrupt = 1.0 - min(abs(growth - 3.0), 1.0);
+	curse_root = 1.0 - min(abs(growth - 4.0), 1.0);
 	amount = texelFetch(mask, ivec2(int(UV.x + 0.5), int(row - growth * 1000.0)), 0).r;
 	local = VERTEX;
 	local_normal = NORMAL;
@@ -41,6 +45,8 @@ void vertex() {
 	// roots stand thicker; crust is a hard flat slab with broken edges
 	float thick = mix(UV2.x * lump, UV2.x * 1.5 * lump, rooted);
 	thick = mix(thick, 0.34 + step(0.5, noise(VERTEX * 0.9)) * 0.14, crust);
+	thick = mix(thick, 0.55 * noise(VERTEX * 2.2) + 0.15, corrupt);
+	thick = mix(thick, 0.75 * lump, curse_root);
 	VERTEX += NORMAL * (0.025 + layer * thick) * smoothstep(0.35, 1.0, amount);
 }
 
@@ -51,7 +57,7 @@ void fragment() {
 		discard;
 	}
 	float strand = noise(local * 12.0) * 0.65 + noise(local * 29.0) * 0.35;
-	if (crust < 0.5 && layer > 0.01 && strand < 0.16 + layer * 0.58) {
+	if (crust + corrupt < 0.5 && layer > 0.01 && strand < 0.16 + layer * 0.58) {
 		discard;
 	}
 	float patch_ = noise(local * 0.8);
@@ -73,4 +79,14 @@ void fragment() {
 	ALBEDO = mix(ALBEDO, mix(slab, vec3(0.02, 0.01, 0.03), seam), crust);
 	EMISSION = mix(EMISSION, vec3(0.22, 0.03, 0.30) * seam * layer * 0.6, crust);
 	ROUGHNESS = mix(1.0, 0.55, crust);
+	// corruption: an oily black skin covered in sickly blisters
+	float blister = smoothstep(0.58, 0.72, noise(local * 2.4));
+	vec3 oil = mix(vec3(0.012, 0.02, 0.018), vec3(0.05, 0.13, 0.11), noise(local * 1.1 + layer)) + blister * vec3(0.22, 0.30, 0.02);
+	ALBEDO = mix(ALBEDO, oil, corrupt);
+	EMISSION = mix(EMISSION, vec3(0.10, 0.20, 0.01) * blister * layer, corrupt);
+	ROUGHNESS = mix(ROUGHNESS, 0.3, corrupt);
+	// the deep curse: black roots with a red light under them
+	float vein = 1.0 - smoothstep(0.02, 0.07, abs(noise(local * 1.6 + noise(local * 2.5)) - 0.5));
+	ALBEDO = mix(ALBEDO, vec3(0.05, 0.008, 0.012) * (0.6 + fine), curse_root);
+	EMISSION = mix(EMISSION, vec3(0.75, 0.03, 0.05) * vein * (0.2 + layer), curse_root);
 }

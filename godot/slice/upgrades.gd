@@ -19,6 +19,8 @@ const EQUIPMENT := [
 	{"id": "sprayer2", "area": 0.73, "name": "Enchanted pressure sprayer", "price": 3570, "kind": "sprayer", "radius": 5.2, "reach": 46.0, "cooldown": 0.07, "text": "A wide crystal stream."},
 	{"id": "wind_staff", "area": 13.75, "name": "Wind staff", "price": 3580, "kind": "staff", "radius": 4.5, "reach": 36.0, "cooldown": 1.1, "text": "A gust tears moss away ahead of you."},
 	{"id": "ancient_staff", "area": 16.0, "name": "Ancient cleansing staff", "price": 2230, "kind": "staff", "radius": 7.5, "reach": 56.0, "cooldown": 1.0, "text": "The old magic. Clears hillsides."},
+	{"id": "runed_scraper", "area": 22.0, "name": "Runed stone scraper", "price": 9000, "kind": "scraper", "width": 4.5, "length": 7.0, "reach": 8.0, "cooldown": 0.8, "model": "wide_scraper", "tint": "5fd8ff", "land": 2, "text": "Mountain work: lifts a doorway of moss at a stroke."},
+	{"id": "sun_staff", "area": 34.0, "name": "Sun staff", "price": 20000, "kind": "staff", "radius": 8.5, "reach": 60.0, "cooldown": 1.0, "model": "ancient_staff", "tint": "ffd24a", "land": 2, "text": "Noon in your hands. Even the deep curse shrinks from it."},
 ]
 
 const ABILITIES := [
@@ -37,6 +39,10 @@ const ABILITIES := [
 	{"id": "cloak", "name": "Wind Cloak", "price": 3560, "needs": ["grapple"], "icon": "cloak", "text": "Hold Space while falling to glide."},
 	{"id": "wind_boots", "name": "Wind Boots", "price": 3550, "needs": ["cloak", "sprint2", "legs"], "icon": "wind_boots", "text": "Run and leap like the wind."},
 	{"id": "levitation", "name": "Levitation", "price": 2160, "needs": ["wind_boots"], "icon": "levitation", "text": "Hold Space in the air to rise, for a few seconds."},
+	{"id": "stone_grip", "name": "Stone Grip", "price": 8000, "needs": ["climb3"], "icon": "climb3", "land": 2, "text": "Climb like a lizard."},
+	{"id": "keen_eye", "name": "Keen Eye", "price": 9000, "needs": [], "icon": "quick2", "land": 2, "text": "A light stands over the nearest buried secret."},
+	{"id": "stride", "name": "Mountain Stride", "price": 11000, "needs": ["wind_boots"], "icon": "wind_boots", "land": 2, "text": "Walk and run 20% faster."},
+	{"id": "deep_hands", "name": "Deep Hands", "price": 16000, "needs": ["dexterity"], "icon": "dexterity", "land": 2, "text": "Every tool bites 15% harder."},
 ]
 
 const COLLECTION := [
@@ -58,6 +64,7 @@ const COMPANIONS := [
 	{"id": "bright", "name": "Improved pixies", "price": 3330, "needs": ["pixies"], "icon": "bright", "text": "Pixies work twice as fast."},
 	{"id": "swarm", "name": "Pixie swarm", "price": 3530, "needs": ["bright"], "icon": "swarm", "text": "Four more helpers, and they pick better targets."},
 	{"id": "greater", "name": "Greater pixies", "price": 3670, "needs": ["swarm"], "icon": "greater", "text": "They hunt down the last patches and crevices."},
+	{"id": "elders", "name": "Elder pixies", "price": 14000, "needs": ["greater"], "icon": "greater", "land": 2, "text": "Old pixies from the mountain: your swarm works twice as hard."},
 ]
 
 static func list(category: int) -> Array:
@@ -78,9 +85,11 @@ static func find(id: String) -> Dictionary:
 				return row
 	return {}
 
-static func total_price() -> int:
+## What everything sold up to that guardian costs.
+static func total_price(land := 1) -> int:
 	var sum := 0
 	for c in 4:
 		for row in list(c):
-			sum += row.price
+			if row.get("land", 1) <= land:
+				sum += row.price
 	return sum

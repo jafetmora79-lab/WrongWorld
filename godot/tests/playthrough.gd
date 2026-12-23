@@ -238,8 +238,8 @@ func visible_moss() -> Vector3:
 func buy_menu(id: String) -> void:
 	var up := Upgrades.find(id)
 	if not game.workshop_seen:
-		await go(game.BENCH + Vector3(0, 0, -2.2), 1.0)
-		await aim(game.BENCH + Vector3(0, 1.2, 0))
+		await go(game.bench + Vector3(0, 0, -2.2), 1.0)
+		await aim(game.bench + Vector3(0, 1.2, 0))
 		key(KEY_E, true)
 		await step(3)
 		key(KEY_E, false)

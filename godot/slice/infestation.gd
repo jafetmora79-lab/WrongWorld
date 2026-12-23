@@ -3,12 +3,14 @@ extends RefCounted
 ## tougher ones pay more of it. Layout is worked out from the stone itself, so it
 ## is the same every time and nothing about it needs saving.
 
-enum {SOFT, ROOTED, HARD}
+enum {SOFT, ROOTED, HARD, CORRUPT, CURSE}
 
 const TYPES := [
 	{"name": "soft moss", "toughness": 1.0, "value": 1.0, "likes": []},
 	{"name": "rooted moss", "toughness": 2.2, "value": 1.6, "likes": ["scraper", "brush", "rotary"]},
 	{"name": "hardened crust", "toughness": 4.0, "value": 3.0, "likes": ["scraper", "rotary", "staff"]},
+	{"name": "ancient corruption", "toughness": 5.5, "value": 4.0, "likes": ["sprayer", "staff", "rotary"]},
+	{"name": "deep-rooted curse", "toughness": 8.0, "value": 6.0, "likes": ["staff", "scraper", "vacuum"]},
 ]
 const LIKED := 1.5               # how much harder a suited tool bites
 
@@ -25,8 +27,8 @@ const LAYOUT := {
 	"leg_l": {"joints": ["hip_l", "ankle_l"], "joint": 9.0, "crust": 0.24},
 	"foot_r": {"joints": ["ankle_r"], "joint": 7.0, "crust": 0.16},
 	"foot_l": {"joints": ["ankle_l"], "joint": 7.0, "crust": 0.16},
-	"torso": {"joints": ["hip_r", "hip_l"], "joint": 12.0, "crust": 0.3},
-	"head": {"joints": [], "joint": 0.0, "crust": 0.34},
+	"torso": {"joints": ["hip_r", "hip_l"], "joint": 12.0, "crust": 0.3, "corrupt": 0.22},
+	"head": {"joints": [], "joint": 0.0, "crust": 0.34, "corrupt": 0.3},
 }
 
 ## `at` in the giant's resting space, `crevice` 0..1.
@@ -34,6 +36,9 @@ static func kind_at(at: Vector3, crevice: float, plan: Dictionary, rings: Dictio
 	var near := INF
 	for joint: String in plan.joints:
 		near = minf(near, at.distance_to(rings[joint].centre))
+	# ancient corruption: its own blotches, on the oldest parts of the curse
+	if plan.has("corrupt") and noise.get_noise_3dv(at * 1.3 + Vector3.ONE * 90.0) > 0.62 - plan.corrupt * 1.6:
+		return CORRUPT
 	# broad irregular blotches of crust
 	if noise.get_noise_3dv(at) > 0.62 - plan.crust * 1.6:
 		return HARD
