@@ -157,7 +157,76 @@ func run() -> void:
 	game.tutorial.begin(3)
 	await press(KEY_T)
 	check(not game.tutorial.active(), "T skips it")
+	await town_and_tools()
 	print("RESULT %d failures" % failures)
 	game.queue_free()
 	await wait(2)
 	quit(mini(failures, 1))
+
+## The town stands clear of what matters, and every tool moves in its own way.
+func town_and_tools() -> void:
+	var town: Node3D = game.scenery.town
+	check(town.homes.size() >= 25, "the town has its houses (%d)" % town.homes.size())
+	var clear := true
+	for h: Dictionary in town.homes:
+		clear = clear and game.hand.height(h.at.x, h.at.z) <= 0.0 and town.worn(h.at.x, h.at.z) < 0.05
+		for pot: Vector3 in game.cauldrons:
+			clear = clear and pot.distance_to(h.at) > 5.0
+	check(clear, "none of them on the road, on him, or on a cauldron")
+	var open_ground := true
+	for r: Array in game.scenery.thicket.rises:
+		for pot: Vector3 in game.cauldrons:
+			open_ground = open_ground and pot.distance_to(r[0]) > r[1]
+		open_ground = open_ground and game.start.distance_to(r[0]) > r[1]
+	check(open_ground, "no rise in the ground buries a cauldron or the start")
+	var walker: Node3D = town.folk.filter(func(f): return f.mood == "walk")[0]
+	var before: Vector3 = walker.position
+	game.player.position = before + Vector3(20, 0.2, 0)
+	await create_timer(0.1).timeout
+	for i in 900:
+		await process_frame
+	check(walker.position.distance_to(before) > 1.0, "people walk the road")
+
+	# one stroke of each, on the ground at your feet: where does the tool go?
+	var paths := {}
+	game.player.position = game.start + Vector3(0, 0.1, 0)
+	game.player.camera.rotation.x = -1.0
+	for n in range(2, 15):
+		game.tool = n
+		game.cleaning.show_tool()
+		var handling: Node3D = game.cleaning.handling
+		for i in 40:
+			handling.update(1.0 / 60.0)
+		var rest: Vector3 = handling.tool.position
+		var far := 0.0
+		var kind: String = handling.kind
+		var long: float = game.cleaning.wait_time() if kind in ["scraper", "staff"] else 1.0
+		if kind in ["scraper", "staff"]:
+			handling.start()
+		handling.touch = game.player.position + Vector3(0, 0.0, -1.2)
+		handling.blade = handling.touch
+		handling.face = Vector3.UP
+		handling.drag = Vector3.BACK
+		var seen := Vector3.ZERO
+		for i in int(long * 60.0):
+			if kind in ["scraper", "staff"]:
+				handling.stroke = i / (long * 60.0)
+			else:
+				handling.touching = true
+			handling.update(1.0 / 60.0)
+			far = maxf(far, handling.tool.position.distance_to(rest))
+			seen += handling.tool.position + handling.tool.basis.y
+			if not handling.tool.transform.is_finite():
+				far = -999.0
+		paths[handling.id] = seen / (long * 60.0)
+		handling.stroke = -1.0
+		handling.touching = false
+		for i in 120:
+			handling.update(1.0 / 60.0)
+		check(far > 0.05 and handling.tool.position.distance_to(rest) < 0.04, "%s: works, then comes back to rest (%.2f m)" % [handling.id, far])
+	var same := []
+	for a: String in paths:
+		for b: String in paths:
+			if a < b and paths[a].distance_to(paths[b]) < 0.004:
+				same.append(a + "/" + b)
+	print("INFO alike: ", same)

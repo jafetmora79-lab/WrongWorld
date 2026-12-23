@@ -82,3 +82,15 @@ For each item: does it work, and is it fun or clear? Note the item number.
 50. Do the signs look carved into the stone, on flat spots, bends and the turtle's shell?
 51. A save from before this update: no film, no first steps, and the signs you had broken stay broken.
     (Test build: `I` starts a new game from the film in a save of its own; reload to be back in yours.)
+
+## K. Tools in use, the town and the valley (20 min; test build has every tool)
+52. Scraper: reach, bite, drag home, flick. Does it feel like scraping? Is any part too slow or too quick?
+53. Wide and runed scrapers take both hands. Heavier than the small one?
+54. Brush, rotary brushes: does the brush lie on the stone wherever you aim, on walls and under his arm too?
+55. Vacuums, sprayers: pull and kick. Too much shake for comfort?
+56. Three staffs, three spells: sweep, lance, turn and stamp. The magic now leaves the staff a third of a second after the click. Too late?
+57. Walk the road from the workshop to the end of the street. Anything floating, clipping, or blocking you?
+58. People: do they walk, talk, notice you and wave? Anyone stuck, or walking through something?
+59. Near the start and round him: enough growing, or does it hide moss you want to reach?
+60. Restore areas and watch the ruins round the square become the bakery, well, smithy, market, mill and hall.
+61. Frame rate in the street and at the start, compared with before.

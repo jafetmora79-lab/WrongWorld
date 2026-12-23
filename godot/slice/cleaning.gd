@@ -178,6 +178,8 @@ func _start_stroke() -> void:
 	if hit.is_empty():
 		return
 	var toward: Vector3 = game.player.camera.global_position - hit.position
+	# on a wall you pull down, on the flat you pull toward yourself
+	toward += Vector3.DOWN * toward.length() * 1.2 * (1.0 - absf(hit.normal.y))
 	var along: Vector3 = toward - hit.normal * toward.dot(hit.normal)
 	if along.length() < 0.3:  # looking straight down on it: pull toward your feet
 		along = game.player.global_basis.z - hit.normal * game.player.global_basis.z.dot(hit.normal)

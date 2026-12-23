@@ -56,7 +56,7 @@ An ancient stone golem about 150 m long, asleep on his back and partly sunk into
 - **Cauldrons** (`slice/brew.gd`): green brew. Nothing goes in on its own.
 - **Look:** warm weathered sandstone, soft velvety moss, a peaceful face, storybook valley. Small houses, trees, cauldrons and the wizard keep his size in view.
 - **Equipment** is fantasy invention: wood, brass, iron, leather, cloth, crystals. Models and menu icons come from the equipment pack in `source_assets/equipment_pack/`, converted by `godot/assets/import_items.py`.
-- **Still placeholders:** wizard, houses, bench, trees and all sound.
+- **Still placeholders:** trees and all sound.
 - **Sound:** matters as much as the look. Pulling, raking, piles, cauldrons, snoring, the groan of a turn, the waking.
 
 ## Technology
@@ -82,7 +82,7 @@ Rules that keep it fair:
 - Restoring a part pays a bonus; after three, cauldrons can carry you across the valley.
 
 ## Where it stands
-The whole loop runs on the giant: eight areas, surface climbing, four upgrade tracks, turning hands, forearms and legs, and the awakening. The early game is paced by a bot that plays without cheats (`godot/tests/playthrough.gd`). Art for the village props, sound and late-game length are the weak parts. The earlier nine-tool game is kept in `godot/main.tscn`.
+The whole loop runs on the giant: eight areas, surface climbing, four upgrade tracks, turning hands, forearms and legs, and the awakening. The early game is paced by a bot that plays without cheats (`godot/tests/playthrough.gd`). Sound and late-game length are the weak parts. The earlier nine-tool game is kept in `godot/main.tscn`.
 
 ## Future development
 Order matters: each step should be played and judged before the next.
@@ -157,3 +157,12 @@ save remembers the step. Older saves see neither.
 - Fonts: Alegreya (titles) and Alegreya Sans, both under the Open Font License (`assets/fonts/`).
 - Prices live in `tools/balance.py` and are written into `upgrades.gd` with `--write`. A price never falls along the list, so every shop list runs from cheap to dear.
 - The cauldron is the Meshy model made ready by `assets/prep_cauldron.py`; the brew is made in `slice/brew.gd`.
+
+## The town, the valley and the tools in hand
+- **Time has passed.** The curse fell a year or two ago. Nobody has mended or cut back anything since: moss on the roofs, ivy on the walls, grass between the cobbles, brambles over a cart someone left.
+- **The road** (`slice/town.gd`) runs from the workshop past the square, down a crooked street of timbered houses and out of the valley, with a lane off it. It is painted into the ground, so grass keeps off it.
+- **The square** (`slice/village.gd`): six ruins until the town's six stages rebuild them as a bakery, well, smithy, market, windmill and hall. New work is clean of moss; that is how you see it is new.
+- **People** (`slice/folk.gd`): fourteen kinds. They walk, stop to look at him, talk in pairs and wave when you come near.
+- **The valley** (`slice/thicket.gd`): bushes, ferns, brambles, saplings, tall grass, mossy rocks and low rises. Only low plants grow against him, so he can always be seen and reached.
+- **Making it:** everything is built in code from small painted pieces (`slice/kit.gd`, `slice/houses.gd`). Far houses use a plain copy.
+- **Tools** (`slice/handling.gd`): each has a motion of its own. A stroke or a spell takes exactly as long as before, so the balance is unchanged; a scraper cuts only on the way home, and a staff looses a third of the way in.

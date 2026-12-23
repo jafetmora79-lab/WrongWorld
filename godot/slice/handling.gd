@@ -382,9 +382,10 @@ func _grind(rest: Transform3D, delta: float) -> Transform3D:
 	if work <= 0.0:
 		rest.origin += shake
 		return rest
-	_phase += delta * 5.5
+	_phase += delta * (5.5 if id == "rotary" else 4.2)
 	var out := Transform3D(_flat(0.35), Vector3.ZERO)
-	var round_ := Vector3(cos(_phase), 0, sin(_phase))
+	# the plain one is walked round in circles; the enchanted one skates in figures of eight
+	var round_ := Vector3(cos(_phase), 0, sin(_phase)) if id == "rotary" else Vector3(sin(_phase) * 1.7, 0.12 * absf(cos(_phase)), sin(_phase * 2.0) * 0.8)
 	out.origin = _near(touch, 0.55, 0.82, 0.1) + out.basis.y * 0.19
 	out.origin += out.basis * (round_ * 0.075) + shake
 	# it leans into its circle, and at first the torque takes your wrists with it
@@ -416,15 +417,18 @@ func _suck(rest: Transform3D, delta: float) -> Transform3D:
 
 func _hose(rest: Transform3D, delta: float) -> Transform3D:
 	_phase += delta * 5.2
-	var pump := maxf(sin(_phase), 0.0) * work
+	# the small one is pumped by hand; the great one runs by itself, kicks harder and is swung from the hips
+	var great := id == "sprayer2"
+	var pump := 0.0 if great else maxf(sin(_phase), 0.0) * work
+	var sweep := sin(_time * 2.2) * 0.13 if great else sin(_time * 3.4) * 0.05
 	tool.set_meta("slide", Vector3(0, 0, 0.09 * pump))    # the left hand works the pump
 	var out := rest
-	var kick := _jolt * _jolt
+	var kick := _jolt * _jolt * (1.5 if great else 1.0)
 	var push := sin(_time * 63.0) * 0.003 + sin(_time * 47.0) * 0.003
-	out.origin += Vector3(-0.07, 0.06, 0.05 + 0.13 * kick + pump * 0.012) * work + Vector3(push, push, 0) * work
+	out.origin += Vector3(-0.07 - sweep * 0.7, 0.06, 0.05 + 0.13 * kick + pump * 0.012) * work + Vector3(push, push, 0) * work
 	out.basis = rest.basis.orthonormalized().slerp(_point(out.origin, touch), work)
 	# the nose climbs as it opens, then sweeps slowly over the moss
-	out.basis = out.basis * Basis.from_euler(Vector3(0.30 * kick, 0.05 * sin(_time * 3.4), 0.05 * sin(_time * 3.4)) * work)
+	out.basis = out.basis * Basis.from_euler(Vector3(0.30 * kick, sweep, sweep) * work)
 	if touching:
 		_spray.global_position = touch + face * 0.2
 		_spray.direction = face

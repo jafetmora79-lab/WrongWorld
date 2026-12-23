@@ -8,6 +8,8 @@ const Wizard := preload("res://slice/wizard.gd")
 const CAULDRON_SIZE := 0.48
 
 var ground_material: ShaderMaterial
+var town: Node3D                 # give one before adding this, or get a scatter of plain houses
+var thicket: Node3D              # and what has grown up since
 var wizard := Wizard.new()
 var pots: Array = []             # one per cauldron, in the same order
 # set these before adding the node, to lay out a smaller scene
@@ -23,7 +25,10 @@ func _ready() -> void:
 	for at in cauldrons:
 		_cauldron(at)
 	_wizard(wizard_home)
-	_village()
+	if town != null:
+		add_child(town)
+	else:
+		_village()
 	_forest()
 
 func _mat(colour: Color, rough := 0.95, glow := 0.0) -> StandardMaterial3D:
@@ -158,6 +163,8 @@ func dress(giant: Node3D) -> void:
 	ground_material.set_shader_parameter("shade_map", giant.shade_map())
 	ground_material.set_shader_parameter("map_from", giant.FROM)
 	ground_material.set_shader_parameter("map_size", giant.TO - giant.FROM)
+	if thicket != null:
+		thicket.grow()
 	_meadow(giant)
 
 func _blades(colour: Color, count: int, tall: float, width: float, spread: float, head := Color(0, 0, 0, 0)) -> ArrayMesh:
@@ -176,7 +183,7 @@ func _blades(colour: Color, count: int, tall: float, width: float, spread: float
 			st.set_normal(Vector3.UP)
 			st.add_vertex(corner[0])
 		if head.a > 0.0 and n % 3 == 0:  # a flower on this stem
-			var s := 0.09
+			var s := 0.05
 			for corner in [Vector3(-s, 0, 0), Vector3(0, 0, -s), Vector3(s, 0, 0), Vector3(-s, 0, 0), Vector3(s, 0, 0), Vector3(0, 0, s)]:
 				st.set_color(head)
 				st.set_uv(Vector2(0, 1.0))
@@ -209,6 +216,10 @@ func _meadow(giant: Node3D) -> void:
 					z += 1.25
 					if giant.height(at.x, at.z) > 0.0 or _near_cauldron(at):
 						continue
+					if town != null:
+						if rng.randf() < town.worn(at.x, at.z) * 2.6 or town.built(at):
+							continue
+						at.y = thicket.ground(at.x, at.z) - 0.02
 					var kind := 0
 					if rng.randf() < 0.07:
 						kind = 1 + absi(floori(at.x / 9.0) + floori(at.z / 7.0)) % 3
@@ -334,12 +345,16 @@ func _forest() -> void:
 	var clumps := FastNoiseLite.new()
 	clumps.seed = 6
 	clumps.frequency = 0.02
-	while total < 700:
-		var at := Vector3(rng.randf_range(-200, 200), 0, rng.randf_range(-150, 270))
-		if clearing.has_point(Vector2(at.x, at.z)) or clumps.get_noise_2d(at.x, at.z) < -0.05:
+	while total < (780 if town != null else 700):
+		var at := Vector3(rng.randf_range(-200, 200), 0, rng.randf_range(-190 if town != null else -150, 270))
+		if clearing.has_point(Vector2(at.x, at.z)) or clumps.get_noise_2d(at.x, at.z) < -0.05 or town != null and town.worn(at.x, at.z) > 0.0:
 			continue
 		spots[2 if clumps.get_noise_2d(at.z, at.x) > 0.2 else rng.randi() % 2].append(at)
 		total += 1
+	var own: Array = town.trees if town != null else []      # the town's, broad and kept
+	for tree: Array in own:
+		spots[2].push_front(tree[0])
+		_solid(tree[0], 0.45, 4.0)
 	for kind in 3:
 		var trunk := MultiMesh.new()
 		var leaves := MultiMesh.new()
@@ -349,7 +364,7 @@ func _forest() -> void:
 			pair[0].mesh = pair[1]
 			pair[0].instance_count = spots[kind].size()
 		for i in spots[kind].size():
-			var size := rng.randf_range(0.7, 1.6)
+			var size: float = own[own.size() - 1 - i][1] if kind == 2 and i < own.size() else rng.randf_range(0.7, 1.6)
 			var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * size)
 			trunk.set_instance_transform(i, Transform3D(basis, spots[kind][i] + Vector3(0, 1.6 * size, 0)))
 			leaves.set_instance_transform(i, Transform3D(basis, spots[kind][i]))

@@ -19,6 +19,11 @@ const MapView := preload("res://slice/map.gd")
 const Hud := preload("res://slice/hud.gd")
 const Look := preload("res://slice/look.gd")
 const Intro := preload("res://slice/intro.gd")
+const Town := preload("res://slice/town.gd")
+const Thicket := preload("res://slice/thicket.gd")
+const Folk := preload("res://slice/folk.gd")
+const Kit := preload("res://slice/kit.gd")
+const Houses := preload("res://slice/houses.gd")
 const Tutorial := preload("res://slice/tutorial.gd")
 
 const TOOLS := Upgrades.EQUIPMENT
@@ -109,11 +114,19 @@ func _ready() -> void:
 	scenery.wizard_home = places.wizard
 	scenery.clearing = Rect2(-95, -150, 190, 260)
 	scenery.village_offset = Vector3(25, 0, -55)
-	scenery.meadow = Rect2i(-6, -8, 12, 14)
+	scenery.meadow = Rect2i(-6, -11, 13, 17)
+	scenery.town = Town.new()
+	scenery.town.setup(scenery, start)
+	scenery.thicket = Thicket.new()
+	scenery.add_child(scenery.thicket)
 	add_child(scenery)
 	for pot in scenery.pots:
 		pot.landed.connect(_landed)
 	add_child(hand)
+	var keep := [[start, 3.5], [bench, 3.0], [places.wizard, 2.5]]
+	for a in hand.AREAS.size():
+		keep.append([hand.watch_spot(a), 3.0])
+	scenery.thicket.setup(scenery, scenery.town, hand, keep)
 	scenery.dress(hand)
 	for a in hand.AREAS.size():
 		finished.append([false, false])
@@ -601,30 +614,57 @@ func throw_bits(at: Vector3, toward: Vector3, got: Dictionary) -> void:
 # ---------- the workshop ----------
 
 func _build_bench() -> void:
-	var wood: Material = scenery._mat(Color("7a4f2e"))
-	var dark: Material = scenery._mat(Color("4c301c"))
 	var root := Node3D.new()
 	root.position = bench
 	root.rotation.y = 0.5
 	add_child(root)
-	var top := BoxMesh.new()
-	top.size = Vector3(2.6, 0.14, 1.1)
-	scenery.part(top, wood, Vector3(0, 0.95, 0), root)
-	var leg := BoxMesh.new()
-	leg.size = Vector3(0.14, 0.95, 0.14)
+	var kit := Kit.new(3)
+	var leafy := Kit.new(4)
+	for n in 5:                              # the bench itself
+		kit.box(Vector3(2.7, 0.1, 0.21), Kit.put(Vector3(0, 0.95, (n - 2) * 0.22)), kit.vary(Houses.PALE), true)
 	for x in [-1.15, 1.15]:
 		for z in [-0.42, 0.42]:
-			scenery.part(leg, dark, Vector3(x, 0.47, z), root)
-	for x in [-1.7, 1.7]:
-		scenery.part(scenery.cylinder(0.09, 0.11, 2.9, 8), dark, Vector3(x, 1.45, -0.7), root)
-	var roof := PrismMesh.new()
-	roof.size = Vector3(4.0, 0.9, 2.4)
-	scenery.part(roof, scenery._mat(Color("8d3f34")), Vector3(0, 3.3, -0.2), root)
+			kit.beam(Vector3(x, 0, z), Vector3(x, 0.92, z), 0.15, kit.vary(Houses.WOOD))
+		kit.beam(Vector3(x, 0.3, -0.42), Vector3(x, 0.3, 0.42), 0.1, Houses.WOOD)
+	for x in [-1.75, 1.75]:                  # a lean-to over it
+		kit.beam(Vector3(x, 0, -1.0), Vector3(x, 2.9, -1.0), 0.17, kit.vary(Houses.WOOD))
+		kit.beam(Vector3(x, 0, 0.75), Vector3(x, 2.9, 0.75), 0.17, kit.vary(Houses.WOOD))
+		kit.beam(Vector3(x, 2.2, 0.75), Vector3(x * 0.6, 2.85, 0.75), 0.11, Houses.WOOD)
+	kit.beam(Vector3(-1.9, 2.85, 0.75), Vector3(1.9, 2.85, 0.75), 0.16, Houses.WOOD)
+	Houses.boards(kit, 3.5, 2.8, Kit.put(Vector3(0, 0, -1.02)), Houses.PALE.darkened(0.2), 0.27)
+	Houses.roof(kit, 3.7, 2.1, 2.88, 0.95, Color("8d3f34"), Houses.PALE, 0.4, 0.1)
+	kit.box(Vector3(3.2, 0.07, 0.3), Kit.put(Vector3(0, 1.75, -0.85)), Houses.PALE, true)
+	kit.box(Vector3(0.18, 0.26, 0.18), Kit.put(Vector3(-1.45, 2.3, 0.6)), Houses.GLOW, true)
+	kit.box(Vector3(0.24, 0.05, 0.24), Kit.put(Vector3(-1.45, 2.46, 0.6)), Houses.IRON, true)
+	kit.beam(Vector3(-1.45, 2.46, 0.6), Vector3(-1.45, 2.8, 0.6), 0.03, Houses.IRON)
+	kit.box(Vector3(1.75, 0.42, 0.06), Kit.put(Vector3(0, 2.36, 1.5)), Houses.WOOD, true)
+	for x in [-0.7, 0.7]:
+		kit.beam(Vector3(x, 2.5, 1.5), Vector3(x, 2.8, 1.35), 0.04, Houses.IRON)
+	var lamp := OmniLight3D.new()
+	lamp.position = Vector3(-0.6, 2.2, 0.7)
+	lamp.light_color = Color("ffc070")
+	lamp.light_energy = 1.6
+	lamp.omni_range = 4.0
+	root.add_child(lamp)
+	for n in 8:                              # jars on the shelf
+		var tall := kit.rng.randf_range(0.18, 0.32)
+		kit.turned([Vector2(0.08, 0), Vector2(0.09, tall * 0.6), Vector2(0.05, tall * 0.85), Vector2(0.055, tall), Vector2(0, tall)], 8, Kit.put(Vector3(-1.4 + n * 0.4, 1.78, -0.85)), [Color("4f7f5a"), Color("8c5a3a"), Color("4c6f8f")][n % 3])
+	Houses.barrel(kit, Vector3(2.35, 0, -0.5))
+	Houses.crate(kit, Vector3(-2.4, 0, -0.4), 0.7)
+	Houses.crate(kit, Vector3(-2.35, 0.7, -0.45), 0.5)
+	Houses.logs(kit, Kit.put(Vector3(0, 0, -1.55)), 2.6)
+	leafy.ivy(Vector3(1.75, 0, -0.95), Vector3.BACK, Vector3.RIGHT, 1.1, 2.7, 130)
+	leafy.fern(Vector3(2.7, 0, 0.1), 0.5, 7, Color(0.17, 0.31, 0.06))
+	leafy.fern(Vector3(-2.9, 0, 0.1), 0.6, 7, Color(0.17, 0.31, 0.06))
+	for pair in [[kit, Kit.material(0.8)], [leafy, Kit.leaves()]]:
+		var node := MeshInstance3D.new()
+		node.mesh = pair[0].mesh(pair[1])
+		root.add_child(node)
 	var sign_ := Label3D.new()
 	sign_.text = "WORKSHOP"
 	sign_.font_size = 72
 	sign_.outline_size = 16
-	sign_.position = Vector3(0, 2.6, 0.55)
+	sign_.position = Vector3(0, 2.36, 1.56)
 	root.add_child(sign_)
 	_bench_model.position = Vector3(0, 1.45, 0)
 	root.add_child(_bench_model)
@@ -880,15 +920,16 @@ func _restored(a: int) -> void:
 
 ## The town comes back out to watch as he is restored.
 func _add_villagers(amount: int) -> void:
-	var colours := [Color("b5533c"), Color("3c6fb5"), Color("c9a23a"), Color("5c8a4a"), Color("8a5a9c")]
 	for i in amount:
 		var n := _villagers.size()
-		var at := Vector3(30.0 + (n % 7) * 2.2, 0, -62.0 + (n / 7) * 2.5)
-		var one := Node3D.new()
+		var at := Vector3(30.0 + (n % 7) * 2.2 + sin(n * 7.3) * 0.7, 0, -62.0 + (n / 7) * 2.3 + cos(n * 4.1) * 0.8)
+		var one := Folk.new()
+		one.game = self
+		one.build(n + 3)
 		one.position = at
+		one.rotation.y = atan2(-at.x, -at.z)
+		one.mood = "cheer" if awake else "watch"
 		add_child(one)
-		scenery.part(scenery.cylinder(0.18, 0.42, 1.2, 10), scenery._mat(colours[n % 5]), Vector3(0, 0.6, 0), one)
-		scenery.part(scenery.ball(0.24), scenery._mat(Color("dca884")), Vector3(0, 1.4, 0), one)
 		_villagers.append(one)
 
 # ---------- the awakening ----------
@@ -910,6 +951,8 @@ func wake() -> void:
 	_ending.make_current()
 	player.frozen = true
 	_add_villagers(14)
+	for one: Node3D in _villagers + scenery.town.folk:
+		one.mood = "cheer"
 	save_game()
 
 ## A slow look at his face as his eyes open, then the valley at peace.
