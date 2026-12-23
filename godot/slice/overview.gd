@@ -2,9 +2,11 @@ extends Control
 ## The restoration map (M): what is done, what is still buried, what comes next.
 
 const INK := Color("fff2d8")
+const MapView := preload("res://slice/map.gd")
 
 var game: Node
 var _text := RichTextLabel.new()
+var _map := MapView.new()
 
 func setup(owner_game: Node) -> void:
 	game = owner_game
@@ -28,10 +30,19 @@ func setup(owner_game: Node) -> void:
 	_text.bbcode_enabled = true
 	_text.fit_content = true
 	_text.scroll_active = false
-	_text.custom_minimum_size = Vector2(700, 0)
+	_text.custom_minimum_size = Vector2(640, 0)
 	_text.add_theme_color_override("default_color", INK)
 	_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.add_child(_text)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 20)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(row)
+	_map.named = true
+	_map.custom_minimum_size = Vector2(440, 539)
+	_map.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_map.setup(game, game._map.source)
+	row.add_child(_map)
+	row.add_child(_text)
 
 func toggle() -> void:
 	visible = not visible
@@ -54,5 +65,6 @@ func refresh() -> void:
 	var upcoming: Dictionary = game.village.next()
 	if not upcoming.is_empty():
 		lines.append("   Next, at %d restored areas: %s" % [upcoming.at, upcoming.name])
+	lines.append("\nOn the map: [color=#e0463a]red[/color] is still cursed, [color=#4fd45a]green[/color] is clean.")
 	lines.append("\n[center]M to close[/center]")
 	_text.text = "\n".join(lines)

@@ -121,7 +121,8 @@ No prestige reset, no respawning moss, one currency.
   finds, moss hearts, chains, joints, lanterns, vents, seals, faces. Chains and
   hearts hold a limb until broken.
 - **Town** (`slice/village.gd`): six stages, each with a perk.
-- **Map** on `M`. **Saves** (version 4) hold both guardians; older saves load
+- **Maps** (corner and `M`): a second camera looks straight down (`slice/map.gd`);
+  growth is painted red and clean stone green, live. **Saves** (version 4) hold both guardians; older saves load
   and a copy is kept as `.before-phase3`.
 
 ### Balance

@@ -41,7 +41,7 @@ For each item: does it work, and is it fun or clear? Note the item number.
 ## D. Town and map, test build (10 min)
 23. Buildings appear at 1, 2, 3, 5, 7 and 10 restored areas. Do you notice them?
 24. Each perk text matches what happens (new wells, bigger bag, faster walk).
-25. `M` map: correct, readable, tells you what to do next?
+25. Maps (corner and `M`): red turns green as you clean, your arrow points the right way, readable?
 
 ## E. Mountain Guardian, test build then main game (45 min)
 26. Wake the giant, ask the wizard to travel (`J` in the test build).

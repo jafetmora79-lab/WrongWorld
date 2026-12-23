@@ -4,6 +4,7 @@ extends Node3D
 ## point, in each region's own space, so it stays put whatever pose he is in.
 
 const Growth := preload("res://slice/infestation.gd")
+const MapView := preload("res://slice/map.gd")
 
 const SHELLS := 8
 const UNIT_AREA := 0.25          # square metres of coat in one "moss"
@@ -343,8 +344,19 @@ func _add_coat(part: Dictionary, arrays: Array) -> void:
 		node.mesh = mesh
 		node.material_override = mat
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.layers = 2  # the map leaves the moss out and paints its own
 		part.node.add_child(node)
 		part.shells.append(node)
+	var paint := ShaderMaterial.new()
+	paint.shader = load("res://slice/mapcoat.gdshader")
+	paint.set_shader_parameter("mask", part.texture)
+	var flat := MeshInstance3D.new()
+	flat.mesh = mesh
+	flat.material_override = paint
+	flat.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	flat.layers = MapView.PAINT
+	part.node.add_child(flat)
+	part.shells.append(flat)
 
 func _mesh_arrays(label: String) -> Array:
 	var scene: Node = load("res://assets/giant/%s.glb" % label).instantiate()
@@ -406,6 +418,7 @@ func _add_sprigs(part: Dictionary, data: PackedColorArray) -> void:
 	node.multimesh = mm
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.visibility_range_end = 130.0
+	node.layers = 2
 	part.node.add_child(node)
 	part.multimesh = mm
 

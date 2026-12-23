@@ -15,7 +15,7 @@ const Features := preload("res://slice/features.gd")
 const Village := preload("res://slice/village.gd")
 const Overview := preload("res://slice/overview.gd")
 const Turtle := preload("res://slice/turtle.gd")
-const Diagram := preload("res://slice/diagram.gd")
+const MapView := preload("res://slice/map.gd")
 
 const TOOLS := Upgrades.EQUIPMENT
 const FIRST_TURN_CLEAN := 0.7
@@ -82,7 +82,7 @@ var _prompt := Label.new()
 var _end_panel := Label.new()
 var _bar := ProgressBar.new()
 var _cross := ColorRect.new()
-var _diagram := Diagram.new()
+var _map := MapView.new()
 
 func _ready() -> void:
 	if OS.has_feature("demo"):
@@ -114,6 +114,7 @@ func _ready() -> void:
 	player.rotation.y = atan2(-(look.x - start.x), -(look.z - start.z))
 	add_child(player)
 	player.owned = owned
+	player.camera.cull_mask &= ~MapView.PAINT
 	_build_bench()
 	add_child(cleaning)
 	cleaning.setup(self)
@@ -828,6 +829,7 @@ func wake() -> void:
 		_eyes.append(eye)
 	_ending = Camera3D.new()
 	_ending.far = 900.0
+	_ending.cull_mask &= ~MapView.PAINT
 	add_child(_ending)
 	_ending_time = 0.0
 	_ending.make_current()
@@ -1076,14 +1078,13 @@ func _build_hud() -> void:
 	_cross.offset_right = 3
 	_cross.offset_bottom = 3
 	layer.add_child(_cross)
-	_diagram.giant = hand
-	_diagram.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	_diagram.offset_left = -178
-	_diagram.offset_right = -18
-	_diagram.offset_top = 16
-	_diagram.offset_bottom = 230
-	_diagram.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	layer.add_child(_diagram)
+	_map.setup(self)
+	_map.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	_map.offset_left = -218
+	_map.offset_right = -18
+	_map.offset_top = 16
+	_map.offset_bottom = 261
+	layer.add_child(_map)
 	_end_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	_end_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_end_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
@@ -1171,15 +1172,14 @@ func _update_hud() -> void:
 	else:
 		_next.text = "You have everything."
 		_bar.value = 100.0
-	_diagram.can_turn_now = range(hand.AREAS.size()).filter(func(n):
+	_map.can_turn_now = range(hand.AREAS.size()).filter(func(n):
 		return hand.can_turn(n) and not done(n) and finished[n][hand.settled_side(n)])
 	var clear := _ending == null and not shop.visible
-	_diagram.visible = clear
+	_map.visible = clear and not overview.visible
 	_stats.visible = clear and not overview.visible
 	_next.visible = clear
 	_bar.visible = clear
 	_prompt.visible = not shop.visible
-	_diagram.queue_redraw()
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
