@@ -125,8 +125,8 @@ func update(delta: float, tool_node: Node3D, kind: String) -> void:
 		var side := -1.0 if i == 0 else 1.0
 		var breath := Vector3(0, sin(t * 1.7 + i) * 0.006, 0)
 		var step := Vector3(sin(_swing) * 0.012 * sway, -absf(sin(_swing)) * 0.018 * sway, sin(_swing + i * PI) * 0.035 * sway)
-		var pose := {"at": Vector3(side * 0.25, -0.31, -0.56) + breath + step, "out": Vector3(-side * 0.12, 0.45, -0.95),
-			"face": Vector3(-side * 0.6, -0.6, -0.45), "curl": 0.26, "spread": 0.3}
+		var pose := {"at": Vector3(side * 0.25, -0.31, -0.56) + breath + step, "out": Vector3(-side * 0.22, 0.5, -0.95),
+			"face": Vector3(-side * 0.3, -0.75, -0.55), "curl": 0.16, "spread": 0.5}
 		_clumps[i].visible = false
 		if _pour >= 0.0:
 			_pose_pour(pose, i, side)
@@ -162,6 +162,10 @@ func _pose_grab(pose: Dictionary, g: Dictionary, i: int, side: float) -> void:
 	var f: float = g.age / g.length
 	var spot: Vector3 = global_transform.affine_inverse() * (g.at as Vector3)
 	var way := spot.normalized()
+	# if you have already looked away, the hand still stays in front of you
+	var off := Vector3.FORWARD.angle_to(way)
+	if off > 0.4:
+		way = Vector3.FORWARD.slerp(way, 0.4 / off) if off < 3.0 else Vector3.FORWARD
 	var far := spot.length()
 	var out := way * clampf(far - 0.06, 0.55, REACH) + Vector3(side * 0.05, -0.02, 0)
 	var bend := Vector3(side * 0.15, 0.35, 0.0)
@@ -178,7 +182,7 @@ func _pose_grab(pose: Dictionary, g: Dictionary, i: int, side: float) -> void:
 		pose.at += Vector3(sin(f * 330.0) * 0.006, 0, 0.02 * (f - 0.32) / 0.1)
 	_toward(pose, bagged, smoothstep(0.68, 0.84, f))
 	if f > 0.86:
-		_toward(pose, {"at": Vector3(side * 0.25, -0.31, -0.56), "out": Vector3(-side * 0.12, 0.45, -0.95), "face": Vector3(-side * 0.6, -0.6, -0.45), "curl": 0.26, "spread": 0.3}, smoothstep(0.86, 1.0, f))
+		_toward(pose, {"at": Vector3(side * 0.25, -0.31, -0.56), "out": Vector3(-side * 0.22, 0.5, -0.95), "face": Vector3(-side * 0.3, -0.75, -0.55), "curl": 0.16, "spread": 0.5}, smoothstep(0.86, 1.0, f))
 	var clump: Node3D = _clumps[i]
 	if g.amount > 0.0 and f > CONTACT and f < 0.9:
 		clump.visible = true
@@ -196,7 +200,7 @@ func _pose_pour(pose: Dictionary, i: int, side: float) -> void:
 	_toward(pose, scoop, smoothstep(0.0, 0.14, f))
 	_toward(pose, tip, smoothstep(0.14, 0.32, f))
 	pose.at += Vector3(0, sin(_pour * 26.0 + i) * 0.014, sin(_pour * 26.0 + i) * 0.012) * smoothstep(0.3, 0.35, f) * (1.0 - smoothstep(0.75, 0.82, f))
-	_toward(pose, {"at": Vector3(side * 0.25, -0.31, -0.56), "out": Vector3(-side * 0.12, 0.45, -0.95), "face": Vector3(-side * 0.6, -0.6, -0.45), "curl": 0.26, "spread": 0.3}, smoothstep(0.84, 1.0, f))
+	_toward(pose, {"at": Vector3(side * 0.25, -0.31, -0.56), "out": Vector3(-side * 0.22, 0.5, -0.95), "face": Vector3(-side * 0.3, -0.75, -0.55), "curl": 0.16, "spread": 0.5}, smoothstep(0.84, 1.0, f))
 	var clump: Node3D = _clumps[i]
 	clump.visible = f > 0.06 and f < 0.78
 	clump.position = _held_at(pose, 0.06)
