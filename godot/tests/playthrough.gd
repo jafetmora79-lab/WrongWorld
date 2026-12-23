@@ -87,6 +87,12 @@ func go(to: Vector3, near: float, give_up := 25.0) -> bool:
 				# blocked: jump and try to get round
 				side = 1 if tried % 4 < 2 else -1
 				tried += 1
+				var what := []
+				for k in player.get_slide_collision_count():
+					var hit: KinematicCollision3D = player.get_slide_collision(k)
+					if hit.get_normal().y < 0.6:
+						what.append("%s %s at %s" % [hit.get_collider().get_parent().name, hit.get_collider().get_child(0).shape.get_class() if hit.get_collider().get_child(0) is CollisionShape3D else "", hit.get_collider().global_position.round()])
+				print("BLOCKED at %.1f min, %s on the way to %s, state %d: %s" % [game.play_time / 60.0 if "play_time" in game else 0.0, player.position.round(), to.round(), player.state, what])
 				key(KEY_SPACE, true)
 				await step(8)
 				key(KEY_SPACE, false)

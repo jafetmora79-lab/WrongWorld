@@ -227,7 +227,7 @@ func grow() -> void:
 			if not spots.has(key):
 				spots[key] = []
 			spots[key].append(Transform3D(basis_, at))
-			if kind in [7, 8, 9] and size > 0.95:
+			if kind in [7, 8, 9] and size > 0.95 and _far_from_him(at, 9.0) and _far_from_him(at, 18.0):   # nothing to trip on where you work
 				scenery._solid(at, 0.6 * size, 0.7 * size)
 		z += 2.2
 	for key: Vector3i in spots:

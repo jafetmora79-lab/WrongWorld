@@ -212,6 +212,7 @@ func _build(k: int) -> void:
 			kit.box(Vector3(1.8, 1.4, 1.8), Kit.put(Vector3(0, 7.8, 0)), Color("e6d6b4"), true)
 			kit.box(Vector3(1.9, 0.14, 1.9), Kit.put(Vector3(0, 8.55, 0)), Houses.WOOD, true)
 			kit.turned([Vector2(0.38, 8.85), Vector2(0.27, 9.05), Vector2(0.2, 9.4), Vector2(0, 9.5)], 12, Transform3D(), Color("c99a3a"))
+			kit.box(Vector3(2.1, 0.12, 2.1), Kit.put(Vector3(0, 9.95, 0)), Houses.WOOD, true)
 			kit.turned([Vector2(1.5, 9.95), Vector2(0.55, 11.1), Vector2(0, 12.6)], 4, Kit.put(Vector3.ZERO, Vector3(0, PI * 0.25, 0)), Color("4f6076"))
 			# him, asleep on a plinth
 			var where := Kit.put(Vector3(-5.6, 0, 5.2), Vector3(0, 0.5, 0))
