@@ -61,7 +61,7 @@ An ancient stone golem about 150 m long, asleep on his back and partly sunk into
 - **Cauldrons** (`slice/brew.gd`): green brew. Nothing goes in on its own.
 - **Look:** warm weathered sandstone, soft velvety moss, a peaceful face, storybook valley. Small houses, trees, cauldrons and the wizard keep his size in view.
 - **Equipment** is fantasy invention: wood, brass, iron, leather, cloth, crystals. Models and menu icons come from the equipment pack in `source_assets/equipment_pack/`, converted by `godot/assets/import_items.py`.
-- **Still placeholders:** trees and all sound.
+- **Still placeholders:** some of the sound.
 - **Sound:** matters as much as the look. Pulling, raking, piles, cauldrons, snoring, the groan of a turn, the waking.
 
 ## Technology
