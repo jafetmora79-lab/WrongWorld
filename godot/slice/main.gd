@@ -2,6 +2,7 @@ extends Node3D
 ## The whole loop: clean him area by area, buy tools and abilities, climb him, ask
 ## the wizard to turn his hands, arms and legs, and finally wake him.
 
+const Pat := preload("res://slice/pat.gd")
 const Giant := preload("res://slice/giant.gd")
 const Player := preload("res://slice/climber.gd")
 const Scenery := preload("res://scripts/scenery.gd")
@@ -598,7 +599,7 @@ func pour() -> void:
 	deposit(false)
 	_owed = magic - before
 	_owed_part = _owed
-	scenery.pots[c].pour(cleaning.arms.mouth, amount, hand._sprig)
+	scenery.pots[c].pour(cleaning.arms.mouth, amount)
 	cleaning.arms.pour(amount, bag_id())
 	surprise.poured()
 	_pot_at = cauldrons[c] + Vector3(0, scenery.pots[c]._splash.position.y - 0.25, 0)
@@ -663,8 +664,8 @@ func _new_pile(at: Vector3) -> Dictionary:
 	node.multimesh = MultiMesh.new()
 	node.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	node.multimesh.use_colors = true
-	node.multimesh.mesh = hand._sprig
-	node.multimesh.instance_count = 700
+	node.multimesh.mesh = Pat.crumb(2)
+	node.multimesh.instance_count = 70
 	node.position = at
 	add_child(node)
 	var pile := {"at": at, "count": 0.0, "node": node}
@@ -687,19 +688,20 @@ func _drop(amount: float) -> void:
 ## A mound of shoots that grows as you add to it.
 func _shape_pile(pile: Dictionary) -> void:
 	var mm: MultiMesh = pile.node.multimesh
-	var shown := clampi(int(pile.count * 2.0), 8, mm.instance_count)
+	var shown := clampi(int(pile.count * 0.5), 5, mm.instance_count)
 	mm.visible_instance_count = shown
 	var radius := 0.35 + pow(pile.count, 1.0 / 3.0) * 0.14
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 2
 	for n in shown:
 		var angle := rng.randf() * TAU
-		var out := sqrt(rng.randf())
-		var up := rng.randf() * (1.0 - out * out)
+		var out := sqrt((n + 0.5) / shown)
+		angle = n * 2.4
+		var up := 0.62 * (1.0 - out * out) * rng.randf_range(0.8, 1.05)
 		var at := Vector3(cos(angle) * out * radius, up * radius, sin(angle) * out * radius)
-		var turn := Basis.from_euler(Vector3(rng.randf_range(-0.8, 0.8), rng.randf() * TAU, rng.randf_range(-0.8, 0.8)))
-		mm.set_instance_transform(n, Transform3D(turn.scaled_local(Vector3.ONE * rng.randf_range(1.0, 1.8)), at))
-		mm.set_instance_color(n, Color(0.13, 0.25, 0.05).lerp(Color(0.34, 0.42, 0.08), rng.randf()) if n % 6 else Color(0.33, 0.15, 0.42))
+		var turn := Basis.from_euler(Vector3(sin(angle) * out * 0.9, 0, -cos(angle) * out * 0.9)) * Basis(Vector3.UP, rng.randf() * TAU)
+		mm.set_instance_transform(n, Transform3D(turn.scaled_local(Vector3.ONE * rng.randf_range(1.9, 2.9)), at))
+		mm.set_instance_color(n, Color(0.75, 0.8, 0.8).lerp(Color(1.2, 1.05, 1.0), rng.randf()) if n % 7 != 3 else Color(1.0, 0.24, 6.0))
 
 ## Walk over a heap to bag it. One beside a cauldron goes in when you pour.
 func _update_piles() -> void:
@@ -725,7 +727,7 @@ func _build_effects() -> void:
 		p.explosiveness = 0.95
 		p.amount = 36
 		p.lifetime = 0.7
-		p.mesh = hand._sprig
+		p.mesh = Pat.crumb(n)
 		p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
 		p.emission_sphere_radius = 0.45
 		p.spread = 35.0
@@ -733,11 +735,11 @@ func _build_effects() -> void:
 		p.initial_velocity_max = 5.0
 		p.gravity = Vector3(0, -12, 0)
 		p.angle_max = 360.0
-		p.scale_amount_min = 0.6
-		p.scale_amount_max = 1.4
+		p.scale_amount_min = 0.3
+		p.scale_amount_max = 0.95
 		var ramp := Gradient.new()
-		ramp.set_color(0, Color(0.17, 0.32, 0.06))
-		ramp.set_color(1, Color(0.40, 0.46, 0.09))
+		ramp.set_color(0, Color(0.7, 0.75, 0.8))
+		ramp.set_color(1, Color(1.2, 1.05, 1.0))
 		p.color_initial_ramp = ramp
 		add_child(p)
 		_bits.append(p)
@@ -760,7 +762,7 @@ func throw_bits(at: Vector3, toward: Vector3, got: Dictionary) -> void:
 	p.global_position = at + Vector3(0, 0.2, 0)
 	p.direction = (toward + Vector3.UP).normalized()
 	var purple: int = got.colours.count(true)
-	p.color = Color(1.6, 0.6, 2.6) if purple * 2 > got.colours.size() else Color.WHITE
+	p.color = Color(1.3, 0.28, 7.0) if purple * 2 > got.colours.size() else Color.WHITE
 	p.restart()
 	p.emitting = true
 
@@ -1047,16 +1049,10 @@ func _place_wizard(delta: float) -> void:
 		if a >= 0 and finished[a][hand.settled_side(a)] and hand.turns[a] == 0:
 			var spot: Vector3 = hand.watch_spot(a)
 			to = Vector3(spot.x, 0.0, spot.z)
-	if scenery.wizard.position.distance_to(to) > 1.0:
-		scenery.wizard.position = to
-		quake_puff(to)
+	if scenery.wizard.going_to().distance_to(to) > 1.0:
+		scenery.wizard.go_to(to)
 		if to != scenery.wizard_home:
 			sfx.play("chime", 0.8, -4.0)
-
-func quake_puff(where: Vector3) -> void:
-	surprise._pop.global_position = where + Vector3(0, 1.0, 0)
-	surprise._pop.restart()
-	surprise._pop.emitting = true
 
 func ready_to_wake() -> bool:
 	return range(hand.AREAS.size()).all(func(a): return done(a))
@@ -1144,7 +1140,7 @@ func _update_turn(delta: float) -> void:
 		quake.land()
 		_shake_left = 0.9
 		sfx.play("thud")
-		scenery.wizard.position = scenery.wizard_home
+		scenery.wizard.go_to(scenery.wizard_home)
 		say(hand.turn_words(a)[2], 4.0)
 		sfx.play("pull", 0.3)
 		save_game()
@@ -1179,7 +1175,7 @@ func _restored(a: int) -> void:
 		text += "\nOnly the head is left. The curse there is weakening."
 	if ready_to_wake():
 		text = "He is clean. Go to the wizard."
-		scenery.wizard.position = scenery.wizard_home
+		scenery.wizard.go_to(scenery.wizard_home)
 	say(text, 8.0)
 	sfx.play("chime")
 	_add_villagers(3)

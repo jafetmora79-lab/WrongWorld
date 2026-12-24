@@ -3,6 +3,7 @@ extends Node3D
 ## arc into the brew one after another, each with its own splash, and the last
 ## one makes the whole pot swell and throw up a burst of green magic.
 
+const Pat := preload("res://slice/pat.gd")
 const Arms := preload("res://slice/arms.gd")
 const TOP := 2.2                 # height of the brew, before the pot is shrunk
 const FLIGHT := 0.46
@@ -104,12 +105,12 @@ func build(scenery: Node, size: float) -> void:
 	set_process(false)
 
 ## Throws `amount` moss in from a point in the world. Returns how long it takes.
-func pour(from: Callable, amount: float, sprig: Mesh) -> float:
+func pour(from: Callable, amount: float) -> float:
 	var heaves := Arms.heaves(amount)
 	_count = heaves * TUFTS
 	var last := 0.0
 	for n in _count:
-		var clump := Arms.make_tuft(sprig, n, 0.055)
+		var clump := Pat.piece(n, 0.85)
 		clump.visible = false
 		clump.top_level = true
 		add_child(clump)

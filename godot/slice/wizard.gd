@@ -6,7 +6,11 @@ extends Node3D
 
 const Figure := preload("res://slice/figure.gd")
 
+const Path := preload("res://slice/path.gd")
+
 const SIZE := 1.2
+const BRISK := 3.0                # m/s on an errand
+const UNSEEN := 16.0              # nobody watches him all the way across a valley
 const LOOK := {"model": "good_wizard", "skin": Color("ecbd9a"), "hair": Color("ece8df"), "style": "long", "beard": "long", "dress": "robe", "top": Color("3d5c94"), "trim": Color("dcb455"), "shawl": Color("2c3f74"), "hat": "wizard", "hat_colour": Color("35508a"),
 	"old": true, "nose": 1.7, "eyes": Color("4f86b5"), "smile": 1.3, "extra": ["shawl", "satchel"], "girth": 1.05}
 ## The one who cursed him: tall, gaunt and horned, in a torn cloak.
@@ -39,6 +43,7 @@ var _stroll := Vector3.ZERO       # offset from where he was put
 var _stroll_to := Vector3.ZERO
 var _stroll_in := 8.0
 var _placed := Vector3.INF
+var _way: Array = []              # corners still to pass on a walk, the last where it ends
 var _body := Figure.new()
 var _orbs: Array = []
 var _motes: Array = []
@@ -158,6 +163,20 @@ func evoke(f: float, target: Vector3) -> void:
 	_spell_at = target
 	_spell_quiet = 0.0
 
+## Walks to a place, round whatever stands between.
+func go_to(where: Vector3) -> void:
+	if going_to().distance_to(where) < 0.5:
+		return
+	position += _stroll                          # from where he really stands
+	_body.position = Vector3.ZERO
+	_stroll = Vector3.ZERO
+	_stroll_to = Vector3.ZERO
+	_placed = position
+	_way = Path.find(get_world_3d(), position, where)
+
+func going_to() -> Vector3:
+	return position if _way.is_empty() else _way[-1]
+
 func busy() -> bool:
 	return _spell >= 0.0 or _talk > 0.0
 
@@ -172,6 +191,7 @@ func _process(delta: float) -> void:
 		_placed = position
 		_stroll = Vector3.ZERO
 		_stroll_to = Vector3.ZERO
+		_way.clear()
 	_spell_quiet += delta
 	if _spell_quiet > 0.2:
 		_spell = -1.0
@@ -180,7 +200,10 @@ func _process(delta: float) -> void:
 		_wave = 1.8
 	if watch != Vector3.INF:
 		_met = near or (_met and global_position.distance_to(watch) < 12.0)
-	_wander(delta, near)
+	if _way.is_empty():
+		_wander(delta, near)
+	else:
+		_walk(delta)
 	_face(delta, near)
 	_talk = maxf(_talk - delta, 0.0)
 	_wave = maxf(_wave - delta, 0.0)
@@ -206,10 +229,35 @@ func _wander(delta: float, near: bool) -> void:
 		_step += gone.length() * 4.4
 	_body.position = _stroll
 
+## On an errand. He finishes what he is saying first, and stops for whoever
+## walks right up to him.
+func _walk(delta: float) -> void:
+	var stop := busy() or (watch != Vector3.INF and global_position.distance_to(watch) < 3.2)
+	_walking = move_toward(_walking, 0.0 if stop else 1.0, delta * 3.0)
+	if _walking <= 0.0 or stop:
+		return
+	var left := (BRISK if _seen() else UNSEEN) * _walking * delta
+	_step += minf(left, BRISK * delta) * 3.0
+	while left > 0.0 and not _way.is_empty():
+		var gap: Vector3 = _way[0] - position
+		if gap.length() <= left:
+			position = _way.pop_front()
+			left -= gap.length()
+		else:
+			position += gap.normalized() * left
+			left = 0.0
+	_placed = position
+
+func _seen() -> bool:
+	var camera := get_viewport().get_camera_3d()
+	return camera == null or (camera.global_position.distance_to(global_position) < 90.0 and camera.is_position_in_frustum(global_position + Vector3.UP))
+
 func _face(delta: float, near: bool) -> void:
 	var to := Vector3.ZERO
 	if _spell >= 0.0:
 		to = _spell_at - global_position
+	elif _walking > 0.2 and not _way.is_empty():
+		to = _way[0] - position
 	elif _walking > 0.2 and _stroll_to.distance_to(_stroll) > 0.05:
 		to = _stroll_to - _stroll
 	elif near or _talk > 0.0:

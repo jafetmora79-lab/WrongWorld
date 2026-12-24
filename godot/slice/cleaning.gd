@@ -2,6 +2,7 @@ extends Node3D
 ## The tool in your hands. Each kind of tool has its own way of taking moss off:
 ## grab, scraper, brush, rotary, vacuum, sprayer and staff.
 
+const Pat := preload("res://slice/pat.gd")
 const Finish := preload("res://slice/finish.gd")
 const Upgrades := preload("res://slice/upgrades.gd")
 const Arms := preload("res://slice/arms.gd")
@@ -514,14 +515,14 @@ func show_tool() -> void:
 		node.queue_free()
 	_reaching = {}
 	# a vacuum draws moss in, a sprayer throws water
-	stream.mesh = game.hand._sprig if spec().kind == "vacuum" else Handling.droplet(0.014, 0.34)
+	stream.mesh = Pat.crumb(1) if spec().kind == "vacuum" else Handling.droplet(0.014, 0.34)
 	stream.particle_flag_align_y = spec().kind == "sprayer"
 	stream.emission_sphere_radius = 0.6 if spec().kind == "vacuum" else 0.03
 	stream.angle_max = 360.0 if spec().kind == "vacuum" else 0.0
 	stream.spread = 3.0 if spec().kind == "vacuum" else 4.5
 	stream.material_override = null if spec().kind == "vacuum" else _wet
-	stream.scale_amount_min = 0.35 if spec().kind == "vacuum" else 0.5
-	stream.scale_amount_max = 0.75 if spec().kind == "vacuum" else 1.0
+	stream.scale_amount_min = 0.2 if spec().kind == "vacuum" else 0.5
+	stream.scale_amount_max = 0.55 if spec().kind == "vacuum" else 1.0
 	arms.reset()
 	arms.set_gloves(spec().id == "gloves")
 	if spec().kind != "grab":

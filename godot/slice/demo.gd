@@ -230,13 +230,15 @@ func dragon() -> void:
 	game.save_game()
 	game.replay = true                           # from here on nothing is saved
 	for part: Dictionary in game.hand.parts.values():
-		for shell: MeshInstance3D in part.shells:
+		for shell: MeshInstance3D in part.shells + part.get("ball_shells", []):
 			shell.visible = false
 		part.sprig_node.visible = false
 	for f: Dictionary in game.features.list:
 		for p: Dictionary in f.points:
 			if p.veil != null:
 				p.veil.visible = false
+			if p.sign != null and not p.open:
+				p.sign.visible = false
 	game.player.let_go()
 	game.wake()
 

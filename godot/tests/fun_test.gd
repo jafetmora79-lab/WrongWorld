@@ -147,13 +147,13 @@ func run() -> void:
 				check(false, "%s is a sensible size: %s" % [thing[0], box.size])
 			built.free()
 	var rich: float = game.bonus("magic")
-	var spot: Dictionary = s._spots[0]
+	var spot: Dictionary = s._spots.filter(func(t): return game.hand.parts[t.part].has[t.i])[0]      # one that nothing above has cleaned
 	game.player.global_position = s.where(spot) + Vector3(0, 1, 0)
 	await wait(40)
 	check(s.found.is_empty(), "under its moss nobody sees it")
 	game.hand._clear(game.hand.parts[spot.part], spot.i)
 	await wait(65)
-	check(s.found.has("1:0") and s._card.visible and s._title.text.contains("1 of 8"), "clear the moss and it is yours: %s" % s._title.text)
+	check(s.found.has(spot.key) and s._card.visible and s._title.text.contains("1 of 8"), "clear the moss and it is yours: %s" % s._title.text)
 	check(is_equal_approx(game.bonus("magic"), rich * 1.02), "and your moss is worth 2% more")
 	await wait(int(s.HOLD * 60))
 	check(s._show == null and not s._card.visible, "then it is put away")
@@ -199,17 +199,47 @@ func run() -> void:
 			game.features._check_done(f, true)
 	await wait(130)
 	check(game.finished[0][0] and game.turn_candidate() == 0, "his right hand is ready to turn")
+	var mage: Node3D = game.scenery.wizard
+	check(mage.position.distance_to(game.scenery.wizard_home) > 0.2 and mage.going_to() != mage.position, "the wizard sets out on foot")
+	check(await _walks(mage), "and never blinks from place to place")
 	var watch: Vector3 = game.hand.watch_spot(0)
 	check(Vector2(game.scenery.wizard.position.x - watch.x, game.scenery.wizard.position.z - watch.z).length() < 1.0, "the wizard comes to where he is wanted")
 	game.hand.turns[0] = 1
 	await wait(100)
+	check(mage.position.distance_to(game.scenery.wizard_home) > 1.0 or mage.going_to() == mage.position, "he walks home too")
+	check(await _walks(mage), "step by step")
 	check(game.scenery.wizard.position.distance_to(game.scenery.wizard_home) < 1.0, "and goes home after")
+	# ---- a save from when part of his forearm lay with his body ----
+	var table: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/giant/moss_points2.json"))
+	var fresh: Node3D = load("res://slice/giant.gd").new()
+	game.add_child(fresh)
+	fresh.hide()
+	var arm: Dictionary = fresh.parts.forearm_r
+	var clean := {}                              # as if he had cleaned the half of the arm toward the wrist
+	for i in arm.vertices.size():
+		if arm.ids[i] >= 0 and (arm.vertices[i] + arm.origin).z < 8.0:
+			clean[arm.ids[i]] = true
+	var made: Dictionary = fresh.save_state()
+	made.cut = "2"
+	for label: String in table:
+		var has := PackedByteArray()
+		for id in table[label]:
+			has.append(0 if id < 0 or clean.has(int(id)) else 1)
+		made[label] = Marshalls.raw_to_base64(has.compress(FileAccess.COMPRESSION_DEFLATE))
+	check(fresh.load_state(made), "a save from before the arm was mended still loads")
+	var wrong := 0
+	for i in arm.vertices.size():
+		if arm.has[i] and clean.has(arm.ids[i]):
+			wrong += 1
+	var kept_: int = Array(arm.has).count(1)
+	check(wrong == 0 and kept_ > 1000, "what was clean stays clean (%d wrong, %d still mossy)" % [wrong, kept_])
+	fresh.queue_free()
 	# ---- kept ----
 	game.autosave = true
 	check(game.save_game(), "it is saved")
 	await open(true)
 	s = game.surprise
-	check(s.found.has("1:0") and s.eggs.size() == 5 and s.pours >= s.DUCK_AFTER and s._duck != null, "what you found is still found")
+	check(s.found.has(spot.key) and s.eggs.size() == 5 and s.pours >= s.DUCK_AFTER and s._duck != null, "what you found is still found")
 	await open()
 	# a save from before any of this
 	check(game.surprise.found.is_empty(), "a new game starts with nothing found")
@@ -221,3 +251,16 @@ func run() -> void:
 		DirAccess.remove_absolute(SAVE + end)
 	print("RESULT %d failures" % failed)
 	quit(failed)
+
+## Follows him until he arrives: no step longer than a hurried one, never through the guardian.
+func _walks(mage: Node3D) -> bool:
+	var ok := true
+	for n in 3000:
+		var was := mage.position
+		await wait(1)
+		if mage.position.distance_to(was) > 16.0 * 0.1 + 0.05 or game.hand.height(mage.position.x, mage.position.z) > 3.0:
+			ok = false
+			print("  jump or wall at ", was, " -> ", mage.position)
+		if mage.going_to() == mage.position:
+			return ok
+	return false

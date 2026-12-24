@@ -10,7 +10,12 @@ uniform float veil = 0.0;    // 1: only its light, seeping out through the moss
 uniform float after = 0.0;   // how much a washed sign still shines
 uniform float flash = 0.0;   // the moment it breaks
 
-varying vec3 local;
+uniform float sunk = 0.0;    // how far below its full height it lies, in metres
+uniform float strength = 1.0; // of the veil
+
+void vertex() {
+	VERTEX -= NORMAL * sunk;
+}
 
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -35,7 +40,7 @@ void fragment() {
 		float haze = pow(max(1.0 - far, 0.0), 1.6) * (0.55 + 0.45 * noise(UV * 7.0 + TIME * 0.25));
 		ALBEDO = vec3(0.0);
 		EMISSION = ink.rgb * 1.3;
-		ALPHA = haze * 0.5 * beat;
+		ALPHA = haze * 0.5 * beat * strength;
 	} else {
 		float ragged = (noise(UV * 26.0) - 0.5) * 0.5;
 		float inked = smoothstep(0.3, 0.6, texture(wash, UV).r + ragged * 0.6);

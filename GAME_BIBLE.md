@@ -156,6 +156,19 @@ No prestige reset, no respawning moss, one currency.
 - **Surprises** (`slice/surprise.gd`): golden moss, a mossling, warm rain, a sneeze,
   a lost hen, a falling star, one every 80 to 130 seconds of work (sooner with
   clover). All good; missing one costs nothing.
+- **Loose moss** (`slice/pat.gd`, `pat.gdshader`): moss off the stone is torn cushions and
+  rolled mats with a fine short pile over brown root, never spikes. The same few shapes are
+  the handful in your hand, the roll on a scraper, the top of the sack, what flies, heaps and
+  the mossling. The coat on the guardian himself is the approved one (`shell.gdshader`).
+- **Signs lie under the moss** (`slice/features.gd`): made on the stone when you come within
+  45 m, below the lowest layer of the coat, so clearing it brings them to light bit by bit.
+  At 75% bare a sign can be washed.
+- **The mage walks** (`slice/wizard.gd` `go_to`, `slice/path.gd`): to a limb that is ready and
+  home again, round whatever stands in between. Out of your sight he hurries.
+- **Joints of the arm** (`slice/giant.gd` `_round_ends`, `_coat_knuckle`): both ends of wrist and
+  elbow are worn round, down to a mossed boulder between them, so nothing juts out whichever
+  way up they lie. The inside of the forearm used to be cut off with the torso; it belongs to
+  the arm since save cut "3", and older saves are carried over (`moss_points2.json`).
 - **What Osric left** (`slice/trinkets.gd`): one thing under the moss of each part,
   15 in all, telling what became of the last cleaner. Each makes moss worth 2% more.
 - **Oddities:** he is ticklish, the wizard loses patience, there is a duck, Button

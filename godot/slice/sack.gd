@@ -2,7 +2,7 @@ extends Node3D
 ## The bag as you hold it over a cauldron: rough cloth, round while it is full and
 ## limp once it is empty. Its mouth is up (+y); the middle of it is the origin.
 
-const Arms := preload("res://slice/arms.gd")
+const Pat := preload("res://slice/pat.gd")
 const ROUND := 26
 const MOUTH := 0.17
 ## [radius, height] up the outside, over the rim and down inside.
@@ -18,7 +18,7 @@ var _cord := StandardMaterial3D.new()
 var _moss: Node3D
 var _band: MeshInstance3D
 
-func setup(sprig: Mesh) -> void:
+func setup() -> void:
 	_cloth.shader = load("res://slice/sack.gdshader")
 	var body := MeshInstance3D.new()
 	body.mesh = _make()
@@ -35,7 +35,7 @@ func setup(sprig: Mesh) -> void:
 	_band.material_override = _cord
 	_band.position.y = 0.116
 	add_child(_band)
-	_moss = Arms.make_tuft(sprig, 5, 0.085)
+	_moss = Pat.piece(3, 0.95)
 	add_child(_moss)
 	for node: MeshInstance3D in [body, _band]:
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

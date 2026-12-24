@@ -5,6 +5,7 @@ extends Node3D
 ## Also here: what Osric left under the moss, a few things nobody tells you about,
 ## and the small reward for every tenth of a side.
 
+const Pat := preload("res://slice/pat.gd")
 const Trinkets := preload("res://slice/trinkets.gd")
 const Hen := preload("res://slice/hen.gd")
 const Kit := preload("res://slice/kit.gd")
@@ -356,43 +357,22 @@ func _sneeze() -> void:
 
 func _tuft(colour: Color, size: float) -> Node3D:
 	var out := Node3D.new()
-	var clump := MultiMeshInstance3D.new()
-	clump.multimesh = MultiMesh.new()
-	clump.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	clump.multimesh.use_colors = true
-	clump.multimesh.mesh = game.hand._sprig
-	clump.multimesh.instance_count = 90
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 4
-	for n in 90:
-		var a := rng.randf() * TAU
-		var r := sqrt(rng.randf())
-		var lean := Vector3(cos(a) * r, 0, sin(a) * r)
-		var spin := Basis(Vector3(lean.z, 0.001, -lean.x).normalized(), r * 1.1) * Basis(Vector3.UP, a)
-		clump.multimesh.set_instance_transform(n, Transform3D(spin.scaled_local(Vector3.ONE * rng.randf_range(1.3, 2.3)), lean * size * 0.55))
-		clump.multimesh.set_instance_color(n, colour * rng.randf_range(0.6, 1.0))
-	out.add_child(clump)
+	for n in 6:                                  # a clutch of cushions, one big and the rest round it
+		var a := n * TAU / 5.0
+		var part := Pat.piece(n, size * (5.6 if n == 0 else 3.0 + 0.7 * sin(n * 2.0)), colour, 0.35)
+		part.position = Vector3.ZERO if n == 0 else Vector3(cos(a), -0.05, sin(a)) * size * 0.62
+		part.rotation.y = a * 1.7
+		out.add_child(part)
 	return out
 
 ## A ball of moss with eyes, two feet, and a leaf it is proud of.
 func _mossling() -> Node3D:
 	var out := Node3D.new()
-	var fur := MultiMeshInstance3D.new()
-	fur.multimesh = MultiMesh.new()
-	fur.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	fur.multimesh.use_colors = true
-	fur.multimesh.mesh = game.hand._sprig
-	var ways: Array = []
-	for n in 170:                                # all over him but his face
-		var y := 1.0 - 2.0 * (n + 0.5) / 170.0
-		var way := Vector3(cos(n * 2.4) * sqrt(1.0 - y * y), y, sin(n * 2.4) * sqrt(1.0 - y * y))
-		if (way.z < 0.45 or absf(way.y - 0.05) > 0.62) and y > -0.8:
-			ways.append(way)
-	fur.multimesh.instance_count = ways.size()
-	for n in ways.size():
-		var turn := Basis(Quaternion(Vector3.UP, ways[n])) * Basis(Vector3.UP, n * 1.3)
-		fur.multimesh.set_instance_transform(n, Transform3D(turn.scaled_local(Vector3.ONE * (0.75 + 0.35 * sin(n * 5.1))), ways[n] * 0.23 + Vector3(0, 0.30, 0)))
-		fur.multimesh.set_instance_color(n, Color(0.20, 0.34, 0.06).lerp(Color(0.38, 0.52, 0.10), 0.5 + 0.5 * sin(n * 3.7)))
+	var fur := MeshInstance3D.new()              # long all over him, but short on his face
+	fur.mesh = Pat.build(func(way: Vector3) -> Vector3: return way * 0.262, func(way: Vector3) -> float:
+		return lerpf(0.012, 0.13, clampf(maxf((0.72 - way.z) * 3.0, (absf(way.y - 0.1) - 0.42) * 4.0), 0.0, 1.0)), 30, 20, 11)
+	fur.material_override = Pat.stuff(Color(0.27, 0.47, 0.05), 0.0, 75.0)
+	fur.position.y = 0.30
 	out.add_child(fur)
 	var kit := Kit.new(7)
 	kit.ball(Vector3(0.27, 0.27, 0.27), Vector3(0, 0.30, 0), Color("4f7a24"), 16)

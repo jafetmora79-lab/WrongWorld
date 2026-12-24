@@ -147,7 +147,7 @@ func _unhandled_input(event: InputEvent) -> void:
 ## How much of the moss has grown: 0 none, 1 all of it.
 func _moss(f: float) -> void:
 	for part: Dictionary in game.hand.parts.values():
-		for shell: MeshInstance3D in part.shells:
+		for shell: MeshInstance3D in part.shells + part.get("ball_shells", []):
 			shell.visible = f > 0.0
 			if shell.layers == 2:
 				shell.material_override.set_shader_parameter("grown", f)
@@ -156,6 +156,8 @@ func _moss(f: float) -> void:
 		for p: Dictionary in f_.points:
 			if p.veil != null:
 				p.veil.visible = f >= 1.0
+			if p.sign != null:
+				p.sign.visible = f >= 1.0
 
 func _dark(f: float) -> void:
 	_env.ambient_light_color = (_was.ambient as Color).lerp(Color("a48fd0"), f)

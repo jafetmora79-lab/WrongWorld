@@ -450,7 +450,8 @@ func run() -> void:
 	for n in range(1, Upgrades.EQUIPMENT.size()):
 		var state := snapshot()
 		# a spinning head works its ring bit by bit: one second says little about it
-		var seconds := 4 if Upgrades.EQUIPMENT[n].kind == "rotary" else 3      # the chest is hard work: a longer look evens it out
+		# and a staff strikes once a second or so: it takes ten to tell a quicker one apart
+		var seconds: int = {"rotary": 4, "staff": 10}.get(Upgrades.EQUIPMENT[n].kind, 3)      # the chest is hard work: a longer look evens it out
 		game.cleaning.flow = 0.0
 		got[n] = await use_tool(n, 60 * seconds) / float(seconds)
 		restore(state)

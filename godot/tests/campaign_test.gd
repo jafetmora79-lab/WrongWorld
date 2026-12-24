@@ -105,6 +105,7 @@ func run() -> void:
 	await wait(40)
 	check(game.waiting_for(0) != "" and game.turn_candidate() != 0, "the chain holds his right hand still: %s" % game.waiting_for(0))
 	var chain: Dictionary = game.features.find("chain_r")
+	check(chain.points[0].sign != null or chain.points[0].open, "a sign lies ready on the stone")
 	# the first anchor the way a player does it: stand by it, look, click
 	var at: Vector3 = game.features.spot(chain, 0)
 	var palm: Dictionary = game.hand.parts.hand_r

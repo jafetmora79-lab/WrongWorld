@@ -10,6 +10,7 @@ extends Node3D
 ##   sprayer   kicks when it opens, then a steady push, the left hand pumping
 ##   staffs    drawn back and loosed; every staff has its own spell
 
+const Pat := preload("res://slice/pat.gd")
 const Arms := preload("res://slice/arms.gd")
 
 const REST := {
@@ -139,7 +140,7 @@ func show_tool(node: Node3D, kind_: String, id_: String) -> void:
 		_split(SPINNING[id][0], SPINNING[id][1])
 	if kind == "scraper":
 		for k in 3 if grip == "wide" else 1:
-			var curl: Node3D = Arms.make_clump(game.hand._sprig, 30, k + 5)
+			var curl: Node3D = Pat.roll(0.9)
 			curl.position = tip_of() + Vector3((k - 1) * 0.2 if grip == "wide" else 0.0, 0.06, 0.03)
 			curl.visible = false
 			tool.add_child(curl)
@@ -152,11 +153,11 @@ func _dress_spray() -> void:
 		_spray.mesh = droplet(0.018, 0.09)
 		_spray.material_override = game.scenery._mat(Color("dff4ff"), 0.2, 0.5)
 	else:
-		_spray.mesh = game.hand._sprig
+		_spray.mesh = Pat.crumb()
 		_spray.material_override = null
-	_spray.color = Color.WHITE if wet else Color(0.22, 0.34, 0.07)
-	_spray.scale_amount_min = 0.5 if wet else 0.35
-	_spray.scale_amount_max = 1.4 if wet else 0.8
+	_spray.color = Color.WHITE if wet else Color.WHITE
+	_spray.scale_amount_min = 0.5 if wet else 0.18
+	_spray.scale_amount_max = 1.4 if wet else 0.5
 	_spray.angle_max = 0.0 if wet else 360.0
 	_spray.particle_flag_align_y = wet
 	_spray.emission_sphere_radius = 1.0 if wet else 0.7

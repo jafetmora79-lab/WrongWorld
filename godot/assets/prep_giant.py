@@ -73,8 +73,11 @@ def value_noise(p, scale, seed):
             + y(x(h(0, 0, 1), h(1, 0, 1)), x(h(0, 1, 1), h(1, 1, 1))) * f[:, 2])
 
 
-def classify(c):
-    """Which region each triangle belongs to, from its centre in source coordinates."""
+def classify(c, scale=None):
+    """Which region each triangle belongs to, from its centre in source coordinates.
+    The line through the armpit runs on through the inside of the forearm. Given the
+    scale, what it cut off there goes with the arm; without, it is left on his body,
+    as it was when the oldest saves were made."""
     x, z = c[:, 0], c[:, 2]
     region = np.full(len(c), "torso", dtype=object)
     region[z < NECK_Z] = "head"
@@ -87,6 +90,10 @@ def classify(c):
         hand_dir = fore / np.linalg.norm(fore)
         # the arm is whatever lies outward of the line through the armpit
         outer = (s[:, 0] < SHOULDER[0] + 0.02 + (s[:, 1] - SHOULDER[1]) * -0.28) & (z > NECK_Z - 0.02) & (z < 0.4)
+        if scale is not None:
+            below = (s - ELBOW) @ (upper / np.linalg.norm(upper)) > 0
+            # between hip and forearm there is open air: this line runs through it
+            outer |= below & (z < 0.4) & (np.abs(x) * scale > 19.5 + (18 + z * scale) * 0.25)
         region[outer] = "upperarm_" + side
         region[outer & ((s - ELBOW) @ (upper / np.linalg.norm(upper)) > 0)] = "forearm_" + side
         region[outer & ((s - WRIST) @ hand_dir > 0)] = "hand_" + side
@@ -276,16 +283,16 @@ def loops_of(tri_point):
     return [l for l in loops if len(l) >= 3]
 
 
-def regions_at(points, ankle_z):
+def regions_at(points, ankle_z, scale=None):
     """The region any point inside him belongs to."""
-    region = classify(points)
+    region = classify(points, scale)
     # the feet are cut from the legs: they stay as they lie while a leg rolls
     for side in ("r", "l"):
         region[(region == "leg_" + side) & (points[:, 2] > ankle_z)] = "foot_" + side
     return region
 
 
-def stone_ends(welded, t, planes, ankle_z):
+def stone_ends(welded, t, planes, ankle_z, scale):
     """The flat faces that close every cut. Each is the true cross-section of the
     sealed source on that plane, so the pieces on both sides get the same shape.
     Returns corners (n, 3, 3), the piece each belongs to and its outward normal."""
@@ -301,7 +308,7 @@ def stone_ends(welded, t, planes, ankle_z):
             tris = flat[0][flat[3]]
             axis = np.array([nx, 0.0, nz]) / np.hypot(nx, nz)
             mid = tris.mean(1)
-            behind, ahead = regions_at(mid - axis * 2e-4, ankle_z), regions_at(mid + axis * 2e-4, ankle_z)
+            behind, ahead = (regions_at(mid + axis * way, ankle_z, scale) for way in (-2e-4, 2e-4))
             cross = np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0]) @ axis
             forward = np.where((cross > 0)[:, None, None], tris, tris[:, ::-1])
             for i in np.nonzero((behind != ahead) & (np.abs(cross) > 1e-10))[0]:
@@ -396,8 +403,10 @@ def main():
     welded = pos[first]
 
     centres = pos[tri].mean(1)
-    region = regions_at(centres, ANKLE / scale)
-    ends, end_region, end_facing = stone_ends(welded, weld[tri], planes, ANKLE / scale)
+    region = regions_at(centres, ANKLE / scale, scale)
+    # the joints and the way he lies are measured on the first cut, so nothing else moves
+    first_cut = join_islands(regions_at(centres, ANKLE / scale), weld[tri])
+    ends, end_region, end_facing = stone_ends(welded, weld[tri], planes, ANKLE / scale, scale)
     # scraps cut off on the wrong side of a joint (with their ends) rejoin their neighbour
     _, both = np.unique(np.round(np.concatenate([welded[weld[tri]], ends]).reshape(-1, 3), 5), axis=0, return_inverse=True)
     joined = join_islands(np.concatenate([region, end_region]), both.reshape(-1, 3))
@@ -445,7 +454,7 @@ def main():
 
     game = to_game(welded) + lift
     arm = np.zeros(len(welded), bool)
-    arm[weld[tri[np.array([r.split("_")[0] in ("upperarm", "forearm", "hand") for r in region])]]] = True
+    arm[weld[tri[np.array([r.split("_")[0] in ("upperarm", "forearm", "hand") for r in first_cut])]]] = True
     settle = Settle(game, arm)
     upright = game
     game = settle.points(game)
@@ -459,7 +468,7 @@ def main():
         for joint, a, b in (("wrist", "forearm_", "hand_"), ("elbow", "upperarm_", "forearm_"),
                             ("hip", "torso", "leg_"), ("ankle", "leg_", "foot_")):
             first = a if a == "torso" else a + side
-            ring = game[np.intersect1d(weld[tri[region == first]], weld[tri[region == b + side]])]
+            ring = game[np.intersect1d(weld[tri[first_cut == first]], weld[tri[first_cut == b + side]])]
             middle = (ring.min(0) + ring.max(0)) / 2
             normal_ = np.linalg.svd(ring - ring.mean(0))[2][2]
             info["rings"][f"{joint}_{side}"] = {"centre": middle.round(3).tolist(), "normal": normal_.round(4).tolist(), "points": len(ring)}

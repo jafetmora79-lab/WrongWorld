@@ -73,6 +73,14 @@ func _patch(part: Dictionary, up: Vector3, lift: float, size: float) -> ArrayMes
 			st.add_vertex(vertices[v] + normals[v] * lift)
 	return st.commit()
 
+## Buried it lies flat on the stone, under the lowest layer of the moss; once it
+## is free it stands a finger proud, clear of the stone's own grain.
+func rise(free: bool) -> void:
+	_mat.set_shader_parameter("sunk", 0.0 if free else 0.02)
+
+func fade(strength: float) -> void:
+	_mat.set_shader_parameter("strength", clampf(strength, 0.0, 1.0))
+
 ## Wipes the ink around a spot (in the part's space) for this long. Returns how
 ## much came off.
 func wipe(at: Vector3, amount: float) -> float:

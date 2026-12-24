@@ -19,7 +19,8 @@ const AncientSign := preload("res://slice/sign.gd")
 const BINDING := ["heart", "chain"]   # a limb cannot turn while one of these holds
 const SEEPING := ["heart", "chain", "seal"]   # these glow up through the moss
 const CURSE_REACH := 4.5
-const EXPOSED := 0.65                 # share cleared around a sign before it shows
+const EXPOSED := 0.75                 # share cleared around a sign before it can be washed
+const BURIED := 45.0                  # signs this near lie ready under the moss
 const REACH := 7.0                    # how far off a sign can be washed
 const COLOURS := {"find": Color("38c8ff"), "heart": Color("ff1f3a"), "chain": Color("a63dff"), "joint": Color("54e05a"),
 	"lantern": Color("ffb52e"), "vent": Color("8fd8ff"), "seal": Color("ff2ea6"), "face": Color("ffc27a")}
@@ -86,7 +87,7 @@ func uncovered(f: Dictionary, k: int) -> float:
 ## The mossy point nearest to a spot given as fractions of the piece's box.
 func _anchor(label: String, want: Vector3, side: int) -> int:
 	var part: Dictionary = game.hand.parts[label]
-	var target: Vector3 = part.box.position + part.box.size * want
+	var target: Vector3 = part.frame.position + part.frame.size * want
 	var best := -1
 	var gap := INF
 	for i in part.vertices.size():
@@ -298,21 +299,26 @@ func _wither(f: Dictionary) -> void:
 func _shine(f: Dictionary) -> float:
 	return 0.0 if f.type in SEEPING else 0.45
 
-func _show(f: Dictionary, p: Dictionary) -> void:
+## The sign itself lies on the stone long before anyone finds it: `bury` puts it
+## there, under the coat, so that it comes to light as the moss comes off.
+func _show(f: Dictionary, p: Dictionary, bury := false) -> void:
 	var part: Dictionary = game.hand.parts[f.part]
 	var picture: String = "bind%d" % (p.n % 3) if f.type == "chain" else PICTURES[f.type]
-	if not p.open:
+	if not p.open and f.type in SEEPING:
 		if p.veil == null:
 			p.veil = AncientSign.new(part, p.i, picture, COLOURS[f.type], true)
 			p.veil.visibility_range_end = 90.0
 			part.node.add_child(p.veil)
-		return
-	if p.veil != null:
+	elif p.veil != null:
 		p.veil.queue_free()
 		p.veil = null
-	if p.sign == null:
+	if p.sign == null and (p.open or bury):
 		p.sign = AncientSign.new(part, p.i, picture, COLOURS[f.type])
+		p.sign.visibility_range_end = 120.0
 		part.node.add_child(p.sign)
+	if p.sign == null:
+		return
+	p.sign.rise(p.open)
 	if (f.done or p.hits > 0) and p.sign.washed < 1.0:
 		p.sign.finish(_shine(f), true)
 
@@ -345,16 +351,30 @@ func update(delta: float) -> void:
 	if _check > 0.0 or game.turning >= 0:
 		return
 	_check = 0.4
+	var gap := BURIED                              # one a time, the nearest first: making one takes a moment
+	var next := []
 	for f in list:
 		if f.done:
 			continue
 		var part: Dictionary = game.hand.parts[f.part]
 		for k in f.points.size():
 			var p: Dictionary = f.points[k]
-			if p.open or uncovered(f, k) < EXPOSED:
+			if p.open:
+				continue
+			var bare := uncovered(f, k)
+			if p.veil != null:                       # its haze thins out as the sign itself comes through
+				p.veil.fade(1.0 - bare / EXPOSED)
+			if bare < EXPOSED:
+				if p.sign == null:
+					var off := spot(f, k).distance_to(game.player.global_position)
+					if off < gap:
+						gap = off
+						next = [f, p]
 				continue
 			_uncover(f, k)
 		_check_done(f)
+	if not next.is_empty():
+		_show(next[0], next[1], true)
 	for event: Dictionary in game.hand.stirrings():
 		var side: int = game.hand.settled_side(event.area)
 		if not stirred.has(event.id) and game.area_open(event.area) and game.hand.clean_share(event.area, side) >= event.share:

@@ -47,6 +47,14 @@ var left: Array = []
 var turns: Array = []            # per area: how often it has turned
 var joints := {}
 var _foot := PackedFloat32Array()
+## The boxes that places on these pieces are given in. They grew or shrank when the
+## inside of the forearm was given back to the arm; the places stay where they were.
+const FRAMES := {
+	"torso": [Vector3(-35.062, -3.863, -13.471), Vector3(69.301, 28.748, 53.006)],
+	"forearm_r": [Vector3(-4.430, -10.432, -22.258), Vector3(19.606, 19.704, 24.706)],
+	"forearm_l": [Vector3(-14.922, -10.423, -22.424), Vector3(19.252, 19.677, 24.822)],
+}
+
 var _rings := {}                 # joint -> {centre, normal}: where the pieces meet
 var _sprig: ArrayMesh
 var _rock: ShaderMaterial
@@ -68,6 +76,9 @@ func _ready() -> void:
 		for label in AREAS[a].parts:
 			_add_part(label, a)
 	left = total.duplicate(true)
+	for part: Dictionary in parts.values():
+		if part.has("knuckle"):
+			_coat_knuckle(part)
 	_build_upper()
 	_close_gaps()
 
@@ -214,8 +225,61 @@ func _bed(part: Dictionary, f: float) -> Basis:
 	var way := 1.0 if part.name.ends_with("r") else -1.0
 	return Basis(out.cross(Vector3.UP), deg_to_rad(tilt.y)) * Basis(out, deg_to_rad(tilt.x) * way)
 
-## The boulder his wrist turns on. It sits in the seam between hand and forearm,
-## so however the hand settles there is stone behind the gap and not daylight.
+## His arm is cut from one stone along flat planes. Seen from above
+## that is a clean seam, but once one of them has rolled over, whatever is wider
+## than the other sticks out as a torn ledge. So both ends of a joint are worn
+## round, down to the boulder between them, and look the same whichever way up they lie.
+## Points only move: their number and order stay, so every save still fits.
+const WORN := 5.0                 # how far up a piece it reaches, in metres
+const JOINTS := {"wrist": {"across": 5.6, "of": ["hand", "forearm"], "ball": Vector3(6.4, 6.0, 4.4)},      # ball: across, up, along the arm
+	"elbow": {"across": 6.2, "of": ["forearm", "upperarm", "torso"], "ball": Vector3(6.9, 6.7, 4.6)}}
+
+func _round_ends(label: String, vertices: PackedVector3Array, normals: PackedVector3Array, indices: PackedInt32Array, data: PackedColorArray) -> void:
+	if _rings.is_empty():
+		return
+	for joint: String in JOINTS:
+		if label.get_slice("_", 0) in JOINTS[joint].of:
+			for side in ["r", "l"]:
+				if label == "torso" or label.ends_with(side):
+					_round_end(_rings[joint + "_" + side], JOINTS[joint].across, vertices, normals, indices, data)
+
+func _round_end(ring: Dictionary, across: float, vertices: PackedVector3Array, normals: PackedVector3Array, indices: PackedInt32Array, data: PackedColorArray) -> void:
+	var middle := Vector3.ZERO
+	for v in vertices:
+		middle += v
+	var into: Vector3 = ring.normal * signf((middle / vertices.size() - ring.centre).dot(ring.normal))
+	var moved := {}
+	for i in vertices.size():
+		var off: Vector3 = vertices[i] - ring.centre
+		var deep := maxf(off.dot(into), 0.0)
+		if deep >= WORN or off.length() > 16.0:
+			continue
+		var side := off - into * off.dot(into)
+		var wide := side.length()
+		if wide > across:
+			# full strength at the cut, none further up, and none off to the side where it joins the body
+			var worn := pow(1.0 - deep / WORN, 2.0) * (1.0 - smoothstep(11.0, 15.0, wide))
+			vertices[i] += side / wide * ((across - wide) * worn + _noise.get_noise_3dv(vertices[i] * 6.0) * 0.5 * worn * minf(deep, 1.0))
+			moved[i] = true
+	# smooth light over the new shape: points in one place share a normal
+	var sums := {}
+	for t in range(0, indices.size(), 3):
+		var a := indices[t]
+		var b := indices[t + 1]
+		var c := indices[t + 2]
+		if data[a].r > 0.5 or not (moved.has(a) or moved.has(b) or moved.has(c)):
+			continue
+		var face := (vertices[c] - vertices[a]).cross(vertices[b] - vertices[a])
+		for v: int in [a, b, c]:
+			var key := Vector3i((vertices[v] * 200.0).round())
+			sums[key] = sums.get(key, Vector3.ZERO) + face
+	for i: int in moved:
+		var sum: Vector3 = sums.get(Vector3i((vertices[i] * 200.0).round()), Vector3.ZERO)
+		if data[i].r < 0.5 and sum.length() > 0.0001:
+			normals[i] = sum.normalized()
+
+## The boulder his wrist or elbow turns on. It sits in the seam between two pieces,
+## so however they settle there is stone behind the gap and not daylight.
 func _add_knuckle(part: Dictionary) -> void:
 	var ball := SphereMesh.new()
 	ball.radial_segments = 32
@@ -223,7 +287,7 @@ func _add_knuckle(part: Dictionary) -> void:
 	var arrays := ball.get_mesh_arrays()
 	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
-	var size := Vector3(6.4, 5.7, 3.6)           # across, up, along the arm
+	var size: Vector3 = JOINTS["wrist" if part.name.begins_with("hand") else "elbow"].ball
 	var tint := PackedColorArray()
 	for i in points.size():
 		normals[i] = (normals[i] / size).normalized()
@@ -249,6 +313,88 @@ func _add_knuckle(part: Dictionary) -> void:
 	(node.get_child(0) as StaticBody3D).collision_layer = 2
 	part.knuckle = node
 
+## The boulders are mossed over like the rest of him. Nobody has to clean them:
+## each point of one goes bare with the nearest points of the two pieces it joins.
+func _coat_knuckle(part: Dictionary) -> void:
+	var node: MeshInstance3D = part.knuckle
+	var to_world: Transform3D = Transform3D(Basis.IDENTITY, part.rig.base) * node.transform
+	var middle := to_world.origin
+	var joint: Dictionary = JOINTS["wrist" if part.name.begins_with("hand") else "elbow"]
+	var ball := SphereMesh.new()
+	ball.radial_segments = 20
+	ball.rings = 11
+	var arrays := ball.get_mesh_arrays()
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var lookup := PackedVector2Array()
+	var coat := PackedVector2Array()
+	for i in points.size():
+		var way := points[i].normalized()
+		points[i] = way * joint.ball
+		normals[i] = (way / joint.ball).normalized()
+		lookup.append(Vector2(i, 0))
+		coat.append(Vector2(0.3, 0.0))
+	part.over = []                               # [piece, for each point the vertex of that piece nearest to it]
+	for of: String in joint.of:
+		var label: String = of if of == "torso" else of + "_" + part.name.right(1)
+		var piece: Dictionary = parts[label]
+		var near := PackedInt32Array()
+		for i in piece.vertices.size():
+			var off: Vector3 = piece.vertices[i] + piece.origin - middle
+			if i % 2 == 0 and piece.share[i] > 0.0 and off.length_squared() < 81.0 and absf(off.dot(part.rig.axis)) < 3.0 and piece.coat[i].x > 0.0:
+				near.append(i)
+		if near.is_empty():
+			continue
+		var nearest := PackedInt32Array()
+		var gaps := PackedFloat32Array()
+		for p in points:
+			var at: Vector3 = to_world * p - piece.origin
+			var best := -1
+			var gap := INF
+			for i in near:
+				var d: float = piece.vertices[i].distance_squared_to(at)
+				if d < gap:
+					gap = d
+					best = i
+			nearest.append(best)
+			gaps.append(gap)
+		part.over.append([label, nearest, gaps])
+	var shell := []
+	shell.resize(Mesh.ARRAY_MAX)
+	shell[Mesh.ARRAY_VERTEX] = points
+	shell[Mesh.ARRAY_NORMAL] = normals
+	shell[Mesh.ARRAY_INDEX] = arrays[Mesh.ARRAY_INDEX]
+	shell[Mesh.ARRAY_TEX_UV] = lookup
+	shell[Mesh.ARRAY_TEX_UV2] = coat
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, shell)
+	part.ball_image = Image.create_empty(points.size(), 1, false, Image.FORMAT_R8)
+	part.ball_mask = ImageTexture.create_from_image(part.ball_image)
+	part.ball_shells = []
+	for s in SHELLS:
+		var mat := ShaderMaterial.new()
+		mat.shader = load("res://slice/shell.gdshader")
+		mat.set_shader_parameter("mask", part.ball_mask)
+		mat.set_shader_parameter("layer", float(s) / (SHELLS - 1))
+		var coat_node := MeshInstance3D.new()
+		coat_node.mesh = mesh
+		coat_node.material_override = mat
+		coat_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		coat_node.layers = 2
+		node.add_child(coat_node)
+		part.ball_shells.append(coat_node)
+	_shade_knuckle(part)
+
+func _shade_knuckle(part: Dictionary) -> void:
+	for n in part.ball_image.get_width():
+		var best: Array = part.over[0]           # whichever piece lies closest here
+		for o: Array in part.over:
+			if o[2][n] <= best[2][n]:
+				best = o
+		var mossy: bool = parts[best[0]].has[best[1][n]] == 1
+		part.ball_image.set_pixel(n, 0, Color(1.0 if mossy else 0.0, 0, 0))
+	part.ball_mask.update(part.ball_image)
+
 func _add_part(label: String, area_index: int) -> void:
 	var arrays := _mesh_arrays(label)
 	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
@@ -256,6 +402,7 @@ func _add_part(label: String, area_index: int) -> void:
 	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
 	var data: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
 	var count := vertices.size()
+	_round_ends(label, vertices, normals, indices, data)
 	var ids := PackedInt32Array()  # which source point each vertex is; -1 on cut faces
 	for tag: Vector2 in arrays[Mesh.ARRAY_TEX_UV2]:
 		ids.append(roundi(tag.x) + roundi(tag.y) * 256 - 1)
@@ -265,6 +412,8 @@ func _add_part(label: String, area_index: int) -> void:
 
 	var part := {"name": label, "area_index": area_index, "has": PackedByteArray(), "side": PackedByteArray(),
 		"buckets": {}, "dirty": false, "sprigs": {}, "origin": Vector3.ZERO, "rig": _rig(label)}
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_NORMAL] = normals
 	var node := Node3D.new()
 	if part.rig.is_empty():
 		add_child(node)
@@ -284,7 +433,7 @@ func _add_part(label: String, area_index: int) -> void:
 		part.droop = _droop(label, rig.axis, vertices)
 		part.roll.basis = _bed(part, 0.0)
 		part.roll.position += _sunk(part, 0.0)
-		if label.begins_with("hand"):
+		if label.begins_with("hand") or label.begins_with("forearm"):
 			_add_knuckle(part)
 		arrays[Mesh.ARRAY_VERTEX] = vertices
 	part.node = node
@@ -304,6 +453,7 @@ func _add_part(label: String, area_index: int) -> void:
 		low = low.min(vertices[i])
 		high = high.max(vertices[i])
 	part.box = AABB(low, high - low)
+	part.frame = AABB(FRAMES[label][0], FRAMES[label][1]) if FRAMES.has(label) and not _rings.is_empty() else part.box
 	var body := StaticBody3D.new()
 	var shape := CollisionShape3D.new()
 	var concave := ConcavePolygonShape3D.new()
@@ -807,6 +957,9 @@ func bare(a: int, side: int) -> void:
 
 func _process(_delta: float) -> void:
 	for part in parts.values():
+		if part.has("over") and part.over.any(func(o): return parts[o[0]].dirty):
+			_shade_knuckle(part)
+	for part in parts.values():
 		if part.dirty:
 			part.dirty = false
 			part.image.set_data(WIDTH, part.image.get_height(), false, Image.FORMAT_R8, part.pixels)
@@ -905,7 +1058,7 @@ func centre(a: int) -> Vector3:
 # ---------- saving ----------
 
 func save_state() -> Dictionary:
-	var data := {"buried": "1", "cut": "2"}  # which rules this save was made under
+	var data := {"buried": "1", "cut": "3"}  # which rules this save was made under
 	for label in parts:
 		data[label] = Marshalls.raw_to_base64(parts[label].has.compress(FileAccess.COMPRESSION_DEFLATE))
 	return data
@@ -933,13 +1086,14 @@ func load_state(data: Dictionary) -> bool:
 ## Saves from before the joints were recut list moss against the old pieces.
 ## Carry each entry over to the point of the new piece that stands where it did.
 func _from_old_cut(data: Dictionary) -> Dictionary:
-	if data.has("cut") or not parts.has("torso"):
+	if data.get("cut", "") == "3" or not parts.has("torso"):
 		return data
-	var points: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/giant/moss_points.json"))
+	var second := data.has("cut")            # made while part of the forearm still lay with the body
+	var points: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/giant/moss_points%s.json" % ("2" if second else "")))
 	var moss := {}  # source point -> still mossy
 	for label: String in data:
-		var table: Dictionary = points.old
-		if label.begins_with("leg_") and not data.has("foot_" + label.right(1)):
+		var table: Dictionary = points if second else points.old
+		if not second and label.begins_with("leg_") and not data.has("foot_" + label.right(1)):
 			table = points.old_whole
 		if not table.has(label):
 			continue
@@ -951,6 +1105,8 @@ func _from_old_cut(data: Dictionary) -> Dictionary:
 			moss[int(ids[i])] = raw[i]
 	var out := data.duplicate()
 	for label: String in parts:
+		if second and not points.has(label):
+			continue                         # this piece is as it was
 		var has := PackedByteArray()
 		for id: int in parts[label].ids:
 			has.append(moss.get(id, 1) if id >= 0 else 0)

@@ -3,6 +3,7 @@ extends Node3D
 ## off by the handful, pour it into the cauldron and hold whatever tool is out.
 ## Everything here is in the camera's space: -z ahead, +x to the right.
 
+const Pat := preload("res://slice/pat.gd")
 const Rig := preload("res://slice/rig.gd")
 const Sack := preload("res://slice/sack.gd")
 ## Emptying the sack, in seconds: the first heave, each heave, and when in it the moss leaves.
@@ -55,11 +56,11 @@ func setup(owner_game: Node) -> void:
 	game = owner_game
 	_dress()
 	for i in 2:
-		var clump := make_clump(game.hand._sprig, 34, i)
+		var clump := Pat.piece(i, 1.15)
 		clump.visible = false
 		add_child(clump)
 		_clumps.append(clump)
-	sack.setup(game.hand._sprig)
+	sack.setup()
 	sack.visible = false
 	add_child(sack)
 
@@ -117,54 +118,6 @@ static func _measured(node: MeshInstance3D) -> ArrayMesh:
 	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 	out.surface_set_material(0, node.mesh.surface_get_material(0))
 	return out
-
-## A round tuft of moss: a dark heart with short shoots all over it.
-static func make_tuft(sprig: Mesh, seed_: int, radius: float) -> Node3D:
-	var tuft := make_clump(sprig, 40, seed_)
-	var mm := tuft.multimesh
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 90 + seed_
-	for n in mm.instance_count:
-		var y := 1.0 - 2.0 * (n + 0.5) / mm.instance_count
-		var a := n * 2.39996
-		var way := Vector3(cos(a) * sqrt(1.0 - y * y), y, sin(a) * sqrt(1.0 - y * y))
-		var turn := Basis(Quaternion(Vector3.UP, way)) if way.y > -0.99 else Basis(Vector3.RIGHT, PI)
-		mm.set_instance_transform(n, Transform3D(turn.scaled(Vector3.ONE * radius * rng.randf_range(2.2, 3.6)), way * radius * 0.7))
-		mm.set_instance_color(n, Color(0.10, 0.22, 0.04).lerp(Color(0.38, 0.48, 0.10), rng.randf()) if n % 7 else Color(0.20, 0.13, 0.05))
-	var heart := SphereMesh.new()
-	heart.radius = radius
-	heart.height = radius * 1.8
-	heart.radial_segments = 10
-	heart.rings = 6
-	var dark := StandardMaterial3D.new()
-	dark.albedo_color = Color(0.13, 0.20, 0.05)
-	dark.roughness = 1.0
-	var node := MeshInstance3D.new()
-	node.mesh = heart
-	node.material_override = dark
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	tuft.add_child(node)
-	return tuft
-
-## A torn handful: shoots pointing every way, with dark roots beneath.
-static func make_clump(sprig: Mesh, count: int, seed_: int) -> MultiMeshInstance3D:
-	var node := MultiMeshInstance3D.new()
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_colors = true
-	mm.mesh = sprig
-	mm.instance_count = count
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 40 + seed_
-	for n in count:
-		var way := Vector3(rng.randfn(), rng.randfn() + 0.5, rng.randfn()).normalized()
-		var turn := Basis(Quaternion(Vector3.UP, way)) if way.y > -0.99 else Basis(Vector3.RIGHT, PI)
-		mm.set_instance_transform(n, Transform3D(turn.scaled(Vector3.ONE * rng.randf_range(0.32, 0.6)), way * rng.randf_range(0.0, 0.045)))
-		var roots := way.y < -0.15
-		mm.set_instance_color(n, Color(0.13, 0.08, 0.04) if roots else Color(0.10, 0.22, 0.04).lerp(Color(0.36, 0.46, 0.09), rng.randf()))
-	node.multimesh = mm
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return node
 
 func set_gloves(on: bool) -> void:
 	gloved = on
