@@ -213,6 +213,7 @@ the moon sponge. Without the sponge a sign cannot be washed.
 
 ## Screen and prices
 - `slice/look.gd` holds every font, colour and shape; `hud.gd` is the play screen, `shop.gd` the workshop. Change the look there, never in the screens.
+- The play screen is one system: one dark leather board, three sizes of words (`BIG`, `WORD`, `SMALL`; nothing smaller than 16), one size of tile. Gold means "this one" or "you can have it now". Parchment is only for what people say and what you find. What is no use now is hidden: power shows near the wizard or when a part can turn, what to do fades after nine seconds (H brings it back), the next upgrade waits until the first steps are over.
 - Fonts: Fredoka (titles, buttons, the logo) and Nunito (everything else), under the Open Font License (`assets/fonts/`).
 - Prices live in `tools/balance.py` and are written into `upgrades.gd` with `--write`. A price never falls along the list, so every shop list runs from cheap to dear.
 - The cauldron is the Meshy model made ready by `assets/prep_cauldron.py`; the brew is made in `slice/brew.gd`.

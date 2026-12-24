@@ -61,11 +61,11 @@ class Marker extends Control:
 var game: Node
 var step := DONE
 var marker := Marker.new()
-var _count := Look.words("", 13, Look.heavy(), Look.LEAF)
-var _name := Look.words("", 20, Look.title(), Look.PEN)
-var _text := Look.words("", 16, Look.bold(), Look.PEN)
+var _count := Look.words("", Look.SMALL, Look.bold(), Look.MOSS)
+var _name := Look.words("", Look.WORD, Look.title())
+var _text := Look.words("", Look.SMALL)
 var _keys := HFlowContainer.new()
-var _meter := Look.Meter.new(250, 8, Color("6fae2c"))
+var _meter := Look.Meter.new(270, 8)
 var _look_in := 0.0
 var _age := 0.0
 var _open_for := 0.0
@@ -75,25 +75,22 @@ func setup(owner_game: Node) -> void:
 	marker.game = game
 	mouse_filter = MOUSE_FILTER_IGNORE
 	size_flags_horizontal = SIZE_SHRINK_BEGIN
-	var card := Look.plate("parchment", 11)
-	card.content_margin_left = 19
-	card.content_margin_right = 19
-	card.content_margin_top = 11
-	card.content_margin_bottom = 14
-	_meter.track = Color(0.23, 0.14, 0.07, 0.42)
+	var card := Look.plate("board", 12)
+	card.content_margin_left = 18
+	card.content_margin_right = 18
 	add_theme_stylebox_override("panel", card)
-	var rows := Look.column(2)
+	var rows := Look.column(4)
 	_keys.add_theme_constant_override("h_separation", 12)
 	_keys.add_theme_constant_override("v_separation", 3)
 	var top := Look.row(10)
 	_count.size_flags_horizontal = SIZE_EXPAND_FILL
 	top.add_child(_count)
-	top.add_child(Look.key("T", 10))
-	top.add_child(Look.words("skip", 12, Look.bold(), Look.FAINT))
+	top.add_child(Look.key("T"))
+	top.add_child(Look.words("skip", Look.SMALL, null, Look.QUIET))
 	rows.add_child(top)
 	rows.add_child(_name)
 	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_text.custom_minimum_size.x = 250
+	_text.custom_minimum_size.x = 270
 	_text.add_theme_constant_override("line_spacing", -5)
 	rows.add_child(_text)
 	rows.add_child(_meter)
@@ -124,7 +121,7 @@ func _open() -> void:
 	_open_for = OPEN
 	_look_in = 0.0
 	_name.text = STEPS[step][1]
-	_count.text = "First steps   %d / %d" % [step + 1, STEPS.size()]
+	_count.text = "Step %d of %d" % [step + 1, STEPS.size()]
 	_show_keys(STEPS[step][3])
 
 func _show_keys(keys: Array) -> void:
@@ -137,8 +134,8 @@ func _show_keys(keys: Array) -> void:
 		node.queue_free()
 	for pair: Array in keys + ([["H", "show me where"]] if id() != "end" else []):
 		var one := Look.row(7)
-		one.add_child(Look.key(pair[0], 12))
-		one.add_child(Look.words(pair[1], 14, Look.bold(), Look.PEN))
+		one.add_child(Look.key(pair[0]))
+		one.add_child(Look.words(pair[1], Look.SMALL))
 		_keys.add_child(one)
 
 func update(delta: float) -> void:

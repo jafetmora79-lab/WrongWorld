@@ -167,15 +167,14 @@ def dial(name, size=560):
 
 
 def slot(name, on):
-    """A hollow lined with dark green cloth: leather, wood and brass stand out on it."""
+    """A hollow in the same leather, lit in the middle so that leather, wood and brass stand out in it."""
     n = 240
     d = rounded(n, n, 14, 46)
     wide = 16 if on else 12
     y, x = np.mgrid[0:n, 0:n] + 0.5
-    weave = 0.93 + 0.07 * np.sin(x * 1.05) * np.sin(y * 1.05) + 0.10 * (noise(n, n, 20, 61) - 0.5)
     middle = np.exp(-((x - n / 2) ** 2 + (y - n * 0.46) ** 2) / (2 * 62.0 ** 2))[..., None]
-    low, high = ((0.055, 0.125, 0.105), (0.36, 0.56, 0.36)) if on else ((0.040, 0.085, 0.075), (0.13, 0.23, 0.19))
-    body = (np.array(low) * (1 - middle) + np.array(high) * middle) * weave[..., None]
+    low, high = ((0.20, 0.13, 0.07), (0.62, 0.47, 0.27)) if on else ((0.085, 0.060, 0.045), (0.25, 0.185, 0.135))
+    body = (np.array(low) * (1 - middle) + np.array(high) * middle)
     body *= (0.30 + 0.70 * smooth(0, 30, d - wide))[..., None]
     a = smooth(-1, 1, d)
     frame = metal(rim(d, wide), GOLD if on else BRONZE, 63)
@@ -256,6 +255,7 @@ if __name__ == "__main__":
     board("board_gold.png", 200, 480, 21, 34, 13, corners=False, tone=(0.300, 0.205, 0.115), trim=GOLD)
     board("button.png", 176, 720, 31, 30, 12, tone=(0.285, 0.185, 0.115), corners=False)
     board("button_on.png", 176, 720, 31, 30, 14, tone=(0.50, 0.335, 0.165), trim=GOLD, corners=False)
+    board("button_go.png", 176, 720, 31, 30, 13, tone=(0.52, 0.80, 0.32), trim=GOLD, corners=False)
     parchment("parchment.png", 320, 960, 51)
     dial("dial.png")
     slot("slot.png", False)

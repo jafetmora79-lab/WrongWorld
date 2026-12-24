@@ -242,15 +242,8 @@ func _row(up: Dictionary) -> Control:
 	buy.focus_mode = FOCUS_NONE
 	buy.text = "Buy   %s" % Look.number(up.price) if can else Look.number(up.price)
 	buy.disabled = not can
-	buy.add_theme_font_override("font", Look.heavy())
-	buy.add_theme_font_size_override("font_size", 20)
-	for state in ["font_color", "font_hover_color", "font_pressed_color"]:
-		buy.add_theme_color_override(state, Look.DARK)
+	Look.buying(buy, 20, StyleBoxEmpty.new())
 	buy.add_theme_color_override("font_disabled_color", Color(Look.INK, 0.85 if open_ else 0.45))
-	buy.add_theme_stylebox_override("normal", Look.box(Look.MOSS, 10, 6))
-	buy.add_theme_stylebox_override("hover", Look.box(Look.MOSS.lightened(0.3), 10, 6))
-	buy.add_theme_stylebox_override("pressed", Look.box(Look.MOSS.darkened(0.2), 10, 6))
-	buy.add_theme_stylebox_override("disabled", StyleBoxEmpty.new())
 	buy.mouse_filter = MOUSE_FILTER_PASS
 	buy.pressed.connect(func():
 		game.buy(up.id)

@@ -125,15 +125,8 @@ func setup(owner_game: Node, owner_shop: Control) -> void:
 	buy.focus_mode = FOCUS_NONE
 	buy.custom_minimum_size = Vector2(190, 62)
 	buy.size_flags_vertical = SIZE_SHRINK_CENTER
-	buy.add_theme_font_override("font", Look.heavy())
-	buy.add_theme_font_size_override("font_size", 25)
-	for state in ["font_color", "font_hover_color", "font_pressed_color"]:
-		buy.add_theme_color_override(state, Look.DARK)
+	Look.buying(buy, 24, Look.plate("button", 8))
 	buy.add_theme_color_override("font_disabled_color", Color(Look.INK, 0.7))
-	buy.add_theme_stylebox_override("normal", Look.box(Look.MOSS, 12, 8))
-	buy.add_theme_stylebox_override("hover", Look.box(Look.MOSS.lightened(0.3), 12, 8))
-	buy.add_theme_stylebox_override("pressed", Look.box(Look.MOSS.darkened(0.2), 12, 8))
-	buy.add_theme_stylebox_override("disabled", Look.box(Color(0, 0, 0, 0.35), 12, 8))
 	buy.pressed.connect(take)
 	line.add_child(buy)
 	# his words

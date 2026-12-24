@@ -1,18 +1,21 @@
 extends Control
-## What you see while you play: things a mossy workshop would make, wood, bronze,
-## glass and parchment. The middle stays clear, and each place has one job:
-##   top left       the cauldron holds your magic; under it the bag you really
-##                  carry, with the moss heaping up in it
-##   top middle     a note with what to do now
+## What you see while you play. The middle stays clear, each place has one job,
+## and what is no use to you now is not there:
+##   top left       magic, and the bag you really carry with the moss heaping up in it;
+##                  power only while you can spend it
+##   top middle     the part you are on; what to do there shows for a while, and on H
 ##   top right      the map in its dial: the green ring is how much of him is
 ##                  clean, and the sun or moon on the rim is the time
 ##   bottom middle  your tools, with what E does here above them
-##   bottom right   the next upgrade
+##   bottom right   the next upgrade, once the first steps are over
+## One dark board, three sizes of words and one size of tile, all from look.gd.
+## Parchment is only for what people say and what you find.
 
 const Look := preload("res://slice/look.gd")
 const Upgrades := preload("res://slice/upgrades.gd")
 const EDGE := 16.0
-const DIAL := 212.0
+const DIAL := 190.0
+const TOLD := 9.0                 # what to do stays up for so many seconds
 const HOLE := 0.779               # of the dial: the round window for the map
 const GROOVE := 0.4375
 
@@ -135,45 +138,52 @@ class Dial extends Control:
 		draw_texture_rect(_sun if day else _moon, Rect2(at - big / 2.0, big), false)
 
 var game: Node
-var message := Look.words("", 25, Look.bold())
-var _bag := Bag.new()
-var _bag_card := PanelContainer.new()
-var _bag_text := Look.words("", 23, Look.heavy())
-var _bag_meter := Look.Meter.new(132, 11)
+var message := Look.words("", 24, Look.bold())
+var _left := Look.column(8)
+var _purse := PanelContainer.new()
 var _pot := Pot.new()
-var _magic := Look.words("0", 40, Look.heavy())
+var _magic := Look.words("0", Look.BIG, Look.heavy())
 var _magic_row := Look.row(8)
-var _power := Look.words("0", 20, Look.heavy(), Look.RUNE)
+var _unit := Look.words("magic", Look.SMALL, null, Look.QUIET)
+var _bag := Bag.new()
+var _bag_row := Look.row(12)
+var _bag_text := Look.words("", Look.WORD, Look.bold())
+var _bag_meter := Look.Meter.new(128, 9)
+var _power := Look.words("0", Look.WORD, Look.bold(), Look.RUNE)
+var _power_row := Look.row(12)
 var _gain := Look.words("", 22, Look.heavy(), Look.MOSS)
 var _gain_age := 9.0
 var _gain_sum := 0
+var _pocket := PanelContainer.new()       # what you carry for Bodkin
+var _pocket_text := Look.words("", Look.SMALL)
 var _task := PanelContainer.new()
-var _area := Look.words("", 24, Look.title(), Look.PEN)
-var _area_share := Look.words("", 21, Look.heavy(), Look.LEAF)
-var _area_meter := Look.Meter.new(340, 11, Color("6fae2c"))
+var _area := Look.words("", Look.WORD, Look.title())
+var _area_share := Look.words("", Look.WORD, Look.heavy(), Look.MOSS)
+var _area_meter := Look.Meter.new(130, 9)
 var _seek_tip := Look.row(7)
-var _objective := Look.words("", 19, Look.bold(), Look.FAINT)
+var _objective := Look.words("", Look.SMALL)
+var _told := 0.0
 var _map_side := Control.new()
 var _map: Control
 var _dial := Dial.new()
-var _whole := Look.words("", 18, Look.heavy())
-var _belt := Look.row(4)
-var _slots: Array = []            # {frame, icon}
-var _tool_name := Look.words("", 20, Look.bold())
-var _tools := Look.column(0)
+var _whole := Look.words("", Look.SMALL, Look.bold())
+var _belt := Look.row(8)
+var _slots: Array = []                    # {frame, icon}
+var _tool_name := Look.words("", Look.WORD, Look.bold())
+var _tools := Look.column(4)
 var _goal := PanelContainer.new()
-var _goal_plain := Look.plate("board", 13)
-var _goal_ready := Look.plate("board_gold", 13)
-var _goal_well := PanelContainer.new()
-var _goal_icon := Look.icon("sprint", 66)
-var _goal_name := Look.words("", 21, Look.title())
-var _goal_price := Look.words("", 17, Look.heavy())
-var _goal_meter := Look.Meter.new(212, 11)
-var _goal_where := Look.words("", 16, null, Look.QUIET)
-var _goal_key := Look.key("Tab", 14)
+var _goal_plain := Look.plate("board", 10)
+var _goal_ready := Look.plate("board_gold", 10)
+var _goal_icon := Look.icon("sprint", 44)
+var _goal_well: PanelContainer
+var _goal_name := Look.words("", Look.WORD, Look.bold())
+var _goal_price := Look.words("", Look.SMALL, Look.bold())
+var _goal_meter := Look.Meter.new(110, 9)
+var _goal_where := Look.words("", Look.SMALL)
+var _goal_key := Look.key("Tab")
 var _prompt := PanelContainer.new()
-var _prompt_key := Look.key("E", 20)
-var _prompt_text := Look.words("", 21, Look.bold())
+var _prompt_key := Look.key("E", 18)
+var _prompt_text := Look.words("", Look.WORD, Look.bold())
 var _shown_magic := -1.0
 var _last_magic := -1
 
@@ -196,88 +206,72 @@ func _corner(node: Control, preset: LayoutPreset) -> void:
 	node.grow_horizontal = GROW_DIRECTION_BEGIN if node.anchor_left == 1.0 else GROW_DIRECTION_BOTH if node.anchor_left == 0.5 else GROW_DIRECTION_END
 	node.grow_vertical = GROW_DIRECTION_BEGIN if node.anchor_top == 1.0 else GROW_DIRECTION_END
 
-var _purse := Control.new()
-var _board := PanelContainer.new()        # magic and power
-var _left := Look.column(8)       # under it: the first steps, and what you carry for Bodkin
-var _pocket := PanelContainer.new()
-var _pocket_text := Look.words("", 15, Look.bold())
-
-## A board with a picture standing in front of its left end, larger than it is.
-func _stand(card: PanelContainer, picture: Control, at: Vector2, big: Vector2, wide: float, tall: float) -> void:
-	card.mouse_filter = MOUSE_FILTER_IGNORE
-	var back := Look.plate("board", 8)
-	back.content_margin_left = big.x * 0.5 + 16
-	back.content_margin_right = 20
-	card.add_theme_stylebox_override("panel", back)
-	card.position = at + Vector2(big.x * 0.5, big.y - tall - 3)
-	card.custom_minimum_size = Vector2(wide, tall)
-	_purse.add_child(card)
-	picture.position = at
-	picture.size = big
-	_purse.add_child(picture)
+## A row on the first board: a picture, and beside it what it holds.
+func _holds(row: HBoxContainer, picture: Control, what: Control) -> void:
+	picture.custom_minimum_size = Vector2(52, 50)
+	picture.size_flags_vertical = SIZE_SHRINK_CENTER
+	row.add_child(picture)
+	what.size_flags_vertical = SIZE_SHRINK_CENTER
+	row.add_child(what)
 
 func _build_purse() -> void:
-	_purse.mouse_filter = MOUSE_FILTER_IGNORE
-	_purse.custom_minimum_size = Vector2(320, 220)
-	_corner(_purse, PRESET_TOP_LEFT)
-	_left.position = Vector2(EDGE, EDGE + 224)
 	_left.mouse_filter = MOUSE_FILTER_IGNORE
-	add_child(_left)
+	_corner(_left, PRESET_TOP_LEFT)
+	var back := Look.plate("board", 9)
+	back.content_margin_left = 14
+	back.content_margin_right = 20
+	_purse.add_theme_stylebox_override("panel", back)
+	_purse.mouse_filter = MOUSE_FILTER_IGNORE
+	_purse.size_flags_horizontal = SIZE_SHRINK_BEGIN
+	_left.add_child(_purse)
+	var rows := Look.column(4)
+	_purse.add_child(rows)
+	var first := Look.row(12)
+	_magic_row.add_child(_magic)
+	_unit.size_flags_vertical = SIZE_SHRINK_CENTER
+	_magic_row.add_child(_unit)
+	_holds(first, _pot, _magic_row)
+	rows.add_child(first)
+	var words := Look.column(1)
+	words.add_child(_bag_text)
+	words.add_child(_bag_meter)
+	_holds(_bag_row, _bag, words)
+	rows.add_child(_bag_row)
+	var amount := Look.row(7)
+	amount.add_child(_power)
+	amount.add_child(Look.words("power", Look.SMALL, null, Look.QUIET))
+	_holds(_power_row, Look.Sign.new("power", 26), amount)
+	_power_row.get_child(0).custom_minimum_size = Vector2(52, 28)
+	rows.add_child(_power_row)
 	_left.add_child(game.tutorial)
-	var pocket := Look.plate("board", 6)
-	pocket.content_margin_left = 14
-	pocket.content_margin_right = 14
+	var pocket := Look.plate("board", 8)
+	pocket.content_margin_left = 16
+	pocket.content_margin_right = 16
 	_pocket.add_theme_stylebox_override("panel", pocket)
 	_pocket.mouse_filter = MOUSE_FILTER_IGNORE
 	_pocket.size_flags_horizontal = SIZE_SHRINK_BEGIN
 	_pocket.add_child(_pocket_text)
 	_left.add_child(_pocket)
-	var card := _board
-	_stand(card, _pot, Vector2(0, 0), Vector2(108, 98), 190, 78)
-	var rows := Look.column(-6)
-	rows.alignment = BoxContainer.ALIGNMENT_CENTER
-	Look.outline(_magic, 5)
-	_magic_row.add_child(_magic)
-	var unit := Look.words("magic", 17, null, Look.QUIET)
-	unit.size_flags_vertical = SIZE_SHRINK_CENTER
-	_magic_row.add_child(unit)
-	rows.add_child(_magic_row)
-	var power := Look.row(7)
-	power.add_child(Look.Sign.new("power", 18))
-	power.add_child(_power)
-	power.add_child(Look.words("power", 16, null, Look.QUIET))
-	rows.add_child(power)
-	card.add_child(rows)
-	_stand(_bag_card, _bag, Vector2(0, 102), Vector2(112, 112), 190, 66)
-	var words := Look.column(1)
-	words.alignment = BoxContainer.ALIGNMENT_CENTER
-	Look.outline(_bag_text, 4)
-	words.add_child(_bag_text)
-	words.add_child(_bag_meter)
-	_bag_card.add_child(words)
 	Look.outline(_gain, 7)
 	_gain.modulate.a = 0.0
-	_purse.add_child(_gain)
+	add_child(_gain)
 
 func _build_task() -> void:
-	var note := Look.plate("parchment", 16)
-	note.content_margin_left = 28
-	note.content_margin_right = 28
-	note.content_margin_top = 11
-	note.content_margin_bottom = 13
-	_task.add_theme_stylebox_override("panel", note)
+	var back := Look.plate("board", 9)
+	back.content_margin_left = 20
+	back.content_margin_right = 20
+	_task.add_theme_stylebox_override("panel", back)
 	var rows := Look.column(3)
-	var top := Look.row(10)
-	_area.size_flags_horizontal = SIZE_EXPAND_FILL
+	var top := Look.row(14)
+	top.alignment = BoxContainer.ALIGNMENT_CENTER
 	top.add_child(_area)
+	top.add_child(_area_meter)
 	top.add_child(_area_share)
 	rows.add_child(top)
-	_area_meter.track = Color(0.23, 0.14, 0.07, 0.42)
-	rows.add_child(_area_meter)
 	_objective.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	rows.add_child(_objective)
-	_seek_tip.add_child(Look.key("H", 12))
-	_seek_tip.add_child(Look.words("show what is left", 15, Look.bold(), Look.FAINT))
+	_seek_tip.add_child(Look.key("H"))
+	_seek_tip.add_child(Look.words("show what is left", Look.SMALL, null, Look.QUIET))
 	_seek_tip.alignment = BoxContainer.ALIGNMENT_CENTER
 	rows.add_child(_seek_tip)
 	_task.add_child(rows)
@@ -292,7 +286,6 @@ func _build_task() -> void:
 	message.custom_minimum_size = Vector2(620, 0)
 	middle.add_child(message)
 	_corner(middle, PRESET_CENTER_TOP)
-	middle.offset_top -= 6
 
 func _build_map(map: Control) -> void:
 	_map = map
@@ -306,7 +299,7 @@ func _build_map(map: Control) -> void:
 	clip.size = Vector2.ONE * hole
 	_map_side.add_child(clip)
 	clip.add_child(map)
-	map.size = Vector2(200, 245) * 1.12
+	map.size = Vector2(200, 245)
 	_dial.size = Vector2.ONE * DIAL
 	_map_side.add_child(_dial)
 	var tag := PanelContainer.new()
@@ -317,7 +310,7 @@ func _build_map(map: Control) -> void:
 	tag.add_theme_stylebox_override("panel", back)
 	var row := Look.row(8)
 	row.add_child(_whole)
-	row.add_child(Look.key("M", 13))
+	row.add_child(Look.key("M"))
 	tag.add_child(row)
 	_map_side.add_child(tag)
 	tag.position = Vector2(DIAL / 2.0, DIAL - 20)
@@ -326,16 +319,8 @@ func _build_map(map: Control) -> void:
 
 func _build_tools() -> void:
 	for n in 5:
-		var middle := n == 2
-		var frame := PanelContainer.new()
-		var big := 104.0 if middle else 66.0
-		frame.custom_minimum_size = Vector2(big, big)
-		frame.size_flags_vertical = SIZE_SHRINK_END
-		frame.mouse_filter = MOUSE_FILTER_IGNORE
-		frame.add_theme_stylebox_override("panel", Look.plate("slot_on" if middle else "slot", 14 if middle else 10))
-		var icon := Look.icon("gloves", 76 if middle else 46)
-		icon.modulate.a = 1.0 if middle else 0.8
-		frame.add_child(icon)
+		var icon := Look.icon("gloves", 44)
+		var frame := Look.tile(icon)
 		_belt.add_child(frame)
 		_slots.append({"frame": frame, "icon": icon})
 	_belt.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -344,26 +329,20 @@ func _build_tools() -> void:
 	_tools.add_child(_tool_name)
 	_tools.add_child(_belt)
 	_corner(_tools, PRESET_CENTER_BOTTOM)
-	_tools.offset_top += 8
-	_tools.offset_bottom += 8
 
 func _build_goal() -> void:
-	_goal_plain.content_margin_right = 18
-	_goal_ready.content_margin_right = 18
+	for back: StyleBox in [_goal_plain, _goal_ready]:
+		back.content_margin_right = 20
+	_goal_well = Look.tile(_goal_icon)
 	var row := Look.row(12)
-	_goal_well.add_theme_stylebox_override("panel", Look.plate("slot", 11))
-	_goal_well.size_flags_vertical = SIZE_SHRINK_CENTER
-	_goal_well.mouse_filter = MOUSE_FILTER_IGNORE
-	_goal_well.add_child(_goal_icon)
 	row.add_child(_goal_well)
-	var rows := Look.column(3)
+	var rows := Look.column(4)
 	rows.alignment = BoxContainer.ALIGNMENT_CENTER
 	rows.add_child(_goal_name)
-	rows.add_child(_goal_meter)
-	var foot := Look.row(6)
+	var foot := Look.row(8)
 	foot.add_child(_goal_key)
-	_goal_where.size_flags_horizontal = SIZE_EXPAND_FILL
 	foot.add_child(_goal_where)
+	foot.add_child(_goal_meter)
 	foot.add_child(_goal_price)
 	rows.add_child(foot)
 	row.add_child(rows)
@@ -381,8 +360,8 @@ func _build_prompt() -> void:
 	row.add_child(_prompt_text)
 	_prompt.add_child(row)
 	_corner(_prompt, PRESET_CENTER_BOTTOM)
-	_prompt.offset_top -= 160
-	_prompt.offset_bottom -= 160
+	_prompt.offset_top -= 112
+	_prompt.offset_bottom -= 112
 
 ## `key` is what to press, `text` what it does; nothing to do hides it.
 func prompt(key: String, text: String) -> void:
@@ -390,14 +369,18 @@ func prompt(key: String, text: String) -> void:
 	_prompt_key.visible = key != ""
 	_prompt_key.text = key
 	_prompt_text.text = text
-	_prompt_text.add_theme_font_size_override("font_size", 21 if text.length() < 60 else 16)
+	_prompt_text.add_theme_font_size_override("font_size", Look.WORD if text.length() < 60 else Look.SMALL)
 
 func update(magic: int, power: int, goal: Dictionary, area: int, share: float, objective: String) -> void:
 	_show_purse(magic, power)
 	_area.text = game.hand.AREAS[area].name
 	_area_share.text = "%d%%" % int(share * 100.0)
 	_area_meter.value = share
+	if objective != _objective.text or game.seeking() or not game.workshop_seen:
+		_told = TOLD
+	_told -= get_process_delta_time()
 	_objective.text = objective
+	_objective.visible = _told > 0.0
 	_seek_tip.visible = share > 0.6 and share < 1.0 and not game.seeking()      # only once it gets hard to find
 	_show_map()
 	_show_tools()
@@ -413,16 +396,18 @@ func _show_purse(magic: int, power: int) -> void:
 	_last_magic = magic
 	_gain_age += get_process_delta_time()
 	_gain.modulate.a = smoothstep(1.7, 0.9, _gain_age)
-	_gain.position = Vector2(_board.position.x + _board.size.x + 10.0, 44.0 - _gain_age * 9.0)      # beside the board, never on it
+	_gain.position = _left.position + Vector2(_purse.size.x + 12.0, 20.0 - _gain_age * 9.0)      # beside the board, never on it
 	# the counter runs up to the new number
 	_shown_magic = float(magic) if _shown_magic < 0.0 or magic < _shown_magic else move_toward(_shown_magic, magic, maxf((magic - _shown_magic) * 0.2, 1.0))
 	_magic.text = Look.number(int(_shown_magic))
+	_unit.visible = game.tutorial.active()            # until you know it by its cauldron
 	_power.text = Look.number(power)
-	_magic_row.pivot_offset = Vector2(16, _magic_row.size.y / 2.0)
+	var area: int = game.current_area()
+	_power_row.visible = game.near_wizard() or game.finished[area][game.hand.settled_side(area)] and game.hand.can_turn(area) or game.tutorial.id() == "turn"
+	_magic_row.pivot_offset = Vector2(0, _magic_row.size.y / 2.0)
 	_magic_row.scale = Vector2.ONE * (1.0 + game._pop * 0.1)
 	var endless: bool = game.owned.has("connection")      # moss turns to magic by itself: no bag
-	_bag.visible = not endless
-	_bag_card.visible = not endless
+	_bag_row.visible = not endless
 	if endless:
 		return
 	var full: bool = game.bag_room() < 1.0
@@ -441,7 +426,7 @@ func _show_map() -> void:
 	_dial.share = overall
 	_dial.hour = game.day.hour if game.Settings.value("nights") else game.day.AFTERNOON
 	_dial.sunset = game.day.SUNSET
-	_whole.text = "%d%% restored" % int(overall * 100.0)
+	_whole.text = "%d%%" % int(overall * 100.0)
 	# you stay in the middle, as far as the map goes
 	var room: Vector2 = _map.get_parent().size
 	var at: Vector2 = room / 2.0 - _map.spot(game.player.global_position)
@@ -451,43 +436,40 @@ func _show_tools() -> void:
 	var mine: Array = range(Upgrades.EQUIPMENT.size()).filter(func(n): return game.owned.has(Upgrades.EQUIPMENT[n].id))
 	var here := maxi(mine.find(game.tool), 0)
 	var washing: bool = not game.cleaning.sign_here.is_empty()
+	var first := clampi(here - 2, 0, maxi(mine.size() - 5, 0))      # the tools stay put; the light moves
 	for n in 5:
-		var k := here + n - 2
-		var there: bool = k >= 0 and k < mine.size() and (n == 2 or not washing)
-		# empty places keep the one in your hands in the middle
-		_slots[n].frame.modulate.a = 1.0 if there else 0.0
-		_slots[n].frame.visible = mine.size() > 1 and (mine.size() > 3 or n in [1, 3]) or n == 2
-		if there:
+		var k := first + n
+		_slots[n].frame.visible = k == here if washing else k < mine.size()
+		if _slots[n].frame.visible:
 			Look.show_icon(_slots[n].icon, "sponge" if washing else Upgrades.find(Upgrades.EQUIPMENT[mine[k]].id).icon)
+			Look.light(_slots[n].frame, k == here)
+			_slots[n].icon.modulate.a = 1.0 if k == here else 0.75
 	_tool_name.text = "Moon sponge" if washing else Upgrades.EQUIPMENT[game.tool].name
 
 func _show_goal(magic: int, goal: Dictionary) -> void:
 	if goal.is_empty():
-		_goal_name.text = "You own everything"
-		_goal_price.text = ""
-		_goal_meter.value = 1.0
-		_goal_where.text = ""
-		_goal_key.visible = false
 		return
 	var ready: bool = magic >= goal.price
 	Look.show_icon(_goal_icon, goal.icon)
 	_goal_name.text = goal.name
-	_goal_price.text = Look.number(goal.price) if ready else "%s / %s" % [Look.number(magic), Look.number(goal.price)]
-	_goal_price.add_theme_color_override("font_color", Look.GOLD if ready else Look.INK)
+	_goal_key.visible = ready and game.workshop_seen
+	_goal_where.visible = ready
+	_goal_where.text = "Buy it now" if game.workshop_seen else "Buy it at Bodkin's"
+	_goal_meter.visible = not ready
 	_goal_meter.value = float(magic) / goal.price
-	_goal_meter.colour = Look.GOLD if ready else Look.MOSS
-	_goal_key.visible = game.workshop_seen
-	_goal_where.text = ("Buy it now" if game.workshop_seen else "Buy it at Bodkin's") if ready else "Upgrades" if game.workshop_seen else "Next upgrade"
+	_goal_price.visible = not ready
+	_goal_price.text = "%s left" % Look.number(goal.price - magic)
 	if _goal.get_theme_stylebox("panel") != (_goal_ready if ready else _goal_plain):
 		_goal.add_theme_stylebox_override("panel", _goal_ready if ready else _goal_plain)
-		_goal_well.add_theme_stylebox_override("panel", Look.plate("slot_on" if ready else "slot", 11))
+		Look.light(_goal_well, ready)
 
 ## A menu is up (or the ending is playing): what still shows?
 func clear_for(menu: bool, map_open: bool, ending: bool) -> void:
 	visible = not menu
-	for node: Control in [_task, _map_side, _tools, _goal, _purse]:
+	for node: Control in [_task, _map_side, _tools, _goal, _purse, _gain]:
 		node.visible = not ending and not map_open
 	_task.visible = _task.visible and not game.tutorial.active()
+	_goal.visible = _goal.visible and not game.tutorial.active() and not game.next_goal().is_empty()
 	var lost: Array = game.surprise.carried.keys()
 	_pocket.visible = not ending and not map_open and not lost.is_empty()
 	if _pocket.visible:

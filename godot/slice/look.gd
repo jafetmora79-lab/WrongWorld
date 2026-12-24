@@ -12,6 +12,13 @@ const PEN := Color("3b2413")                 # words on parchment
 const FAINT := Color("7a5a38")               # lesser words on parchment
 const LEAF := Color("4f8a1f")                # clean, on parchment
 
+## The three sizes of words on the play screen, and the one size of tile. Nothing is smaller than SMALL.
+const BIG := 32
+const WORD := 20
+const SMALL := 17
+const LEAST := 16                            # in the menus
+const TILE := 64.0
+
 static var _fonts := {}
 static var _icons := {}
 
@@ -59,7 +66,7 @@ static func art(file: String) -> Texture2D:
 	return load("res://assets/hud/%s.png" % file)
 
 ## A drawn board that stretches between its corners. See assets/make_hud.py.
-const EDGES := {"panel": 46.0, "board": 24.0, "board_gold": 24.0, "button": 22.0, "button_on": 22.0, "parchment": 30.0, "slot": 0.0, "slot_on": 0.0}
+const EDGES := {"panel": 46.0, "board": 24.0, "board_gold": 24.0, "button": 22.0, "button_on": 22.0, "button_go": 22.0, "parchment": 30.0, "slot": 0.0, "slot_on": 0.0}
 
 static func plate(file: String, margin := 14.0, tint := Color.WHITE) -> StyleBoxTexture:
 	var b := StyleBoxTexture.new()
@@ -98,6 +105,33 @@ static func button(text: String, size := 24, wide := 300.0) -> Button:
 	b.add_theme_stylebox_override("disabled", plate("button", 10, Color(1, 1, 1, 0.6)))
 	return b
 
+## The green button that spends magic.
+static func buying(b: Button, size: int, empty: StyleBox) -> void:
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_override("font", heavy())
+	b.add_theme_font_size_override("font_size", size)
+	for state in ["font_color", "font_hover_color", "font_pressed_color"]:
+		b.add_theme_color_override(state, DARK)
+	b.add_theme_stylebox_override("normal", plate("button_go", 8))
+	b.add_theme_stylebox_override("hover", plate("button_go", 8, Color(1.12, 1.12, 1.12)))
+	b.add_theme_stylebox_override("pressed", plate("button_go", 8, Color(0.85, 0.85, 0.85)))
+	b.add_theme_stylebox_override("disabled", empty)
+
+## A tile with a picture in it: tools, upgrades, whatever there is one of.
+static func tile(picture_: TextureRect, on := false) -> PanelContainer:
+	var t := PanelContainer.new()
+	t.custom_minimum_size = Vector2(TILE, TILE)
+	t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	t.add_child(picture_)
+	light(t, on)
+	return t
+
+static func light(t: PanelContainer, on: bool) -> void:
+	if t.get_meta("on", null) != on:
+		t.set_meta("on", on)
+		t.add_theme_stylebox_override("panel", plate("slot_on" if on else "slot", 10))
+
 ## The dark card everything sits on.
 static func card(round_ := 14, alpha := 0.78, margin := 12.0) -> StyleBoxFlat:
 	var b := box(Color(DARK, alpha), round_, margin)
@@ -110,7 +144,7 @@ static func words(text: String, size: int, font: Font = null, colour := INK) -> 
 	var l := Label.new()
 	l.text = text
 	l.add_theme_font_override("font", font if font != null else body())
-	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_font_size_override("font_size", maxi(size, LEAST))
 	l.add_theme_color_override("font_color", colour)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return l

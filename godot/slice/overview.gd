@@ -25,7 +25,7 @@ func setup(owner_game: Node) -> void:
 	_text.bbcode_enabled = true
 	_text.fit_content = true
 	_text.scroll_active = false
-	_text.custom_minimum_size = Vector2(640, 0)
+	_text.custom_minimum_size = Vector2(650, 0)
 	_text.add_theme_font_override("bold_font", Look.title())
 	_text.add_theme_constant_override("table_v_separation", 7)
 	_text.add_theme_constant_override("table_h_separation", 26)
@@ -51,7 +51,7 @@ func refresh() -> void:
 	var all: Vector2i = game.features.total_tally()
 	var quiet := "[color=#a9afa0]%s[/color]"
 	var lines := ["[font_size=32][b]%s[/b][/font_size]" % hand.title(),
-		"[color=#93e25c]%d%% restored[/color]      %d of %d secrets found      %d of %d lost things\n" % [int(hand.overall() * 100.0), all.x, all.y, game.surprise.lost_count(), game.surprise.lost_all()], "[table=4]"]
+		"[color=#93e25c]%d%% restored[/color]    %d of %d secrets    %d of %d lost things    [color=#7fd8ea]%s power[/color]\n" % [int(hand.overall() * 100.0), all.x, all.y, game.surprise.lost_count(), game.surprise.lost_all(), Look.number(game.power)], "[table=4]"]
 	for heading in ["Area", "Restored", "Secrets", "Next"]:
 		lines.append("[cell]" + quiet % heading + "[/cell]")
 	for a in hand.AREAS.size():
