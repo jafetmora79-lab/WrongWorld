@@ -172,11 +172,11 @@ def braid(who, colour, path, r, n, tone=0.10, k=0.008, form=True, angle=180, fin
 TAIL = [[-0.060, 1.545, -0.125], [-0.125, 1.500, -0.112], [-0.155, 1.440, -0.050], [-0.156, 1.392, 0.040], [-0.138, 1.305, 0.118], [-0.122, 1.205, 0.158]]
 
 
-def parted(who, x0, top, wide, low=1.40):
+def parted(who, x0, top, wide, low=1.40, square=2.1):
     """The window for the face, meeting in a point at the parting, x0 to one side."""
     def f(p):
         t = np.clip((p[:, 1] - low) / (top - low), 0, 1.2)
-        half = wide * np.sqrt(np.maximum(1 - t ** 2.1, 0)) + 0.002
+        half = wide * np.sqrt(np.maximum(1 - t ** square, 0)) + 0.002
         mid = x0 * t ** 2
         side = np.abs(p[:, 0] - mid) - half
         return np.maximum(np.maximum(side, p[:, 1] - top) * 0.8, 0.012 - p[:, 2])
@@ -196,116 +196,98 @@ def swept(who, x0, rows, r, k=1.06, flat=0.55, puff=0.05):
 
 def grooves(fs, width=0.007):
     """1 where two locks meet, for a soft painted line between them."""
+    if len(fs) < 2:
+        return lambda p: np.zeros(len(p))
+
     def f(p):
         d = np.sort(np.stack([g(p) for g in fs]), 0)
         return step(width, width * 0.15, d[1] - d[0])
     return f
 
 
-def ring(p, x, y, w, h, grow, thick, low=0.0, flick=0.0):
-    """A stroke along the top of an eye, thickest over the middle, running out at the corners."""
-    dx, dy = (np.abs(p[:, 0]) - x) / w, (p[:, 1] - y) / h
-    dy = dy - flick * np.clip(dx, 0, 2) ** 3
-    rho = np.hypot(dx, dy)
-    a = np.clip((dy / np.maximum(rho, 1e-6) - low) / (1 - low), 0, 1)
-    t = thick * np.sqrt(a) / h
-    return step(t + 0.05, t - 0.03, np.abs(rho - grow)) * step(0.0, 0.10, a) * (p[:, 2] > 0.03)
-
-
-COMBED = [
-    (1.02, (0.50, 0.66), (1.16, 0.16), (1.75, -0.38), 0.95),
-    (1.26, (0.80, 0.98), (1.55, 0.42), (2.20, -0.28), 1.15),
-    (1.55, (1.70, 1.22), (2.15, 0.66), (2.70, -0.10), 1.25),
-]
-
-
-def minimal(who):
-    """A. As few lines as a face can have."""
-    skin, hair = col("f0bf9b"), "a34a35"
-    who.eye = (0.050, 1.592, 0.020)
+def face(who, skin, skull, low, low_at, nose, eye=(0.050, 1.592), half=(0.0138, 0.0190), nose_at=1.562, nose_out=0.0050, mouth=1.533, ears=False, chin=None, k=0.09,
+         brow="8d4a36", brows=(0.052, 1.634, 0.017, 0.0050, 0.0026, 0.0, 0.6), line="a5564a", grin=(0.024, 0.0080, 0.0021), blush=(0.082, 1.556, 0.024, 0.48), tint="e8806a", look=None, extra=None, tris=1300):
+    """The one way everybody is drawn: two dark ovals, two brow strokes, a small nose, a closed smile.
+    What tells people apart is the head itself, the set of the brows, the nose and the hair."""
+    skin = col(skin)
+    who.skin, who.eye, who.mouth = skin, (*eye, 0.020), v3(0, mouth, 0)
     who.lid_colours = (skin, col("5a352b"))
-    soft_head(who, (0.143, 0.156, 0.143), (0.121, 0.106, 0.118), (1.555, 0.012), nose=(0.0110, 0.0085, 0.010), nose_at=1.562, nose_out=0.0050, ears=False, tris=1300)
-    line, brow = col("a5564a"), col("8d4a36")
+    who.line, who.grin = col(line), grin
+    soft_head(who, skull, low, low_at, k=k, nose=nose, nose_at=nose_at, nose_out=nose_out, ears=ears, tris=tris, chin=chin)
+    x, y, wide, rise, thick, tilt, taper = brows
 
     def drawn(p, c):
-        c = mix(c, line, 0.95 * smile(p, who.mouth[1], 0.024, 0.0080, 0.0021))
-        return mix(c, brow, 0.85 * arc(p, 0.052, 1.634, 0.017, 0.0050, 0.0026))
-    paint_head(who, skin, drawn, blush=(0.082, 1.556, 0.024, 0.48))
+        c = mix(c, who.line, 0.95 * smile(p, mouth, *grin))
+        c = extra(p, c) if extra else c
+        return mix(c, col(brow), 0.90 * arc(p, x, y, wide, rise, thick, tilt, taper)) if brow else c
+    paint_head(who, skin, drawn, blush=blush, tint=tint)
     dark = col("33211c")
-    flat_eyes(who, (0.0138, 0.0190), lambda q: mix(tiled(dark, q), col("fff6ea"), step(0.30, 0.20, np.hypot((q[:, 0] - 0.26), (q[:, 1] - 0.42) * 1.35))))
-    soft_mouth(who, line)
-    cap_ = ell(who.c + v3(0, 0.006, -0.012), who.skull * 1.10)
-    fs_nape = ell(v3(0, 1.530, -0.050), v3(0.112, 0.104, 0.098))     # down to the nape
+    flat_eyes(who, half, look or (lambda q: mix(tiled(dark, q), col("fff6ea"), step(0.30, 0.20, np.hypot((q[:, 0] - 0.26), (q[:, 1] - 0.42) * 1.35)))))
+
+
+def mass(who, k=1.10, nape=True):
+    """The body of the hair, down to the nape."""
+    top = ell(who.c + v3(0, 0.006, -0.012), who.skull * k)
+    return join(0.03, top, ell(v3(0, 1.530, -0.050), v3(who.skull[0] * 0.79, 0.104, 0.098))) if nape else top
+
+
+def lady(who):
+    face(who, "f0bf9b", (0.143, 0.156, 0.143), (0.121, 0.106, 0.118), (1.555, 0.012), (0.0110, 0.0085, 0.010))
+    soft_mouth(who, who.line)
+    hair = "a34a35"
     rows = [(1.05, (0.62, 0.70), (1.35, 0.14), (1.95, -0.36), 1.35), (1.50, (1.35, 1.10), (2.05, 0.52), (2.60, -0.16), 1.6)]
-    fs = [join(0.03, cap_, fs_nape)] + swept(who, 0.0, rows, 0.040, k=1.05, flat=0.45, puff=0.03)
+    fs = [mass(who)] + swept(who, 0.0, rows, 0.040, k=1.05, flat=0.45, puff=0.03)
     soft_hair(who, fs, hair, (-0.21, 1.42, -0.21), (0.21, 1.87, 0.20), 1200, k=0.018, tone=0.04, window=parted(who, 0.0, 1.722, 0.142))
     braid(who, hair, TAIL, 0.043, 6, tone=0.04, k=0.010)
 
 
-def cartoon(who):
-    """B. The painted reference: warm, bright, a little lift at the corners."""
-    skin, hair = col("efba93"), "8f3a28"
-    x0 = 0.034
-    who.eye = (0.0515, 1.597, 0.020)
-    who.lid_colours = (skin * v3(0.98, 0.95, 0.94), col("4a2a22"))
-    soft_head(who, (0.136, 0.158, 0.143), (0.100, 0.106, 0.110), (1.546, 0.018), k=0.10, nose=(0.0130, 0.0105, 0.0130), nose_at=1.562, nose_out=0.0110, tris=1500, chin=(1.462, 0.074, 0.030))
-    line, brow, lash = col("9c473d"), col("6e2f22"), col("38201a")
-    W, H = 0.0200, 0.0232
+def soft_beard(who, colour, fs, tash, lo, hi, tris, hold, k=0.010, tash_k=0.004, cheek=0.050):
+    """A few broad locks, a moustache laid over them, and the mouth lying on top so it is never a hole."""
+    skull_, my = who.head_shape, who.mouth[1]
+    # close on the skin everywhere below one soft line across the cheeks
+    edge = lambda p: my + 0.012 + cheek * np.clip(np.abs(p[:, 0]) / 0.125, 0, 1.15) ** 2.8 - p[:, 1]
+    close = lambda p: np.maximum(skull_(p) - 0.0075, 0.012 - p[:, 2])
+    f = join(tash_k, cut(0.012, join(k, close, *fs), edge), *tash)
+    c = col(colour)
+    line = grooves(fs + [join(0.004, *tash)], 0.006)
+    whole = join(0.004, who.head_shape, f)
+    who.head_shape = whole
 
-    def drawn(p, c):
-        c = mix(c, col("d8745f"), 0.50 * bell((p[:, 1] - who.mouth[1] + 0.0060) / 0.0045, 1) * bell(p[:, 0], 0.013) * (p[:, 2] > 0.05))
-        c = mix(c, line, 0.95 * smile(p, who.mouth[1], 0.0260, 0.0085, 0.0020))
-        c = mix(c, brow, 0.92 * arc(p, 0.054, 1.641, 0.0215, 0.0050, 0.0040, tilt=-0.0014, taper=0.5))
-        c = mix(c, skin * v3(0.84, 0.70, 0.64), 0.55 * ring(p, who.eye[0], who.eye[1], W, H, 1.34, 0.0010, 0.35))
-        return mix(c, lash, ring(p, who.eye[0], who.eye[1], W, H, 1.04, 0.0036, 0.02, 0.10))
-    paint_head(who, skin, drawn, blush=(0.080, 1.553, 0.028, 0.42))
-    iris, pupil, white = col("5d3420"), col("23130e"), col("f4e9dc")
-
-    def eye(q):
-        r = np.hypot((q[:, 0] + 0.03) / 0.74, (q[:, 1] - 0.02) / 0.90)
-        c = mix(tiled(white, q), white * v3(0.82, 0.74, 0.72), step(0.20, 0.95, q[:, 1]))
-        c = mix(c, iris, step(1.04, 0.96, r))
-        c = mix(c, col("8f5733"), 0.55 * step(1.0, 0.6, r) * step(-0.05, -0.70, q[:, 1]))
-        c = mix(c, pupil, step(0.62, 0.52, r))
-        c = mix(c, lash, 0.85 * step(0.86, 0.96, np.hypot(q[:, 0], q[:, 1])) * step(0.0, 0.35, q[:, 1]))
-        return mix(c, v3(1, 0.98, 0.94), step(0.23, 0.15, np.hypot((q[:, 0] - 0.22), (q[:, 1] - 0.38) * 1.2)))
-    flat_eyes(who, (W, H), eye, cover=1.50)
-    soft_mouth(who, line)
-    cap_ = ell(who.c + v3(0, 0.006, -0.014), who.skull * 1.09)
-    fs_nape = ell(v3(0, 1.530, -0.050), v3(0.112, 0.104, 0.098))     # down to the nape
-    fs = [join(0.03, cap_, fs_nape)] + swept(who, x0, COMBED, 0.040, k=1.07, flat=0.55, puff=0.055)
-    soft_hair(who, fs, hair, (-0.22, 1.42, -0.23), (0.22, 1.89, 0.20), 1800, k=0.005, tone=0.08, window=parted(who, x0, 1.734, 0.133))
-    braid(who, hair, TAIL, 0.046, 7, k=0.004, tone=0.08)
+    def paint(p, n):
+        out = mix(tiled(c * 0.95, p), np.clip(c * 1.20 + 0.02, 0, 1), 0.40 * step(0.30, 0.95, n[:, 1]))
+        out = mix(out, c * 0.52, 0.50 * line(p) * step(0.0, 0.04, p[:, 2]))
+        return mix(out, who.line * 0.75, 0.95 * smile(p, my, 0.0185, 0.0068, 0.0024))
+    who.add(clay(f, v3(*lo), v3(*hi), 0.0062, tris), paint, hold, fine=1.3, angle=180, ao=0.5, name="beard", form=f, clean=True)
+    soft_mouth(who, who.line * 0.8, 0.0135, 0.0140)
 
 
-def wooden(who):
-    """C. Turned from a block and painted by hand."""
-    skin, hair = col("e2ae7e"), "8c412c"
-    who.eye = (0.052, 1.592, 0.020)
-    who.lid_colours = (skin, col("5a3527"))
-    soft_head(who, (0.146, 0.154, 0.142), (0.126, 0.110, 0.124), (1.550, 0.006), k=0.07, nose=(0.0150, 0.0135, 0.0145), nose_at=1.560, nose_out=0.0125, ears=False, tris=1300)
-    line, brow = col("86402f"), col("673022")
-
-    def drawn(p, c):
-        for x in (-1, 1):                                 # cheeks put on with a round brush
-            q = v3(x * 0.084, 1.550, who._front(who.head_shape, 1.550, x * 0.084))
-            c = mix(c, col("d2654a"), 0.50 * step(0.026, 0.015, np.linalg.norm(p - q, axis=-1)))
-        c = mix(c, line, smile(p, who.mouth[1], 0.0280, 0.0100, 0.0024))
-        c = mix(c, brow, arc(p, 0.053, 1.634, 0.021, 0.0075, 0.0032, taper=0.8))
-        wave = np.sin(p[:, 0] * 230 + 9.0 * noise(p * v3(11, 8, 11)) + p[:, 2] * 60)
-        return c * (1 - 0.045 * step(0.2, 1.0, wave))[:, None]
-    paint_head(who, skin, drawn, blush=(0.082, 1.556, 0.02, 0.0))
-    dark = col("2b1a15")
-    flat_eyes(who, (0.0150, 0.0195), lambda q: mix(tiled(dark, q), col("f7ead2"), step(0.27, 0.19, np.hypot((q[:, 0] - 0.26), (q[:, 1] - 0.40) * 1.3))))
-    soft_mouth(who, line)
-    cap_ = ell(who.c + v3(0, 0.006, -0.012), who.skull * 1.09)
-    fs_nape = ell(v3(0, 1.530, -0.050), v3(0.112, 0.104, 0.098))     # down to the nape
-    fs = [join(0.03, cap_, fs_nape)] + swept(who, 0.0, COMBED, 0.042, k=1.06, flat=0.75, puff=0.04)
-    soft_hair(who, fs, hair, (-0.22, 1.42, -0.22), (0.22, 1.89, 0.20), 1500, k=0.0015, tone=0.05, form=False, angle=38, window=parted(who, 0.0, 1.722, 0.142))
-    braid(who, hair, TAIL, 0.045, 6, tone=0.05, k=0.0015, form=False, angle=38)
+def whiskers(who, spread=0.060, drop=0.024, r=0.0140, y=None, out=0.007):
+    """Two halves of a moustache, resting just over the mouth."""
+    y = who.mouth[1] + 0.021 if y is None else y
+    pts = []
+    for x in (-1, 1):
+        path = []
+        for t, d in ((0.03, 0.0), (0.42, 0.10), (0.80, 0.52), (1.0, 1.0)):
+            yy = y - drop * d
+            path.append([x * spread * t, yy, who._front(who.soft_parts[0], yy, x * spread * t) + out * (1 - 0.5 * d)])
+        pts.append(lock(curve(path, 8), [r * 0.80, r * 1.05, r * 0.85, r * 0.35], 0.8, who.c))
+    return pts
 
 
-def soft_hand(who, size, wood=False):
+def jaw_locks(who, low, wide, out, n, r=0.034, point=0.5, top=0.070):
+    """The mass of a beard round the jaw, and `n` broad locks combed down over it."""
+    c = v3(0, 1.525, 0.030)
+    fs = [ell(v3(0, 1.500, 0.040), v3(0.118 * wide, 0.066, 0.100 * out))]
+    for i in range(n):
+        a = (i / (n - 1) * 2 - 1) * 1.45
+        front = math.cos(a * 0.8)
+        fs.append(lock(curve([c + v3(math.sin(a) * 0.118 * wide, top - 0.040 * front, math.cos(a) * 0.106 * out),
+                              c + v3(math.sin(a) * 0.124 * wide, -0.040, math.cos(a) * 0.118 * out),
+                              v3(math.sin(a) * 0.080 * wide * (1.15 - point * front), low + (1 - front) * 0.075, 0.036 + math.cos(a) * 0.088 * out)], 7), [r * 0.55, r, r * 0.95, r * 0.42], 0.60, c))
+    return fs
+
+
+def soft_hand(who, size, colour=None):
     """A mitten with the fingers hinted at."""
     s, x, y = size, who.sx + 0.044, 0.80
     at = lambda dx, dy, dz: v3(x + dx * s, y + dy * s, 0.012 + dz * s)
@@ -313,10 +295,7 @@ def soft_hand(who, size, wood=False):
     for z, l in ((0.024, 0.052), (0.0, 0.060), (-0.023, 0.050)):
         palm.append(lock([at(0.003, -0.060, z), at(-0.003, -0.066 - l * 0.6, z), at(-0.016, -0.066 - l, z * 0.92)], [0.0195 * s, 0.0185 * s, 0.0150 * s]))
     thumb = lock([at(-0.004, -0.020, 0.028), at(-0.010, -0.050, 0.048), at(-0.015, -0.074, 0.050)], [0.018 * s, 0.0165 * s, 0.0140 * s])
-    f = join(0.012, join(0.030 if wood else 0.010, *palm), thumb)
-    skin = who.lid_colours[0] if not wood else col("e2ae7e")
-    who.add(clay(f, at(-0.06, -0.16, -0.075), at(0.06, 0.06, 0.09), 0.006 * s, 260), lambda p, n: mix(tiled(skin, p), col("e8806a"), 0.16 * step(y - 0.07, y - 0.13, p[:, 1])), who.paired("Hand"), twin=True, angle=180, form=f, ao=0.35, clean=True, name="hand")
-    who.skin = skin
+    f = join(0.012, join(0.010, *palm), thumb)
+    skin = who.skin if colour is None else colour
+    who.add(clay(f, at(-0.06, -0.16, -0.075), at(0.06, 0.06, 0.09), 0.006 * s, 260), lambda p, n: mix(tiled(skin, p), col("e8806a"), (0.16 if colour is None else 0.0) * step(y - 0.07, y - 0.13, p[:, 1])), who.paired("Hand"), twin=True, angle=180, form=f, ao=0.35, clean=True, name="hand")
 
-
-FACES = {"a": minimal, "b": cartoon, "c": wooden}

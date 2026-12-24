@@ -3,35 +3,11 @@ import faces
 from body import *  # noqa: F403
 
 
-def cap(who, k=1.07, brow=1.70, back=(0, 0, -0.012), face=(0.128, 0.150, 0.13)):
-    """The mass of the hair, cut away from the face."""
-    return cut(0.012, ell(who.c + v3(*back), who.skull * k), ell(v3(0, brow - face[1], 0.135), v3(*face)))
-
-
 def beard_hold(top, low):
     def hold(p):
         w = float(step(top, low, p[1])) if top < low else float(1 - step(low, top, p[1]))
         return {"Head": 1 - w, "Beard": w}
     return hold
-
-
-def full_beard(who, colour, low=1.385, wide=1.0, out=1.0, n=13, tris=1100, tash=0.018, pointed=0.5):
-    """Locks fanned round the jaw, and a moustache over them."""
-    rng = np.random.default_rng(3)
-    c = v3(0, 1.525, 0.030)
-    fs = [ell(v3(0, 1.500, 0.046), v3(0.116 * wide, 0.066, 0.098 * out))]
-    for i in range(n):
-        a = (i / (n - 1) * 2 - 1) * 1.55
-        front = math.cos(a * 0.8)
-        top = c + v3(math.sin(a) * 0.116 * wide, 0.052 - 0.030 * front, math.cos(a) * 0.112 * out)
-        mid = c + v3(math.sin(a) * 0.122 * wide, -0.035, math.cos(a) * 0.126 * out)
-        end = v3(math.sin(a) * 0.080 * wide * (1.15 - pointed * front), low + (1 - front) * 0.085 + rng.uniform(-0.008, 0.008), 0.040 + math.cos(a) * 0.092 * out)
-        fs.append(lock(curve([top, mid, end], 6), [0.018, 0.027, 0.022, 0.006], 0.62, c))
-    f = cut(0.008, join(0.0065, *fs), ell(v3(0, who.mouth[1] - 0.002, 0.17), v3(0.022, 0.008, 0.06)))
-    z = who.mouth_z
-    for x in (-1, 1):
-        f = join(0.005, f, lock(curve([[x * 0.003, 1.553, z + 0.012], [x * 0.034, 1.549, z + 0.010], [x * 0.066, 1.528, z - 0.016]], 6), [tash * 0.8, tash, tash * 0.62, 0.004], 0.8, who.c))
-    who.add(clay(f, v3(-0.17, low - 0.03, -0.08), v3(0.17, 1.63, 0.23), 0.0062, tris), who.strands(colour), beard_hold(1.50, 1.38), fine=1.2, angle=70, name="beard")
 
 
 def collar(who, colour=LINEN, gap=0.40, r=0.078, y=1.352, tall=0.058, flare=0.030, point=0.0):
@@ -50,16 +26,14 @@ def lacing(who, l, y0, y1, n, colour=GOLD, wide=0.020, out=0.004):
 # ---------- the farmer: broad, planted, sun on his hat ----------
 
 def farmer():
-    who = Body("farmer", "e9ad84", big=1.15, down=0.040, shoulder=0.222, head=(0.146, 0.160, 0.146))
+    who = Body("farmer", "e6a87c", big=1.09, down=0.036, shoulder=0.222, head=(0.146, 0.160, 0.146))
     green, moss, hair, straw = col("6d8a45"), col("4f6b33"), "4d2c1b", col("e3b557")
-    who.face(jaw=(0.118, 0.102, 0.112), cheek=0.056, nose=(0.027, 0.034, 0.002))
-    who.eyes("4a2d1a")
-    who.brows(hair, thick=0.0105)
-    who.speak()
-    who.neck(0.066)
-    full_beard(who, hair, low=1.392)
-    who.hair(hair, [cap(who, 1.055, 1.715)] + [lock([who.on_head(x * 1.38, 0.18, 1.02), who.on_head(x * 1.36, -0.25, 1.03), who.on_head(x * 1.25, -0.62, 0.99)], [0.022, 0.020, 0.010], 0.6, who.c) for x in (-1, 1)],
-             (-0.19, 1.47, -0.2), (0.19, 1.83, 0.17), 700)
+    faces.face(who, "e6a87c", (0.143, 0.152, 0.142), (0.130, 0.100, 0.118), (1.540, 0.010), (0.0185, 0.0160, 0.0175), eye=(0.052, 1.602), nose_at=1.577, nose_out=0.0200, mouth=1.527, ears=True, k=0.08,
+               brow=hair, brows=(0.054, 1.638, 0.021, 0.0050, 0.0044, -0.0012, 0.5), blush=(0.084, 1.572, 0.022, 0.45))
+    who.neck(0.066, soft=True)
+    faces.soft_beard(who, hair, faces.jaw_locks(who, 1.405, 1.04, 1.02, 7), faces.whiskers(who), (-0.17, 1.37, -0.08), (0.17, 1.63, 0.23), 1000, beard_hold(1.50, 1.38))
+    faces.soft_hair(who, [faces.mass(who, 1.065)] + [lock([who.on_head(x * 1.42, 0.25, 1.02), who.on_head(x * 1.36, -0.25, 1.03), who.on_head(x * 1.25, -0.60, 1.0)], [0.026, 0.022, 0.012], 0.6, who.c) for x in (-1, 1)],
+                    hair, (-0.19, 1.42, -0.2), (0.19, 1.83, 0.17), 600, k=0.010, tone=0.05, window=faces.parted(who, 0.0, 1.75, 0.146, square=5.0))
     # the hat
     tip = turned(x=-5, z=2)
     top = v3(0, 1.728, -0.006)
@@ -123,7 +97,7 @@ def farmer():
     who.sleeve([[0.79, 0.036, 0.040, 0.041, 0.010], [0.90, 0.047, 0.050, 0.036, 0.004], [1.0, 0.055, 0.058, 0.031], [1.05, 0.054, 0.056, 0.029]], who.skin, None, 14, ys=[0.79, 0.86, 0.93, 1.0, 1.05], name="forearm")
     brace = Loft([[0.825, 0.050, 0.053, who.sx + 0.039, 0.008], [0.905, 0.057, 0.060, who.sx + 0.036, 0.004]])
     who.add(brace.mesh([0.825, 0.832, 0.898, 0.905], 16), lambda p, n: mix(worn(p, LEATHER * 0.8), LEATHER * 0.4, 0.8 * (np.abs(np.abs(p[:, 1] - 0.865) - 0.022) < 0.003)), who.arm, twin=True, angle=45, name="bracer")
-    who.hand(size=1.16)
+    faces.soft_hand(who, 1.14)
     who.trousers("45301f", 0.086)
     who.boots("80502f", 1.12, tall=0.375, shaft=0.078)
     return who
@@ -131,13 +105,11 @@ def farmer():
 
 # ---------- the lady with the basket: round, warm, quick ----------
 
-def basket_lady(face="b"):
-    """`face`: a, b or c, three ways to draw her; see faces.py."""
-    who = Body("basket_lady_" + face, "f2c4a2", big=1.06, down=0.030, shoulder=0.164, eye=(0.054, 1.606, 0.020), mouth_y=1.533, blush=0.42)
+def basket_lady():
+    who = Body("basket_lady", "f2c4a2", big=1.06, down=0.030, shoulder=0.164, eye=(0.054, 1.606, 0.020), mouth_y=1.533, blush=0.42)
     who.short = False
     blue, deep = col("3f6b8f"), col("27465f")
-    faces.FACES[face](who)
-    who.skin = who.lid_colours[0]
+    faces.lady(who)
     who.neck(0.049, soft=True)
     body = Loft([[0.95, 0.118, 0.104, 0, 0.004], [1.00, 0.114, 0.100, 0, 0.005], [1.08, 0.128, 0.116, 0, 0.010], [1.17, 0.146, 0.134, 0, 0.014], [1.25, 0.150, 0.122, 0, 0.006], [1.315, 0.124, 0.096], [1.355, 0.076, 0.074], [1.385, 0.052, 0.056]])
     who.add(body.mesh([0.95, 1.0, 1.05, 1.10, 1.15, 1.20, 1.25, 1.29, 1.32, 1.35, 1.375], 26), lambda p, n: weave(p, blue, 0.08), who.trunk, name="bodice")
@@ -186,7 +158,7 @@ def basket_lady(face="b"):
     who.sleeve([[0.79, 0.027, 0.031, 0.040, 0.010], [0.90, 0.036, 0.038, 0.036, 0.004], [1.03, 0.042, 0.044, 0.030]], who.skin, None, 12, ys=[0.79, 0.85, 0.94, 1.03], paint=lambda p, n: mix(weave(p, col("f0e2c6"), 0.05), who.lid_colours[0], step(0.875, 0.870, p[:, 1])), name="forearm")
     band_ = Loft([[0.835, 0.036, 0.040, who.sx + 0.039, 0.008], [0.857, 0.037, 0.041, who.sx + 0.038, 0.007]])
     who.add(band_.mesh([0.835, 0.840, 0.852, 0.857], 14), col("a8432c"), who.arm, twin=True, name="bangle")
-    faces.soft_hand(who, 0.94, wood=face == "c")
+    faces.soft_hand(who, 0.94)
     who.boots("4a2f22", 0.92, tall=0.20, cuff=0, shaft=0.052, tris=360)
     basket(who)
     return who
@@ -235,22 +207,20 @@ def basket(who):
 # ---------- the blacksmith: a door with a beard ----------
 
 def blacksmith():
-    who = Body("blacksmith", "c98557", big=1.12, down=0.032, shoulder=0.252, head=(0.146, 0.158, 0.148), eye=(0.055, 1.624, 0.032))
-    shirt, hide, hair = col("dcc18c"), col("5b3d2c"), "221b1b"
-    who.face(jaw=(0.126, 0.106, 0.114), cheek=0.052, chin=0.046, nose=(0.030, 0.034, 0.004), brow=0.014)
-    who.eyes("3a2314")
-    who.brows(hair, thick=0.0135, wide=0.038, inner=-0.006, bush=1.15)
-    who.speak()
-    who.neck(0.080)
-    full_beard(who, hair, low=1.345, wide=1.10, out=1.10, n=15, tris=1300, tash=0.021, pointed=0.35)
+    who = Body("blacksmith", "c78a5e", big=1.09, down=0.034, shoulder=0.252, head=(0.146, 0.158, 0.148), eye=(0.055, 1.624, 0.032))
+    shirt, hide, hair = col("dcc18c"), col("5b3d2c"), "3b2c27"
+    faces.face(who, "c78a5e", (0.147, 0.150, 0.146), (0.138, 0.106, 0.122), (1.540, 0.008), (0.0225, 0.0165, 0.0185), eye=(0.055, 1.604), half=(0.0132, 0.0172), nose_at=1.577, nose_out=0.0205, mouth=1.526, ears=True, k=0.07,
+               brow=hair, brows=(0.056, 1.634, 0.025, 0.0030, 0.0062, 0.0008, 0.35), line="7c3f33", blush=(0.088, 1.572, 0.022, 0.34), tint="c4553c")
+    who.neck(0.080, soft=True)
+    faces.soft_beard(who, hair, faces.jaw_locks(who, 1.365, 1.14, 1.10, 7, r=0.040, point=0.30), faces.whiskers(who, 0.066, 0.026, 0.0170), (-0.19, 1.32, -0.09), (0.19, 1.64, 0.24), 1100, beard_hold(1.50, 1.36))
     at, c = who.on_head, who.c
-    fs = [cap(who, 1.045, 1.715)]
-    for i, (az, el) in enumerate(((-0.75, 0.86), (-0.42, 1.0), (-0.08, 1.05), (0.28, 1.0), (0.62, 0.9), (0.95, 0.72))):       # thrown back off the brow in waves
-        fs.append(lock(curve([at(az, el - 0.20, 1.04), at(az * 1.1, el + 0.10, 1.13), at(az * 1.5, 1.32, 1.12), at(math.copysign(2.4, az), 0.95, 1.13), at(math.copysign(2.7, az), 0.35, 1.13)], 9), [0.014, 0.036, 0.040, 0.036, 0.022], 0.7, c))
+    fs = [faces.mass(who, 1.07)]
+    for az, el in ((-0.70, 0.86), (-0.22, 1.02), (0.28, 1.0), (0.78, 0.84)):       # four broad waves, thrown back off the brow
+        fs.append(lock(curve([at(az, el - 0.16, 1.05), at(az * 1.1, el + 0.12, 1.15), at(az * 1.6, 1.34, 1.13), at(math.copysign(2.4, az), 0.95, 1.12), at(math.copysign(2.7, az), 0.35, 1.10)], 9), [0.024, 0.046, 0.050, 0.046, 0.030], 0.65, c))
     for x in (-1, 1):
-        for az, top, low in ((1.45, 0.55, -0.42), (1.85, 0.6, -0.66), (2.3, 0.5, -0.80), (2.8, 0.45, -0.85)):
-            fs.append(lock(curve([at(x * az, top, 1.08), at(x * (az + 0.10), 0.05, 1.14), at(x * az, low * 0.6, 1.10), at(x * (az - 0.16), low, 1.17)], 8), [0.030, 0.038, 0.032, 0.010], 0.7, c))
-    who.hair(hair, fs, (-0.21, 1.42, -0.22), (0.21, 1.86, 0.20), 1400, k=0.004)
+        for az, top, low in ((1.50, 0.62, -0.40), (2.10, 0.6, -0.62), (2.75, 0.5, -0.74)):
+            fs.append(lock(curve([at(x * az, top, 1.08), at(x * (az + 0.08), 0.05, 1.13), at(x * (az - 0.05), low, 1.10)], 7), [0.040, 0.050, 0.022], 0.6, c))
+    faces.soft_hair(who, fs, hair, (-0.22, 1.42, -0.23), (0.22, 1.88, 0.21), 1300, k=0.006, tone=0.10, window=faces.parted(who, 0.0, 1.722, 0.148, square=4.0))
     body = Loft([[0.90, 0.192, 0.158, 0, 0.004], [1.00, 0.196, 0.164, 0, 0.012], [1.10, 0.218, 0.176, 0, 0.012], [1.20, 0.240, 0.176, 0, 0.004], [1.285, 0.236, 0.156, 0, -0.004], [1.345, 0.178, 0.124, 0, -0.006], [1.385, 0.104, 0.096], [1.41, 0.084, 0.084]], 2.35)
     who.add(body.mesh([0.93, 1.0, 1.06, 1.12, 1.18, 1.24, 1.29, 1.33, 1.36, 1.39, 1.41], 28), lambda p, n: weave(p, shirt, 0.09), who.trunk, name="shirt")
     ring = Loft([[1.352, 0.104, 0.104, 0, 0.004], [1.40, 0.090, 0.090, 0, 0.004]])
@@ -303,7 +273,7 @@ def blacksmith():
     glove = Loft([[0.795, 0.050, 0.054, who.sx + 0.040, 0.010], [0.86, 0.062, 0.065, who.sx + 0.038, 0.006], [0.925, 0.078, 0.081, who.sx + 0.036, 0.003]])
     dark = col("4b3022")
     who.add(glove.mesh([0.795, 0.83, 0.87, 0.905, 0.918, 0.925], 16), lambda p, n: mix(worn(p, dark, 0.4), dark * 0.45, 0.8 * (np.abs(p[:, 1] - 0.898) < 0.003)), who.arm, twin=True, angle=50, name="gauntlet")
-    who.hand(dark, size=1.30, glove=True)
+    faces.soft_hand(who, 1.26, dark)
     who.trousers("2f2a2b", 0.092)
     who.boots("704428", 1.22, tall=0.380, shaft=0.085, cuff=0.052)
     return who
@@ -312,33 +282,28 @@ def blacksmith():
 # ---------- the good wizard: a tall hat and a great deal of beard ----------
 
 def good_wizard():
-    who = Body("good_wizard", "efbd98", big=1.14, down=0.036, shoulder=0.200, head=(0.144, 0.160, 0.146), blush=0.44)
+    who = Body("good_wizard", "efbf9f", big=1.09, down=0.034, shoulder=0.200, head=(0.144, 0.160, 0.146), blush=0.44)
     who.short = False
     blue, night, gold, white = col("3f5fae"), col("2a3f7c"), col("e2ac3b"), "efe9dc"
-    who.face(jaw=(0.108, 0.100, 0.108), cheek=0.058, nose=(0.031, 0.044, 0.006), brow=0.012)
-    who.eyes("3f6f9a", big=0.60, droop=0.34)
-    who.brows(white, thick=0.0125, wide=0.040, lift=0.004, outer=-0.014, bush=1.3)
-    who.speak()
-    who.neck(0.056)
+    faces.face(who, "efbf9f", (0.139, 0.156, 0.141), (0.114, 0.110, 0.114), (1.542, 0.014), (0.0200, 0.0185, 0.0190), eye=(0.050, 1.604), half=(0.0132, 0.0176), nose_at=1.576, nose_out=0.0235, mouth=1.522,
+               brow=None, blush=(0.080, 1.570, 0.025, 0.58))
+    who.neck(0.056, soft=True)
     at, c = who.on_head, who.c
-    # hair falling to the shoulders each side, and the beard down his front
-    fs = [cap(who, 1.06, 1.705)]
+    f = join(0.001, *[lock(curve([[x * a, y, who._front(who.head_shape, y, x * a) + 0.003] for a, y in ((0.026, 1.640), (0.052, 1.652), (0.082, 1.636))], 6), [0.0065, 0.0100, 0.0040], 0.75, c) for x in (-1, 1)])
+    who.add(clay(f, v3(-0.11, 1.61, 0.05), v3(0.11, 1.68, 0.18), 0.0045, 260), col(white), who.one("Head"), angle=180, ao=0.0, form=f, clean=True, name="brow")
+    # hair falling to the shoulders each side in broad locks, and the beard down his front
+    fs = [faces.mass(who, 1.06)]
     for x in (-1, 1):
-        for az, r, low, z in ((3.14, 0.036, 1.285, -0.130), (1.22, 0.026, 1.335, 0.030), (1.55, 0.034, 1.300, -0.010), (1.95, 0.036, 1.285, -0.060), (2.4, 0.036, 1.280, -0.105), (2.9, 0.036, 1.285, -0.125)):
+        for az, r, low, z in ((1.32, 0.036, 1.325, 0.020), (1.85, 0.046, 1.290, -0.045), (2.50, 0.050, 1.280, -0.110)):
             s = math.sin(az)
-            fs.append(lock(curve([at(x * az, 0.30, 1.05), at(x * az, -0.20, 1.14), [x * (0.040 + 0.145 * s), 1.46, z * 1.10], [x * (0.050 + 0.150 * s), low + 0.03, z * 1.25], [x * (0.030 + 0.150 * s), low - 0.018, z * 1.32 + 0.004]], 11), [r * 0.8, r, r * 1.10, r * 0.9, 0.006], 0.62, v3(0, 1.46, -0.01)))
-    who.hair(white, fs, (-0.24, 1.23, -0.22), (0.24, 1.84, 0.18), 1300, hold=lambda p: {"Head": float(step(1.30, 1.46, p[1])), "Chest": 1 - float(step(1.30, 1.46, p[1]))})
-    rng = np.random.default_rng(5)
-    fs = [ell(v3(0, 1.485, 0.050), v3(0.106, 0.070, 0.092)), lock(curve([[0, 1.47, 0.085], [0, 1.33, 0.150], [0.004, 1.20, 0.172], [0.010, 1.08, 0.172]], 9), [0.074, 0.078, 0.052, 0.012], 0.50, v3(0, 1.3, -0.4))]
-    for i in range(13):
-        a = (i / 12 * 2 - 1)
-        top = v3(math.sin(a * 1.5) * 0.112, 1.560 - 0.045 * math.cos(a * 1.5), 0.030 + math.cos(a * 1.5) * 0.112)
-        end = v3(a * 0.050 + 0.010, 1.115 + 0.150 * abs(a) ** 1.3 + rng.uniform(-0.012, 0.012), 0.186 - 0.020 * abs(a))
-        fs.append(lock(curve([top, [math.sin(a * 1.5) * 0.120, 1.455, 0.045 + math.cos(a * 1.5) * 0.105], [a * 0.108, 1.31, 0.178 - 0.045 * a * a], end], 10), [0.016, 0.026, 0.026, 0.005], 0.62, v3(0, 1.40, -0.1)))
-    f = cut(0.008, join(0.0065, *fs), ell(v3(0, who.mouth[1] - 0.002, 0.17), v3(0.020, 0.007, 0.06)))
-    for x in (-1, 1):
-        f = join(0.004, f, lock(curve([[x * 0.004, 1.556, who.mouth_z + 0.014], [x * 0.038, 1.553, who.mouth_z + 0.014], [x * 0.080, 1.515, who.mouth_z - 0.006], [x * 0.098, 1.455, who.mouth_z - 0.010]], 9), [0.015, 0.021, 0.017, 0.004], 0.8, c))
-    who.add(clay(f, v3(-0.17, 1.05, -0.07), v3(0.17, 1.63, 0.25), 0.0072, 1250), who.strands(white, tone=0.22), beard_hold(1.50, 1.36), fine=1.0, angle=70, name="beard")
+            fs.append(lock(curve([at(x * az, 0.30, 1.05), at(x * az, -0.20, 1.12), [x * (0.040 + 0.140 * s), 1.46, z * 1.10], [x * (0.046 + 0.146 * s), low + 0.03, z * 1.25], [x * (0.034 + 0.146 * s), low - 0.018, z * 1.32 + 0.004]], 10), [r * 0.8, r, r * 1.10, r * 0.9, r * 0.35], 0.60, v3(0, 1.46, -0.01)))
+    fs.append(lock([[0, 1.60, -0.13], [0, 1.44, -0.135], [0, 1.27, -0.155]], [0.05, 0.055, 0.022], 0.6, v3(0, 1.46, 0.05)))
+    faces.soft_hair(who, fs, white, (-0.25, 1.22, -0.24), (0.25, 1.84, 0.18), 1100, k=0.008, tone=0.04, h=0.0066, hold=lambda p: {"Head": float(step(1.30, 1.46, p[1])), "Chest": 1 - float(step(1.30, 1.46, p[1]))}, window=faces.parted(who, 0.0, 1.76, 0.134, low=1.15, square=6.0))
+    fs = [ell(v3(0, 1.490, 0.046), v3(0.112, 0.068, 0.094)), lock(curve([[0, 1.47, 0.080], [0, 1.33, 0.145], [0.004, 1.20, 0.168], [0.010, 1.10, 0.170]], 9), [0.074, 0.076, 0.048, 0.014], 0.50, v3(0, 1.3, -0.4))]
+    for i in range(7):
+        a = i / 3 - 1
+        fs.append(lock(curve([[math.sin(a * 1.45) * 0.112, 1.572 - 0.055 * math.cos(a * 1.45), 0.026 + math.cos(a * 1.45) * 0.108], [math.sin(a * 1.45) * 0.118, 1.455, 0.042 + math.cos(a * 1.45) * 0.104], [a * 0.100, 1.31, 0.172 - 0.045 * a * a], [a * 0.042 + 0.008, 1.115 + 0.150 * abs(a) ** 1.3, 0.182 - 0.020 * abs(a)]], 10), [0.018, 0.036, 0.036, 0.012], 0.60, v3(0, 1.40, -0.1)))
+    faces.soft_beard(who, white, fs, faces.whiskers(who, 0.082, 0.050, 0.0175), (-0.17, 1.05, -0.07), (0.17, 1.63, 0.25), 1200, beard_hold(1.50, 1.36), k=0.008, cheek=0.062)
     # the hat: a wide brim that has been rained on, a cone that gave up near the top
     a = np.arange(36) * TAU / 36
     tip, base = turned(x=-7), v3(0, 1.712, -0.006)
@@ -427,7 +392,7 @@ def good_wizard():
     v, f = lining.mesh([0.785, 0.90], 16, bottom=False)
     who.add((v, [q[::-1] for q in f]), night * 0.55, who.arm, twin=True, name="lining")
     who.sleeve([[0.79, 0.032, 0.036, 0.040, 0.010], [0.90, 0.040, 0.043, 0.036, 0.004]], who.skin, None, 10, ys=[0.79, 0.90], name="wrist")
-    who.hand(size=1.10)
+    faces.soft_hand(who, 1.08)
     # a bottle of something bright on his belt
     q = v3(-0.118, 0.0, 0.176)
     who.add(clay(join(0.012, rbox(q + v3(0, 0.835, 0), v3(0.024, 0.036, 0.018), 0.012), lock([q + v3(0, 0.86, 0), q + v3(0, 0.893, 0)], [0.012, 0.010])), q + v3(-0.04, 0.78, -0.04), q + v3(0.04, 0.92, 0.04), 0.006, 200), lambda p, n: mix(tiled(col("9fd06a"), p), col("e9f7b0"), step(0.79, 0.86, p[:, 1]) * 0.6), who.one("Hips"), ao=0.4, name="bottle")
@@ -440,27 +405,29 @@ def good_wizard():
 # ---------- the evil wizard: all points ----------
 
 def evil_wizard():
-    who = Body("evil_wizard", "9aa37c", big=1.08, down=0.020, shoulder=0.182, head=(0.132, 0.164, 0.140), eye=(0.052, 1.630, 0.030), mouth_y=1.520, blush=0.0)
+    who = Body("evil_wizard", "97a27a", big=1.05, down=0.018, shoulder=0.182, head=(0.132, 0.164, 0.140), eye=(0.052, 1.630, 0.030), mouth_y=1.520, blush=0.0)
     who.short = False
     who.blush = mix(who.skin, col("55604e"), 0.45)
     plum, ink, red, hood = col("4a3268"), col("241a30"), col("b3202c"), col("2b2436")
-    who.face(jaw=(0.086, 0.110, 0.098), jaw_at=(1.525, 0.022), cheek=0.036, chin=0.026, chin_out=0.012, nose=(0.024, 0.052, 0.018), nose_kind="hawk", brow=0.017, gaunt=0.026, tris=1500, ears=0,
-             paint=lambda p, n, c: mix(mix(c, who.skin * 0.55, 0.65 * np.clip(sum(bell(np.linalg.norm((p - v3(x * 0.066, 1.545, 0.095)) * v3(1.2, 0.7, 0.8), axis=-1), 0.030) for x in (-1, 1)), 0, 1)),
-                                       col("4d3a4a"), 0.60 * np.clip(sum(bell(np.linalg.norm((p - v3(x * 0.052, 1.612, 0.13)) * v3(1, 1, 0.6), axis=-1), 0.026) for x in (-1, 1)), 0, 1)))
-    who.eyes("e0321f", white="e8d9a8", big=0.50, droop=0.16, lash=1.0)
-    who.brows("17121a", thick=0.0125, wide=0.040, inner=-0.020, outer=0.020, lift=-0.004)
-    who.speak()
-    who.neck(0.050)
-    z = who.mouth_z
-    fs = []
-    for x in (-1, 1):
-        fs.append(lock(curve([[x * 0.004, 1.543, z + 0.007], [x * 0.036, 1.538, z + 0.002], [x * 0.054, 1.505, z - 0.018], [x * 0.052, 1.445, z - 0.016]], 9), [0.007, 0.0095, 0.008, 0.002], 0.8, who.c))
-    who.hair("17121a", fs, (-0.09, 1.42, 0.05), (0.09, 1.57, 0.20), 260, h=0.0045, name="tash")
-    f = join(0.005, *[lock(curve([[x * 0.022, 1.478, 0.098], [x * 0.020, 1.425, 0.128], [x * 0.004, 1.300, 0.158]], 8), [0.014, 0.018, 0.003]) for x in (-1, 0, 1)])
-    who.add(clay(f, v3(-0.06, 1.28, 0.05), v3(0.06, 1.51, 0.19), 0.0055, 280), who.strands("17121a"), beard_hold(1.47, 1.38), angle=70, name="goatee")
-    # long black hair either side of the face, inside the hood
-    fs = [lock(curve([[x * 0.105, 1.70, 0.095], [x * 0.126, 1.60, 0.088], [x * 0.128, 1.46, 0.092], [x * (0.110 - 0.02 * i), 1.30 - 0.04 * i, 0.135 + 0.01 * i]], 9), [0.018, 0.024, 0.022, 0.003], 0.7, v3(0, 1.5, 0)) for x in (-1, 1) for i in (0, 1)]
-    who.hair("17121a", fs, (-0.18, 1.22, 0.02), (0.18, 1.74, 0.19), 420, hold=lambda p: {"Head": float(step(1.30, 1.48, p[1])), "Chest": 1 - float(step(1.30, 1.48, p[1]))}, name="locks")
+    red_, gloom = col("c4281f"), col("2a1a1c")
+
+    def glare(q):
+        out = mix(tiled(red_, q), gloom, np.maximum(step(0.46, 0.34, np.hypot(q[:, 0] * 1.15, q[:, 1] + 0.12)), step(0.82, 0.96, np.hypot(q[:, 0], q[:, 1]))))
+        out = mix(out, col("ffd9b0"), step(0.20, 0.12, np.hypot(q[:, 0] - 0.30, q[:, 1] - 0.10)))
+        # the heavy lid drops toward the nose
+        return mix(out, gloom, step(0.20, 0.32, q[:, 1] - 0.34 * q[:, 0]))
+    faces.face(who, "97a27a", (0.129, 0.156, 0.137), (0.088, 0.110, 0.104), (1.530, 0.020), (0.0115, 0.0250, 0.0150), eye=(0.047, 1.602), half=(0.0165, 0.0150), nose_at=1.578, nose_out=0.0160, mouth=1.518, k=0.08, chin=(1.448, 0.082, 0.024),
+               brow="17121a", brows=(0.050, 1.630, 0.029, 0.0020, 0.0078, 0.0100, 0.45), line="4c3a35", grin=(0.022, -0.0035, 0.0020), blush=(0.070, 1.548, 0.024, 0.45), tint="66704e", tris=1200, look=glare)
+    faces.soft_mouth(who, who.line, 0.0140, 0.0120, lift=-0.0012)
+    who.neck(0.050, soft=True)
+    black, front = "1d1720", who.head_shape
+    fs = [lock(curve([[x * a, y, who._front(front, y, x * a) + 0.004] for a, y in ((0.005, 1.541), (0.028, 1.537), (0.046, 1.512), (0.047, 1.470))], 9), [0.0060, 0.0085, 0.0075, 0.0025], 0.8, who.c) for x in (-1, 1)]
+    faces.soft_hair(who, fs, black, (-0.08, 1.44, 0.05), (0.08, 1.57, 0.20), 260, k=0.003, h=0.0045, name="tash", tone=0.05)
+    fs = [lock(curve([[0, 1.482, 0.098], [0, 1.425, 0.126], [0.002, 1.310, 0.154]], 8), [0.026, 0.026, 0.004])]
+    faces.soft_hair(who, fs, black, (-0.06, 1.28, 0.05), (0.06, 1.52, 0.19), 220, h=0.0055, hold=beard_hold(1.47, 1.38), name="goatee", tone=0.05)
+    # one long lock of black hair either side of the face, inside the hood
+    fs = [lock(curve([[x * 0.100, 1.70, 0.095], [x * 0.122, 1.60, 0.088], [x * 0.126, 1.46, 0.092], [x * 0.104, 1.28, 0.140]], 9), [0.024, 0.030, 0.028, 0.005], 0.6, v3(0, 1.5, 0)) for x in (-1, 1)]
+    faces.soft_hair(who, fs, black, (-0.18, 1.22, 0.02), (0.18, 1.74, 0.19), 360, hold=lambda p: {"Head": float(step(1.30, 1.48, p[1])), "Chest": 1 - float(step(1.30, 1.48, p[1]))}, name="locks", tone=0.05)
     # hood: a peak over the brow, falling to the shoulders
     shell = join(0.03, ell(v3(0, 1.655, -0.020), v3(0.168, 0.182, 0.172)), lock([[0, 1.60, -0.035], [0, 1.42, -0.040]], [0.158, 0.140]), ell(v3(0, 1.795, 0.085), v3(0.060, 0.034, 0.080), turned(x=22)))
     open_ = join(0.02, ell(v3(0, 1.625, 0.085), v3(0.122, 0.150, 0.175)), ell(v3(0, 1.45, 0.12), v3(0.112, 0.16, 0.16)))
@@ -533,7 +500,7 @@ def evil_wizard():
     v, f = lining.mesh([0.780, 0.90], 16, bottom=False)
     who.add((v, [q[::-1] for q in f]), red * 0.62, who.arm, twin=True, name="lining")
     who.sleeve([[0.79, 0.026, 0.030, 0.040, 0.010], [0.90, 0.034, 0.037, 0.036, 0.004]], who.skin, None, 10, ys=[0.79, 0.90], name="wrist")
-    who.hand(size=1.05)
+    faces.soft_hand(who, 1.02)
     # the cloak, torn to points, red inside
     cloak = Loft([[0.10, 0.385, 0.330, 0, -0.040], [0.40, 0.335, 0.285, 0, -0.030], [0.80, 0.255, 0.215, 0, -0.020], [1.10, 0.212, 0.172, 0, -0.016], [1.26, 0.188, 0.148, 0, -0.012], [1.34, 0.130, 0.112, 0, -0.010]], 2.3, fold=lambda a, y: 1 + 0.045 * np.sin(a * 8 + 0.4) * step(1.15, 0.4, y))
     tears = np.array([0.10, 0.46, 0.16, 0.36, 0.08, 0.30, 0.05, 0.34, 0.07, 0.30, 0.08, 0.36, 0.16, 0.46, 0.10])
@@ -544,4 +511,4 @@ def evil_wizard():
     return who
 
 
-CAST = {"farmer": farmer, "basket_lady_a": lambda: basket_lady("a"), "basket_lady_b": lambda: basket_lady("b"), "basket_lady_c": lambda: basket_lady("c"), "blacksmith": blacksmith, "good_wizard": good_wizard, "evil_wizard": evil_wizard}
+CAST = {"farmer": farmer, "basket_lady": basket_lady, "blacksmith": blacksmith, "good_wizard": good_wizard, "evil_wizard": evil_wizard}
