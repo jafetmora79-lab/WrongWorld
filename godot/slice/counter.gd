@@ -112,6 +112,7 @@ func setup(owner_game: Node, owner_shop: Control) -> void:
 	_card.offset_right = -500
 	_card.offset_top = -184
 	_card.offset_bottom = -24
+	_card.grow_vertical = GROW_DIRECTION_BEGIN         # more to say makes it taller, never lower
 	var line := Look.row(20)
 	_card.add_child(line)
 	var words := Look.column(2)
@@ -186,7 +187,7 @@ func _small(c: int) -> Button:
 	b.custom_minimum_size.y = 44
 	b.text = Upgrades.CATEGORIES[c]
 	b.add_theme_font_override("font", Look.bold())
-	b.add_theme_font_size_override("font_size", 18)
+	b.add_theme_font_size_override("font_size", 17)
 	b.pressed.connect(open_group.bind(c))
 	return b
 
@@ -321,10 +322,11 @@ func _row(up: Dictionary) -> Button:
 	var icon := Look.icon(up.icon, 44)
 	icon.modulate = Color.WHITE if open_ else Color(0.55, 0.58, 0.56, 0.9)
 	line.add_child(icon)
-	var name_ := Look.words(up.name, 20, Look.bold(), Look.INK if open_ else Color(Look.INK, 0.5))
+	var name_ := Look.words(up.name, 20 if up.name.length() < 17 else 17, Look.bold(), Look.INK if open_ else Color(Look.INK, 0.5))
 	name_.size_flags_horizontal = SIZE_EXPAND_FILL
 	name_.size_flags_vertical = SIZE_SHRINK_CENTER
-	name_.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	name_.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART         # long names take two lines
+	name_.add_theme_constant_override("line_spacing", -4)
 	line.add_child(name_)
 	if not open_:
 		line.add_child(Look.Sign.new("lock", 16))
