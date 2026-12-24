@@ -1090,7 +1090,7 @@ func ready_to_wake() -> bool:
 
 ## You have found a mark and nobody has told you what it is.
 func sign_puzzle() -> bool:
-	return not sponge_known and features.any_open()
+	return not sponge_known and features.any_open() and not ready_to_wake()
 
 func ask_wizard() -> void:
 	if turning >= 0:
