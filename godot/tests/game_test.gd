@@ -529,6 +529,7 @@ func run() -> void:
 	clean(0, 0, 0.75)
 	check(hand.clean_share(0, 0) >= 0.7, "the palm can be 70%% cleaned (%d%%)" % (hand.clean_share(0, 0) * 100))
 	check(game.waiting_for(0) != "", "a chain holds the hand until it is broken")
+	game.sponge_known = true                    # the signs are washed off by hand here
 	var chain: Dictionary = game.features.find("chain_r")
 	for p: Dictionary in chain.points:
 		p.open = true

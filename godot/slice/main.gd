@@ -75,6 +75,13 @@ var _shake_left := 0.0
 var owned := {"hands": true, "pouch": true}
 var workshop_seen := false
 var sponge_known := false        # the wizard has given you his moon sponge
+var _lesson := 0                 # how far he has got with telling you about the signs
+## What he says when you come to him about the first mark, one line for each E.
+const SIGN_TALK := [
+	"Wizard: A mark, cut into his stone? Let me think. I have only ever read of them...",
+	"Wizard: Yes. An ancient sign! The curse shuts him in with them. That is why he cannot hear me.",
+	"Wizard: If you wash them off, I may be able to speak to him in his sleep, and ask him to turn over for you. Here, take my moon sponge.",
+]
 
 var tool := 0
 var magic := 0
@@ -373,7 +380,10 @@ func near_wizard() -> bool:
 ## E: whatever is in front of you.
 func interact() -> void:
 	if near_bench():
-		open_shop(true)
+		if not surprise.hand_over():
+			open_shop(true)
+	elif surprise.reach() != null:
+		surprise.pick_up()
 	elif near_wizard():
 		ask_wizard()
 	elif at_cauldron() >= 0:
@@ -449,7 +459,8 @@ func _process(delta: float) -> void:
 	var pressed := _clicked
 	_clicked = false
 	if pressed and near_bench():
-		open_shop(true)
+		if not surprise.hand_over():
+			open_shop(true)
 		pressed = false
 	elif pressed and near_wizard():
 		ask_wizard()
@@ -1036,6 +1047,8 @@ func waiting_for(a: int) -> String:
 		if not done(other):
 			return "restore his %s first" % hand.AREAS[other].name.to_lower()
 	var held: Dictionary = features.binding(a, hand.settled_side(a))
+	if not held.is_empty() and not sponge_known:
+		return "ask me about the strange mark first" if features.any_open() else "clear more of its moss, something still holds it"
 	return "" if held.is_empty() else "wash off %s" % (held.name.left(1).to_lower() + held.name.substr(1))
 
 ## One short line for the map.
@@ -1050,7 +1063,7 @@ func next_step(a: int) -> String:
 	if finished[a][side] and hand.can_turn(a):
 		var why := waiting_for(a)
 		return "Ask the wizard" if why == "" else why.left(1).to_upper() + why.substr(1)
-	if not held.is_empty():
+	if not held.is_empty() and sponge_known:
 		return held.name
 	return "Clean it"
 
@@ -1075,11 +1088,24 @@ func _place_wizard(delta: float) -> void:
 func ready_to_wake() -> bool:
 	return range(hand.AREAS.size()).all(func(a): return done(a))
 
+## You have found a mark and nobody has told you what it is.
+func sign_puzzle() -> bool:
+	return not sponge_known and features.any_open()
+
 func ask_wizard() -> void:
 	if turning >= 0:
 		return
 	if awake:
 		travel_to(2 if guardian == 1 else 1)
+		return
+	if sign_puzzle():
+		say(SIGN_TALK[_lesson], 9.0)
+		_lesson += 1
+		if _lesson >= SIGN_TALK.size():
+			_lesson = 0
+			sponge_known = true
+			surprise.give_sponge(scenery.wizard.hand_at(1))
+			save_game()
 		return
 	if ready_to_wake():
 		wake()
@@ -1304,7 +1330,7 @@ func seek() -> void:
 	var a := current_area()
 	var side: int = hand.settled_side(a)
 	var spots: Array = [] if finished[a][side] or not area_open(a) else hand.spots_left(a, player.position, 3)
-	var signs: Array = features.signs_left(a, owned.has("keen_eye"))
+	var signs: Array = features.signs_left(a, owned.has("keen_eye")) if sponge_known else []
 	signs.sort_custom(func(p: Vector3, q: Vector3): return p.distance_squared_to(player.position) < q.distance_squared_to(player.position))
 	_seek = SEEK
 	for n in _beams.size():                      # moss in gold, signs in violet
@@ -1541,6 +1567,8 @@ func objective() -> String:
 		if magic >= next_goal().get("price", 0):
 			return "Spend your magic at the workshop"
 		return "Fill your bag" if bag_room() >= 1.0 else "Take it to a cauldron and press E"
+	if sign_puzzle():
+		return "Ask the wizard about the strange mark"
 	var a := current_area()
 	var side: int = hand.settled_side(a)
 	var name_: String = hand.AREAS[a].name.to_lower()
@@ -1580,12 +1608,20 @@ func _update_prompt() -> void:
 		var f: Dictionary = cleaning.sign_here[0]
 		var clean: float = f.points[cleaning.sign_here[1]].sign.washed / features.AncientSign.CLEAN
 		hud.prompt("Hold click", "Wash off the sign" if clean < 0.02 else "Wash off all of it  (%d%%)" % mini(int(clean * 100.0), 99))
+	elif near_bench() and not surprise.carried.is_empty():
+		hud.prompt("E", "Show Bodkin what you found")
+	elif surprise.reach() != null:
+		hud.prompt("E", "Pick up " + surprise.name_of(surprise.reach().key))
+	elif cleaning.mark_here:
+		hud.prompt("", "A strange mark. The wizard may know what it is.")
 	elif near_bench():
 		hud.prompt("E", "See what Bodkin does with a full jar" if spell_ready() else "Trade with Bodkin")
 	elif near_wizard() and awake:
 		hud.prompt("E", "Travel to the Mountain Guardian" if guardian == 1 else "Return to the valley")
 	elif near_wizard() and turning < 0:
-		if ready_to_wake():
+		if sign_puzzle():
+			hud.prompt("E", "Ask about the strange mark" if _lesson == 0 else "Go on")
+		elif ready_to_wake():
 			hud.prompt("E", "Wake him")
 		elif candidate >= 0:
 			var words: String = hand.turn_words(candidate)[0].trim_prefix("Ask the wizard to ")

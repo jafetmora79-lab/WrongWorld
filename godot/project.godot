@@ -2,7 +2,11 @@ config_version=5
 
 [application]
 
-config/name="Don't Wake Him"
+config/name="Wake the Giant"
+config/use_custom_user_dir=true
+config/custom_user_dir_name="godot/app_userdata/Don't Wake Him"
+config/custom_user_dir_name.windows="Godot/app_userdata/Don't Wake Him"
+config/custom_user_dir_name.macos="Godot/app_userdata/Don't Wake Him"
 run/main_scene="res://slice/hand.tscn"
 config/features=PackedStringArray("4.7")
 

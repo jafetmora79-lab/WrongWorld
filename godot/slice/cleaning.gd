@@ -31,6 +31,7 @@ var _washing := false
 var _wash_far := 1.0
 var _scrub_in := 0.0
 var flow := 0.0                  # 0..1: how long you have kept at it without a pause
+var mark_here := false           # you look at a sign and have no idea what it is
 var worked_at := Vector3.INF     # where moss or stone was last touched, for whoever asks
 var _busy := 0.0
 var _clap_in := 0.0              # work done toward the next clap
@@ -189,6 +190,9 @@ func _wash(delta: float, on: bool, can_use: bool) -> void:
 		hit = game.look_at_point(game.features.REACH)
 		if not hit.is_empty():
 			sign_here = game.features.sign_at(hit.position)
+	mark_here = not sign_here.is_empty() and not game.sponge_known
+	if mark_here:                                # without the sponge there is nothing to do about it
+		sign_here = []
 	_sponge_up = move_toward(_sponge_up, 0.0 if sign_here.is_empty() else 1.0, delta * 5.0)
 	if on and not sign_here.is_empty() and _sponge_up > 0.6:
 		_washing = true

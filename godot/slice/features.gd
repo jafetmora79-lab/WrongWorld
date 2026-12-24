@@ -77,6 +77,10 @@ func _around(label: String, i: int, reach: float) -> PackedInt32Array:
 			out.append(j)
 	return out
 
+## Has any sign come to light yet?
+func any_open() -> bool:
+	return list.any(func(f): return f.points.any(func(p): return p.open))
+
 func uncovered(f: Dictionary, k: int) -> float:
 	var part: Dictionary = game.hand.parts[f.part]
 	var all := 0.0
@@ -221,6 +225,7 @@ func wash(at: Vector3, seconds: float) -> bool:
 	var f: Dictionary = found[0]
 	var p: Dictionary = f.points[found[1]]
 	var node: Node3D = game.hand.parts[f.part].node
+	game.hand.splash(at)
 	p.sign.wipe(node.global_transform.affine_inverse() * at, seconds * WASH.get(f.type, EASY))
 	if p.sign.washed >= AncientSign.CLEAN:
 		p.hits = 1
@@ -340,8 +345,7 @@ func _uncover(f: Dictionary, k: int) -> void:
 		game.throw_bits(spot(f, k), out, got)
 	game.sfx.play("chime", 0.6)
 	if not game.sponge_known:
-		game.sponge_known = true
-		game.say("Wizard: That is an ancient sign, and the curse holds on by it. Take my moon sponge. Aim at the sign, hold the button and wash it all off.", 9.0)
+		game.say("A strange mark is cut into the stone. The old wizard may know what it is.", 6.0)
 	elif f.points.size() > 1:
 		game.say("%s: a sign uncovered.  %d of %d washed off." % [title(f), washed_count(f), f.points.size()], 4.0)
 	else:
@@ -447,6 +451,8 @@ func load_state(data: Dictionary) -> void:
 		for k in mini(f.points.size(), had.hits.size()):
 			f.points[k].hits = mini(int(had.hits[k]), 1)   # older saves counted blows
 			f.points[k].open = had.open[k]
+			if f.points[k].hits > 0:             # nobody washes one off without it
+				game.sponge_known = true
 			if had.open[k] or f.type in SEEPING:
 				_show(f, f.points[k])
 		if had.done:

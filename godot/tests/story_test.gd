@@ -114,21 +114,31 @@ func run() -> void:
 	await wait(30)
 	check(game.tutorial.marker.at.distance_to(game.bench) < 4.0, "with the money for it, it points to the workshop")
 	check(game.buy(game.next_goal().id), "the first upgrade is bought")
-	await step("find")
+	await step("clean")
+	check(not "sign" in game.tutorial._text.text and not game.sponge_known, "it is about cleaning, with no word of signs")
 	var chain: Dictionary = game.features.find("chain_r")
 	check(chain.points.any(func(_p): return true) and chain.points[0].veil != null, "purple light shows where the signs are")
-	check(range(3).any(func(k): return game.features.spot(chain, k).distance_to(game.tutorial.marker.at) < 0.1), "the marker is on a sign")
+	check(range(3).all(func(k): return game.features.spot(chain, k).distance_to(game.tutorial.marker.at) > 0.1), "the marker is on moss: the sign is yours to find")
 
 	# half way: the save remembers the step
 	game.save_game()
 	await open()
-	check(game.intro == null and game.tutorial.id() == "find", "coming back, there is no film and the same step waits")
+	check(game.intro == null and game.tutorial.id() == "clean", "coming back, there is no film and the same step waits")
 	chain = game.features.find("chain_r")
 	var part: Dictionary = game.hand.parts.hand_r
 	var out: Vector3 = part.node.global_transform.basis * part.normals[chain.points[0].i]
 	game.hand.scrape(game.features.spot(chain, 0), 2.6, out)
 	await wait(30)
-	check(game.sponge_known, "the first sign brings the wizard's sponge")
+	await step("ask")
+	check(not game.sponge_known and "mark" in game.waiting_for(0), "the first sign is a riddle")
+	check(game.tutorial.marker.at.distance_to(game.scenery.wizard.global_position) < 4.0, "and the marker points to the wizard")
+	game.player.position = game.scenery.wizard.global_position + Vector3(2, 0, 0)
+	await wait(3)
+	await press(KEY_E)
+	check(not game.sponge_known and "Wizard" in game._message.text, "he thinks about it")
+	await press(KEY_E)
+	await press(KEY_E)
+	check(game.sponge_known and game.surprise._show != null, "and gives you his moon sponge")
 	await step("wash")
 	for p: Dictionary in chain.points:
 		p.open = true

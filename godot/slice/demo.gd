@@ -24,7 +24,7 @@ extends Node
 
 const Upgrades := preload("res://slice/upgrades.gd")
 
-const HELP := "TEST BUILD (its own save): everything is yours\nMouse wheel  change tool     T  quick potions on / off\nP  pixies, one upgrade at a time\nF  fill your bag, then E at a cauldron     Y  all the moss back\nG  +5000 magic     U  all upgrades\nK  finish this area's moss     L  its secrets\nJ  skip to the other guardian     H  hide this\nX  a surprise, each in turn     Z  a lost thing\nR  gargoyle raid now     N  later in the day\nV  visit Bodkin's shop\nB  Bodkin's spell     O  the dragon\nI  new game with the opening (your save is kept)"
+const HELP := "TEST BUILD (its own save): everything is yours\nMouse wheel  change tool     T  quick potions on / off\nP  pixies, one upgrade at a time\nF  fill your bag, then E at a cauldron     Y  all the moss back\nG  +5000 magic     U  all upgrades\nK  finish this area's moss     L  its secrets\nJ  skip to the other guardian     H  hide this\nX  a surprise, each in turn     Z  go to a lost thing\nR  gargoyle raid now     N  later in the day\nV  visit Bodkin's shop\nB  Bodkin's spell     O  the dragon\nI  new game with the opening (your save is kept)"
 
 var game: Node
 var _label := Label.new()
@@ -40,7 +40,7 @@ func setup(owner_game: Node) -> void:
 	add_child(layer)
 	_label.text = HELP
 	_label.add_theme_font_override("font", load("res://slice/look.gd").bold())
-	_label.position = Vector2(22, 236)
+	_label.position = Vector2(22, 262)
 	_label.add_theme_font_size_override("font_size", 15)
 	_label.add_theme_color_override("font_color", Color("f7f0dd"))
 	_label.add_theme_color_override("font_outline_color", Color(0.1, 0.06, 0.04))
@@ -154,14 +154,22 @@ func next_surprise() -> void:
 
 func next_lost() -> void:
 	for spot: Dictionary in game.surprise._spots:
-		if not game.surprise.found.has(spot.key):
-			var part: Dictionary = game.hand.parts[spot.part]
-			if part.has[spot.i]:
-				game.hand._clear(part, spot.i)
+		if not game.surprise.found.has(spot.key) and not game.surprise.carried.has(spot.key):
+			if game.hand.settled_side(spot.area) != spot.side:      # it is on the side he still lies on
+				game.hand.turns[spot.area] = 1
+				game.hand.pose(spot.area, 1.0)
+				await get_tree().physics_frame
 			var at: Vector3 = game.surprise.where(spot)
 			game.player.let_go()
-			game.player.position = at + Vector3(0, 1.2, 0)
+			for n in 24:                         # beside it, wherever there is room to stand
+				var out := Vector3(cos(n * TAU / 12.0), 0, sin(n * TAU / 12.0)) * (2.8 if n < 12 else 1.8)
+				var floor_: Dictionary = game.ray(at + out + Vector3(0, 3.5, 0), at + out - Vector3(0, 3.5, 0))
+				if not floor_.is_empty() and floor_.normal.y > 0.6 and game.ray(floor_.position + Vector3(0, 1.6, 0), at + Vector3(0, 0.8, 0)).is_empty():
+					game.player.position = floor_.position + Vector3(0, 0.2, 0)
+					break
 			game.player.velocity = Vector3.ZERO
+			game.player.rotation.y = atan2(game.player.position.x - at.x, game.player.position.z - at.z)
+			game.player.camera.rotation.x = -0.5
 			return
 	game.say("You have everything Osric lost here.", 3.0)
 

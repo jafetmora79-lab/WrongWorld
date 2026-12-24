@@ -2,21 +2,24 @@ extends PanelContainer
 ## The first quarter of an hour, one job at a time. Each step says what to do,
 ## which key does it and, with a marker in the world, where. A step is over when
 ## you have done the thing itself, so a quick player runs straight through.
+## A small note under your bag: after a while only its first line stays, H opens it again.
 
 const Look := preload("res://slice/look.gd")
 const Upgrades := preload("res://slice/upgrades.gd")
 
 const DONE := -1
+const OPEN := 14.0                # the whole note is up for so long, then only its title
 const SHOWN := 8.0                # the arrow points for so many seconds, and again whenever H is pressed
 ## id, title, words, keys: [key, what it does]
 const STEPS := [
-	["walk", "Go to his hand", "The giant sleeps under cursed moss. Your job is to clean him.", [["Mouse", "look"], ["W A S D", "walk"]]],
+	["walk", "Go to his hand", "A giant sleeps under cursed moss. Your job is to clean him.", [["Mouse", "look"], ["W A S D", "walk"]]],
 	["pull", "Pull off the moss", "Aim at the moss and click to tear off a handful.", [["Click", "pull"]]],
 	["bag", "Fill your bag", "What you pull goes into your bag.", [["Click", "pull"]]],
 	["pour", "Turn moss into magic", "Take it to a cauldron and pour it in.", [["E", "pour"]]],
 	["buy", "Buy your first upgrade", "", []],
-	["find", "Find an ancient sign", "The curse holds him with signs cut into the stone. Clear the moss where purple light shines through.", [["Click", "pull"]]],
-	["wash", "Wash the sign off", "Your moon sponge comes out by itself. Wipe the whole sign until it breaks.", [["Hold click", "wash"]]],
+	["clean", "Clean his right hand", "Get the moss off him, and spend the magic on better tools.", [["Click", "pull"], ["Tab", "upgrades"]]],
+	["ask", "Ask the wizard", "You found a strange mark cut into the stone. The old wizard may know what it is.", [["E", "ask"]]],
+	["wash", "Wash the sign off", "Look at the sign and the sponge comes out by itself. Wipe all of it away.", [["Hold click", "wash"]]],
 	["turn", "Free his hand", "", []],
 	["end", "That is the work", "Clean every side of him and wash off every sign. Then the wizard can wake him.", [["M", "map"], ["H", "show what is left"], ["Tab", "upgrades"]]],
 ]
@@ -58,34 +61,40 @@ class Marker extends Control:
 var game: Node
 var step := DONE
 var marker := Marker.new()
-var _count := Look.words("", 16, Look.heavy(), Look.LEAF)
-var _name := Look.words("", 27, Look.title(), Look.PEN)
-var _text := Look.words("", 19, Look.bold(), Look.FAINT)
-var _keys := Look.row(16)
-var _meter := Look.Meter.new(330, 11, Color("6fae2c"))
+var _count := Look.words("", 13, Look.heavy(), Look.LEAF)
+var _name := Look.words("", 20, Look.title(), Look.PEN)
+var _text := Look.words("", 16, Look.bold(), Look.PEN)
+var _keys := HFlowContainer.new()
+var _meter := Look.Meter.new(250, 8, Color("6fae2c"))
 var _look_in := 0.0
 var _age := 0.0
+var _open_for := 0.0
 
 func setup(owner_game: Node) -> void:
 	game = owner_game
 	marker.game = game
 	mouse_filter = MOUSE_FILTER_IGNORE
-	size_flags_horizontal = SIZE_SHRINK_CENTER
-	var card := Look.plate("parchment", 17)
-	card.content_margin_left = 30
-	card.content_margin_right = 30
+	size_flags_horizontal = SIZE_SHRINK_BEGIN
+	var card := Look.plate("parchment", 11)
+	card.content_margin_left = 19
+	card.content_margin_right = 19
+	card.content_margin_top = 11
+	card.content_margin_bottom = 14
 	_meter.track = Color(0.23, 0.14, 0.07, 0.42)
 	add_theme_stylebox_override("panel", card)
-	var rows := Look.column(4)
+	var rows := Look.column(2)
+	_keys.add_theme_constant_override("h_separation", 12)
+	_keys.add_theme_constant_override("v_separation", 3)
 	var top := Look.row(10)
 	_count.size_flags_horizontal = SIZE_EXPAND_FILL
 	top.add_child(_count)
-	top.add_child(Look.key("T", 12))
-	top.add_child(Look.words("skip", 15, Look.bold(), Look.FAINT))
+	top.add_child(Look.key("T", 10))
+	top.add_child(Look.words("skip", 12, Look.bold(), Look.FAINT))
 	rows.add_child(top)
 	rows.add_child(_name)
 	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_text.custom_minimum_size.x = 430
+	_text.custom_minimum_size.x = 250
+	_text.add_theme_constant_override("line_spacing", -5)
 	rows.add_child(_text)
 	rows.add_child(_meter)
 	rows.add_child(_keys)
@@ -97,6 +106,7 @@ func active() -> bool:
 
 func begin(at := 0) -> void:
 	step = at
+	_open_for = OPEN
 	_open()
 
 func id() -> String:
@@ -111,6 +121,7 @@ func skip() -> void:
 
 func _open() -> void:
 	_age = 0.0
+	_open_for = OPEN
 	_look_in = 0.0
 	_name.text = STEPS[step][1]
 	_count.text = "First steps   %d / %d" % [step + 1, STEPS.size()]
@@ -120,21 +131,25 @@ func _show_keys(keys: Array) -> void:
 	if _keys.has_meta("keys") and _keys.get_meta("keys") == keys:
 		return
 	_keys.set_meta("keys", keys)
+	_open_for = OPEN                             # something new to do
 	for node in _keys.get_children():
 		_keys.remove_child(node)
 		node.queue_free()
 	for pair: Array in keys + ([["H", "show me where"]] if id() != "end" else []):
 		var one := Look.row(7)
-		one.add_child(Look.key(pair[0], 15))
-		one.add_child(Look.words(pair[1], 18, Look.bold(), Look.FAINT))
+		one.add_child(Look.key(pair[0], 12))
+		one.add_child(Look.words(pair[1], 14, Look.bold(), Look.PEN))
 		_keys.add_child(one)
-	_keys.visible = not keys.is_empty()
 
 func update(delta: float) -> void:
 	marker.visible = active() and visible and (_age < SHOWN or game.seeking())
 	if not active():
 		return
 	_age += delta
+	if visible:
+		_open_for = maxf(_open_for - delta, 1.5 if game.seeking() or id() == "end" else 0.0)
+	_text.visible = _open_for > 0.0
+	_keys.visible = _text.visible and _keys.get_child_count() > 0
 	while active() and _over():
 		game.sfx.play("buy", 1.2)
 		step += 1
@@ -160,7 +175,8 @@ func _over() -> bool:
 		"bag": return g.bag_room() < 1.0 or bought or g.magic > 0
 		"pour": return bought or g.magic > 0
 		"buy": return bought
-		"find": return turned or _any("open")
+		"clean": return turned or _any("open")
+		"ask": return turned or g.sponge_known
 		"wash": return turned or _any("hits")
 		"turn": return turned
 		"end": return _age > 14.0
@@ -212,8 +228,13 @@ func _tell() -> void:
 				words = "%s costs %d magic, and you have %d. Bring more moss." % [goal.get("name", "It"), price, g.magic]
 				at = g.nearest_cauldron(g.player.position) + Vector3(0, 1.4, 0) if g.bag_room() < 1.0 or g.magic + g.sack >= price else _moss()
 				_show_keys([["Click", "pull"], ["E", "pour"]])
-		"find":
-			at = _sign(false)
+		"clean":
+			at = _moss()
+			share = clampf(g.hand.clean_share(0, 0) / g.FIRST_TURN_CLEAN, 0.0, 1.0)
+			if share > 0.4:
+				words = "Something glows purple under the moss. See what it is."
+		"ask":
+			at = g.scenery.wizard.global_position + Vector3(0, 2.6, 0)
 		"wash":
 			at = _sign(true)
 		"turn":

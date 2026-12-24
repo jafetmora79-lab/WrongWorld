@@ -1,6 +1,6 @@
 extends RefCounted
 ## What Osric Pim left behind. He was the last one who tried to clean the giant,
-## and everyone in town thinks he was trodden flat. One thing lies under the moss
+## and everyone in town thinks he was trodden flat. One thing is wedged in a crevice
 ## of each part of each guardian. Each is about a third of a metre big.
 
 const Kit := preload("res://slice/kit.gd")
@@ -32,6 +32,13 @@ const THINGS := {
 		["key", "The key to a front door", "\"Day 41. Built a hut on top. Woke up two valleys over. New hut every spring, then.\""],
 		["medal", "A home-made medal", "\"To the next cleaner, from the last one. I watched you do the first fellow from up here. Beautiful work. Kettle's on. Osric\""],
 	],
+}
+
+## Where each one is wedged: piece, point of it, and the side of the part it is on. The
+## side that comes up last wherever he can be turned, so none is found at the very start.
+const PLACES := {
+	1: [["hand_r", 2906, 1], ["hand_l", 1736, 1], ["forearm_r", 1130, 1], ["forearm_l", 1814, 1], ["leg_r", 5028, 1], ["leg_l", 4316, 1], ["torso", 11910, 1], ["head", 9894, 0]],
+	2: [["leg_fr", 1606, 1], ["leg_fl", 784, 1], ["leg_br", 684, 1], ["leg_bl", 334, 1], ["shell_f", 3866, 0], ["shell_b", 8394, 0], ["head", 2934, 1]],
 }
 
 static func build(shape: String) -> Node3D:

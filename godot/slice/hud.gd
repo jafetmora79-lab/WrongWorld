@@ -197,6 +197,9 @@ func _corner(node: Control, preset: LayoutPreset) -> void:
 	node.grow_vertical = GROW_DIRECTION_BEGIN if node.anchor_top == 1.0 else GROW_DIRECTION_END
 
 var _purse := Control.new()
+var _left := Look.column(8)       # under it: the first steps, and what you carry for Bodkin
+var _pocket := PanelContainer.new()
+var _pocket_text := Look.words("", 15, Look.bold())
 
 ## A board with a picture standing in front of its left end, larger than it is.
 func _stand(card: PanelContainer, picture: Control, at: Vector2, big: Vector2, wide: float, tall: float) -> void:
@@ -216,6 +219,18 @@ func _build_purse() -> void:
 	_purse.mouse_filter = MOUSE_FILTER_IGNORE
 	_purse.custom_minimum_size = Vector2(320, 220)
 	_corner(_purse, PRESET_TOP_LEFT)
+	_left.position = Vector2(EDGE, EDGE + 224)
+	_left.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(_left)
+	_left.add_child(game.tutorial)
+	var pocket := Look.plate("board", 6)
+	pocket.content_margin_left = 14
+	pocket.content_margin_right = 14
+	_pocket.add_theme_stylebox_override("panel", pocket)
+	_pocket.mouse_filter = MOUSE_FILTER_IGNORE
+	_pocket.size_flags_horizontal = SIZE_SHRINK_BEGIN
+	_pocket.add_child(_pocket_text)
+	_left.add_child(_pocket)
 	var card := PanelContainer.new()
 	_stand(card, _pot, Vector2(0, 0), Vector2(108, 98), 190, 78)
 	var rows := Look.column(-6)
@@ -269,7 +284,6 @@ func _build_task() -> void:
 	_task.size_flags_horizontal = SIZE_SHRINK_CENTER
 	_task.mouse_filter = MOUSE_FILTER_IGNORE
 	middle.add_child(_task)
-	middle.add_child(game.tutorial)
 	# things said to you hang just under it
 	Look.outline(message, 9)
 	message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -473,6 +487,10 @@ func clear_for(menu: bool, map_open: bool, ending: bool) -> void:
 	for node: Control in [_task, _map_side, _tools, _goal, _purse]:
 		node.visible = not ending and not map_open
 	_task.visible = _task.visible and not game.tutorial.active()
+	var lost: Array = game.surprise.carried.keys()
+	_pocket.visible = not ending and not map_open and not lost.is_empty()
+	if _pocket.visible:
+		_pocket_text.text = "For Bodkin: %s" % (game.surprise.name_of(lost[0]) if lost.size() == 1 else "%d of Osric's things" % lost.size())
 	game.tutorial.visible = not ending and not map_open and game.tutorial.active()
-	if ending or map_open:
+	if ending or map_open or game.surprise._card.visible:      # one thing to read at a time
 		_prompt.visible = false

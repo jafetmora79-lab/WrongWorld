@@ -205,7 +205,7 @@ def logo():
     h, w = 520, 2560
     im = Image.new("L", (w, h))
     face = ImageFont.truetype(io.BytesIO(raw.getvalue()), 330)
-    ImageDraw.Draw(im).text((w / 2, h / 2 - 20), "Don’t Wake Him", 255, face, anchor="mm")
+    ImageDraw.Draw(im).text((w / 2, h / 2 - 20), "Wake the Giant", 255, face, anchor="mm")
     mask = np.asarray(im) / 255.0
     d = nd.distance_transform_edt(mask > 0.5)
     out = nd.distance_transform_edt(mask <= 0.5)

@@ -152,16 +152,50 @@ func run() -> void:
 				check(false, "%s is a sensible size: %s" % [thing[0], box.size])
 			built.free()
 	var rich: float = game.bonus("magic")
-	var spot: Dictionary = s._spots.filter(func(t): return game.hand.parts[t.part].has[t.i])[0]      # one that nothing above has cleaned
+	var money_: int = 0
+	var spot: Dictionary = s._spots[0]
+	check(spot.side == 1 and s._spots.filter(func(t): return t.side == 0).size() == 1, "none of them is on the side you clean first, but for his head")
 	game.player.global_position = s.where(spot) + Vector3(0, 1, 0)
 	await wait(40)
-	check(s.found.is_empty(), "under its moss nobody sees it")
-	game.hand._clear(game.hand.parts[spot.part], spot.i)
-	await wait(65)
-	check(s.found.has(spot.key) and s._card.visible and s._title.text.contains("1 of 8"), "clear the moss and it is yours: %s" % s._title.text)
-	check(is_equal_approx(game.bonus("magic"), rich * 1.02), "and your moss is worth 2% more")
+	check(spot.node == null, "while he lies on it there is nothing to see")
+	game.hand.turns[0] = 1
+	game.hand.pose(0, 1.0)
+	game.player.global_position = s.where(spot) + Vector3(1.6, 1.2, -1.6)
+	await wait(50)
+	check(spot.node != null and not spot.node.bare() and s.found.is_empty(), "turned over, there it is, under a coat of moss")
+	var relic: Node3D = spot.node
+	var coat: int = relic.cushions.size()
+	check(s.reach() == null, "it cannot be taken yet")
+	game.cleaning.worked_at = relic.middle_() + Vector3(0.2, 0.3, 0)
+	await wait(2)
+	check(relic.cushions.size() < coat and not relic.bare(), "a handful comes off it (%d of %d left)" % [relic.cushions.size(), coat])
+	for n in 12:
+		game.cleaning.worked_at = relic.middle_()
+		await wait(2)
+	check(relic.bare(), "and then the rest")
+	game.player.frozen = true
+	game.player.global_position = relic.middle_() + Vector3(1.8, 0.4, -1.8) - Vector3(0, 1.6, 0)
+	game.player.camera.look_at(relic.middle_())
+	check(s.reach() != null, "now you can")
+	money_ = game.magic
+	game.interact()
+	await wait(40)
+	check(s.carried.has(spot.key) and not s.found.has(spot.key) and game.magic == money_ and spot.node == null, "E puts it in your pocket, and pays nothing yet")
+	check(s._card.visible and s._title.text.contains("1 of 8") and is_equal_approx(game.bonus("magic"), rich), "its card tells whose it was: %s" % s._title.text)
+	check(s.save_state().carried == [spot.key], "it is saved with you")
 	await wait(int(s.HOLD * 60))
 	check(s._show == null and not s._card.visible, "then it is put away")
+	check(game.hud._pocket.visible, "and a note says it is for Bodkin")
+	game.player.global_position = game.keeper.to_global(Vector3(0, 0, 2.2))
+	await wait(2)
+	check(game.near_bench(), "at the counter")
+	game.interact()
+	check(s.found.has(spot.key) and s.carried.is_empty() and game.magic > money_ and not game.shop.visible, "Bodkin takes it and pays (%d)" % (game.magic - money_))
+	check(is_equal_approx(game.bonus("magic"), rich * 1.02), "and your moss is worth 2% more")
+	await wait(int(s.HOLD * 60) + 5)
+	game.player.frozen = false
+	game.hand.turns[0] = 0
+	game.hand.pose(0, 0.0)
 	# ---- tenths ----
 	s._tenths = {"0.0": floori(game.hand.clean_share(0, 0) * 10.0)}
 	var poor: int = game.magic
@@ -312,7 +346,10 @@ func alive_and_drawn() -> void:
 	check(h.parts.hand_r.stone.get_shader_parameter("curl") > 0.3, "his fingers curl in a dream")
 	a._curl(4.0)
 	check(h.parts.hand_r.stone.get_shader_parameter("curl") == 0.0 and a._dream.is_empty(), "and settle again")
-	h.splash(Vector3(1, 2, 3))
+	h._wet.clear()
+	h.scrape(near_(h), 1.2, up_(h), Callable(), Callable(), {"left": 9.0, "size": 9.0, "tool": "grab"})
+	check(h._wet.is_empty(), "hands leave the stone dry")
+	h.scrape(near_(h), 1.2, up_(h), Callable(), Callable(), {"left": 9.0, "size": 9.0, "tool": "sprayer"})
 	h._dry(1.0)
 	check(h._wet.size() >= 1 and h._rock.get_shader_parameter("wet_count") >= 1, "washed stone is wet")
 	h._dry(20.0)
@@ -335,3 +372,16 @@ func alive_and_drawn() -> void:
 		check((game.fringe._beds.has("leg_l") and game.fringe._beds.leg_l.node.multimesh.instance_count > 50) == (level > 0), "level %d: fronds %s" % [level, "none" if level == 0 else "stand near you"])
 	game.Settings.all().graphics = was
 	game.quality.apply()
+
+func _mossy(h: Node3D) -> int:
+	var part: Dictionary = h.parts.leg_r
+	for i in part.has.size():
+		if part.has[i] and part.side[i] == 0 and part.share[i] > 0.0 and part.normals[i].y > 0.6:
+			return i
+	return 0
+
+func near_(h: Node3D) -> Vector3:
+	return h.parts.leg_r.node.global_transform * h.parts.leg_r.vertices[_mossy(h)]
+
+func up_(h: Node3D) -> Vector3:
+	return h.parts.leg_r.node.global_transform.basis * h.parts.leg_r.normals[_mossy(h)]

@@ -115,6 +115,10 @@ func run() -> void:
 	await wait(3)
 	game.player.camera.look_at(at)
 	check(chain.points[0].sign != null and chain.points[0].sign.mesh.get_surface_count() == 1, "the uncovered sign lies on the stone")
+	game.sponge_known = false
+	game.cleaning.update(0.2, false, false, true)
+	check(game.cleaning.sign_here.is_empty() and game.cleaning.mark_here, "without the sponge it is only a strange mark")
+	game.sponge_known = true
 	game.cleaning.update(0.2, true, true, true)
 	check(not game.cleaning.sign_here.is_empty(), "looking at a sign brings out the sponge")
 	var side: Vector3 = game.player.camera.global_basis.x

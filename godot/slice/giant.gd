@@ -934,7 +934,7 @@ func scrape(centre: Vector3, radius: float, facing: Vector3, allowed := Callable
 		if result.points.size() < 12 and i % 5 == 0:
 			result.points.append(part.node.global_transform * part.vertices[i])
 			result.colours.append(part.coat[i].y > 0.5)
-	if result.area > 0.0:
+	if result.area > 0.0 and bite.get("tool", "") == "sprayer":      # only water makes him wet
 		splash(centre)
 	return result
 
@@ -991,7 +991,7 @@ func breathe(swell: float) -> void:
 	_lift = swell * 0.011
 	sit(_sat)
 
-## Fresh stone is wet for a while.
+## Washed stone is wet for a while.
 func splash(at: Vector3) -> void:
 	for w in _wet.size():
 		if Vector3(_wet[w].x, _wet[w].y, _wet[w].z).distance_to(at) < 1.0:

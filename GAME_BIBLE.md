@@ -1,8 +1,8 @@
-# Don't Wake Him: game bible
+# Wake the Giant: game bible
 
 What the game is, what it should feel like, and where it goes next. When a new idea disagrees with this file, decide which is right and update this file.
 
-*"Don't Wake Him" is the working title. Since the story ends with waking him, the title is worth revisiting.*
+*"Wake the Giant" is the working title. It was "Don't Wake Him" until December 2026; the save folder keeps that old name so nobody loses a game.*
 
 ## In one paragraph
 A first-person incremental cleaning game. A giant who protected a town was cursed by an evil wizard, filled with a coat of evil moss and put to sleep. Nobody dares clean him: the last one who tried was stomped on while the giant slept. You are brave and have a plan. You strip the moss by hand, then with better and better tools, feed it to the town wizard's cauldrons, and use the gathered power to reach the giant in his dreams and ask him to turn over, part by part, until he is clean and can wake.
@@ -169,8 +169,11 @@ No prestige reset, no respawning moss, one currency.
   elbow are worn round, down to a mossed boulder between them, so nothing juts out whichever
   way up they lie. The inside of the forearm used to be cut off with the torso; it belongs to
   the arm since save cut "3", and older saves are carried over (`moss_points2.json`).
-- **What Osric left** (`slice/trinkets.gd`): one thing under the moss of each part,
-  15 in all, telling what became of the last cleaner. Each makes moss worth 2% more.
+- **What Osric left** (`slice/trinkets.gd`): one thing in each part, 15 in all,
+  telling what became of the last cleaner. It is wedged between his fingers or in a crease, on the
+  side that comes up last, so the first is found after the first turn (`Trinkets.PLACES`). You see
+  its shape under a coat of moss (`slice/relic.gd`): clean that off, press E to take it, and bring it
+  to Bodkin, who pays about 75 seconds of work for it. Each one he has makes moss worth 2% more.
 - **Oddities:** he is ticklish, the wizard loses patience, there is a duck, Button
   can be petted, and moss grows on whoever stands still.
 - **Less walking:** bigger bags, the wizard comes when a side is ready to turn,
@@ -195,9 +198,13 @@ A new game opens on the title. One click (browsers allow no sound before it)
 plays a 43 second film made with the real valley (`slice/intro.gd`):
 he watches over the town, the evil wizard cuts his signs, moss grows, he falls
 asleep. `Space` skips it and nothing is saved until it is over. Then
-`slice/tutorial.gd` gives nine first steps, each with a key, a meter and a marker
-in the world; a step ends when the thing is done, `T` skips the rest, and the
-save remembers the step. Older saves see neither.
+`slice/tutorial.gd` gives ten first steps on a small note under the bag, which folds
+to its title after 14 seconds (`H` opens it and points the way). A step ends when the
+thing is done, `T` skips the rest, and the save remembers the step.
+The order is: go, pull, fill, pour, buy, **clean**, **ask**, wash, turn. Nobody mentions signs
+until you have uncovered one yourself. It is only a strange mark then; the wizard
+tells what it is (that washing them off may let him speak to the giant) and gives you
+the moon sponge. Without the sponge a sign cannot be washed.
 
 ## Screen and prices
 - `slice/look.gd` holds every font, colour and shape; `hud.gd` is the play screen, `shop.gd` the workshop. Change the look there, never in the screens.
@@ -246,7 +253,7 @@ What a building is made of also makes it solid: `Kit.block`, `round_block` and `
 - **Far things are simple.** The forest is in blocks with plain crowns and no shadows outside the clearing; grass, plants and people each have a plain far version or stop at a distance. The opening view went from 5.4 to 2.4 million triangles.
 - **Sounds are baked** into `assets/sounds.res` by `assets/make_sounds.gd`: run it again after changing a sound. Loading is about 4 seconds shorter.
 - **Fronds** (`slice/fringe.gd`): real tufts stand in the moss within 7 to 10 metres of you and go when that spot is cleaned.
-- **Stone** shows grain, chips and hairline cracks close up, and what you have just cleaned is wet for 13 seconds. Crust has broken edges.
+- **Stone** shows grain, chips and hairline cracks close up, and what water has touched (sprayers, the moon sponge) is wet for 13 seconds; hands and dry tools never change its colour. Crust has broken edges.
 - **Ground**: turf, bare earth, small stones, clover; grass and bushes bend away from you.
 - **Air** (`slice/air.gd`): mist at dawn, shafts of light, pollen.
 - **Signs of life** (`slice/alive.gd`, `slice/bird.gd`): his chest rises while nobody stands on it, the fingers of a mostly clean hand curl in a dream while you are far off, and up to nine birds come to bare stone and leave when you come near.
