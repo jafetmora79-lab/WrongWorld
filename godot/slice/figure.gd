@@ -21,17 +21,26 @@ const BOOT := Color("4a3323")
 static var _ids := {}
 static var _short := false        # cutting a tunic: the hem goes with the legs
 static var _made := {}            # one mesh per look
+## The new people, sculpted in Blender (assets/people/). Off until they are approved.
+static var sculpted := false
+static var _cast := {}            # name -> {mesh, skin, rests}
+static var _old_skin: Skin
 
 var skeleton := Skeleton3D.new()
 var body := MeshInstance3D.new()
+var prop := MeshInstance3D.new()  # what a sculpted one carries
 var want := {}                    # this frame's pose, in degrees
 var speaking := 0.0               # 0..1: how much the mouth is going
+var _look := {}
+var _key := ""
 var _now := {}
 var _blink := 2.0
 var _time := 0.0
 
 ## `look` describes them; `key` names the look, so it is only ever built once.
 func build(look: Dictionary, key: String) -> void:
+	_look = look
+	_key = key
 	if _ids.is_empty():
 		for n in BONES.size():
 			_ids[BONES[n][0]] = n
@@ -45,18 +54,70 @@ func build(look: Dictionary, key: String) -> void:
 		skeleton.reset_bone_pose(n)
 		if bone[0] == "Head":                    # tucked down into the collar
 			skeleton.set_bone_pose_position(n, bone[2] - from - Vector3(0, 0.030, -0.006))
-	if not _made.has(key):
-		_made[key] = make(look)
 	add_child(skeleton)
-	body.mesh = _made[key]
 	skeleton.add_child(body)
-	body.skin = skeleton.create_skin_from_rest_transforms()
-	body.skeleton = NodePath("..")
-	body.extra_cull_margin = 0.6
+	skeleton.add_child(prop)
+	for node: MeshInstance3D in [body, prop]:
+		node.skeleton = NodePath("..")
+		node.extra_cull_margin = 0.6
+	wear()
 	_time = randf() * 9.0
 	for bone: Array in BONES:
 		want[bone[0]] = Vector3.ZERO
 		_now[bone[0]] = Vector3.ZERO
+
+## Puts on the body there is for this look: the sculpted one, if there is one and
+## it is wanted, or the one made here. The bones are the same; the joints move a little.
+func wear() -> void:
+	var name_: String = _look.get("model", "")
+	var fresh := sculpted and name_ != ""
+	prop.mesh = null
+	for n in BONES.size():
+		var bone: Array = BONES[n]
+		var from: Vector3 = BONES[_ids[bone[1]]][2] if bone[1] != "" else Vector3.ZERO
+		var rest_: Vector3 = _sculpt(name_).rests[bone[0]] if fresh else bone[2] - from
+		skeleton.set_bone_rest(n, Transform3D(Basis(), rest_))
+		skeleton.set_bone_pose_position(n, rest_ - (Vector3(0, 0.030, -0.006) if bone[0] == "Head" and not fresh else Vector3.ZERO))
+	if fresh:
+		body.mesh = _cast[name_].mesh
+		body.skin = _cast[name_].skin
+		var holds: String = _look.get("holds", "")
+		if holds != "" and holds != _look.get("carries", ""):
+			if not _made.has(holds):
+				var kit := Kit.new(1)
+				_make_holds(kit, holds)
+				_made[holds] = kit.mesh(Kit.cloth())
+			prop.mesh = _made[holds]
+			prop.skin = _kit_skin()
+		return
+	if not _made.has(_key):
+		_made[_key] = make(_look)
+	body.mesh = _made[_key]
+	body.skin = _kit_skin()
+
+## Bound where the joints of the bodies made here are.
+static func _kit_skin() -> Skin:
+	if _old_skin == null:
+		_old_skin = Skin.new()
+		for n in BONES.size():
+			_old_skin.add_bind(n, Transform3D(Basis(), -BONES[n][2]))
+	return _old_skin
+
+static func _sculpt(name_: String) -> Dictionary:
+	if not _cast.has(name_):
+		var scene: Node = load("res://assets/folk/%s.glb" % name_).instantiate()
+		var bones: Skeleton3D = scene.find_children("*", "Skeleton3D", true, false)[0]
+		var node: MeshInstance3D = scene.find_children("*", "MeshInstance3D", true, false)[0]
+		var rests := {}
+		for n in bones.get_bone_count():
+			rests[bones.get_bone_name(n)] = bones.get_bone_rest(n).origin
+		var mat := ShaderMaterial.new()
+		mat.shader = load("res://shaders/person.gdshader")
+		mat.set_shader_parameter("paint", load("res://assets/folk/%s.png" % name_))
+		node.mesh.surface_set_material(0, mat)
+		_cast[name_] = {"mesh": node.mesh, "skin": node.skin, "rests": rests}
+		scene.free()
+	return _cast[name_]
 
 func at(bone: String) -> Vector3:
 	return skeleton.global_transform * skeleton.get_bone_global_pose(_ids[bone]).origin
@@ -759,8 +820,11 @@ static func _make_extras(kit: Kit, look: Dictionary, g: float) -> void:
 				var long: float = [0.054, 0.060, 0.056, 0.044][n]
 				var tip := Vector3(x * 0.191, 0.742 - long, 0.038 - n * 0.0175)
 				kit.tube([tip + Vector3(x * 0.004, 0.010, 0), tip + Vector3(-x * 0.002, -0.014, 0.001), tip + Vector3(-x * 0.012, -0.036, 0.003)], [0.0085, 0.0062, 0.0006], 6, Color("1a1518"))
-	# in the hand
-	match look.get("holds", ""):
+	_make_holds(kit, look.get("holds", ""))
+
+## Something in the hand.
+static func _make_holds(kit: Kit, holds: String) -> void:
+	match holds:
 		"basket":
 			kit.skin = _one("ForeL")
 			var at := Vector3(0.245, 0.80, 0.03)
@@ -780,7 +844,7 @@ static func _make_extras(kit: Kit, look: Dictionary, g: float) -> void:
 		"broom", "hoe":                              # upright in the right hand, through the fist
 			kit.skin = _one("HandR")
 			kit.tube([Vector3(-0.19, 1.25, 0.06), Vector3(-0.19, 0.7, 0.06), Vector3(-0.19, 0.10, 0.06)], [0.013, 0.015, 0.014], 8, Color("8a6a44"))
-			if look.holds == "broom":
+			if holds == "broom":
 				kit.base = Kit.put(Vector3(-0.19, 0, 0.06))
 				kit.loft([[-0.06, 0.105, 0.045, 0], [0.02, 0.095, 0.042, 0], [0.11, 0.050, 0.030, 0], [0.20, 0.018, 0.018, 0]], 16, Color("b8964e"), 0.03, 0.05)
 				kit.base = Transform3D()

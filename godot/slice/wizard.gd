@@ -7,10 +7,10 @@ extends Node3D
 const Figure := preload("res://slice/figure.gd")
 
 const SIZE := 1.2
-const LOOK := {"skin": Color("ecbd9a"), "hair": Color("ece8df"), "style": "long", "beard": "long", "dress": "robe", "top": Color("3d5c94"), "trim": Color("dcb455"), "shawl": Color("2c3f74"), "hat": "wizard", "hat_colour": Color("35508a"),
+const LOOK := {"model": "good_wizard", "skin": Color("ecbd9a"), "hair": Color("ece8df"), "style": "long", "beard": "long", "dress": "robe", "top": Color("3d5c94"), "trim": Color("dcb455"), "shawl": Color("2c3f74"), "hat": "wizard", "hat_colour": Color("35508a"),
 	"old": true, "nose": 1.7, "eyes": Color("4f86b5"), "smile": 1.3, "extra": ["shawl", "satchel"], "girth": 1.05}
 ## The one who cursed him: tall, gaunt and horned, in a torn cloak.
-const EVIL := {"skin": Color("a7ad94"), "hair": Color("1b1720"), "style": "long", "beard": "goatee", "dress": "robe", "top": Color("4b3060"), "trim": Color("b02434"), "hat": "horns", "hat_colour": Color("3b2650"), "collar": false,
+const EVIL := {"model": "evil_wizard", "skin": Color("a7ad94"), "hair": Color("1b1720"), "style": "long", "beard": "goatee", "dress": "robe", "top": Color("4b3060"), "trim": Color("b02434"), "hat": "horns", "hat_colour": Color("3b2650"), "collar": false,
 	"old": true, "gaunt": true, "nose": 1.9, "eyes": Color(1.0, 0.16, 0.08, 0.0), "white": Color("2a0a0c"), "smile": -1.3, "frown": 1.6, "extra": ["collar", "pauldrons", "cape", "claws"], "girth": 0.94}
 const GESTURES := [
 	{"ArmR": Vector3(-30, 0, -14), "ForeR": Vector3(-60, -12, 0), "HandR": Vector3(0, -65, 0), "ArmL": Vector3(-30, 0, 14), "ForeL": Vector3(-60, 12, 0), "HandL": Vector3(0, 65, 0), "Head": Vector3(4, 0, 3)},      # "well now": both palms offered
