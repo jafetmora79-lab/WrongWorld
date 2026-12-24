@@ -7,6 +7,7 @@ const Look := preload("res://slice/look.gd")
 const Upgrades := preload("res://slice/upgrades.gd")
 
 const DONE := -1
+const SHOWN := 8.0                # the arrow points for so many seconds, and again whenever H is pressed
 ## id, title, words, keys: [key, what it does]
 const STEPS := [
 	["walk", "Go to his hand", "The giant sleeps under cursed moss. Your job is to clean him.", [["Mouse", "look"], ["W A S D", "walk"]]],
@@ -17,7 +18,7 @@ const STEPS := [
 	["find", "Find an ancient sign", "The curse holds him with signs cut into the stone. Clear the moss where purple light shines through.", [["Click", "pull"]]],
 	["wash", "Wash the sign off", "Your moon sponge comes out by itself. Wipe the whole sign until it breaks.", [["Hold click", "wash"]]],
 	["turn", "Free his hand", "", []],
-	["end", "That is the work", "Clean every side of him and wash off every sign. Then the wizard can wake him.", [["M", "map"], ["Tab", "upgrades"]]],
+	["end", "That is the work", "Clean every side of him and wash off every sign. Then the wizard can wake him.", [["M", "map"], ["H", "show what is left"], ["Tab", "upgrades"]]],
 ]
 
 ## The arrow on the screen that shows where the job is.
@@ -122,7 +123,7 @@ func _show_keys(keys: Array) -> void:
 	for node in _keys.get_children():
 		_keys.remove_child(node)
 		node.queue_free()
-	for pair: Array in keys:
+	for pair: Array in keys + ([["H", "show me where"]] if id() != "end" else []):
 		var one := Look.row(7)
 		one.add_child(Look.key(pair[0], 15))
 		one.add_child(Look.words(pair[1], 18, Look.bold(), Look.FAINT))
@@ -130,7 +131,7 @@ func _show_keys(keys: Array) -> void:
 	_keys.visible = not keys.is_empty()
 
 func update(delta: float) -> void:
-	marker.visible = active() and visible
+	marker.visible = active() and visible and (_age < SHOWN or game.seeking())
 	if not active():
 		return
 	_age += delta

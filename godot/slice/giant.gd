@@ -25,6 +25,10 @@ const GIANT_AREAS := [
 	{"name": "Head", "parts": ["head"], "turns": ""},
 ]
 const SIT := deg_to_rad(75.0)   # how far he sits up to show his back
+## How each hand beds down into the earth, before and after it turns: rolled toward the
+## thumb and tipped down at the fingers, in degrees, and sunk so many metres, so
+## that nobody gets in underneath.
+const BEDDED := [Vector3(4, -5, 0.8), Vector3(16, -8, 2.2)]
 const HIPS := Vector3(0, 6.5, -13)
 const NECK := Vector3(0, 10, 38)
 
@@ -101,8 +105,8 @@ func _turned(label: String, part: Dictionary, at: Vector3, n: Vector3) -> Array:
 		return [up * at, up.basis * n]
 	if part.rig.is_empty() or not part.rig.roll:
 		return []
-	var flip: Basis = part.droop[0] * Basis(part.rig.axis, PI)
-	return [flip * (at - part.origin) + part.origin, flip * n]
+	var flip: Basis = _bed(part, 1.0) * part.droop[0] * Basis(part.rig.axis, PI)
+	return [flip * (at - part.origin) + part.origin + _sunk(part, 1.0), flip * n]
 
 func _plan(label: String) -> Dictionary:
 	return Growth.LAYOUT.get(label, {})
@@ -195,6 +199,56 @@ func _droop(label: String, axis: Vector3, vertices: PackedVector3Array) -> Array
 	angle *= -signf(out)
 	return [Basis(bend, angle), bend, angle]
 
+static func _tilt(f: float) -> Vector3:
+	return (BEDDED[0] as Vector3).lerp(BEDDED[1], smoothstep(0.0, 1.0, f))
+
+func _sunk(part: Dictionary, f: float) -> Vector3:
+	return Vector3(0, -_tilt(f).z, 0) if part.name.begins_with("hand") else Vector3.ZERO
+
+## How a hand is tilted to lie in the ground; `f` as in pose().
+func _bed(part: Dictionary, f: float) -> Basis:
+	if not part.name.begins_with("hand"):
+		return Basis.IDENTITY
+	var out := Vector3(part.rig.axis.x, 0, part.rig.axis.z).normalized()
+	var tilt := _tilt(f)
+	var way := 1.0 if part.name.ends_with("r") else -1.0
+	return Basis(out.cross(Vector3.UP), deg_to_rad(tilt.y)) * Basis(out, deg_to_rad(tilt.x) * way)
+
+## The boulder his wrist turns on. It sits in the seam between hand and forearm,
+## so however the hand settles there is stone behind the gap and not daylight.
+func _add_knuckle(part: Dictionary) -> void:
+	var ball := SphereMesh.new()
+	ball.radial_segments = 32
+	ball.rings = 16
+	var arrays := ball.get_mesh_arrays()
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var size := Vector3(6.4, 5.7, 3.6)           # across, up, along the arm
+	var tint := PackedColorArray()
+	for i in points.size():
+		normals[i] = (normals[i] / size).normalized()
+		points[i] = points[i].normalized() * size
+		tint.append(Color(0, 0.3, 0))
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_COLOR] = tint
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var plain := Image.create(1, 1, false, Image.FORMAT_RGB8)
+	plain.fill(Color(0.62, 0.62, 0.62))
+	var rock := ShaderMaterial.new()
+	rock.shader = _rock.shader
+	rock.set_shader_parameter("stone", ImageTexture.create_from_image(plain))
+	var node := MeshInstance3D.new()
+	node.mesh = mesh
+	node.material_override = rock
+	node.basis = Basis.looking_at(part.rig.axis)
+	node.position = part.rig.pivot - part.rig.base + _sunk(part, 0.0) * 0.5
+	part.lifter.add_child(node)
+	node.create_trimesh_collision()
+	(node.get_child(0) as StaticBody3D).collision_layer = 2
+	part.knuckle = node
+
 func _add_part(label: String, area_index: int) -> void:
 	var arrays := _mesh_arrays(label)
 	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
@@ -228,6 +282,10 @@ func _add_part(label: String, area_index: int) -> void:
 		for i in count:
 			vertices[i] -= part.origin
 		part.droop = _droop(label, rig.axis, vertices)
+		part.roll.basis = _bed(part, 0.0)
+		part.roll.position += _sunk(part, 0.0)
+		if label.begins_with("hand"):
+			_add_knuckle(part)
 		arrays[Mesh.ARRAY_VERTEX] = vertices
 	part.node = node
 
@@ -250,6 +308,7 @@ func _add_part(label: String, area_index: int) -> void:
 	var shape := CollisionShape3D.new()
 	var concave := ConcavePolygonShape3D.new()
 	concave.set_faces(faces)
+	concave.backface_collision = true                # solid from both sides: nobody drops through into him
 	shape.shape = concave
 	body.collision_layer = 2
 	body.add_child(shape)
@@ -284,12 +343,13 @@ func _add_part(label: String, area_index: int) -> void:
 			kind[i] = Growth.kind_at(vertices[i] + part.origin, data[i].g, plan, _rings, _noise)
 	part.kind = kind
 	part.health = health
+	var bed := _bed(part, 0.0)
 	for i in count:
-		var at: Vector3 = vertices[i] + part.origin
-		var n := normals[i]
+		var at: Vector3 = bed * vertices[i] + part.origin + _sunk(part, 0.0)
+		var n := bed * normals[i]
 		_stamp(at)
 		# no moss on the cut faces, or deep in the earth on stone that never turns up
-		var turned := _turned(label, part, at, n)
+		var turned := _turned(label, part, vertices[i] + part.origin, normals[i])
 		var turns_over := not turned.is_empty()
 		if data[i].r > 0.5 or (at.y < -1.0 and not turns_over):
 			continue
@@ -452,7 +512,10 @@ func pose(a: int, f: float, rise := 0.0, twitch := 0.0) -> void:
 	# the way a real limb rolls: the top of it goes in toward his body, so the
 	# right side and the left side mirror each other (turning back unwinds it)
 	var inward := -signf(rig.pivot.x) * signf(-rig.axis.z)
-	part.roll.basis = Basis(part.droop[1], part.droop[2] * smoothstep(0.0, 1.0, f)) * Basis(rig.axis, inward * PI * f + twitch * sin(Time.get_ticks_msec() * 0.02) * 0.06)
+	part.roll.position = rig.pivot - rig.base + _sunk(part, f)
+	if part.has("knuckle"):
+		part.knuckle.position = rig.pivot - rig.base + _sunk(part, f) * 0.5
+	part.roll.basis = _bed(part, f) * Basis(part.droop[1], part.droop[2] * smoothstep(0.0, 1.0, f)) * Basis(rig.axis, inward * PI * f + twitch * sin(Time.get_ticks_msec() * 0.02) * 0.06)
 
 ## Everything that moves when an area turns: the piece that spins, and whatever
 ## swings up with it so no joint comes apart.
@@ -580,7 +643,11 @@ func features() -> Array:
 	for s: Array in [["r", "right", 0.0], ["l", "left", 1.0]]:
 		var side: String = s[0]
 		var word: String = s[1]
-		out.append(_f("chain_" + side, "chain", "hand_" + side, [Vector3(0.3, 0.8, 0.3), Vector3(0.5, 0.8, 0.55), Vector3(0.7, 0.8, 0.75)],
+		# on the back of the hand where you walk: a finger, the knuckles, by the wrist. never under the thumb
+		var signs := [Vector3(0.80, 0.8, 0.28), Vector3(0.50, 0.9, 0.52), Vector3(0.33, 0.9, 0.78)]
+		if side == "l":
+			signs = signs.map(func(v: Vector3) -> Vector3: return Vector3(1.0 - v.x, v.y, v.z))
+		out.append(_f("chain_" + side, "chain", "hand_" + side, signs,
 			"The binding signs on his %s hand" % word, "The last one breaks. His hand is free to turn.", 200))
 		out.append(_f("wrist_" + side, "joint", "forearm_" + side, [Vector3(0.5, 0.85, 0.2)],
 			"The sign on his %s wrist" % word, "The joint grinds free.", 150))
@@ -671,7 +738,7 @@ func scrape(centre: Vector3, radius: float, facing: Vector3, allowed := Callable
 						if gap > radius or part.normals[i].dot(turn) < 0.1:
 							continue
 						var world: Vector3 = space * v
-						if not reachable(world, space.basis * part.normals[i]) or (inside.is_valid() and not inside.call(world)):
+						if not workable(part, world, space.basis * part.normals[i]) or (inside.is_valid() and not inside.call(world)):
 							continue
 						reached.append([gap, part, i])
 	if not bite.is_empty():
@@ -714,6 +781,11 @@ func scrape(centre: Vector3, radius: float, facing: Vector3, allowed := Callable
 func reachable(world: Vector3, normal: Vector3) -> bool:
 	return world.y > 0.2 and normal.y > -0.45
 
+## What can be seen can be cleaned: a thumb held off the ground is worked from
+## below too, without waiting for the hand to turn.
+func workable(part: Dictionary, world: Vector3, normal: Vector3) -> bool:
+	return reachable(world, normal) or (world.y > 0.9 and part.name.begins_with("hand"))
+
 func _clear(part: Dictionary, i: int) -> void:
 	part.has[i] = 0
 	part.pixels[i] = 0
@@ -723,6 +795,14 @@ func _clear(part: Dictionary, i: int) -> void:
 	left[a][side] = maxf(left[a][side] - part.share[i], 0.0)
 	if part.sprigs.has(i):
 		part.multimesh.set_instance_transform(part.sprigs[i], Transform3D(Basis().scaled(Vector3.ZERO), part.vertices[i]))
+
+## Takes the last moss off one side of an area.
+func bare(a: int, side: int) -> void:
+	for part: Dictionary in parts.values():
+		if part.area_index == a:
+			for i in part.has.size():
+				if part.has[i] and part.side[i] == side:
+					_clear(part, i)
 
 func _process(_delta: float) -> void:
 	for part in parts.values():
@@ -770,6 +850,26 @@ func find_moss(a: int, from: Vector3) -> Vector3:
 				if reachable(world, space.basis * part.normals[i]) and world.distance_squared_to(from) < best.distance_squared_to(from):
 					best = world
 	return best
+
+## Up to `many` places with moss still to clean, the nearest first and well apart.
+func spots_left(a: int, from: Vector3, many: int, apart := 5.0) -> Array:
+	var all: Array = []
+	for label in AREAS[a].parts:
+		var part: Dictionary = parts[label]
+		var space: Transform3D = part.node.global_transform
+		for i in range(0, part.vertices.size(), 2):
+			if part.has[i]:
+				var world: Vector3 = space * part.vertices[i]
+				if reachable(world, space.basis * part.normals[i]):
+					all.append([world.distance_squared_to(from), world])
+	all.sort_custom(func(p, q): return p[0] < q[0])
+	var out: Array = []
+	for one: Array in all:
+		if out.all(func(at: Vector3): return at.distance_to(one[1]) > apart):
+			out.append(one[1])
+			if out.size() == many:
+				break
+	return out
 
 func centre(a: int) -> Vector3:
 	var sum := Vector3.ZERO

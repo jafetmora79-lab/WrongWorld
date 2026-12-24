@@ -83,6 +83,22 @@ func run() -> void:
 
 	var first: Vector3 = game.hand.find_moss(0, game.player.position)
 	check(game.tutorial.marker.at != Vector3.INF and game.tutorial.visible and not game.hud._task.visible, "the card and the marker are up")
+	game.tutorial._age = game.tutorial.SHOWN + 1.0
+	await wait(2)
+	check(not game.tutorial.marker.visible and game._beams.all(func(b): return not b.visible), "nothing points for long")
+	await press(KEY_H)
+	await wait(3)
+	check(game.tutorial.marker.visible and game._beams.any(func(b): return b.visible), "until you press H to be shown")
+	game._seek = 0.05
+	await wait(4)
+	check(not game.tutorial.marker.visible and game._beams.all(func(b): return not b.visible), "and then it is gone again")
+	var home: Vector3 = game.player.position
+	game.player.position = game.start
+	await wait(60)
+	game.player.position = Vector3(49, 3, -9)
+	await wait(100)
+	check(not game.player.inside_stone() and game.player.position.distance_to(game.start) < 3.0, "whoever ends up inside his hand is put back outside")
+	game.player.position = home
 	game.player.position = Vector3(first.x + 2.5, 0.1, first.z - 1.0)
 	await step("pull")
 	game.collect(7.0)

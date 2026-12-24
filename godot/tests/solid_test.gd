@@ -6,6 +6,7 @@ extends SceneTree
 const SEEN := 1 << 9              # a layer only this test uses: what is drawn, exactly
 var game: Node
 var failures := 0
+var skipped := 0
 var eye := PhysicsShapeQueryParameters3D.new()
 
 func _initialize() -> void:
@@ -44,6 +45,21 @@ func inside() -> bool:
 	eye.transform = Transform3D(Basis(), game.player.camera.global_position)
 	return not game.get_world_3d().direct_space_state.intersect_shape(eye, 1).is_empty()
 
+## Has he been put down with his body in a wall? Nobody walks into that.
+func wedged() -> bool:
+	var player: CharacterBody3D = game.player
+	var body := PhysicsShapeQueryParameters3D.new()
+	for owner_id in player.get_shape_owners():
+		body.shape = player.shape_owner_get_shape(owner_id, 0)
+		body.transform = player.global_transform * player.shape_owner_get_transform(owner_id)
+		body.transform.origin.y += 0.15           # the ground does not count
+		body.collision_mask = player.collision_mask
+		body.exclude = [player.get_rid()]
+		if not player.get_world_3d().direct_space_state.intersect_shape(body, 1).is_empty():
+			skipped += 1
+			return true
+	return false
+
 ## Sixteen ways in. Returns from where it went wrong.
 func besiege(at: Vector3, far: float) -> Array:
 	var bad: Array = []
@@ -53,7 +69,7 @@ func besiege(at: Vector3, far: float) -> Array:
 		game.player.position = at + way * far + Vector3(0, 0.1, 0)
 		game.player.velocity = Vector3.ZERO
 		await physics_frame
-		if inside():                             # another house stands there
+		if inside() or wedged():                 # another house stands there
 			continue
 		game.player.look_at(Vector3(at.x, game.player.global_position.y, at.z) + way.cross(Vector3.UP) * (0.9 if n % 2 == 0 else -0.6))
 		game.player.rotation = Vector3(0, game.player.rotation.y, 0)
@@ -124,5 +140,6 @@ func run() -> void:
 					wrong.append("%s: %s" % [game.village.STAGES[k].name, bad])
 			check(wrong.is_empty(), "nor into what the town rebuilds %s" % [wrong.slice(0, 8)])
 		all.queue_free()
+	print("RESULT note: %d wedged starts left out" % skipped)
 	print("RESULT %d failures" % failures)
 	quit(mini(failures, 1))

@@ -1,11 +1,10 @@
 shader_type spatial;
-// The player's arms: a russet tweed shirt, a canvas cuff, a knitted band, and skin that
-// gardening gloves can cover. The model says which is which (red skin, green cuff,
+// The player's arms: a russet tweed shirt, a canvas cuff, a knitted band, and skin, which is
+// left out where the gloves cover it. The model says which is which (red skin, green cuff,
 // blue sleeve); only the skin still uses the wizard's paint.
 render_mode cull_disabled;
 uniform sampler2D paint : source_color, filter_linear_mipmap;
 uniform float gloved = 0.0;
-uniform vec3 glove : source_color = vec3(0.45, 0.27, 0.13);
 
 varying vec3 at;      // where on the forearm: y runs from elbow to hand
 
@@ -20,9 +19,11 @@ float stitches(float s, float turn, float where, float count) {
 
 void fragment() {
 	vec3 skin = texture(paint, UV).rgb;
-	float light = dot(skin, vec3(0.299, 0.587, 0.114));
-	skin = mix(skin, glove * (0.35 + light * 1.1), gloved) * 0.8;
+	skin *= 0.8;
 	float s = at.y;
+	if (gloved > 0.5 && COLOR.r > 0.5 && s > 0.247) {
+		discard;
+	}
 	float turn = atan(at.x, at.z) / 6.28318;
 	// tweed: a herringbone that turns back on itself, with flecks in the yarn
 	float col = turn * 30.0;
@@ -52,16 +53,13 @@ void fragment() {
 		canvas *= 1.0 - 0.5 * (1.0 - smoothstep(0.009, 0.014, d)) * (1.0 - step(d, 0.009));
 		canvas = mix(canvas, mix(vec3(0.75, 0.50, 0.17), vec3(0.32, 0.19, 0.06), smoothstep(0.003, 0.009, d)), 1.0 - smoothstep(0.0085, 0.0095, d));
 	}
-	// a knitted band shows below it, with a clean edge on the wrist; gloves have a hem there instead
+	// a knitted band shows below it, with a clean edge on the wrist
 	float edge = 0.243 + 0.0012 * cos(turn * 6.28318 * 26.0);
 	float band = 1.0 - smoothstep(edge - 0.0008, edge + 0.0008, s);
 	float rib = 0.5 + 0.5 * cos(turn * 6.28318 * 26.0);
 	float vee = 0.5 + 0.5 * cos((s * 230.0 + abs(fract(turn * 26.0) - 0.5) * 1.4) * 6.28318);
 	vec3 wool = mix(vec3(0.30, 0.25, 0.185), vec3(0.62, 0.55, 0.43), rib * 0.75 + 0.25 * mix(0.5, vee, near));
-	vec3 hem = glove * 0.62 * (0.9 + 0.2 * fleck * near);
-	hem = mix(hem, vec3(0.62, 0.52, 0.34), max(stitches(s, turn, 0.236, 34.0), stitches(s, turn, 0.226, 34.0)));
-	vec3 inner = mix(wool, hem, gloved);
-	inner *= smoothstep(0.190, 0.214, s) * 0.55 + 0.45;                       // in the shade of the cuff
+	vec3 inner = wool * (smoothstep(0.190, 0.214, s) * 0.55 + 0.45);                 // in the shade of the cuff
 	skin *= 1.0 - 0.35 * (1.0 - smoothstep(edge, edge + 0.010, s));            // and the skin in the shade of the band
 	skin = mix(skin, inner, band);
 

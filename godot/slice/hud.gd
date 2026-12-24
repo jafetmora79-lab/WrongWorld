@@ -151,6 +151,7 @@ var _task := PanelContainer.new()
 var _area := Look.words("", 24, Look.title(), Look.PEN)
 var _area_share := Look.words("", 21, Look.heavy(), Look.LEAF)
 var _area_meter := Look.Meter.new(340, 11, Color("6fae2c"))
+var _seek_tip := Look.row(7)
 var _objective := Look.words("", 19, Look.bold(), Look.FAINT)
 var _map_side := Control.new()
 var _map: Control
@@ -259,6 +260,10 @@ func _build_task() -> void:
 	rows.add_child(_area_meter)
 	_objective.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	rows.add_child(_objective)
+	_seek_tip.add_child(Look.key("H", 12))
+	_seek_tip.add_child(Look.words("show what is left", 15, Look.bold(), Look.FAINT))
+	_seek_tip.alignment = BoxContainer.ALIGNMENT_CENTER
+	rows.add_child(_seek_tip)
 	_task.add_child(rows)
 	var middle := Look.column(12)
 	_task.size_flags_horizontal = SIZE_SHRINK_CENTER
@@ -378,6 +383,7 @@ func update(magic: int, power: int, goal: Dictionary, area: int, share: float, o
 	_area_share.text = "%d%%" % int(share * 100.0)
 	_area_meter.value = share
 	_objective.text = objective
+	_seek_tip.visible = share > 0.6 and share < 1.0 and not game.seeking()      # only once it gets hard to find
 	_show_map()
 	_show_tools()
 	_show_goal(magic, goal)

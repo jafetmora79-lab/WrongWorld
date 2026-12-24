@@ -9,7 +9,7 @@ const Houses := preload("res://slice/houses.gd")
 const WALL := -1.86               # just off the boards
 
 var game: Node
-var away := ""                    # the one he has in his hands
+var away := {}                    # what is off its pegs: in his hands, or on its way back
 var hung := {}                    # id -> the thing on the wall
 var spots := {}                   # id -> its middle
 
@@ -53,4 +53,4 @@ func setup(owner_game: Node) -> void:
 
 func sync() -> void:
 	for id: String in hung:
-		hung[id].visible = not game.owned.has(id) and id != away and Upgrades.find(id).get("land", 1) <= game.guardian
+		hung[id].visible = not game.owned.has(id) and not away.has(id) and Upgrades.find(id).get("land", 1) <= game.guardian

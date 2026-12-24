@@ -98,11 +98,11 @@ var raid := Raid.new()
 var rack := Rack.new()
 var _bits: Array[CPUParticles3D] = []
 var _bit_next := 0
-var _beacon: MeshInstance3D
+var _beams: Array = []           # columns of light over what is left, for a few seconds after H
 var _villagers: Array = []
 var _save_in := 20.0
 var _breath_in := 3.0
-var _hint_in := 0.0
+var _seek := 0.0                 # how much longer they show
 var _earned := 0.0                # fractions of a unit not yet paid
 var _message_time := 0.0
 var _owed := 0.0                 # magic still flying into a cauldron: not on the counter yet
@@ -324,6 +324,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_C: portable()
 			KEY_R: unstick()
 			KEY_T: tutorial.skip()
+			KEY_H: seek()
 			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9:
 				travel(event.physical_keycode - KEY_1)
 			KEY_F5:
@@ -488,7 +489,7 @@ func scrape(at: Vector3, radius: float, facing: Vector3, inside := Callable(), b
 func _allowed(a: int) -> bool:
 	if a != hand.HEAD or head_open():
 		return true
-	if _hint_in > -1.0 and at_head():
+	if at_head():
 		say("The curse holds fast here. Restore the rest of him first.", 2.5)
 	return false
 
@@ -695,9 +696,14 @@ func _build_effects() -> void:
 	var light := StandardMaterial3D.new()
 	light.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	light.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	light.albedo_color = Color(1.0, 0.92, 0.6, 0.3)
-	_beacon = scenery.part(scenery.cylinder(0.25, 0.25, 11.0, 8), light, Vector3.ZERO, self)
-	_beacon.visible = false
+	light.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA      # clear of your face when you stand in one
+	light.distance_fade_min_distance = 1.5
+	light.distance_fade_max_distance = 7.0
+	for n in 6:
+		var beam: MeshInstance3D = scenery.part(scenery.cylinder(0.12, 0.12, 14.0, 8), light.duplicate(), Vector3.ZERO, self)
+		beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		beam.visible = false
+		_beams.append(beam)
 
 ## Torn scraps fly the way the tool pulled.
 func throw_bits(at: Vector3, toward: Vector3, got: Dictionary) -> void:
@@ -1198,22 +1204,41 @@ func _update_ending(delta: float) -> void:
 
 # ---------- guidance ----------
 
-## A column of light over the last patches, so nobody hunts for them.
-func _update_hint(delta: float) -> void:
-	_hint_in -= delta
-	if _hint_in > 0.0:
+const SEEK := 9.0                 # seconds the lights stay up
+
+## H: columns of light over what is still to do here, moss and signs. Only when asked for.
+func seek() -> void:
+	if turning >= 0 or _ending != null or spell != null:
 		return
-	_hint_in = 1.0
 	var a := current_area()
 	var side: int = hand.settled_side(a)
-	var spot := Vector3.INF
-	if owned.has("keen_eye"):
-		spot = features.nearest_open(player.position)
-	if spot == Vector3.INF and not done(a) and not finished[a][side] and hand.clean_share(a, side) > 0.7 and area_open(a):
-		spot = hand.find_moss(a, player.position)
-	_beacon.visible = spot != Vector3.INF
-	if _beacon.visible:
-		_beacon.position = spot + Vector3(0, 6, 0)
+	var spots: Array = [] if finished[a][side] or not area_open(a) else hand.spots_left(a, player.position, 3)
+	var signs: Array = features.signs_left(a, owned.has("keen_eye"))
+	signs.sort_custom(func(p: Vector3, q: Vector3): return p.distance_squared_to(player.position) < q.distance_squared_to(player.position))
+	_seek = SEEK
+	for n in _beams.size():                      # moss in gold, signs in violet
+		var sign_ := n >= 3
+		var from: Array = signs if sign_ else spots
+		var k := n - 3 if sign_ else n
+		_beams[n].visible = k < from.size()
+		if _beams[n].visible:
+			_beams[n].position = from[k] + Vector3(0, 7, 0)
+			_beams[n].material_override.albedo_color = Color(0.80, 0.55, 1.0, 0.0) if sign_ else Color(1.0, 0.90, 0.55, 0.0)
+	sfx.play("wave", 1.6, -8.0)
+	if spots.is_empty() and signs.is_empty() and not tutorial.active():
+		say("Nothing is left to clean here.", 3.0)
+
+func seeking() -> bool:
+	return _seek > 0.0
+
+func _update_hint(delta: float) -> void:
+	if _seek <= 0.0:
+		return
+	_seek -= delta
+	for beam: MeshInstance3D in _beams:
+		beam.material_override.albedo_color.a = 0.34 * smoothstep(SEEK, SEEK - 0.4, _seek) * smoothstep(0.0, 1.5, _seek)
+		if _seek <= 0.0:
+			beam.visible = false
 
 # ---------- saving ----------
 
@@ -1300,6 +1325,10 @@ func _restore_land(land: Dictionary, version: int) -> void:
 	finished = land.finished
 	while finished.size() < hand.AREAS.size():
 		finished.append([false, false])
+	for a in hand.AREAS.size():                  # what was finished stays finished, however he lies now
+		for side in 2:
+			if finished[a][side]:
+				hand.bare(a, side)
 	awake = land.awake
 	if version >= 3:
 		restored = int(land.restored)

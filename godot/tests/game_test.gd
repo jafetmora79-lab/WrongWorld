@@ -381,7 +381,9 @@ func run() -> void:
 	for spot: Vector3 in spots:
 		# one where the stone rises well above head height
 		var ahead: Vector3 = spot + (hand.centre(0) - spot).normalized() * 4.0
-		if hand.height(ahead.x, ahead.z) > 4.0:
+		var up := PhysicsRayQueryParameters3D.create(spot + Vector3(0, 1, 0), spot + Vector3(0, 40, 0), 2)
+		# and no thumb overhead: that takes better gloves than these
+		if hand.height(ahead.x, ahead.z) > 4.0 and game.get_world_3d().direct_space_state.intersect_ray(up).is_empty():
 			from = spot
 			break
 	var toward_hand := Vector3(hand.centre(0).x, 0, hand.centre(0).z)
@@ -549,13 +551,15 @@ func run() -> void:
 		check(hand.settled_side(a) == 1 and not now.is_equal_approx(was) and hand.parts.torso.node.global_transform == chest
 			and low_now > low_was - 7.0 and all_moss() == count, "%s turns cleanly (lowest %.1f -> %.1f)" % [hand.AREAS[a].name, low_was, low_now])
 
-	# every limb turns about the middle of its joint, so the joint does not move
+	# every limb turns about the middle of its joint, so the joint does not move; a hand also
+	# settles into the earth as it lands, by as much as it is told to and no more
 	for side in ["r", "l"]:
 		for pair in [["hand_", "wrist_"], ["forearm_", "elbow_"], ["leg_", "hip_"]]:
 			var piece: Dictionary = hand.parts[pair[0] + side]
 			var joint: Vector3 = hand._rings[pair[1] + side].centre
 			var now_at: Vector3 = piece.node.global_transform * (joint - piece.origin)
-			check(now_at.distance_to(joint) < 0.1, "the %s joint stays put when turned (%.2f m)" % [pair[1] + side, now_at.distance_to(joint)])
+			var off: float = now_at.distance_to(joint + hand._sunk(piece, 1.0))
+			check(off < 0.1 and now_at.distance_to(joint) < 2.5, "the %s joint stays put when turned (%.2f m)" % [pair[1] + side, off])
 	var foot: Dictionary = hand.parts.foot_r
 	check(foot.node.global_transform.basis.is_equal_approx(Basis.IDENTITY), "the feet never turn over")
 
@@ -638,6 +642,16 @@ func run() -> void:
 	check(game.magic == 10 + 30 + 130 + 350 + 700 and game.tool == 0 and game.owned.has("climb1") and game.owned.has("climb2") and not game.owned.has("legs"),
 		"its tools are paid back and earned movement is kept (%d magic)" % game.magic)
 	check(range(8).all(func(a): return absf(hand.area_share(a) - shares[a]) < 0.001), "and nothing you cleaned is lost")
+
+	# a hand finished before it was bedded in the earth: a little more of it shows now
+	var was_owed: float = hand.clean_share(1, 0)
+	game.finished[1][0] = true
+	game.save_game()
+	game.free()
+	await wait(3)
+	await start()
+	check(was_owed < 1.0 and game.load_game() and game.hand.clean_share(1, 0) == 1.0, "a hand you had finished stays finished (from %.2f)" % was_owed)
+	hand = game.hand
 
 	var broken := FileAccess.open("user://game_test.json", FileAccess.WRITE)
 	broken.store_string("{not json")

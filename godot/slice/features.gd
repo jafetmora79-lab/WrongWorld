@@ -92,13 +92,22 @@ func _anchor(label: String, want: Vector3, side: int) -> int:
 	for i in part.vertices.size():
 		if not part.has[i] or part.side[i] != side or part.share[i] <= 0.0 or _taken.has([label, i]):
 			continue
-		if side == 0 and part.normals[i].y < 0.2:
+		if side == 0 and part.normals[i].y < (0.55 if label.begins_with("hand") else 0.2):
 			continue
 		var d: float = part.vertices[i].distance_squared_to(target)
-		if d < gap:
+		if d < gap and not (side == 0 and label.begins_with("hand") and _covered(part, i)):
 			gap = d
 			best = i
 	return best
+
+## Whether other stone hangs over a point: nobody would find a sign there.
+func _covered(part: Dictionary, i: int) -> bool:
+	var at: Vector3 = part.vertices[i]
+	for j in range(0, part.vertices.size(), 3):
+		var to: Vector3 = part.vertices[j] - at
+		if to.y > 1.2 and Vector2(to.x, to.z).length() < to.y * 0.5 + 0.8:
+			return true
+	return false
 
 ## Where a point is now, wherever he has got to.
 func spot(f: Dictionary, k := 0) -> Vector3:
@@ -139,6 +148,18 @@ func bonus(kind: String) -> float:
 	for f in list:
 		if f.done and f.get("perk", "") == kind:
 			out += {"bite": 0.08, "bag": 0.25, "walk": 0.07, "pixie": 0.5, "magic": 0.05}[kind]
+	return out
+
+## Signs of one area still to wash off: those that show, and with keen eyes the buried ones.
+func signs_left(a: int, keen: bool) -> Array:
+	var out: Array = []
+	for f in list:
+		if f.done or game.hand.parts[f.part].area_index != a:
+			continue
+		for k in f.points.size():
+			var at := spot(f, k)
+			if f.points[k].hits < 1 and (keen or f.points[k].open or f.type in SEEPING) and game.hand.reachable(at, Vector3.UP):
+				out.append(at)
 	return out
 
 ## The closest unfinished secret, for keen eyes.

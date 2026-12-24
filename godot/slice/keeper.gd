@@ -375,7 +375,7 @@ func _choose(delta: float, near: bool) -> void:
 	elif _task == 1:
 		way = 0.7
 	_body.rotation.y = lerp_angle(_body.rotation.y, way, 1.0 - exp(-(9.0 if visiting else 5.0) * delta))
-	_body.position = _place
+	_body.position = _place + Vector3(0, 0, -0.50 * _back())
 
 func _pose(delta: float, near: bool) -> void:
 	var t := _time
@@ -451,7 +451,11 @@ func _pose(delta: float, near: bool) -> void:
 
 ## How far he has gone down behind the counter, in metres.
 func _duck() -> float:
-	return 0.62 * smoothstep(0.0, 0.28, act_time) * (1.0 - smoothstep(0.5, 0.85, act_time)) if act == "under" else 0.0
+	return 0.80 * smoothstep(0.10, 0.42, act_time) * (1.0 - smoothstep(0.62, 1.02, act_time)) if act == "under" else 0.0
+
+## A step back from the counter first, so that he goes down behind it and not into it, 0..1.
+func _back() -> float:
+	return smoothstep(0.0, 0.24, act_time) * (1.0 - smoothstep(0.95, 1.35, act_time)) if act == "under" else 0.0
 
 ## His hands at the counter.
 func _serve(t: float) -> void:
@@ -466,9 +470,9 @@ func _serve(t: float) -> void:
 			want.ForeL = (want.ForeL as Vector3).lerp(Vector3(-24, 0, 0), reach).lerp(Vector3(-30, 0, 0), give)
 			_body.add({"Chest": Vector3(-14, 0, 0), "Head": Vector3(-12, 0, 0)}, reach * (1.0 - give))
 		"under":                                 # down behind the counter and up with it in both arms
-			var down := smoothstep(0.0, 0.25, act_time) * (1.0 - smoothstep(0.5, 0.8, act_time))
-			var give := smoothstep(0.55, 0.9, act_time)
-			_body.add({"Spine": Vector3(26, 0, 0), "Chest": Vector3(16, 0, 0), "Head": Vector3(16, 0, 0), "ThighR": Vector3(-46, 0, 0), "ShinR": Vector3(70, 0, 0), "ThighL": Vector3(-46, 0, 0), "ShinL": Vector3(70, 0, 0)}, down)
+			var down := smoothstep(0.08, 0.36, act_time) * (1.0 - smoothstep(0.6, 0.95, act_time))
+			var give := smoothstep(0.65, 1.05, act_time)
+			_body.add({"Spine": Vector3(8, 0, 0), "Chest": Vector3(-6, 0, 0), "Head": Vector3(12, 0, 0), "ThighR": Vector3(-84, 0, -10), "ShinR": Vector3(116, 0, 0), "ThighL": Vector3(-84, 0, 10), "ShinL": Vector3(116, 0, 0)}, down)
 			want.ArmR = (want.ArmR as Vector3).lerp(Vector3(-40, 0, -4), down).lerp(Vector3(-74, 0, 4), give)
 			want.ArmL = (want.ArmL as Vector3).lerp(Vector3(-40, 0, 4), down).lerp(Vector3(-74, 0, -4), give)
 			want.ForeR = Vector3(-30, 0, 0)

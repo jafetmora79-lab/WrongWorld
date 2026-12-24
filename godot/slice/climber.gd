@@ -31,6 +31,11 @@ var _regrab := 0.0
 var _stall := 0.0
 var _last := Vector3.ZERO
 
+var _safe := Vector3.INF          # where you last stood in the open
+var _look_in := 0.0
+var _stuck := 0
+var _faces := {}                  # of each piece of him, once asked for
+
 var boost := 1.0                  # from things found and rebuilt
 
 func _ready() -> void:
@@ -92,6 +97,25 @@ func wish() -> Vector2:
 		float(Input.is_physical_key_pressed(KEY_W)) - float(Input.is_physical_key_pressed(KEY_S))
 	).limit_length(1.0)
 
+## Looking straight up from inside him, the first stone you meet is seen from behind.
+func inside_stone() -> bool:
+	var eye := global_position + Vector3(0, 0.9, 0)
+	var ask := PhysicsRayQueryParameters3D.create(eye, eye + Vector3(0, 60, 0), STONE)
+	ask.hit_back_faces = true
+	var hit := get_world_3d().direct_space_state.intersect_ray(ask)
+	if hit.is_empty() or hit.get("face_index", -1) < 0:
+		return false
+	var body: CollisionObject3D = hit.collider       # the hit's own normal is always turned to face you
+	var shape: Shape3D = body.shape_owner_get_shape(body.shape_find_owner(hit.shape), 0)
+	if not shape is ConcavePolygonShape3D:
+		return false
+	if not _faces.has(shape):
+		_faces[shape] = (shape as ConcavePolygonShape3D).get_faces()
+	var faces: PackedVector3Array = _faces[shape]
+	var k: int = hit.face_index * 3
+	var way := (faces[k + 2] - faces[k]).cross(faces[k + 1] - faces[k])
+	return (body.global_basis * way).normalized().y > 0.05
+
 # ---------- states ----------
 
 func _physics_process(delta: float) -> void:
@@ -99,6 +123,18 @@ func _physics_process(delta: float) -> void:
 		velocity = Vector3.ZERO
 		return
 	_regrab -= delta
+	_look_in -= delta
+	if _look_in <= 0.0:
+		_look_in = 0.35
+		_stuck = _stuck + 1 if inside_stone() else 0
+		if _stuck > 1:                           # not a corner of stone he brushed past: really in there
+			_stuck = 0
+			let_go()
+			velocity = Vector3.ZERO
+			if _safe != Vector3.INF:
+				global_position = _safe
+		elif _stuck == 0 and is_on_floor():
+			_safe = global_position + Vector3(0, 0.1, 0)
 	match state:
 		WALK: _walk(delta)
 		CLIMB: _climb(delta)

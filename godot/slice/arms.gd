@@ -42,9 +42,18 @@ var _pour := -1.0                # seconds into a pour, or -1
 var _pour_length := 1.0
 var _swing := 0.0
 var _skin := ShaderMaterial.new()
+var _gloves := MeshInstance3D.new()
 
 func setup(owner_game: Node) -> void:
 	game = owner_game
+	_dress()
+	for i in 2:
+		var clump := make_clump(game.hand._sprig, 34, i)
+		clump.visible = false
+		add_child(clump)
+		_clumps.append(clump)
+
+func _dress() -> void:
 	var scene: Node3D = load("res://assets/wizard/arms.glb").instantiate()
 	add_child(scene)
 	scene.basis = Basis(Vector3.UP, PI).scaled(Vector3.ONE * SIZE)
@@ -59,11 +68,20 @@ func setup(owner_game: Node) -> void:
 		mesh.material_override = _skin
 		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mesh.extra_cull_margin = 4.0
-	for i in 2:
-		var clump := make_clump(game.hand._sprig, 34, i)
-		clump.visible = false
-		add_child(clump)
-		_clumps.append(clump)
+	# real gloves over them, on the same bones (assets/wizard/make_gloves.py)
+	var worn: Node3D = load("res://assets/wizard/gloves.glb").instantiate()
+	var from: MeshInstance3D = worn.find_children("*", "MeshInstance3D", true, false)[0]
+	_gloves.mesh = from.mesh
+	_gloves.skin = from.skin
+	worn.free()
+	var leather := ShaderMaterial.new()
+	leather.shader = load("res://slice/gloves.gdshader")
+	_gloves.material_override = leather
+	_gloves.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_gloves.extra_cull_margin = 4.0
+	_gloves.visible = false
+	_rig.skeleton.add_child(_gloves)
+	_gloves.skeleton = NodePath("..")
 
 ## The same mesh, with every point also knowing where it lies along its forearm,
 ## so the cuffs can be woven round the wrist and not across the paint.
@@ -111,6 +129,8 @@ static func make_clump(sprig: Mesh, count: int, seed_: int) -> MultiMeshInstance
 	return node
 
 func set_gloves(on: bool) -> void:
+	gloved = on
+	_gloves.visible = on
 	_skin.set_shader_parameter("gloved", 1.0 if on else 0.0)
 
 func reset() -> void:

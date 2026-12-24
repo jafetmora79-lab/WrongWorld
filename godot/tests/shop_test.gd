@@ -42,6 +42,17 @@ func click(button: Button) -> void:
 		Input.parse_input_event(event)
 		await wait(2)
 
+## How far his head, chest or hands have got into the counter, in metres.
+func sunk() -> float:
+	var deep := 0.0
+	for pair: Array in [["Head", 0.17], ["Chest", 0.14], ["HandR", 0.04], ["HandL", 0.04]]:
+		var at: Vector3 = keeper.to_local(keeper._body.at(pair[0]))
+		if pair[0] == "Head":
+			at += keeper._body.skeleton.get_bone_global_pose(keeper._body._ids.Head).basis.y * 0.12
+		if at.y < 1.0 + pair[1] and absf(at.x) < 1.35:
+			deep = maxf(deep, minf(at.z + pair[1] + 0.545, 1.0 + pair[1] - at.y))
+	return deep
+
 func run() -> void:
 	game = load("res://slice/hand.tscn").instantiate()
 	game.autosave = false
@@ -76,6 +87,7 @@ func run() -> void:
 	var saw: Camera3D = root.get_camera_3d()
 	await tap(KEY_E)
 	check(counter.active and counter.visible and keeper.visiting and root.get_camera_3d() == counter.camera, "E locks the view on his counter")
+	check(counter.camera.cull_mask & game.MapView.PAINT == 0, "and the giant behind him keeps his own colours")
 	check(counter._hall.visible and counter.kinds.size() == 4 and not counter._card.visible, "first he shows the four kinds")
 	check(counter._says.text != "", "he greets you: %s" % counter._says.text)
 	await wait(32)
@@ -101,6 +113,7 @@ func run() -> void:
 	check(looks.size() == 2, "he looks at it, then at you")
 	check(counter.buy.text.contains("400") and not counter.buy.disabled, "the price is on the button")
 	await tap(KEY_DOWN)
+	check(not counter._going.is_empty() and not game.rack.hung.gloves.visible, "the gloves' pegs stay empty while they fly home")
 	check(counter.chosen == "scraper" and counter.buy.disabled and counter._why.text.contains("Gardening gloves"), "a locked one says what it needs first")
 	await wait(30)
 	check(game.rack.hung.gloves.visible and not game.rack.hung.scraper.visible, "and the gloves are back on the wall")
@@ -118,8 +131,13 @@ func run() -> void:
 	check(keeper.act == "set" and counter.ware.position.y > 1.0, "a potion is set down on the counter")
 	await tap(KEY_3)
 	await click(counter.rows.cloth_bag)
-	await wait(8)
-	var ducked: float = keeper._duck()
+	var into := 0.0
+	var ducked := 0.0
+	for n in 34:                                 # all the way down and up again
+		await process_frame
+		ducked = maxf(ducked, keeper._duck())
+		into = maxf(into, sunk())
+	check(into < 0.04, "and never into the counter (%.2f m)" % into)
 	check(keeper.act == "under" and ducked > 0.2, "he goes under the counter for a bag (%.2f m)" % ducked)
 	await tap(KEY_4)
 	await click(counter.rows.pixie1)

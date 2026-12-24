@@ -14,7 +14,8 @@ const FOV := 42.0
 const STAGE := Vector3(0.50, 1.47, 0.42)
 const GLIDE := 0.75
 const HOW := ["rack", "set", "under", "under"]        # by group
-const LONG := {"rack": 1.35, "set": 0.95, "under": 1.15}
+const LONG := {"rack": 1.35, "set": 0.95, "under": 1.55}
+const BEHIND := Vector3(-0.28, 1.45, -0.90)          # over the gap between him and the counter: the way up and down
 const PICTURES := ["wide_scraper", "potion_quick1", "backpack", "pixie"]
 const ABOUT := ["Tools for your hands", "A potion for every ability", "Carry more moss", "Little helpers, in jars"]
 
@@ -57,6 +58,7 @@ func setup(owner_game: Node, owner_shop: Control) -> void:
 	visible = false
 	camera.near = 0.05
 	camera.far = 900.0
+	camera.cull_mask &= ~game.MapView.PAINT      # the red and green he wears on the map
 	_lamp.light_color = Color("ffe2b8")
 	_lamp.omni_range = 2.6
 	_lamp.light_energy = 0.0
@@ -225,7 +227,7 @@ func close(now := false) -> void:
 		for thing: Dictionary in _going:
 			thing.node.queue_free()
 		_going.clear()
-		game.rack.away = ""
+		game.rack.away.clear()
 		game.rack.sync()
 
 func _place() -> void:
@@ -361,10 +363,15 @@ func pick(id: String) -> void:
 		var how: String = HOW[group]
 		ware = Wares.make(id, game)
 		game.keeper.add_child(ware)
-		_start = game.rack.spots[id] if how == "rack" else Vector3(-0.40, 1.42, -0.50) if how == "set" else Vector3(0.05, 0.62, -0.62)
+		_start = game.rack.spots[id] if how == "rack" else Vector3(-0.40, 1.42, -0.50) if how == "set" else BEHIND * Vector3(1, 0.42, 1)
 		_time = 0.0
 		if how == "rack":
-			game.rack.away = id
+			for thing: Dictionary in _going.duplicate():      # still on its way home: he catches it there
+				if thing.id == id:
+					_start = thing.node.position
+					thing.node.queue_free()
+					_going.erase(thing)
+			game.rack.away[id] = true
 			game.rack.sync()
 		game.keeper.bring(how, group, not game.can_buy(id))
 		game.sfx.play("wave", 1.7, -6.0)
@@ -382,21 +389,21 @@ func take() -> void:
 	var gone := ware
 	ware = null
 	chosen = ""
-	game.rack.away = ""
+	game.rack.away.erase(id)
 	game.keeper.act = "wait"
 	game.buy(id)
 	if gone != null:                             # it is yours: straight to you
-		_going.append({"node": gone, "from": gone.position, "to": EYE + Vector3(-0.1, -0.75, 0.1), "time": 0.0, "big": gone.scale.x, "end": 0.9})
+		_going.append({"node": gone, "from": gone.position, "to": EYE + Vector3(-0.1, -0.75, 0.1), "time": 0.0, "id": "", "big": gone.scale.x, "small": gone.scale.x * 0.6, "turn": gone.rotation.y, "over": false, "end": 0.9})
 	_lay_out()
 
 ## He takes it off the counter again.
 func _put_back() -> void:
 	if ware == null:
 		return
-	var back := _start if HOW[group] == "rack" else Vector3(ware.position.x * 0.5, 0.6, -0.5)
-	_going.append({"node": ware, "from": ware.position, "to": back, "time": 0.0, "big": ware.scale.x, "end": 0.45 if HOW[group] == "rack" else 0.6})
+	var hangs: bool = game.rack.away.has(chosen)   # its pegs stay empty until it is back on them
+	_going.append({"node": ware, "from": ware.position, "to": game.rack.spots[chosen] if hangs else BEHIND * Vector3(1, 0.42, 1), "time": 0.0, "id": chosen if hangs else "",
+		"big": ware.scale.x, "small": game.rack.hung[chosen].scale.x if hangs else ware.scale.x * 0.8, "turn": ware.rotation.y, "over": not hangs, "end": 0.5 if hangs else 0.75})
 	ware = null
-	game.rack.away = ""
 
 func _big(id: String, size: Vector3) -> float:
 	var tall := maxf(size.x, maxf(size.y, size.z))
@@ -406,13 +413,13 @@ func _move(delta: float) -> void:
 	_time += delta
 	var how: String = HOW[group]
 	var long: float = LONG[how]
-	var wait := {"rack": 0.42, "set": 0.12, "under": 0.45}[how] as float
+	var wait := {"rack": 0.42, "set": 0.12, "under": 0.6}[how] as float
 	var s := smoothstep(wait, long, _time)
 	var lift := Vector3(0, 0.28 if how != "set" else 0.10, 0.0) * sin(s * PI)
 	var stage := STAGE + Vector3(0, sin(_time * 1.6) * 0.012 * s, 0)
 	if how == "under":                           # straight up from behind the counter first
-		var up := smoothstep(wait, wait + 0.3, _time)
-		ware.position = _start.lerp(Vector3(0.05, 1.45, -0.62), up).lerp(stage, smoothstep(wait + 0.2, long, _time))
+		var up := smoothstep(wait, wait + 0.4, _time)
+		ware.position = _start.lerp(BEHIND, up).lerp(stage, smoothstep(wait + 0.36, long, _time))
 	else:
 		ware.position = _start.lerp(stage, s) + lift
 	var full := _big(chosen, ware.get_meta("size"))
@@ -441,11 +448,17 @@ func _process(delta: float) -> void:
 	for thing: Dictionary in _going.duplicate():
 		thing.time += delta / thing.end
 		var s := smoothstep(0.0, 1.0, thing.time)
-		thing.node.position = (thing.from as Vector3).lerp(thing.to, s) + Vector3(0, sin(s * PI) * 0.12, 0)
-		thing.node.scale = Vector3.ONE * lerpf(thing.big, thing.big * 0.6, s)
+		if thing.over:                               # back over the counter, then down behind it
+			var over := smoothstep(0.0, 0.55, thing.time)
+			thing.node.position = (thing.from as Vector3).lerp(BEHIND, over).lerp(thing.to, smoothstep(0.5, 1.0, thing.time)) + Vector3(0, sin(over * PI) * 0.12, 0)
+		else:
+			thing.node.position = (thing.from as Vector3).lerp(thing.to, s) + Vector3(0, sin(s * PI) * 0.12, 0)
+		thing.node.scale = Vector3.ONE * lerpf(thing.big, thing.small, s)
+		thing.node.rotation.y = lerp_angle(thing.turn, 0.0, s)
 		if thing.time >= 1.0 or _glide <= 0.0:
 			thing.node.queue_free()
 			_going.erase(thing)
+			game.rack.away.erase(thing.id)
 			game.rack.sync()
 	if not active:
 		return

@@ -40,7 +40,7 @@ const ABILITIES := [
 	{"id": "wind_boots", "name": "Wind Runner Potion", "price": 4350, "needs": ["cloak", "sprint2", "legs"], "icon": "potion_wind_boots", "text": "Run and leap like the wind."},
 	{"id": "levitation", "name": "Floating Potion", "price": 4600, "needs": ["wind_boots"], "icon": "potion_levitation", "text": "Hold Space in the air to rise, for a few seconds."},
 	{"id": "stone_grip", "name": "Lizard Potion", "price": 5500, "needs": ["climb3"], "icon": "potion_stone_grip", "land": 2, "text": "Climb like a lizard."},
-	{"id": "keen_eye", "name": "Keen Eye Potion", "price": 3000, "needs": [], "icon": "potion_keen_eye", "land": 2, "text": "A light stands over the nearest buried secret."},
+	{"id": "keen_eye", "name": "Keen Eye Potion", "price": 3000, "needs": [], "icon": "potion_keen_eye", "land": 2, "text": "Press H and buried signs light up too."},
 	{"id": "stride", "name": "Long Stride Potion", "price": 11500, "needs": ["wind_boots"], "icon": "potion_stride", "land": 2, "text": "Walk and run 20% faster."},
 	{"id": "deep_hands", "name": "Strong Arms Potion", "price": 14500, "needs": ["dexterity"], "icon": "potion_deep_hands", "land": 2, "text": "Every tool bites 15% harder."},
 	{"id": "charm1", "name": "Root Potion", "price": 10000, "needs": [], "icon": "potion_charm1", "land": 2, "text": "Brewed under the hill: every tool bites 8% harder."},
