@@ -5,6 +5,8 @@ extends Node3D
 signal did(what: String, spot: Vector3)
 
 const Kit := preload("res://slice/kit.gd")
+const Figure := preload("res://slice/figure.gd")
+const Beast := preload("res://slice/beast.gd")
 const STONE := Color("979aa4")
 const DARK := Color("60626e")
 const HIDE := Color("84475a")
@@ -26,6 +28,7 @@ var _beat := 0.0
 var _sat := 0.0                   # 0 flying, 1 perched
 var _on := 0.0                    # seconds on this order
 var _tore := 0.0
+var _skin: Beast                  # the sculpted one, when there is one
 
 func _ready() -> void:
 	if _mesh.is_empty():
@@ -55,8 +58,17 @@ func _ready() -> void:
 			_add(limb, "arm" if z > 0.0 else "leg")
 			_pitch.add_child(limb)
 			_limbs.append(limb)
+	if Figure.sculpted:
+		_skin = Beast.new()
+		add_child(_skin)
+		_skin.dress("gargoyle", [["Body", "", _pitch], ["Head", "Body", _head], ["Tail", "Body", _tail], ["InnerL", "Body", _wings[0][0]], ["OuterL", "InnerL", _wings[0][1]], ["ArmL", "Body", _limbs[0]], ["LegL", "Body", _limbs[2]],
+			["InnerR", "Body", _wings[1][0]], ["OuterR", "InnerR", _wings[1][1]], ["ArmR", "Body", _limbs[1]], ["LegR", "Body", _limbs[3]]])
 
 func _add(to: Node3D, part: String) -> void:
+	if Figure.sculpted:
+		if not part in ["body", "head"]:
+			return
+		part += "_glow"
 	var node := MeshInstance3D.new()
 	node.mesh = _mesh[part]
 	to.add_child(node)
@@ -76,6 +88,12 @@ static func _claws(kit: Kit, at: Vector3) -> void:
 		kit.tube([at + Vector3(x * 1.2, -0.028, 0.105), at + Vector3(x * 1.25, -0.055, 0.135), at + Vector3(x * 1.25, -0.105, 0.130)], [0.014, 0.011, 0.001], 6, Color("23222a"))
 
 static func _carve() -> void:
+	_make("head_glow", func(kit: Kit):           # all of the sculpted one that shines
+		for x in [-1.0, 1.0]:
+			kit.ball(Vector3(0.024, 0.014, 0.016), Vector3(x * 0.070, 0.062, 0.212), EMBER, 9))
+	_make("body_glow", func(kit: Kit):
+		for crack in [[Vector3(0.250, 0.238, 0.28), Vector3(0.272, 0.200, 0.21), Vector3(0.200, 0.205, 0.10)], [Vector3(-0.20, 0.270, 0.32), Vector3(-0.232, 0.244, 0.22), Vector3(-0.150, 0.222, 0.06)]]:
+			kit.tube(crack, [0.006, 0.012, 0.004], 5, EMBER))
 	_make("body", func(kit: Kit):
 		kit.tube([Vector3(0, -0.02, -0.56), Vector3(0, 0.0, -0.46), Vector3(0, 0.02, -0.30), Vector3(0, 0.03, -0.12), Vector3(0, 0.06, 0.08), Vector3(0, 0.09, 0.26), Vector3(0, 0.12, 0.40), Vector3(0, 0.16, 0.52), Vector3(0, 0.18, 0.60)], [0.04, 0.12, 0.165, 0.150, 0.205, 0.245, 0.200, 0.125, 0.09], 16, _rock)
 		for x in [-1.0, 1.0]:                    # chest and haunches
@@ -231,3 +249,5 @@ func _flap(delta: float) -> void:
 			_limbs[n].rotation = Vector3(lerpf(0.75, -0.65 - sin(_time * 2.0 + n) * 0.1 + rip * 1.1, _sat), 0, x * 0.15)
 		else:
 			_limbs[n].rotation = Vector3(lerpf(0.95 + sin(_beat) * 0.08, 0.55, _sat), 0, x * 0.18)
+	if _skin != null:
+		_skin.follow()

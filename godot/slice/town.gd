@@ -333,7 +333,7 @@ func _chores() -> void:
 			one.mood = "sit"
 			one.facing_spot = Vector3(0, 30, 0)
 		elif n % 6 == 3:                         # sweeping the step
-			one = _person([1, 7, 13, 11][(n / 6) % 4], inside * Vector3(w * 0.3, 0, d + 1.3), "broom")
+			one = _person([4, 7, 13, 11][(n / 6) % 4], inside * Vector3(w * 0.3, 0, d + 1.3), "broom")
 			one.mood = "sweep"
 		elif n % 6 == 4:                         # hoeing between the rows, where there is a garden
 			var back := inside * Vector3(0, 0, -d - 4.5)

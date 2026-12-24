@@ -262,7 +262,7 @@ class Body(Person):
         """Rows of [y, across, deep, x from the shoulder, z]."""
         l = Loft([[r[0], r[1], r[2], self.sx + r[3], r[4] if len(r) > 4 else 0.0] for r in rows], box, fold)
         ys = np.linspace(l.rows[0, 0], l.rows[-1, 0], 11) if ys is None else ys
-        self.add(l.mesh(ys, sides, top=top, bottom=not tuck, tuck=tuck), paint or colour, self.arm, twin=True, name=name)
+        self.add(l.mesh(ys, sides, top=top, bottom=not tuck, tuck=tuck), colour if paint is None else paint, self.arm, twin=True, name=name)
         return l
 
 

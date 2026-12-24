@@ -21,8 +21,8 @@ const BOOT := Color("4a3323")
 static var _ids := {}
 static var _short := false        # cutting a tunic: the hem goes with the legs
 static var _made := {}            # one mesh per look
-## The new people, sculpted in Blender (assets/people/). Off until they are approved.
-static var sculpted := false
+## The people and creatures sculpted in Blender (assets/people/). False shows the ones made in code.
+static var sculpted := true
 static var _cast := {}            # name -> {mesh, skin, rests}
 static var _old_skin: Skin
 

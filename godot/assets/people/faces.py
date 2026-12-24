@@ -138,7 +138,7 @@ def soft_hair(who, fs, colour, lo, hi, tris, k=0.012, hold=None, name="hair", to
         s = noise(np.stack([a * 5, p[:, 1] * 5, p[:, 2] * 5], 1))
         out = mix(tiled(c * (1 - tone), p), np.clip(c * (1 + tone), 0, 1), step(0.25, 0.75, s))
         out = mix(out, np.clip(c * 1.22 + 0.02, 0, 1), 0.40 * step(0.35, 0.95, n[:, 1]))
-        out = mix(out, c * 0.52, 0.60 * line(p) * step(-0.075, -0.030, p[:, 2]))
+        out = mix(out, c * (0.46 + 0.34 * c.mean()), 0.55 * line(p) * step(-0.075, -0.030, p[:, 2]))
         return mix(out, c * 0.70, 0.35 * step(1.60, 1.40, p[:, 1]))
     who.add(clay(f, v3(*lo), v3(*hi), h, tris), paint, hold or who.one("Head"), fine=1.0, angle=angle, ao=0.5, name=name, form=f if form else None, clean=True)
 
@@ -255,7 +255,7 @@ def soft_beard(who, colour, fs, tash, lo, hi, tris, hold, k=0.010, tash_k=0.004,
 
     def paint(p, n):
         out = mix(tiled(c * 0.95, p), np.clip(c * 1.20 + 0.02, 0, 1), 0.40 * step(0.30, 0.95, n[:, 1]))
-        out = mix(out, c * 0.52, 0.50 * line(p) * step(0.0, 0.04, p[:, 2]))
+        out = mix(out, c * (0.46 + 0.36 * c.mean()), 0.50 * line(p) * step(0.0, 0.04, p[:, 2]))
         return mix(out, who.line * 0.75, 0.95 * smile(p, my, 0.0185, 0.0068, 0.0024))
     who.add(clay(f, v3(*lo), v3(*hi), 0.0062, tris), paint, hold, fine=1.3, angle=180, ao=0.5, name="beard", form=f, clean=True)
     soft_mouth(who, who.line * 0.8, 0.0135, 0.0140)

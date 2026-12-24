@@ -3,6 +3,8 @@ extends Node3D
 ## watches you, blinks slowly, washes a paw, and does nothing useful.
 
 const Kit := preload("res://slice/kit.gd")
+const Figure := preload("res://slice/figure.gd")
+const Beast := preload("res://slice/beast.gd")
 const FUR := Color("9c9a98")
 const DARK := Color("4d4b4e")
 const WHITE := Color("f1ece2")
@@ -21,9 +23,10 @@ var _wash := 0.0                  # seconds of washing left
 var _wash_in := 7.0
 var _twitch := 0.0
 var _look := Vector2.ZERO
+var _skin: Beast                  # the sculpted one, when there is one
 
 func _ready() -> void:
-	_body.mesh = _sit()
+	_body.mesh = null if Figure.sculpted else _sit()
 	add_child(_body)
 	_paw.position = Vector3(-0.031, 0.205, 0.050)
 	_paw.add_child(_node(func(kit: Kit): _leg(kit, Vector3.ZERO)))
@@ -56,11 +59,20 @@ func _ready() -> void:
 		hold = bone
 		_tail.append(bone)
 	_tail[0].rotation.y = 0.95
+	if Figure.sculpted:
+		var rig := [["Body", "", _body], ["Paw", "", _paw], ["Head", "", _head], ["EarL", "Head", _ears[1]], ["EarR", "Head", _ears[0]], ["LidL", "Head", _lids[1]], ["LidR", "Head", _lids[0]]]
+		for n in 7:
+			rig.append(["T%d" % n, "Body" if n == 0 else "T%d" % (n - 1), _tail[n]])
+		_skin = Beast.new()
+		add_child(_skin)
+		_skin.dress("cat", rig)
 
 func _node(draw: Callable) -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	if Figure.sculpted:
+		return node
 	var kit := Kit.new(3)
 	draw.call(kit)
-	var node := MeshInstance3D.new()
 	node.mesh = kit.mesh(Kit.cloth())
 	return node
 
@@ -172,6 +184,8 @@ func update(delta: float) -> void:
 		var closed := maxf(shut, washing)
 		lid.position.z = lerpf(0.012, 0.0415, closed)
 		lid.position.y = lerpf(0.020, 0.008, closed)
+		if _skin != null:                        # hers lie on the face itself
+			lid.position = _skin.get_bone_rest(_skin.find_bone("LidL")).origin * Vector3(signf(lid.position.x), 1, 1) + Vector3(0, 0.012, -0.034) * (1.0 - closed)
 	if randf() < delta * 0.35:
 		_twitch = 0.25
 	_twitch = maxf(_twitch - delta, 0.0)
@@ -181,3 +195,7 @@ func update(delta: float) -> void:
 	for n in _tail.size():                       # round her feet, with the tip never still
 		_tail[n].rotation.y = 0.95 if n == 0 else -0.24 + sin(_time * 1.5 - n * 0.55) * 0.030 * n
 		_tail[n].rotation.x = 0.0 if n < 5 else -0.12 - maxf(sin(_time * 1.5 - n * 0.4), 0.0) * 0.3
+		if _skin != null and n > 2:              # the sculpted one curls up at the end
+			_tail[n].rotation.x = -0.34 - 0.10 * sin(_time * 1.5 - n * 0.4)
+	if _skin != null:
+		_skin.follow()

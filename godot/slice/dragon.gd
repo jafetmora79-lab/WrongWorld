@@ -5,6 +5,7 @@ extends Node3D
 ## handful of wishes below; it does the rest itself.
 
 const Kit := preload("res://slice/kit.gd")
+const Figure := preload("res://slice/figure.gd")
 const BACK := Color("571524")
 const FLANK := Color("8c2430")
 const BELLY := Color("d09a5c")
@@ -51,7 +52,15 @@ func _ready() -> void:
 		_bone("L2" + side, "L1" + side, Vector3(x * 0.66, -0.98, -0.75))
 	add_child(skeleton)
 	if _mesh == null:
-		_mesh = _grow()
+		_mesh = _eyes() if Figure.sculpted else _grow()
+	if Figure.sculpted:                          # the sculpted one, on the same bones
+		var made: Dictionary = Figure._sculpt("dragon")
+		var skin_ := MeshInstance3D.new()
+		skin_.mesh = made.mesh
+		skin_.skin = made.skin
+		skin_.extra_cull_margin = 8.0
+		skeleton.add_child(skin_)
+		skin_.skeleton = NodePath("..")
 	var body := MeshInstance3D.new()
 	body.mesh = _mesh
 	skeleton.add_child(body)
@@ -112,6 +121,16 @@ func _hull(kit: Kit, rows: Array, sides: int, paint: Callable) -> void:
 			ring.append(Vector3(-sin(a) * row[2], row[1] + cos(a) * row[3], row[0]))
 		grid.append(ring)
 	kit.surface(grid, paint)
+
+## All that shines on the sculpted one.
+func _eyes() -> ArrayMesh:
+	var kit := Kit.new(66)
+	kit.base = Kit.put(Vector3(0, 0, HEAD_AT))
+	kit.skin = _only("Head")
+	for x: float in [1.0, -1.0]:
+		kit.ball(Vector3(0.060, 0.064, 0.104), Vector3(x * 0.300, 0.150, 0.46), EMBER, 14)
+		kit.ball(Vector3(0.022, 0.054, 0.022), Vector3(x * 0.348, 0.152, 0.485), Color("150608"), 8)
+	return kit.mesh(Kit.cloth())
 
 func _grow() -> ArrayMesh:
 	var kit := Kit.new(66)

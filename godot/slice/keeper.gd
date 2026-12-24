@@ -7,9 +7,9 @@ const Figure := preload("res://slice/figure.gd")
 const Kit := preload("res://slice/kit.gd")
 const Spell := preload("res://slice/beauty.gd")
 const Cat := preload("res://slice/cat.gd")
-const LOOK := {"skin": Color("cfa98a"), "hair": Color("9a9286"), "style": "wisps", "beard": "stubble", "dress": "tunic", "top": Color("6b5a78"), "sleeve": Color("6b5a78"), "low": Color("4c4238"), "trim": Color("c79b4a"), "vest": Color("7a5232"),
+const LOOK := {"model": "bodkin", "skin": Color("cfa98a"), "hair": Color("9a9286"), "style": "wisps", "beard": "stubble", "dress": "tunic", "top": Color("6b5a78"), "sleeve": Color("6b5a78"), "low": Color("4c4238"), "trim": Color("c79b4a"), "vest": Color("7a5232"),
 	"old": true, "nose": 2.3, "girth": 1.1, "eyes": Color("6d9a4f"), "smile": 1.7, "frown": -0.6, "hat": "cap", "hat_colour": Color("7a4a34"), "hump": 1.0, "collar": false, "wart": true, "extra": ["pouch", "scarf", "patches"]}
-const FINE := {"skin": Color("cf9870"), "hair": Color("6e4020"), "style": "waves", "beard": "stubble", "dress": "coat", "top": Color("6a4a94"), "low": Color("2f2a3a"), "trim": Color("d2a64a"), "vest": Color("8a2f45"), "cape": Color("2f5f58"),
+const FINE := {"model": "fine_bodkin", "skin": Color("cf9870"), "hair": Color("6e4020"), "style": "waves", "beard": "stubble", "dress": "coat", "top": Color("6a4a94"), "low": Color("2f2a3a"), "trim": Color("d2a64a"), "vest": Color("8a2f45"), "cape": Color("2f5f58"),
 	"nose": 1.05, "girth": 0.97, "eyes": Color("4f9a4a"), "smile": 1.6, "frown": -0.05, "jaw": true, "collar": true, "extra": ["mole", "cravat", "cape"]}
 ## The bend he always had: forward from the middle, head pushed up to look out.
 const STOOP := {"Spine": Vector3(20, 0, 4), "Chest": Vector3(33, 0, 12), "Neck": Vector3(-12, 0, -9), "Head": Vector3(-34, 0, -3), "ThighR": Vector3(-20, 0, 0), "ShinR": Vector3(26, 0, 0), "FootR": Vector3(-6, 0, 0), "ThighL": Vector3(-24, 0, 0), "ShinL": Vector3(30, 0, 0), "FootL": Vector3(-6, 0, 0),

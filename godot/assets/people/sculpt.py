@@ -503,6 +503,7 @@ class Person:
     def __init__(self, name, bones):
         self.name, self.bones, self.parts = name, bones, []
         self.big, self.down = 1.0, 0.0                    # the head, made bigger and set lower at the end
+        self.reach, self.ground, self.over, self.near = 0.22, True, 2, 0.07   # how far shadows look, a floor under it, painted how much finer
 
     def settled(self, p):
         """Where a place ends up: the head grows about the chin and sinks between the shoulders."""
@@ -520,7 +521,7 @@ class Person:
         n, gone = 0, 0
         for p in self.parts:
             keep = []
-            near = 0.04 if p.name in ("head", "hair", "tail", "beard", "locks") else 0.07
+            near = 0.04 if p.name in ("head", "hair", "tail", "beard", "locks") else self.near
             for q in p.f:
                 c = p.v[q]
                 w = unit(np.cross(c[1] - c[0], c[2] - c[0]) + (np.cross(c[2] - c[0], c[3] - c[0]) if len(q) == 4 else 0))
@@ -556,7 +557,7 @@ class Person:
         parts = self.parts
         v, f, owner = flat_mesh(parts)
         uv = lay_out(parts, 0.004)
-        small, size = size, size * 2                      # painted at twice the size, for clean edges
+        small, size = size, size * self.over              # painted at twice the size, for clean edges
         # the picture: which part, place, facing and curve sit under every dot
         mesh = new_mesh(self.settled(v), f, self.name)
         for q, o in zip(mesh.polygons, owner):
@@ -597,7 +598,7 @@ class Person:
             place[yy, xx] = ww @ v[tri_v[t]]
             facing[yy, xx] = ww @ normal[tri[t]]
             curve_[yy, xx] = ww @ bend[tri_v[t]]
-        shade = self._shadows(mesh, small, samples).repeat(2, 0).repeat(2, 1)
+        shade = self._shadows(mesh, small, samples).repeat(self.over, 0).repeat(self.over, 1)
         pic = np.zeros((size, size, 3))
         for i, p in enumerate(parts):
             here = who == i
@@ -617,7 +618,8 @@ class Person:
             pic[new] = grown[new] / seen[new][:, None]
             done |= new
         pic[~done] = pic[done].mean(0)
-        pic = (pic[::2, ::2] + pic[1::2, ::2] + pic[::2, 1::2] + pic[1::2, 1::2]) / 4
+        if self.over == 2:
+            pic = (pic[::2, ::2] + pic[1::2, ::2] + pic[::2, 1::2] + pic[1::2, 1::2]) / 4
         self._export(out, parts, uv, pic, small)
         used = (who >= 0).mean()
         return used
@@ -658,7 +660,7 @@ class Person:
         for p in self.parts:
             if p.twin:
                 others.append(new_object(new_mesh(self.settled(p.v * v3(-1, 1, 1)), [q[::-1] for q in p.f])))
-        ground = new_object(new_mesh(np.array([[-2, 0, -2], [-2, 0, 2], [2, 0, 2], [2, 0, -2]], float), [[0, 1, 2, 3]]))
+        ground = None if not self.ground else new_object(new_mesh(np.array([[-2, 0, -2], [-2, 0, 2], [2, 0, 2], [2, 0, -2]], float), [[0, 1, 2, 3]]))
         img = bpy.data.images.new("ao", size, size, float_buffer=True)
         mat = bpy.data.materials.new("ao")
         mat.use_nodes = True
@@ -673,14 +675,14 @@ class Person:
         scene.cycles.samples = samples
         if scene.world is None:
             scene.world = bpy.data.worlds.new("w")
-        scene.world.light_settings.distance = 0.22
+        scene.world.light_settings.distance = self.reach
         bpy.ops.object.select_all(action="DESELECT")
         o.select_set(True)
         bpy.context.view_layer.objects.active = o
         bpy.ops.object.bake(type="AO", margin=2, use_clear=True)
         px = np.empty(size * size * 4, np.float32)
         img.pixels.foreach_get(px)
-        for q in others + [o, ground]:
+        for q in others + [o] + ([ground] if ground else []):
             bpy.data.objects.remove(q)
         a = px.reshape(size, size, 4)[..., 0]
         return a * 0.5 + (np.roll(a, 1, 0) + np.roll(a, -1, 0) + np.roll(a, 1, 1) + np.roll(a, -1, 1)) * 0.125
