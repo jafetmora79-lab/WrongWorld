@@ -128,9 +128,10 @@ static func tile(picture_: TextureRect, on := false) -> PanelContainer:
 	return t
 
 static func light(t: PanelContainer, on: bool) -> void:
-	if t.get_meta("on", null) != on:
-		t.set_meta("on", on)
-		t.add_theme_stylebox_override("panel", plate("slot_on" if on else "slot", 10))
+	var now := "slot_on" if on else "slot"
+	if t.get_meta("art", "") != now:
+		t.set_meta("art", now)
+		t.add_theme_stylebox_override("panel", plate(now, 10))
 
 ## The dark card everything sits on.
 static func card(round_ := 14, alpha := 0.78, margin := 12.0) -> StyleBoxFlat:
