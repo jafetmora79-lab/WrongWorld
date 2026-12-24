@@ -33,7 +33,7 @@ func title() -> String:
 	return "The Mountain Guardian"
 
 func hardness(_a: int) -> float:
-	return 5.0                   # mountain stone holds on far harder
+	return 9.0                   # mountain stone holds on far harder
 
 func places() -> Dictionary:
 	var cauldrons: Array = []

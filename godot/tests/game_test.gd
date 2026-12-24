@@ -313,6 +313,13 @@ func run() -> void:
 	check(game.sack == 30.0 and game.magic == 0, "standing by the cauldron puts nothing in")
 	await tap(KEY_E)
 	check(game.cleaning.arms.pouring() and game.sack == 0.0, "E pours the pouch in with both hands")
+	var bag: Node3D = game.cleaning.arms.sack
+	var limp := 1.0
+	for i in 150:
+		await physics_frame
+		if bag.visible:
+			limp = minf(limp, bag.full)
+	check(limp < 0.02 and not bag.visible, "the sack is heaved empty and put away")
 	await wait(150)
 	check(not game.cleaning.arms.pouring() and game._owed == 0.0, "the pour ends and the counter has caught up")
 	check(game.magic >= 25 and game.power == game.magic and game.sack == 0.0, "the cauldron turns the pouch into magic (%d)" % game.magic)
@@ -447,6 +454,24 @@ func run() -> void:
 		restore(state)
 		check(got[n] > 0, "%s cleans (%d points in a second)" % [Upgrades.EQUIPMENT[n].name, got[n]])
 	check(got[3] > got[2] and got[6] > got[5] and got[8] >= got[7] and got[10] > got[9] and got[12] > got[11], "each upgrade of a kind beats the one before")
+	var owned_then: Dictionary = game.owned.duplicate()
+	for brew: Array in [[], ["quick1"], ["quick1", "quick2"], ["quick1", "quick2", "dexterity"]]:
+		for id in ["quick1", "quick2", "dexterity"]:
+			game.owned.erase(id)
+		own(brew)
+		var steps: Array = range(Upgrades.EQUIPMENT.size()).map(func(n): return game.cleaning.rate(n))
+		check(range(1, steps.size()).all(func(n): return steps[n] > steps[n - 1] * 1.05), "with %s every tool beats the last: %s" % [brew, steps.map(func(r): return roundi(r))])
+		check(steps[2] > steps[1] * 1.5, "the scraper is worth its price next to gloves (%.0f against %.0f)" % [steps[2], steps[1]])
+	game.owned.clear()
+	game.owned.merge(owned_then)
+	var helped := {}
+	var before_: float = 0.0
+	var each := true
+	for id in ["pixie1", "mitts1", "wings1", "pixies", "mitts2", "bright", "swarm", "mitts3"]:
+		helped[id] = true
+		each = each and game.pixies.rate(helped) > before_ * 1.2
+		before_ = game.pixies.rate(helped)
+	check(each, "every pixie upgrade makes them quicker (to %.0f moss a second)" % before_)
 	game.tool = 12
 	game.cleaning.show_tool()
 	await tap(KEY_TAB)
@@ -646,7 +671,8 @@ func run() -> void:
 	# a hand finished before it was bedded in the earth: a little more of it shows now
 	var was_owed: float = hand.clean_share(1, 0)
 	game.finished[1][0] = true
-	game.save_game()
+	game.autosave = true
+	check(game.save_game(), "it is saved")
 	game.free()
 	await wait(3)
 	await start()

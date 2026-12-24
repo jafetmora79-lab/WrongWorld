@@ -1,6 +1,12 @@
 extends Node
-## Only in the test build (the "demo" feature): shortcuts so every stage of the
-## game can be reached and judged in minutes. It keeps its own save.
+## Only in the test build (the "demo" feature): it opens with everything owned and
+## all the moss still on him, and a meter shows what you and the pixies really lift.
+## Shortcuts reach every other stage of the game in minutes. It keeps its own save.
+##
+## P  steps through the pixies: none, one, each upgrade in turn, all of them
+## T  steps the quick potions: none, I, II, II and Nimble Fingers
+## Y  puts all the moss back on
+## F  fills your bag, to pour it
 ##
 ## G  +5,000 magic and power      U  own every upgrade sold here
 ## K  finish the moss on the area you are working on
@@ -16,10 +22,15 @@ extends Node
 
 const Upgrades := preload("res://slice/upgrades.gd")
 
-const HELP := "TEST BUILD (its own save)\nG  +5000 magic     U  all upgrades\nK  finish this area's moss     L  its secrets\nJ  skip to the other guardian     H  hide this\nR  gargoyle raid now     N  later in the day\nV  visit Bodkin's shop\nB  Bodkin's spell     O  the dragon\nI  new game with the opening (your save is kept)"
+const HELP := "TEST BUILD (its own save): everything is yours\nMouse wheel  change tool     T  quick potions on / off\nP  pixies, one upgrade at a time\nF  fill your bag, then E at a cauldron     Y  all the moss back\nG  +5000 magic     U  all upgrades\nK  finish this area's moss     L  its secrets\nJ  skip to the other guardian     H  hide this\nR  gargoyle raid now     N  later in the day\nV  visit Bodkin's shop\nB  Bodkin's spell     O  the dragon\nI  new game with the opening (your save is kept)"
 
 var game: Node
 var _label := Label.new()
+var _meter := Label.new()
+var _step := -1                  # which pixie step P has reached
+var _brew := 3
+var _seen: Array = []            # [time, moss lifted by you, by the pixies]
+var _yours := 0.0
 
 func setup(owner_game: Node) -> void:
 	game = owner_game
@@ -27,18 +38,58 @@ func setup(owner_game: Node) -> void:
 	add_child(layer)
 	_label.text = HELP
 	_label.add_theme_font_override("font", load("res://slice/look.gd").bold())
-	_label.position = Vector2(22, 190)
+	_label.position = Vector2(22, 236)
 	_label.add_theme_font_size_override("font_size", 15)
 	_label.add_theme_color_override("font_color", Color("f7f0dd"))
 	_label.add_theme_color_override("font_outline_color", Color(0.1, 0.06, 0.04))
 	_label.add_theme_constant_override("outline_size", 6)
 	layer.add_child(_label)
+	_meter.add_theme_font_override("font", load("res://slice/look.gd").heavy())
+	_meter.add_theme_font_size_override("font_size", 20)
+	_meter.add_theme_color_override("font_color", Color("ffe9a8"))
+	_meter.add_theme_color_override("font_outline_color", Color(0.1, 0.06, 0.04))
+	_meter.add_theme_constant_override("outline_size", 7)
+	_meter.position = Vector2(22, 560)
+	layer.add_child(_meter)
+	if not game.fresh and game.autosave and not FileAccess.file_exists(game.save_path) and not FileAccess.file_exists(game.save_path + ".bak"):
+		_begin()
+
+## The first time: everything but the two things that empty your bag for you.
+func _begin() -> void:
+	var owned: Array = []
+	for c in 4:
+		for row in Upgrades.list(c):
+			if row.get("land", 1) == 1 and not row.id in ["connection", "courier"]:
+				owned.append(row.id)
+	_write({"version": 4, "guardian": 1, "tool": 2, "owned": owned, "workshop": true, "sponge": true, "beautiful": false, "tutorial": -1,
+		"magic": 20000, "power": 20000, "sack": 0.0, "hour": game.day.MORNING, "lands": {"1": _untouched()}})
+
+## How a guardian lies before anyone has touched him.
+func _untouched() -> Dictionary:
+	var moss := {"buried": "1", "cut": "2"}
+	for label: String in game.hand.parts:
+		var has := PackedByteArray()
+		has.resize(game.hand.parts[label].has.size())
+		has.fill(1)
+		moss[label] = Marshalls.raw_to_base64(has.compress(FileAccess.COMPRESSION_DEFLATE))
+	var none := game.hand.AREAS.map(func(_a): return [false, false]) as Array
+	return {"turns": game.hand.AREAS.map(func(_a): return 0), "finished": none, "restored": 0, "awake": false, "share": 0.0, "piles": [], "moss": moss, "features": {},
+		"player": [game.start.x, game.start.y, game.start.z, game.player.rotation.y]}
+
+func _write(data: Dictionary) -> void:
+	var file := FileAccess.open(game.save_path, FileAccess.WRITE)
+	file.store_string(JSON.stringify(data))
+	file.close()
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
 	match event.physical_keycode:
 		KEY_G: grant()
+		KEY_P: pixie_step()
+		KEY_T: quick_step()
+		KEY_Y: moss_back()
+		KEY_F: fill_bag()
 		KEY_U: own_all()
 		KEY_K: finish_moss()
 		KEY_L: finish_secrets()
@@ -50,6 +101,48 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_O: dragon()
 		KEY_V: visit()
 		KEY_H: _label.visible = not _label.visible
+
+const PIXIE_STEPS := ["pixie1", "mitts1", "wings1", "pixies", "mitts2", "bright", "swarm", "mitts3", "greater"]
+
+func pixie_step() -> void:
+	if _step < 0:
+		_step = PIXIE_STEPS.size()                 # they are all here at first
+	_step = (_step + 1) % (PIXIE_STEPS.size() + 1)
+	for n in PIXIE_STEPS.size():
+		if n < _step:
+			game.owned[PIXIE_STEPS[n]] = true
+		else:
+			game.owned.erase(PIXIE_STEPS[n])
+	for pixie: Dictionary in game.pixies.list.slice(game.pixies.wanted()):
+		pixie.node.queue_free()
+	game.pixies.list.resize(mini(game.pixies.list.size(), game.pixies.wanted()))
+	_seen.clear()
+	game.say("No pixies" if _step == 0 else "Pixies: %s  (up to %.1f moss a second)" % [Upgrades.find(PIXIE_STEPS[_step - 1]).name, game.pixies.rate(game.owned)], 4.0)
+
+func quick_step() -> void:
+	_brew = (_brew + 1) % 4
+	for pair: Array in [["quick1", 1], ["quick2", 2], ["dexterity", 3]]:
+		if _brew >= pair[1]:
+			game.owned[pair[0]] = true
+		else:
+			game.owned.erase(pair[0])
+	_seen.clear()
+	game.say(["No quick potions", "Quick Hands", "Quick Hands II", "Quick Hands II and Nimble Fingers"][_brew], 3.0)
+
+func moss_back() -> void:
+	if game.intro != null or game.turning >= 0:
+		return
+	game.save_game()
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(game.save_path))
+	data.lands[str(game.guardian)] = _untouched()
+	_write(data)
+	game.autosave = false
+	game.reload(true)
+
+func fill_bag() -> void:
+	if game.owned.has("connection"):
+		game.owned.erase("connection")
+	game.sack = game.capacity()
 
 func grant() -> void:
 	game.magic += 5000
@@ -69,7 +162,15 @@ func own_all() -> void:
 	game.say("Every upgrade sold here is yours. Mouse wheel changes tools.", 3.0)
 
 func _process(_delta: float) -> void:
-	_label.modulate.a = 0.0 if game.shop.counter.showing() else 1.0      # not over Bodkin's face
+	_label.modulate.a = 1.0 if game.hud.visible and not game.shop.counter.showing() else 0.0      # not over Bodkin's face, nor the title
+	_meter.visible = _label.modulate.a > 0.0 and game.hud.visible
+	var now := Time.get_ticks_msec() * 0.001
+	_yours = game.lifted
+	_seen.append([now, _yours, game.pixies.cleaned])
+	while _seen.size() > 2 and now - _seen[0][0] > 4.0:
+		_seen.pop_front()
+	var span: float = maxf(now - _seen[0][0], 1.0)
+	_meter.text = "%s: %.1f moss a second\nPixies: %.1f moss a second" % [Upgrades.EQUIPMENT[game.tool].name, (_yours - _seen[0][1]) / span, (game.pixies.cleaned - _seen[0][2]) / span]
 
 func visit() -> void:
 	if game.spell != null or game.intro != null or game.turning >= 0 or game.shop.visible or game._ending != null:

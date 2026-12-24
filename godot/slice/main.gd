@@ -9,6 +9,7 @@ const Sfx := preload("res://scripts/sfx.gd")
 const Upgrades := preload("res://slice/upgrades.gd")
 const Cleaning := preload("res://slice/cleaning.gd")
 const Pixies := preload("res://slice/pixies.gd")
+const Arms := preload("res://slice/arms.gd")
 const Shop := preload("res://slice/shop.gd")
 const Quake := preload("res://slice/quake.gd")
 const Features := preload("res://slice/features.gd")
@@ -106,6 +107,10 @@ var _seek := 0.0                 # how much longer they show
 var _earned := 0.0                # fractions of a unit not yet paid
 var _message_time := 0.0
 var _owed := 0.0                 # magic still flying into a cauldron: not on the counter yet
+var _pot_at := Vector3.ZERO
+var _heave_next := 0
+var _plop_in := 0.0
+var lifted := 0.0                # moss your own tools have taken off, since the game began
 var _owed_part := 0.0            # what each share of the pour is worth
 var _pop := 0.0                  # the counter jumps as it lands
 var _ending: Camera3D
@@ -125,7 +130,7 @@ func _ready() -> void:
 	# with a save of its own (the tests) it goes straight to the game
 	var titled := autosave and (save_path == SAVE or with_title)
 	if OS.has_feature("demo"):
-		save_path = OPENING_SAVE if fresh else "user://test_build.json"
+		save_path = OPENING_SAVE if fresh else "user://tryout.json"
 	base_path = save_path
 	if titled and not fresh:
 		save_path = Settings.path(base_path, int(Settings.value("slot")))
@@ -429,6 +434,7 @@ func _process(delta: float) -> void:
 	cleaning.update(delta, pressed, down, can_use)
 	_update_piles()
 	pixies.update(delta)
+	_update_pour(delta)
 	features.update(delta)
 	raid.update(delta)
 	day.update(delta)
@@ -521,6 +527,16 @@ func capacity() -> float:
 			most = maxf(most, row.get("capacity", 0))
 	return most * bonus("bag")
 
+## The biggest bag you have.
+func bag_id() -> String:
+	var best := "pouch"
+	var most := 0.0
+	for row in Upgrades.COLLECTION:
+		if owned.has(row.id) and row.get("capacity", 0) > most:
+			most = row.capacity
+			best = row.id
+	return best
+
 func bag_room() -> float:
 	return INF if owned.has("connection") else maxf(capacity() - sack, 0.0)
 
@@ -569,14 +585,32 @@ func pour() -> void:
 	deposit(false)
 	_owed = magic - before
 	_owed_part = _owed
-	var seconds: float = scenery.pots[c].pour(cleaning.arms.mouth, amount, hand._sprig)
-	cleaning.arms.pour(seconds + 0.1)
-	sfx.play("pull", 0.8)
+	scenery.pots[c].pour(cleaning.arms.mouth, amount, hand._sprig)
+	cleaning.arms.pour(amount, bag_id())
+	_pot_at = cauldrons[c] + Vector3(0, scenery.pots[c]._splash.position.y - 0.25, 0)
+	_heave_next = 0
+
+## Emptying your bag, you turn to the pot, and the moss goes with a heave.
+func _update_pour(delta: float) -> void:
+	_plop_in -= delta
+	if not cleaning.arms.pouring():
+		return
+	var t: float = cleaning.arms._pour
+	if t < 0.6:
+		var to: Vector3 = _pot_at - player.camera.global_position
+		var f := 1.0 - exp(-9.0 * delta)
+		player.rotation.y = lerp_angle(player.rotation.y, atan2(-to.x, -to.z), f)
+		player.camera.rotation.x = lerp_angle(player.camera.rotation.x, clampf(atan2(to.y, Vector2(to.x, to.z).length()), -1.0, 0.6), f)
+	if _heave_next < cleaning.arms._heaves and t >= Arms.HEAVE_AT + _heave_next * Arms.HEAVE:
+		_heave_next += 1
+		sfx.play("pull", 0.85 - 0.08 * _heave_next)
 
 func _landed(share: float, last: bool) -> void:
 	_owed = 0.0 if last else maxf(_owed - _owed_part * share, 0.0)
 	_pop = 1.0
-	sfx.play("plop", lerpf(1.35, 0.85, _owed / maxf(_owed_part, 1.0)))
+	if _plop_in <= 0.0:                          # a heap landing is one soft tumble, not a drum roll
+		_plop_in = 0.07
+		sfx.play("plop", lerpf(1.35, 0.85, _owed / maxf(_owed_part, 1.0)))
 	if last:
 		say("+%d magic" % int(_owed_part), 2.0)
 		sfx.play("cauldron")

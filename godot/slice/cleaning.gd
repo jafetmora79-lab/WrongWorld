@@ -56,17 +56,27 @@ func spec() -> Dictionary:
 
 ## How long between uses, after the player's hand upgrades.
 func wait_time() -> float:
-	var t: float = spec().cooldown
-	if spec().kind == "grab":
-		t *= 0.5 if game.owned.has("quick2") else 0.7 if game.owned.has("quick1") else 1.0
+	return wait_of(game.tool)
+
+func wait_of(n: int) -> float:
+	var t: float = Upgrades.EQUIPMENT[n].cooldown
+	if Upgrades.EQUIPMENT[n].kind in ["grab", "scraper"] and not Upgrades.EQUIPMENT[n].has("land"):      # the runes set their own pace
+		t *= 0.6 if game.owned.has("quick2") else 0.7 if game.owned.has("quick1") else 1.0
 	if game.owned.has("dexterity"):
 		t /= 1.3
 	return t
 
 ## What one use of the tool in hand can lift, in square metres of soft moss.
 func bite(share := 1.0) -> Dictionary:
-	var size: float = spec().area * game.bonus("bite") * (1.15 if game.owned.has("deep_hands") else 1.0) * (1.0 + 0.08 * ["charm1", "charm2", "charm3"].filter(func(c): return game.owned.has(c)).size())
+	var size: float = spec().area * strength()
 	return {"left": size * share, "size": size, "tool": spec().kind}
+
+func strength() -> float:
+	return game.bonus("bite") * (1.15 if game.owned.has("deep_hands") else 1.0) * (1.0 + 0.08 * ["charm1", "charm2", "charm3"].filter(func(c): return game.owned.has(c)).size())
+
+## Soft moss a second, at best, with the potions you have now.
+func rate(n: int) -> float:
+	return Upgrades.EQUIPMENT[n].area * strength() / wait_of(n) / game.hand.UNIT_AREA
 
 ## `pressed` is a fresh click; `down` means the button is being held.
 func update(delta: float, pressed: bool, down: bool, can_use: bool) -> void:
@@ -388,6 +398,7 @@ func _take(got: Dictionary, at: Vector3, toward: Vector3) -> void:
 	# he sleeps sweeter under gentle hands: the head pays more to quiet tools
 	if got.head > 0.0 and spec().kind in ["grab", "scraper", "brush", "rotary"]:
 		worth *= 1.25
+	game.lifted += game.units(got.area)
 	game.collect(game.units(worth))
 	_throw(at, toward, got)
 

@@ -136,9 +136,12 @@ No prestige reset, no respawning moss, one currency.
   and a copy is kept as `.before-phase3`.
 
 ### Balance
-- Model (`python3 tools/balance.py`): Guardian I about 3.4 h (3.3 to 4.7 by
-  buying style), Guardian II about 2.4 h. **Not verified by a person.**
-- The total sits at the low end of the 6 to 9 hour target.
+- Every tool lifts at least 5% more than the one before it, whatever potions you
+  have; quick potions work on hands and scrapers. Later parts grip harder to match.
+- Pixies: count x mittens (load) x wings (pace), all in `slice/pixies.gd`.
+- Model (`python3 tools/balance.py`): Guardian I about 2.4 h (2.3 to 3.1 by
+  buying style), Guardian II about 2.0 h. **Not verified by a person.**
+- The total is below the 6 to 9 hour target.
 
 ### Known limitations
 - The "partial roll" is a sit-up, not a roll.

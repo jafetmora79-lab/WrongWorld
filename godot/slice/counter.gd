@@ -343,6 +343,9 @@ func _tell() -> void:
 	var can: bool = game.can_buy(chosen)
 	_name.text = up.name
 	_text.text = up.text
+	var worth := _worth(up)
+	if worth != "":
+		_text.text += "\n" + worth
 	buy.disabled = not can
 	buy.text = "Buy   %s" % Look.number(up.price) if can else Look.number(up.price)
 	if can:
@@ -353,6 +356,25 @@ func _tell() -> void:
 	else:
 		_why.text = "%s more magic" % Look.number(up.price - game.magic)
 	_why.visible = _why.text != ""
+
+## What it does for you, in moss a second, next to what you have.
+func _worth(up: Dictionary) -> String:
+	if up.category == 0:
+		var best := 0
+		for n in up.index:
+			if game.owned.has(Upgrades.EQUIPMENT[n].id):
+				best = n
+		return "Lifts %d moss a second. Your %s: %d." % [roundi(game.cleaning.rate(up.index)), Upgrades.EQUIPMENT[best].name.to_lower(), roundi(game.cleaning.rate(best))]
+	if up.category == 3 and not up.id in ["courier", "greater"]:
+		var with: Dictionary = game.owned.duplicate()
+		with[up.id] = true
+		var now: float = game.pixies.rate(game.owned)
+		var then: float = game.pixies.rate(with)
+		return "Your pixies would lift %s moss a second, %s" % [_moss(then), "up from %s." % _moss(now) if now > 0.0 else "all by themselves."]
+	return ""
+
+func _moss(n: float) -> String:
+	return "%.1f" % n if n < 10.0 else "%d" % roundi(n)
 
 # ---------- the thing itself ----------
 

@@ -78,7 +78,7 @@ func title() -> String:
 
 ## How hard the curse grips each area: the further into the job, the harder.
 func hardness(a: int) -> float:
-	return [1.0, 1.0, 1.15, 1.15, 1.3, 1.3, 1.35, 1.4][a]
+	return [1.0, 1.0, 1.5, 1.7, 2.1, 2.4, 2.8, 3.0][a]
 
 func _load_info() -> void:
 	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/giant/giant.json"))
@@ -803,6 +803,7 @@ func bare(a: int, side: int) -> void:
 			for i in part.has.size():
 				if part.has[i] and part.side[i] == side:
 					_clear(part, i)
+	left[a][side] = 0.0                          # and no crumb of rounding
 
 func _process(_delta: float) -> void:
 	for part in parts.values():
@@ -839,6 +840,29 @@ func shed(a: int, side: int) -> float:
 	return area
 
 ## The nearest mossy spot of an area that can be worked right now.
+## The nearest moss round about a spot: [place, normal], or nothing. Cheap.
+func moss_near(a: int, from: Vector3, radius: float, facing: Vector3, free: Callable) -> Array:
+	var best: Array = []
+	var gap := radius
+	for label in AREAS[a].parts:
+		var part: Dictionary = parts[label]
+		var space: Transform3D = part.node.global_transform
+		var here: Vector3 = space.affine_inverse() * from
+		var low := Vector3i(((here - Vector3.ONE * radius) / BUCKET).floor())
+		var high := Vector3i(((here + Vector3.ONE * radius) / BUCKET).floor())
+		for x in range(low.x, high.x + 1):
+			for y in range(low.y, high.y + 1):
+				for z in range(low.z, high.z + 1):
+					for i in part.buckets.get(Vector3i(x, y, z), []):
+						if not part.has[i] or part.vertices[i].distance_to(here) >= gap:
+							continue
+						var world: Vector3 = space * part.vertices[i]
+						var n: Vector3 = space.basis * part.normals[i]
+						if n.dot(facing) > 0.3 and workable(part, world, n) and free.call(world):
+							gap = part.vertices[i].distance_to(here)
+							best = [world, n]
+	return best
+
 func find_moss(a: int, from: Vector3) -> Vector3:
 	var best := Vector3.INF
 	for label in AREAS[a].parts:

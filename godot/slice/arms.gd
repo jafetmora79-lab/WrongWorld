@@ -4,6 +4,11 @@ extends Node3D
 ## Everything here is in the camera's space: -z ahead, +x to the right.
 
 const Rig := preload("res://slice/rig.gd")
+const Sack := preload("res://slice/sack.gd")
+## Emptying the sack, in seconds: the first heave, each heave, and when in it the moss leaves.
+const HEAVE_AT := 0.52
+const HEAVE := 0.40
+const THROWN := 0.13
 
 const SIZE := 0.82
 const REACH := 0.98              # how far ahead a hand can go
@@ -40,6 +45,8 @@ var _grabs: Array = []           # {side, age, length, at (world), normal, amoun
 var _next_side := 1
 var _pour := -1.0                # seconds into a pour, or -1
 var _pour_length := 1.0
+var _heaves := 1
+var sack := Sack.new()
 var _swing := 0.0
 var _skin := ShaderMaterial.new()
 var _gloves := MeshInstance3D.new()
@@ -52,6 +59,9 @@ func setup(owner_game: Node) -> void:
 		clump.visible = false
 		add_child(clump)
 		_clumps.append(clump)
+	sack.setup(game.hand._sprig)
+	sack.visible = false
+	add_child(sack)
 
 func _dress() -> void:
 	var scene: Node3D = load("res://assets/wizard/arms.glb").instantiate()
@@ -108,6 +118,34 @@ static func _measured(node: MeshInstance3D) -> ArrayMesh:
 	out.surface_set_material(0, node.mesh.surface_get_material(0))
 	return out
 
+## A round tuft of moss: a dark heart with short shoots all over it.
+static func make_tuft(sprig: Mesh, seed_: int, radius: float) -> Node3D:
+	var tuft := make_clump(sprig, 40, seed_)
+	var mm := tuft.multimesh
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 90 + seed_
+	for n in mm.instance_count:
+		var y := 1.0 - 2.0 * (n + 0.5) / mm.instance_count
+		var a := n * 2.39996
+		var way := Vector3(cos(a) * sqrt(1.0 - y * y), y, sin(a) * sqrt(1.0 - y * y))
+		var turn := Basis(Quaternion(Vector3.UP, way)) if way.y > -0.99 else Basis(Vector3.RIGHT, PI)
+		mm.set_instance_transform(n, Transform3D(turn.scaled(Vector3.ONE * radius * rng.randf_range(2.2, 3.6)), way * radius * 0.7))
+		mm.set_instance_color(n, Color(0.10, 0.22, 0.04).lerp(Color(0.38, 0.48, 0.10), rng.randf()) if n % 7 else Color(0.20, 0.13, 0.05))
+	var heart := SphereMesh.new()
+	heart.radius = radius
+	heart.height = radius * 1.8
+	heart.radial_segments = 10
+	heart.rings = 6
+	var dark := StandardMaterial3D.new()
+	dark.albedo_color = Color(0.13, 0.20, 0.05)
+	dark.roughness = 1.0
+	var node := MeshInstance3D.new()
+	node.mesh = heart
+	node.material_override = dark
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	tuft.add_child(node)
+	return tuft
+
 ## A torn handful: shoots pointing every way, with dark roots beneath.
 static func make_clump(sprig: Mesh, count: int, seed_: int) -> MultiMeshInstance3D:
 	var node := MultiMeshInstance3D.new()
@@ -152,9 +190,16 @@ func filled(amount: float) -> void:
 	if not _grabs.is_empty():
 		_grabs[-1].amount = amount
 
-func pour(seconds: float) -> void:
+## More in the bag takes more heaves.
+static func heaves(amount: float) -> int:
+	return 1 if amount < 15.0 else 2 if amount < 60.0 else 3
+
+func pour(amount: float, bag: String) -> void:
 	_pour = 0.0
-	_pour_length = seconds
+	_heaves = heaves(amount)
+	_pour_length = HEAVE_AT + _heaves * HEAVE + 0.62
+	sack.dress(bag)
+	_move_sack()
 	reset()
 
 func pouring() -> bool:
@@ -162,13 +207,16 @@ func pouring() -> bool:
 
 ## Where moss leaves the hands, in the world.
 func mouth() -> Vector3:
-	return global_transform * Vector3(0, -0.2, -0.75)
+	return sack.mouth()
 
 func update(delta: float, tool_node: Node3D, kind: String) -> void:
 	if _pour >= 0.0:
 		_pour += delta
 		if _pour > _pour_length:
 			_pour = -1.0
+			sack.visible = false
+		else:
+			_move_sack()
 	var speed: float = Vector2(game.player.velocity.x, game.player.velocity.z).length() if game.player.is_on_floor() else 0.0
 	_swing += delta * clampf(speed, 0.0, 14.0) * 0.95
 	var sway := minf(speed / 7.0, 1.3)
@@ -255,18 +303,55 @@ func _pose_grab(pose: Dictionary, g: Dictionary, i: int, side: float) -> void:
 		var size: float = lerpf(0.55, 0.95, g.amount) * smoothstep(CONTACT, 0.4, f) * (1.0 - smoothstep(0.82, 0.9, f))
 		clump.basis = Basis.from_euler(Vector3(f * 2.0, side * f * 3.0, 0.3)).scaled(Vector3.ONE * maxf(size, 0.01))
 
-func _pose_pour(pose: Dictionary, i: int, side: float) -> void:
-	var f := _pour / _pour_length
-	var scoop := {"at": Vector3(side * 0.13, -0.42, -0.42), "out": Vector3(-side * 0.35, 0.1, -1.0), "face": Vector3(-side * 0.45, 0.9, 0.0), "curl": 0.35, "spread": 0.1}
-	var tip := {"at": Vector3(side * 0.13, -0.25, -0.76), "out": Vector3(-side * 0.15, -0.5, -0.9), "face": Vector3(-side * 0.55, 0.5, -0.7), "curl": 0.12, "spread": 0.5}
-	_toward(pose, scoop, smoothstep(0.0, 0.14, f))
-	_toward(pose, tip, smoothstep(0.14, 0.32, f))
-	pose.at += Vector3(0, sin(_pour * 26.0 + i) * 0.014, sin(_pour * 26.0 + i) * 0.012) * smoothstep(0.3, 0.35, f) * (1.0 - smoothstep(0.75, 0.82, f))
-	_toward(pose, _at_rest(side), smoothstep(0.84, 1.0, f))
-	var clump: Node3D = _clumps[i]
-	clump.visible = f > 0.06 and f < 0.78
-	clump.position = _held_at(pose, 0.045)
-	clump.basis = Basis.from_euler(Vector3(_pour * 1.5, i, 0)).scaled(Vector3.ONE * (1.25 * smoothstep(0.06, 0.14, f) * (1.0 - smoothstep(0.35, 0.78, f)) + 0.01))
+## Both hands on the sack: up from your hip, over, and heaved empty.
+func _pose_pour(pose: Dictionary, _i: int, side: float) -> void:
+	var held := sack.transform.basis.orthonormalized()
+	if side > 0.0:                               # one hand under it, pushing
+		pose.at = sack.position + held * Vector3(0.055, -0.20, -0.035)
+		pose.out = held * Vector3(-0.9, 0.25, 0.55)
+		pose.face = held * Vector3(-0.2, 1.0, 0.25)
+		pose.curl = 0.3
+	else:                                        # the other holds the neck
+		pose.at = sack.position + held * Vector3(-sack.half_width() * 0.78, 0.055, 0.045)
+		pose.out = held * Vector3(0.25, 0.75, 0.55)
+		pose.face = held * Vector3(1.0, -0.1, -0.35)
+		pose.curl = 0.5
+	pose.spread = 0.2
+
+## Where the sack is `_pour` seconds in. Every heave winds up, then throws.
+func _move_sack() -> void:
+	var t := _pour
+	var over := HEAVE_AT + _heaves * HEAVE
+	var lift := 1.0 - pow(1.0 - clampf(t / 0.34, 0.0, 1.0), 3.0)
+	var tip := smoothstep(0.27, HEAVE_AT + 0.06, t)
+	var away := smoothstep(over + 0.26, _pour_length, t)
+	var at := Vector3(0.16, -0.98, -0.42).lerp(Vector3(0.10, -0.31, -0.70), lift).lerp(Vector3(0.19, -0.13, -0.72), tip)
+	var lean := lerpf(0.25, -0.12, lift)
+	lean = lerpf(lean, -1.45, tip)
+	var roll := lerpf(-0.4, 0.0, lift)
+	var yaw := 0.95 * tip                        # turned aside, so you see what comes out
+	if t > HEAVE_AT and t < over:
+		var p := fmod(t - HEAVE_AT, HEAVE) / HEAVE
+		var n := int((t - HEAVE_AT) / HEAVE)
+		var throw := -0.42 * sin(p / 0.26 * PI) if p < 0.26 else pow(sin((p - 0.26) / 0.74 * PI), 0.75)
+		at += Vector3(-0.13, 0.05, -0.10) * throw
+		lean -= 0.62 * throw
+		roll += (0.10 if n % 2 == 0 else -0.10) * throw
+	elif t >= over:                              # the last crumbs
+		var p := clampf((t - over) / 0.26, 0.0, 1.0)
+		var shake := sin(p * PI * 5.0) * (1.0 - p * 0.4)
+		at += Vector3(0, 0.05 * sin(p * PI) + shake * 0.022, -0.05 * sin(p * PI))
+		lean -= 0.75 * sin(minf(p * 1.3, 1.0) * PI * 0.5) * (1.0 - away) + shake * 0.07
+	at = at.lerp(Vector3(0.2, -1.0, -0.4), away)
+	lean = lerpf(lean, 0.3, away)
+	yaw *= 1.0 - away
+	sack.transform = Transform3D(Basis.from_euler(Vector3(lean, yaw, roll)), at)
+	# it empties with every throw
+	var left := 1.0
+	for n in _heaves:
+		left -= smoothstep(0.0, 0.17, t - HEAVE_AT - n * HEAVE - THROWN) / _heaves
+	sack.fill(left)
+	sack.visible = true
 
 func _held_at(pose: Dictionary, off: float) -> Vector3:
 	return pose.at + (pose.face as Vector3).normalized() * off + (pose.out as Vector3).normalized() * 0.03

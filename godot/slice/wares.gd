@@ -32,6 +32,7 @@ const POTIONS := {
 ## Pixies: how many in the jar, their light, and how big they are.
 const JARS := {
 	"pixie1": [1, Color("8fe8ff"), 1.0], "pixies": [2, Color("8fe8ff"), 0.82], "courier": [1, Color("ffc36b"), 1.0], "bright": [2, Color("fff2a0"), 0.82],
+	"mitts1": [1, Color("a8f08a"), 1.0], "mitts2": [1, Color("7fe0a0"), 1.0], "mitts3": [1, Color("5fd8c0"), 1.0], "wings1": [1, Color("fff2a0"), 1.0],
 	"swarm": [4, Color("8fe8ff"), 0.6], "greater": [2, Color("ff9be8"), 0.95], "elders": [3, Color("ffd76a"), 0.8],
 }
 ## How a tool is turned to show its best side.
@@ -159,7 +160,7 @@ static func jar(id: String) -> Node3D:
 	var out := Jar.new()
 	var what: Array = JARS[id]
 	var light: Color = what[1]
-	out.fast = 1.8 if id == "bright" else 1.0
+	out.fast = 1.8 if id in ["bright", "wings1"] else 1.0
 	var body := Node3D.new()
 	body.position.y = -TALL * 0.5
 	out.add_child(body)
@@ -173,6 +174,12 @@ static func jar(id: String) -> Node3D:
 		note.box(Vector3(0.17, 0.11, 0.012), Kit.put(Vector3(0, -0.21, 0)), PAPER, true)
 		note.ball(Vector3(0.025, 0.025, 0.01), Vector3(0, -0.21, 0.008), Color("b5382e"), 12)
 		_part(out.pixies[0], note, Kit.cloth())
+	if id.begins_with("mitts"):              # wearing them, and proud of it
+		var mitt: Node3D = (load("res://assets/items/gloves.glb") as PackedScene).instantiate()
+		mitt.scale = Vector3.ONE * (0.36 + 0.08 * int(id.right(1)))
+		mitt.rotation = Vector3(PI * 0.5, 0, 0)
+		mitt.position = Vector3(0.05, -0.17, 0.08)
+		out.pixies[0].add_child(mitt)
 	var shine := StandardMaterial3D.new()
 	shine.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	shine.albedo_color = light.lightened(0.2)

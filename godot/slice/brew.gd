@@ -5,8 +5,8 @@ extends Node3D
 
 const Arms := preload("res://slice/arms.gd")
 const TOP := 2.2                 # height of the brew, before the pot is shrunk
-const FLIGHT := 0.42
-const BETWEEN := 0.075
+const FLIGHT := 0.46
+const TUFTS := 10                # to a heave
 
 signal landed(share: float, last: bool)
 
@@ -104,18 +104,25 @@ func build(scenery: Node, size: float) -> void:
 	set_process(false)
 
 ## Throws `amount` moss in from a point in the world. Returns how long it takes.
-func pour(from: Callable, amount: float, sprig: Mesh, delay := 0.3) -> float:
-	_count = clampi(int(amount / 3.0), 5, 16)
+func pour(from: Callable, amount: float, sprig: Mesh) -> float:
+	var heaves := Arms.heaves(amount)
+	_count = heaves * TUFTS
+	var last := 0.0
 	for n in _count:
-		var clump := Arms.make_clump(sprig, 14, n)
+		var clump := Arms.make_tuft(sprig, n, 0.055)
 		clump.visible = false
 		clump.top_level = true
 		add_child(clump)
-		var off := Vector3(randf_range(-0.2, 0.2), 0, randf_range(-0.2, 0.2))
-		_flying.append({"node": clump, "from": from, "start": Vector3.INF, "to": global_position + _splash.position + off, "wait": delay + n * BETWEEN,
-			"age": 0.0, "spin": Vector3(randf_range(-9, 9), randf_range(-9, 9), 0), "last": n == _count - 1, "size": randf_range(1.0, 1.7)})
+		var off := Vector3(randf_range(-0.42, 0.42), 0, randf_range(-0.42, 0.42))
+		_flying.append({"node": clump, "from": from, "start": Vector3.INF, "to": global_position + _splash.position + off, "wait": _leaves(n),
+			"age": 0.0, "spin": Vector3(randf_range(-9, 9), randf_range(-9, 9), 0), "last": n == _count - 1, "size": randf_range(0.8, 1.5), "high": randf_range(0.25, 0.5)})
+		last = _leaves(n) + FLIGHT
 	set_process(true)
-	return delay + _count * BETWEEN + FLIGHT
+	return last
+
+## When each tuft leaves the sack: tumbling out one on another.
+func _leaves(n: int) -> float:
+	return Arms.HEAVE_AT + (n / TUFTS) * Arms.HEAVE + Arms.THROWN + (n % TUFTS) * 0.018
 
 func _process(delta: float) -> void:
 	for clump: Dictionary in _flying.duplicate():
@@ -128,7 +135,7 @@ func _process(delta: float) -> void:
 		var f: float = clump.age / FLIGHT
 		var node: Node3D = clump.node
 		node.visible = true
-		node.global_position = (clump.start as Vector3).lerp(clump.to, f) + Vector3(0, sin(f * PI) * 0.55, 0)
+		node.global_position = (clump.start as Vector3).lerp(clump.to, f) + Vector3(0, sin(f * PI) * clump.high, 0)
 		node.basis = Basis.from_euler(clump.spin * clump.age).scaled(Vector3.ONE * clump.size)
 		if f >= 1.0:
 			_land(clump)
