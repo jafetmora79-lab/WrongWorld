@@ -28,14 +28,14 @@ def pips(img, n):
 
 pixie = Image.open(f"{D}/pixie.png").convert("RGBA")
 gloves = Image.open(f"{D}/gloves.png").convert("RGBA")
-for n in (1, 2, 3):
+for n in range(1, 6):
     img = Image.new("RGBA", (SIZE, SIZE))
     small = pixie.resize((176, 176), Image.LANCZOS)
     img.alpha_composite(small, (0, 0))
     mitts = gloves.resize((134, 134), Image.LANCZOS)
     img.alpha_composite(mitts, (92, 92))
     pips(img, n).save(f"{D}/mitts{n}.png")
-for n in (1, 2):
+for n in (1, 2, 3):
     layer = Image.new("RGBA", (SIZE * BIG,) * 2)
     d = ImageDraw.Draw(layer)
     for k in range(2 + n):

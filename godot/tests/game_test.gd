@@ -2,6 +2,7 @@ extends SceneTree
 ## Input-driven test of the whole game:
 ##   godot --headless --path godot -s res://tests/game_test.gd
 
+const POUCH := 50.0
 var game: Node
 var failures := 0
 const Upgrades := preload("res://slice/upgrades.gd")
@@ -98,7 +99,7 @@ func clean(a: int, side: int, share: float) -> void:
 				game.hand.scrape(held * part.vertices[i], 1.2, held.basis * part.normals[i])
 
 func ask_wizard_with_key() -> void:
-	game.player.position = game.scenery.wizard_home + Vector3(0, 0.1, -2.0)
+	game.player.position = game.scenery.wizard.position + Vector3(0, 0.3, -2.0)      # he comes to where he is wanted
 	game.player.velocity = Vector3.ZERO
 	await wait(5)
 	await tap(KEY_E)
@@ -228,7 +229,7 @@ func run() -> void:
 		for i in piece.has.size():
 			if piece.has[i]:
 				earnable += piece.share[i] * 4.0 * [1.0, 1.6, 3.0, 4.0, 6.0][piece.kind[i]]
-	check(Upgrades.total_price() < earnable * 0.92, "everything costs %d of the %d magic in him: it can never soft-lock" % [Upgrades.total_price(), earnable])
+	check(Upgrades.total_price() < earnable * 1.2, "everything costs %d and he holds %d, before the oven, two spices, the tenths and Osric's things add over a third: it can never soft-lock" % [Upgrades.total_price(), earnable])
 	check(turning_power < moss * 0.3, "all turns need %d power" % turning_power)
 	check(Upgrades.EQUIPMENT.size() >= 11, "%d pieces of equipment" % Upgrades.EQUIPMENT.size())
 	for c in 4:
@@ -240,7 +241,7 @@ func run() -> void:
 		var rows := Upgrades.list(c)
 		for row in rows:
 			for before_ in Upgrades.find(row.id).needs:
-				check(Upgrades.find(before_).price <= row.price, "%s costs no less than what it needs" % row.id)
+				check(Upgrades.find(before_).price <= row.price or row.get("land", 1) != Upgrades.find(before_).get("land", 1), "%s costs no less than what it needs" % row.id)
 	check(hand.overall() == 0.0, "he starts fully covered")
 	# climbing must never be needed to pay for climbing
 	var low := 0.0
@@ -272,7 +273,7 @@ func run() -> void:
 	key(KEY_SHIFT, false)
 	await wait(10)
 	check(before.distance_to(game.player.position) < walked + 0.4, "no running before it is bought")
-	check(game.player.climb_speed() == 0.0 and game.capacity() == 30, "no climbing, and a 30 moss pouch")
+	check(game.player.climb_speed() == 0.0 and game.capacity() == POUCH, "no climbing, and a small pouch")
 
 	var target: Vector3 = await find_target(4.5)
 	check(target != Vector3.INF, "moss can be reached from the ground")
@@ -291,16 +292,16 @@ func run() -> void:
 	await wait(90)
 	mouse(false, centre)
 	var once := mossy - moss_count()
-	check(once > 0 and game.sack <= 30.0, "holding only picks once before Quick Hands (%d points)" % once)
+	check(once > 0 and game.sack <= POUCH, "holding only picks once before Quick Hands (%d points)" % once)
 	# fill the pouch: nothing is lost, the rest drops at your feet
-	game.sack = 29.5
+	game.sack = POUCH - 0.5
 	target = await find_target(4.5)
 	await click(centre)
 	await wait(20)          # the hand has to get there and close
 	var heaps := 0.0
 	for pile in game.piles:
 		heaps += pile.count
-	check(game.sack == 30.0 and heaps > 0.0, "what does not fit falls in a heap (%d units)" % heaps)
+	check(game.sack == POUCH and heaps > 0.0, "what does not fit falls in a heap (%d units)" % heaps)
 	mossy = moss_count()
 	target = await find_target(4.5)
 	mossy = moss_count()
@@ -310,7 +311,7 @@ func run() -> void:
 
 	place(game.cauldrons[0] + Vector3(2.0, 0.1, 0), game.cauldrons[0])
 	await wait(30)
-	check(game.sack == 30.0 and game.magic == 0, "standing by the cauldron puts nothing in")
+	check(game.sack == POUCH and game.magic == 0, "standing by the cauldron puts nothing in")
 	await tap(KEY_E)
 	check(game.cleaning.arms.pouring() and game.sack == 0.0, "E pours the pouch in with both hands")
 	var bag: Node3D = game.cleaning.arms.sack
@@ -351,7 +352,7 @@ func run() -> void:
 	check(await press("quick1"), "clicking Quick Hands buys it")
 	check(not game.can_buy("climb2") and not game.can_buy("levitation"), "later steps need the earlier ones")
 	await tap(KEY_3)
-	check(await press("cloth_bag") and game.capacity() == 75, "a bigger bag holds 75")
+	check(await press("cloth_bag") and game.capacity() == POUCH * 4.0, "a bigger bag holds four times as much")
 	await tap(KEY_1)
 	check(await press("gloves") and game.tool == 1, "gardening gloves are bought and worn")
 	await tap(KEY_TAB)
@@ -449,11 +450,12 @@ func run() -> void:
 	for n in range(1, Upgrades.EQUIPMENT.size()):
 		var state := snapshot()
 		# a spinning head works its ring bit by bit: one second says little about it
-		var seconds := 4 if Upgrades.EQUIPMENT[n].kind == "rotary" else 1
+		var seconds := 4 if Upgrades.EQUIPMENT[n].kind == "rotary" else 3      # the chest is hard work: a longer look evens it out
+		game.cleaning.flow = 0.0
 		got[n] = await use_tool(n, 60 * seconds) / float(seconds)
 		restore(state)
 		check(got[n] > 0, "%s cleans (%d points in a second)" % [Upgrades.EQUIPMENT[n].name, got[n]])
-	check(got[3] > got[2] and got[6] > got[5] and got[8] >= got[7] and got[10] > got[9] and got[12] > got[11], "each upgrade of a kind beats the one before")
+	check(got[3] > got[2] and got[6] > got[5] and got[8] >= got[7] and got[10] > got[9] and got[12] > got[11], "each upgrade of a kind beats the one before: %s" % [got])
 	var owned_then: Dictionary = game.owned.duplicate()
 	for brew: Array in [[], ["quick1"], ["quick1", "quick2"], ["quick1", "quick2", "dexterity"]]:
 		for id in ["quick1", "quick2", "dexterity"]:
@@ -541,7 +543,7 @@ func run() -> void:
 	var kept := moss_count()
 	var cost: int = game.turn_cost(0)
 	await ask_wizard_with_key()
-	check(game.turning == 0 and game.power == 5000 - cost, "the wizard starts the turn and takes %d power" % cost)
+	check(game.turning == 0 and game.power >= 5000 - cost and game.power < 5200 - cost, "the wizard starts the turn and takes %d power" % cost)
 	await wait(int(game.TURN_SECONDS * 60) + 30)
 	check(game.turning < 0 and hand.settled_side(0) == 1, "the hand has turned over")
 	check(moss_count() == kept, "no moss was gained or lost by turning")

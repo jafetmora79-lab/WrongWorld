@@ -25,13 +25,13 @@ func setup(owner_game: Node) -> void:
 static func count(owned: Dictionary) -> int:
 	if not owned.has("pixie1"):
 		return 0
-	return 7 if owned.has("swarm") else 3 if owned.has("pixies") else 1
+	return 10 if owned.has("swarm2") else 7 if owned.has("swarm") else 3 if owned.has("pixies") else 1
 
 static func load_of(owned: Dictionary) -> float:
-	return (1.4 if owned.has("mitts1") else 1.0) * (1.3 if owned.has("mitts2") else 1.0) * (1.25 if owned.has("mitts3") else 1.0)
+	return (1.4 if owned.has("mitts1") else 1.0) * (1.3 if owned.has("mitts2") else 1.0) * (1.25 if owned.has("mitts3") else 1.0) * (1.25 if owned.has("mitts4") else 1.0) * (1.25 if owned.has("mitts5") else 1.0)
 
 static func pace(owned: Dictionary) -> float:
-	return (1.3 if owned.has("wings1") else 1.0) * (1.3 if owned.has("bright") else 1.0)
+	return (1.3 if owned.has("wings1") else 1.0) * (1.3 if owned.has("bright") else 1.0) * (1.3 if owned.has("wings3") else 1.0)
 
 ## Soft moss a second from all of them together, while they are at it.
 func rate(owned: Dictionary) -> float:

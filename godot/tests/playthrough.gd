@@ -4,12 +4,12 @@ extends SceneTree
 ##   godot --headless --path godot --fixed-fps 60 -s res://tests/playthrough.gd -- [minutes]
 
 const Upgrades := preload("res://slice/upgrades.gd")
-const PLAN := ["quick1", "sprint", "cloth_bag", "climb1", "gloves", "boots", "backpack", "scraper",
-	"quick2", "pixie1", "wide_scraper", "climb2", "legs", "backpack2", "brush", "sprint2",
-	"portable", "rotary", "climb3", "pixies", "rotary2", "dexterity", "grapple", "backpack3",
-	"vacuum", "courier", "spider", "cyclone", "bright", "bottomless", "sprayer", "cloak",
-	"compression", "sprayer2", "swarm", "wind_boots", "connection", "wind_staff", "greater", "levitation",
-	"ancient_staff"]
+const PLAN := ["quick1", "sprint", "cloth_bag", "climb1", "gloves", "boots", "flow1", "scraper", "pixie1",
+	"backpack", "burst1", "quick2", "mitts1", "wide_scraper", "wings1", "clover1", "climb2", "pixies",
+	"backpack2", "spice1", "legs", "portable", "brush", "mitts2", "sprint2", "rotary", "flow2",
+	"climb3", "bright", "backpack3", "rotary2", "dexterity", "grapple", "burst2", "vacuum", "courier",
+	"spider", "cyclone", "spice2", "bottomless", "sprayer", "cloak", "swarm", "sprayer2", "wind_boots",
+	"compression", "mitts3", "wind_staff", "connection", "greater", "levitation", "ancient_staff"]
 
 var game: Node
 var frames := 0

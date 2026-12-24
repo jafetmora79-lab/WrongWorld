@@ -1,0 +1,673 @@
+extends Node3D
+## What breaks up the work. Every minute or two of cleaning something happens
+## right where you are: golden moss, a mossling, warm rain, a sneeze, a lost hen,
+## a falling star. All of it is good; miss it and nothing is lost.
+## Also here: what Osric left under the moss, a few things nobody tells you about,
+## and the small reward for every tenth of a side.
+
+const Trinkets := preload("res://slice/trinkets.gd")
+const Hen := preload("res://slice/hen.gd")
+const Kit := preload("res://slice/kit.gd")
+const Look := preload("res://slice/look.gd")
+
+const FIRST := 55.0               # seconds of work before the first
+const EVERY := Vector2(80, 130)   # seconds of work between them
+const KINDS := ["golden", "mossling", "rain", "sneeze", "hen", "star"]
+const LASTS := {"golden": 40.0, "mossling": 45.0, "rain": 35.0, "sneeze": 5.0, "hen": 60.0, "star": 45.0}
+const TENTH := 0.08               # of the magic in a side, spread over its ten tenths
+const TICKLES := 7
+const DUCK_AFTER := 20            # pours
+const IDLE := 100.0
+
+var game: Node
+var on := true
+var kind := ""                    # what is happening now
+var time := 0.0
+var at := Vector3.INF
+var up := Vector3.UP
+var seen := 0                     # surprises so far
+var got := 0                      # of them, how many were caught
+var found := {}                   # lost things you have: "1:0" -> true
+var eggs := {}                    # what you have stumbled on
+var pours := 0
+var _in := FIRST
+var _bag: Array = []              # what is still to come, shuffled
+var _thing: Node3D
+var _hits := 0
+var _hop := 0.0
+var _from := Vector3.ZERO
+var _air := 1.0
+var _sparks := CPUParticles3D.new()
+var _shower := CPUParticles3D.new()
+var _pop := CPUParticles3D.new()
+var _light := OmniLight3D.new()
+var _spots: Array = []            # {key, part, i, area, node}: one thing under the moss of each area
+var _look := 0.0
+var _show: Node3D                 # the thing you have just found, held up
+var _show_time := 0.0
+var _card := PanelContainer.new()
+var _title := Look.words("", 27, Look.title(), Look.PEN)
+var _text := Look.words("", 20, Look.bold(), Look.FAINT)
+var _tenths := {}
+var _tickle := 0
+var _tickle_time := 0.0
+var _giggle := 0.0
+var _still := 0.0
+var _was := Transform3D()
+var _pester := 0
+var _pester_in := 0.0
+var _duck: Node3D
+var _pets := 0
+
+func setup(owner_game: Node) -> void:
+	game = owner_game
+	var gold: StandardMaterial3D = game.scenery._mat(Color("ffcc3a"), 0.3, 1.1)
+	_dots(_sparks, 26, 1.3, 0.018, gold)
+	_sparks.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	_sparks.emission_sphere_radius = 0.7
+	_sparks.gravity = Vector3(0, 0.9, 0)
+	_dots(_pop, 46, 1.1, 0.04, gold)
+	_pop.one_shot = true
+	_pop.explosiveness = 0.95
+	_pop.spread = 70.0
+	_pop.direction = Vector3.UP
+	_pop.initial_velocity_min = 2.5
+	_pop.initial_velocity_max = 6.5
+	_pop.gravity = Vector3(0, -8, 0)
+	var drop := BoxMesh.new()
+	drop.size = Vector3(0.012, 0.42, 0.012)
+	_dots(_shower, 420, 0.75, 0.1, game.scenery._mat(Color("cfe9ff"), 0.2, 0.5))
+	_shower.mesh = drop
+	_shower.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	_shower.emission_box_extents = Vector3(11, 1, 11)
+	_shower.direction = Vector3.DOWN
+	_shower.initial_velocity_min = 17.0
+	_shower.initial_velocity_max = 21.0
+	_light.light_color = Color("ffd070")
+	_light.omni_range = 7.0
+	_light.visible = false
+	add_child(_light)
+	_hide_things()
+	_build_card()
+
+func _dots(p: CPUParticles3D, amount: int, life: float, size: float, mat: Material) -> void:
+	p.emitting = false
+	p.amount = amount
+	p.lifetime = life
+	p.local_coords = false
+	p.mesh = game.scenery.ball(size)
+	p.material_override = mat
+	add_child(p)
+
+func _build_card() -> void:
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	_card.theme = Look.theme()
+	_card.add_theme_stylebox_override("panel", Look.plate("parchment", 26))
+	_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_card.visible = false
+	var column := Look.column(4)
+	_card.add_child(column)
+	column.add_child(_title)
+	column.add_child(_text)
+	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_text.custom_minimum_size = Vector2(620, 0)
+	layer.add_child(_card)
+	_card.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	_card.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_card.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_card.offset_bottom = -170
+
+# ---------- every frame ----------
+
+func quiet() -> bool:
+	return game.turning >= 0 or game._ending != null or game.raid.active or game.tutorial.active() or game.shop.visible or game.awake
+
+func update(delta: float) -> void:
+	_show_found(delta)
+	_oddities(delta)
+	_look -= delta
+	if _look <= 0.0:
+		_look = 0.4
+		_find()
+		_count_tenths()
+	if kind != "":
+		_run(delta)
+	elif on and not quiet() and game.cleaning.busy():      # only work brings them on
+		_in -= delta
+		if _in <= 0.0:
+			begin(_next())
+
+func pause() -> float:
+	return randf_range(EVERY.x, EVERY.y) / (1.7 if game.owned.has("clover2") else 1.4 if game.owned.has("clover1") else 1.0)
+
+func _next() -> String:
+	if _bag.is_empty():
+		_bag = KINDS.duplicate()
+		_bag.shuffle()
+	return _bag.pop_back()
+
+## What a good surprise pays: about so many seconds of your own work.
+func worth(seconds: float) -> int:
+	var best := 0.0
+	for n in game.TOOLS.size():
+		if game.owned.has(game.TOOLS[n].id):
+			best = maxf(best, game.cleaning.rate(n))
+	var grip: float = game.hand.hardness(game.current_area())
+	return maxi(roundi(best * 0.6 / grip * seconds), 15)
+
+func pay(amount: int, where: Vector3) -> void:
+	got += 1
+	game.magic += amount
+	game.power += amount
+	_pop.global_position = where
+	_pop.restart()
+	_pop.emitting = true
+	game.sfx.play("buy", 1.1)
+	game.sfx.play("chime", 1.4)
+
+func begin(what: String) -> void:
+	if kind != "":
+		_end()
+	var place := _place(what)
+	if place.is_empty():                         # nowhere in sight: a little later
+		_in = 6.0
+		_bag.append(what)
+		return
+	kind = what
+	time = 0.0
+	seen += 1
+	_hits = 0
+	at = place[0]
+	up = place[1]
+	match what:
+		"golden":
+			_thing = _tuft(Color(0.95, 0.56, 0.04), 0.6)
+			_glow(Color("ffd070"))
+			game.say("Golden moss! Clean it before it fades.", 4.0)
+			game.sfx.play("chime", 1.6)
+		"mossling":
+			_thing = _mossling()
+			game.say("A mossling! Bop it.", 4.0)
+			game.sfx.play("plop", 1.7)
+		"rain":
+			_shower.emitting = true
+			game.say("Warm rain! The moss goes soft: every tool bites twice as hard.", 5.0)
+			game.sfx.play("wave", 0.7)
+		"sneeze":
+			game.say("He sniffs. His nose is twitching...", 2.6)
+			game.sfx.play("breath", 0.9)
+		"hen":
+			var hen := Hen.new()
+			hen.game = game
+			hen.hatch(1)      # the pale one: she shows up in the shade
+			hen.home = at
+			hen.scale = Vector3.ONE * 2.0
+			_thing = hen
+			_glow(Color("ffd070"))
+			game.say("A lost hen! Catch it: run up close.", 5.0)
+			game.sfx.play("plop", 2.0)
+		"star":
+			_thing = _tuft(Color(0.6, 1.0, 2.0), 0.5)
+			_glow(Color("a8d0ff"))
+			game.say("Look up! A falling star.", 4.0)
+			game.sfx.play("wave", 1.5)
+			_from = at + Vector3(-30, 70, -30)
+	if _thing != null:
+		add_child(_thing)
+		_stand()
+
+func _stand() -> void:
+	_thing.global_position = at
+	if not _thing is Hen:
+		var side := up.cross(Vector3.RIGHT if absf(up.x) < 0.8 else Vector3.BACK).normalized()
+		_thing.global_basis = Basis(side, up, side.cross(up)).orthonormalized()
+
+func _glow(colour: Color) -> void:
+	_light.light_color = colour
+	_light.light_energy = 0.7
+	_light.visible = true
+	_light.global_position = at + up * 1.2
+	_sparks.global_position = at + up * 0.3
+	_sparks.emitting = true
+
+func _end() -> void:
+	kind = ""
+	_in = pause()
+	_light.visible = false
+	_sparks.emitting = false
+	_shower.emitting = false
+	if _thing != null:
+		_thing.queue_free()
+		_thing = null
+
+## Stone or moss in front of you that you can see and get at: [place, normal].
+func _place(what: String) -> Array:
+	var camera: Camera3D = game.player.camera
+	if what in ["rain", "sneeze"]:
+		return [game.player.global_position, Vector3.UP]
+	if what == "hen":
+		for go in 14:
+			var a: float = game.player.rotation.y + PI + randf_range(-0.9, 0.9)
+			var over: Vector3 = game.player.global_position + Vector3(sin(a), 0, cos(a)) * randf_range(5.0, 9.0) + Vector3(0, 6, 0)
+			var hit: Dictionary = game.ray(over, over + Vector3(0, -30, 0))
+			if not hit.is_empty() and hit.normal.y > 0.75 and absf(hit.position.y - game.player.global_position.y) < 3.5:
+				return [hit.position, Vector3.UP]
+		return []
+	var a: int = game.current_area()
+	for go in 40:
+		var way := (-camera.global_basis.z + camera.global_basis.x * randf_range(-0.9, 0.9) + camera.global_basis.y * randf_range(-0.6, 0.5)).normalized()
+		var hit: Dictionary = game.ray(camera.global_position, camera.global_position + way * 13.0)
+		if hit.is_empty() or hit.position.y < 0.4 or not game.hand.reachable(hit.position, hit.normal):
+			continue
+		if hit.position.distance_to(camera.global_position) < 2.2:
+			continue
+		if what == "mossling":
+			return [hit.position, hit.normal]
+		var near: Array = game.hand.moss_near(a, hit.position, 1.6, hit.normal, func(_p): return true) if game.area_open(a) else []
+		if not near.is_empty():
+			return near
+	return []
+
+func _run(delta: float) -> void:
+	if game.turning >= 0 or game._ending != null:
+		_end()
+		return
+	time += delta
+	match kind:
+		"golden":
+			_thing.scale = Vector3.ONE * (1.0 + sin(time * 5.0) * 0.07) * minf(time * 4.0, 1.0)
+			if touched(1.7):
+				pay(worth(26.0), at)
+				game.say("Golden moss!  +%d magic" % worth(26.0), 2.5)
+				_end()
+				return
+		"mossling":
+			_mossling_hops(delta)
+			if kind == "":
+				return
+		"rain":
+			_shower.global_position = game.player.global_position + Vector3(0, 12, 0)
+		"sneeze":
+			if time > 2.4 and _hits == 0:
+				_hits = 1
+				_sneeze()
+			var shake := 0.12 * maxf(1.0 - absf(time - 2.7) / 0.7, 0.0)
+			game.player.camera.h_offset = randf_range(-shake, shake)
+			game.player.camera.v_offset = randf_range(-shake, shake)
+		"hen":
+			var over: Vector3 = _thing.global_position + Vector3(0, 2.5, 0)
+			var hit: Dictionary = game.ray(over, over + Vector3(0, -8, 0))
+			if not hit.is_empty():
+				_sparks.global_position = _thing.global_position + Vector3(0, 0.6, 0)
+				_light.global_position = _thing.global_position + Vector3(0, 1.4, 0)
+				_thing.global_position.y = lerpf(_thing.global_position.y, hit.position.y, minf(delta * 14.0, 1.0))
+			if _thing.global_position.distance_to(game.player.global_position) < 1.35:
+				pay(worth(24.0), _thing.global_position + Vector3(0, 0.5, 0))
+				game.say("Got her! She lays you a golden egg.  +%d magic" % worth(24.0), 4.0)
+				_end()
+				return
+		"star":
+			var fall := minf(time / 1.5, 1.0)
+			_thing.global_position = _from.lerp(at, fall * fall)
+			_light.global_position = _thing.global_position + up
+			_sparks.global_position = _thing.global_position
+			if fall >= 1.0 and _hits == 0:           # it lands: a ring of moss is gone at once
+				_hits = 1
+				game.sfx.play("thud", 1.3)
+				clear_round(at, 3.2, up)
+			if _hits == 1 and touched(1.9):
+				pay(worth(34.0), at)
+				game.say("A piece of star, still warm.  +%d magic" % worth(34.0), 3.0)
+				_end()
+				return
+	if kind != "" and time >= LASTS[kind]:
+		if kind == "mossling":
+			game.say("The mossling waves and is gone. There will be others.", 3.0)
+		_end()
+
+## Your tool has just been at that spot.
+func touched(near: float) -> bool:
+	var hit: Vector3 = game.cleaning.worked_at
+	game.cleaning.worked_at = Vector3.INF
+	return hit.distance_to(at) < near + game.TOOLS[game.tool].get("radius", 1.2) * 0.4
+
+## Takes the moss off a round patch, tough or not, and gives it to you.
+func clear_round(where: Vector3, radius: float, facing: Vector3) -> void:
+	var out: Dictionary = game.scrape(where, radius, facing)
+	if out.area > 0.0:
+		game.earn(game.units(out.worth) * game.bonus("magic"))
+		game.throw_bits(where, facing, out)
+
+func _sneeze() -> void:
+	game.sfx.play("quake", 2.2, -4.0)
+	game.sfx.play("wave", 0.6)
+	game.say("ACHOO!  Loose moss flies everywhere.", 3.0)
+	got += 1
+	var eye: Vector3 = game.player.camera.global_position
+	for n in 9:                                  # wherever it was loosest
+		var a := n * TAU / 9.0
+		var hit: Dictionary = game.ray(eye, eye + Vector3(cos(a), randf_range(-0.7, 0.4), sin(a)) * 11.0)
+		if not hit.is_empty():
+			clear_round(hit.position, 1.8, hit.normal)
+	game.player.velocity.y = maxf(game.player.velocity.y, 3.0)
+
+# ---------- who turns up ----------
+
+func _tuft(colour: Color, size: float) -> Node3D:
+	var out := Node3D.new()
+	var clump := MultiMeshInstance3D.new()
+	clump.multimesh = MultiMesh.new()
+	clump.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	clump.multimesh.use_colors = true
+	clump.multimesh.mesh = game.hand._sprig
+	clump.multimesh.instance_count = 90
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4
+	for n in 90:
+		var a := rng.randf() * TAU
+		var r := sqrt(rng.randf())
+		var lean := Vector3(cos(a) * r, 0, sin(a) * r)
+		var spin := Basis(Vector3(lean.z, 0.001, -lean.x).normalized(), r * 1.1) * Basis(Vector3.UP, a)
+		clump.multimesh.set_instance_transform(n, Transform3D(spin.scaled_local(Vector3.ONE * rng.randf_range(1.3, 2.3)), lean * size * 0.55))
+		clump.multimesh.set_instance_color(n, colour * rng.randf_range(0.6, 1.0))
+	out.add_child(clump)
+	return out
+
+## A ball of moss with eyes, two feet, and a leaf it is proud of.
+func _mossling() -> Node3D:
+	var out := Node3D.new()
+	var fur := MultiMeshInstance3D.new()
+	fur.multimesh = MultiMesh.new()
+	fur.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	fur.multimesh.use_colors = true
+	fur.multimesh.mesh = game.hand._sprig
+	var ways: Array = []
+	for n in 170:                                # all over him but his face
+		var y := 1.0 - 2.0 * (n + 0.5) / 170.0
+		var way := Vector3(cos(n * 2.4) * sqrt(1.0 - y * y), y, sin(n * 2.4) * sqrt(1.0 - y * y))
+		if (way.z < 0.45 or absf(way.y - 0.05) > 0.62) and y > -0.8:
+			ways.append(way)
+	fur.multimesh.instance_count = ways.size()
+	for n in ways.size():
+		var turn := Basis(Quaternion(Vector3.UP, ways[n])) * Basis(Vector3.UP, n * 1.3)
+		fur.multimesh.set_instance_transform(n, Transform3D(turn.scaled_local(Vector3.ONE * (0.75 + 0.35 * sin(n * 5.1))), ways[n] * 0.23 + Vector3(0, 0.30, 0)))
+		fur.multimesh.set_instance_color(n, Color(0.20, 0.34, 0.06).lerp(Color(0.38, 0.52, 0.10), 0.5 + 0.5 * sin(n * 3.7)))
+	out.add_child(fur)
+	var kit := Kit.new(7)
+	kit.ball(Vector3(0.27, 0.27, 0.27), Vector3(0, 0.30, 0), Color("4f7a24"), 16)
+	for x in [-1.0, 1.0]:
+		kit.ball(Vector3(0.088, 0.105, 0.05), Vector3(x * 0.105, 0.37, 0.265), Color("fffdf2"), 14)
+		kit.ball(Vector3(0.048, 0.062, 0.03), Vector3(x * 0.098, 0.365, 0.305), Color("1b1512"), 12)
+		kit.ball(Vector3(0.015, 0.018, 0.010), Vector3(x * 0.098 + 0.015, 0.392, 0.332), Color("ffffff"), 8)
+		kit.ball(Vector3(0.075, 0.04, 0.11), Vector3(x * 0.12, 0.035, 0.07), Color("a8693a"), 10)
+	kit.ball(Vector3(0.045, 0.026, 0.02), Vector3(0, 0.265, 0.275), Color("5a2018"), 10)
+	kit.tube([Vector3(0, 0.52, 0), Vector3(0.01, 0.64, 0.01), Vector3(0.03, 0.70, 0.03)], [0.014, 0.010, 0.008], 6, Color("6f9a34"))
+	for x in [-1.0, 1.0]:
+		kit.leaf(Vector3(0.03, 0.69, 0.03), Vector3(x, 0.35, 0.1).normalized(), Vector3.UP, 0.22, 0.09, Color("9ed64a"))
+	var body := MeshInstance3D.new()
+	body.mesh = kit.mesh(Kit.cloth())
+	out.add_child(body)
+	return out
+
+func _mossling_hops(delta: float) -> void:
+	_hop -= delta
+	_air = minf(_air + delta * 2.2, 1.0)
+	var spot := _from.lerp(at, _air) + Vector3(0, sin(_air * PI) * 1.3, 0) if _air < 1.0 else at
+	_thing.global_position = spot
+	var to: Vector3 = game.player.camera.global_position - spot      # always looking at you
+	_thing.global_basis = Basis(Vector3.UP, atan2(to.x, to.z)) * Basis(Vector3.BACK, sin(time * 9.0) * 0.12)
+	var squash := 1.0 + sin(time * 11.0) * 0.06
+	_thing.scale = Vector3(1.25 / squash, 1.25 * squash, 1.25 / squash) * minf(time * 5.0, 1.0)
+	if _air >= 1.0 and touched(1.3):
+		_hits += 1
+		if _hits >= 3:
+			pay(worth(36.0), at + Vector3(0, 0.4, 0))
+			game.say("Pop!  +%d magic" % worth(36.0), 2.5)
+			_end()
+			return
+		game.sfx.play("plop", 1.4 + _hits * 0.25)
+		game.say(["Boing!", "Hee hee!"][_hits - 1], 1.0)
+		_hop = 0.0
+	if _hop <= 0.0:
+		_hop = randf_range(3.2, 4.8)
+		var next := _place("mossling")
+		if not next.is_empty() and time > 0.5:
+			_from = at
+			at = next[0]
+			up = next[1]
+			_air = 0.0
+
+# ---------- what Osric left ----------
+
+func _hide_things() -> void:
+	var things: Array = Trinkets.THINGS[game.guardian]
+	var rng := RandomNumberGenerator.new()
+	for a in mini(things.size(), game.hand.AREAS.size()):
+		rng.seed = 77 + a * 13 + game.guardian
+		var labels: Array = game.hand.AREAS[a].parts
+		for go in 400:
+			var label: String = labels[rng.randi() % labels.size()]
+			var part: Dictionary = game.hand.parts[label]
+			var i := rng.randi() % int(part.vertices.size())
+			var place: Transform3D = part.node.global_transform
+			var spot: Vector3 = place * part.vertices[i]
+			var n: Vector3 = place.basis * part.normals[i]
+			if part.side[i] == 0 and part.share[i] > 0.0 and part.has[i] and n.y > 0.45 and spot.y > 1.0:
+				_spots.append({"key": "%d:%d" % [game.guardian, a], "part": label, "i": i, "area": a, "node": null})
+				break
+
+func where(spot: Dictionary) -> Vector3:
+	var part: Dictionary = game.hand.parts[spot.part]
+	return part.node.global_transform * part.vertices[spot.i]
+
+## The moss is off it: there it lies, until you come near.
+func _find() -> void:
+	if game.turning >= 0 or game._ending != null or game.intro != null or _show != null:
+		return
+	for spot: Dictionary in _spots:
+		if found.has(spot.key) or game.hand.parts[spot.part].has[spot.i]:
+			continue
+		var here := where(spot)
+		if spot.node == null:
+			spot.node = Trinkets.build(Trinkets.THINGS[game.guardian][spot.area][0])
+			add_child(spot.node)
+			spot.node.scale = Vector3.ONE * 1.6
+		spot.node.global_position = here + Vector3(0, 0.05, 0)
+		if here.distance_to(game.player.global_position) < 7.0 and not game.shop.visible and not game.raid.active:
+			_take(spot)
+			return
+
+func _take(spot: Dictionary) -> void:
+	found[spot.key] = true
+	_show = spot.node
+	spot.node = null
+	_show_time = 0.0
+	_from = _show.global_position
+	var thing: Array = Trinkets.THINGS[game.guardian][spot.area]
+	var many := lost_count()
+	var amount := worth(30.0)
+	pay(amount, _from)
+	_title.text = "%s      %d of %d" % [thing[1], many, _spots.size()]
+	_text.text = "%s\n+%d magic, and everything you pour is worth 2%% more" % [thing[2], amount]
+	if many == _spots.size():
+		_text.text += "\nThat was the last of his things here."
+	game.save_game()
+
+func lost_count() -> int:
+	return found.keys().filter(func(k: String): return k.begins_with("%d:" % game.guardian)).size()
+
+func lost_all() -> int:
+	return _spots.size()
+
+## Every lost thing makes the wizard laugh, and he brews better for it.
+func bonus(what: String) -> float:
+	return 1.0 + 0.02 * found.size() if what == "magic" else 1.0
+
+const HOLD := 7.5
+
+func _show_found(delta: float) -> void:
+	if _show == null:
+		_card.visible = false
+		return
+	_show_time += delta
+	var camera: Camera3D = game.player.camera
+	var there: Vector3 = camera.global_transform * Vector3(0.0, 0.10, -1.25)
+	var t := smoothstep(0.0, 0.7, _show_time)
+	_show.global_position = _from.lerp(there, t) + Vector3(0, sin(t * PI) * 0.4, 0)
+	_show.global_basis = camera.global_basis * Basis.from_euler(Vector3(0.35, _show_time * 1.3, 0))
+	_show.scale = Vector3.ONE * lerpf(1.6, 0.85, t) * (1.0 - smoothstep(HOLD - 0.4, HOLD, _show_time))
+	_card.visible = _show_time > 0.5 and game.hud.visible and not game.shop.visible
+	_card.modulate.a = smoothstep(0.5, 0.9, _show_time) * (1.0 - smoothstep(HOLD - 0.4, HOLD, _show_time))
+	if _show_time >= HOLD:
+		_show.queue_free()
+		_show = null
+
+# ---------- a tenth at a time ----------
+
+## Every tenth of a side pays a little, so there is always something coming.
+func _count_tenths() -> void:
+	if game.turning >= 0 or game.intro != null:
+		return
+	for a in game.hand.AREAS.size():
+		var side: int = game.hand.settled_side(a)
+		if game.finished[a][side]:
+			continue
+		var key := "%d.%d" % [a, side]
+		var now := floori(game.hand.clean_share(a, side) * 10.0 + 0.0001)
+		if not _tenths.has(key):                 # as he was when you came: nothing owing
+			_tenths[key] = now
+		elif now > _tenths[key]:
+			var amount := maxi(roundi(game.units(game.hand.total[a][side]) * TENTH * 0.15 * (now - _tenths[key])), 5)
+			_tenths[key] = now
+			game.magic += amount
+			game.power += amount
+			if game._message_time <= 0.0:
+				game.say("%s: %d%% clean  +%d magic" % [game.hand.AREAS[a].name, now * 10, amount], 2.2)
+			game.sfx.play("chime", 0.9 + 0.07 * now, -5.0)
+
+# ---------- things nobody tells you ----------
+
+func egg(id: String, text: String, seconds := 6.0) -> bool:
+	game.say(text, seconds)
+	if eggs.has(id):
+		return false
+	eggs[id] = true
+	var amount := worth(20.0)
+	pay(amount, game.player.camera.global_transform * Vector3(0, 0, -1.6))
+	game.say("%s\n+%d magic" % [text, amount], seconds)
+	return true
+
+func _oddities(delta: float) -> void:
+	_tickle_time -= delta
+	if _tickle_time <= 0.0:
+		_tickle = 0
+	if _giggle > 0.0:
+		_giggle -= delta
+		var shake := 0.05 * sin(clampf(_giggle, 0.0, 1.0) * PI * 0.5)
+		game.player.camera.h_offset = randf_range(-shake, shake) if _giggle > 0.0 else 0.0
+		game.player.camera.v_offset = randf_range(-shake, shake) if _giggle > 0.0 else 0.0
+	_pester_in -= delta
+	if _pester_in <= 0.0:
+		_pester = 0
+	# moss does not mind who it grows on
+	var now: Transform3D = game.player.camera.global_transform
+	if not now.is_equal_approx(_was) or game.shop.visible or game.cleaning.busy() or game.turning >= 0 or game._ending != null:
+		_still = 0.0
+	_was = now
+	_still += delta
+	if on and _still > IDLE and not game.menu.visible:
+		_still = 0.0
+		if not eggs.has("still"):
+			egg("still", "You stood so still that moss began to grow on you. You pull it off. It counts.")
+	if _duck != null:
+		var t := Time.get_ticks_msec() * 0.001
+		_duck.rotation = Vector3(sin(t * 1.7) * 0.1, t * 0.4, sin(t * 2.1) * 0.12)
+		_duck.position.y = _duck.get_meta("y") + sin(t * 2.3) * 0.03
+
+## Fingers on clean stone, again and again: anybody would laugh.
+func poke(where_: Vector3) -> void:
+	_tickle += 1
+	_tickle_time = 1.6
+	if _tickle < TICKLES:
+		return
+	_tickle = 0
+	_giggle = 1.6
+	game.sfx.play("growl", 1.7, 3.0)
+	game.sfx.play("breath", 1.5)
+	var place := ""
+	for part: Dictionary in game.hand.parts.values():
+		if part.box.grow(1.0).has_point(part.node.global_transform.affine_inverse() * where_):
+			place = game.hand.AREAS[part.area_index].name.to_lower()
+	egg("tickle", "The ground shakes. He is ticklish%s!" % (", right on his %s" % place if place != "" else ""), 4.0)
+
+## The wizard has nothing new to say, and you ask anyway.
+func pester() -> String:
+	_pester += 1
+	_pester_in = 12.0
+	match _pester:
+		4: return "Wizard: Yes? Still me."
+		6: return "Wizard: I once turned a man into a turnip for less than this."
+		8: return "Wizard: He was a very happy turnip."
+		10:
+			egg("wizard", "Wizard: All right! Here. Now go and clean something.", 5.0)
+			return " "
+	return ""
+
+func poured() -> void:
+	pours += 1
+	if pours >= DUCK_AFTER and not eggs.has("duck"):
+		_float_duck(maxi(game.at_cauldron(), 0))
+		egg("duck", "Something yellow bobs up in the brew. How long has there been a duck in there?")
+		game.sfx.play("plop", 2.2)
+
+func _float_duck(c: int) -> void:
+	if _duck != null:
+		return
+	_duck = Trinkets.build("duck")
+	var pot: Node3D = game.scenery.pots[c]
+	pot._pot.add_child(_duck)
+	_duck.position = Vector3(0.45, 2.40, 0.3)
+	_duck.scale = Vector3.ONE * 2.3
+	_duck.set_meta("y", 2.40)
+
+## Bodkin's cat, on the counter. She allows it.
+func pet() -> void:
+	_pets += 1
+	game.keeper._cat._wash = 0.0
+	game.keeper._cat._blink = 0.0
+	game.sfx.play("growl", 0.55, -9.0)
+	game.shop.counter.speak(["Button likes you. She doesn't like anybody.", "Behind the ears. That's it.", "You came here to buy something, I think?"][_pets % 3])
+	if _pets >= 3 and not eggs.has("cat"):
+		eggs["cat"] = true
+		game.magic += worth(20.0)
+		game.sfx.play("chime", 1.4)
+		game.shop.counter.speak("She has brought you something. It is only slightly chewed.  +%d magic" % worth(20.0))
+
+func _input(event: InputEvent) -> void:
+	if game == null or not game.shop.counter.showing() or not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
+		return
+	var camera := get_viewport().get_camera_3d()
+	var cat: Node3D = game.keeper._cat
+	if camera == null or cat == null:
+		return
+	var a := camera.unproject_position(cat.global_position)
+	var b := camera.unproject_position(cat.global_position + Vector3(0, 0.45, 0))
+	var high := a.distance_to(b)
+	if absf(event.position.x - a.x) < high * 0.42 and event.position.y > b.y - high * 0.15 and event.position.y < a.y:
+		pet()
+		get_viewport().set_input_as_handled()
+
+# ---------- saving ----------
+
+func save_state() -> Dictionary:
+	return {"found": found.keys(), "eggs": eggs.keys(), "pours": pours}
+
+func load_state(data: Dictionary) -> void:
+	for key: String in data.get("found", []):
+		found[key] = true
+	for key: String in data.get("eggs", []):
+		eggs[key] = true
+	pours = int(data.get("pours", 0))
+	if eggs.has("duck"):
+		_float_duck(0)

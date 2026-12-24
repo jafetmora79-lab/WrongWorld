@@ -18,11 +18,13 @@ extends Node
 ## B  everything bought: Bodkin casts his spell (again, if he has already)
 ## O  the dragon and the waking, as if all of him were clean; afterwards the test
 ##    save is just as it was
+## X  the next surprise: golden moss, mossling, rain, sneeze, hen, star
+## Z  the next lost thing
 ## H  show or hide this list
 
 const Upgrades := preload("res://slice/upgrades.gd")
 
-const HELP := "TEST BUILD (its own save): everything is yours\nMouse wheel  change tool     T  quick potions on / off\nP  pixies, one upgrade at a time\nF  fill your bag, then E at a cauldron     Y  all the moss back\nG  +5000 magic     U  all upgrades\nK  finish this area's moss     L  its secrets\nJ  skip to the other guardian     H  hide this\nR  gargoyle raid now     N  later in the day\nV  visit Bodkin's shop\nB  Bodkin's spell     O  the dragon\nI  new game with the opening (your save is kept)"
+const HELP := "TEST BUILD (its own save): everything is yours\nMouse wheel  change tool     T  quick potions on / off\nP  pixies, one upgrade at a time\nF  fill your bag, then E at a cauldron     Y  all the moss back\nG  +5000 magic     U  all upgrades\nK  finish this area's moss     L  its secrets\nJ  skip to the other guardian     H  hide this\nX  a surprise, each in turn     Z  a lost thing\nR  gargoyle raid now     N  later in the day\nV  visit Bodkin's shop\nB  Bodkin's spell     O  the dragon\nI  new game with the opening (your save is kept)"
 
 var game: Node
 var _label := Label.new()
@@ -49,7 +51,7 @@ func setup(owner_game: Node) -> void:
 	_meter.add_theme_color_override("font_color", Color("ffe9a8"))
 	_meter.add_theme_color_override("font_outline_color", Color(0.1, 0.06, 0.04))
 	_meter.add_theme_constant_override("outline_size", 7)
-	_meter.position = Vector2(22, 560)
+	_meter.position = Vector2(22, 590)
 	layer.add_child(_meter)
 	if not game.fresh and game.autosave and not FileAccess.file_exists(game.save_path) and not FileAccess.file_exists(game.save_path + ".bak"):
 		_begin()
@@ -96,6 +98,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_J: skip_guardian()
 		KEY_I: fresh_start()
 		KEY_R: game.raid.begin()
+		KEY_X: next_surprise()
+		KEY_Z: next_lost()
 		KEY_N: game.day.hour = fposmod(game.day.hour + 0.125, 1.0)
 		KEY_B: bodkin()
 		KEY_O: dragon()
@@ -138,6 +142,28 @@ func moss_back() -> void:
 	_write(data)
 	game.autosave = false
 	game.reload(true)
+
+var _turn := -1
+
+func next_surprise() -> void:
+	_turn = (_turn + 1) % game.surprise.KINDS.size()
+	game.surprise.begin(game.surprise.KINDS[_turn])
+	if game.surprise.kind == "":
+		_turn -= 1
+		game.say("Look at some moss first: it needs room to happen.", 2.0)
+
+func next_lost() -> void:
+	for spot: Dictionary in game.surprise._spots:
+		if not game.surprise.found.has(spot.key):
+			var part: Dictionary = game.hand.parts[spot.part]
+			if part.has[spot.i]:
+				game.hand._clear(part, spot.i)
+			var at: Vector3 = game.surprise.where(spot)
+			game.player.let_go()
+			game.player.position = at + Vector3(0, 1.2, 0)
+			game.player.velocity = Vector3.ZERO
+			return
+	game.say("You have everything Osric lost here.", 3.0)
 
 func fill_bag() -> void:
 	if game.owned.has("connection"):

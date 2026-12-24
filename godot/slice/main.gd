@@ -26,6 +26,7 @@ const Folk := preload("res://slice/folk.gd")
 const Kit := preload("res://slice/kit.gd")
 const Raid := preload("res://slice/raid.gd")
 const Keeper := preload("res://slice/keeper.gd")
+const Surprise := preload("res://slice/surprise.gd")
 const Rack := preload("res://slice/rack.gd")
 const Rescue := preload("res://slice/rescue.gd")
 const Beauty := preload("res://slice/beauty.gd")
@@ -39,11 +40,12 @@ const SAVE := "user://dont_wake_him.json"
 
 const TOOLS := Upgrades.EQUIPMENT
 const FIRST_TURN_CLEAN := 0.7
-const DONE_CLEAN := 0.93          # past this the last scraps drop off
+const DONE_CLEAN := 0.90          # past this the last scraps drop off
 const TURN_PRICE := 0.25          # of the moss on the side facing up
 const TURN_SECONDS := 7.0
-const RUNE_AFTER := 3            # restored areas before cauldrons can carry you
+const RUNE_AFTER := 1            # restored areas before cauldrons can carry you
 const RESTORE_BONUS := 150
+const SPICES := ["spice1", "spice2", "spice3", "spice4", "spice5"]
 const OPENING_SAVE := "user://test_opening.json"
 static var fresh := false         # test build only: playing a throwaway new game
 ## What the old save's tool ladder cost, so an old save can be paid back.
@@ -97,6 +99,9 @@ var beautiful := false            # Bodkin has cast his spell
 var spell: Beauty                 # while he is casting it
 var raid := Raid.new()
 var rack := Rack.new()
+var surprise := Surprise.new()
+var _ring := FlowRing.new()
+var _call_in := 1.0              # until the wizard next thinks where he is wanted
 var _bits: Array[CPUParticles3D] = []
 var _bit_next := 0
 var _beams: Array = []           # columns of light over what is left, for a few seconds after H
@@ -187,6 +192,9 @@ func _ready() -> void:
 	add_child(raid)
 	raid.setup(self)
 	raid.on = autosave
+	add_child(surprise)
+	surprise.setup(self)
+	surprise.on = autosave
 	add_child(day)
 	day.setup(self)
 	add_child(menu)
@@ -265,7 +273,7 @@ func grow_village(quiet := false) -> void:
 
 ## What everything found and rebuilt is worth, for one kind of bonus.
 func bonus(kind: String) -> float:
-	return features.bonus(kind) * village.bonus(kind)
+	return features.bonus(kind) * village.bonus(kind) * surprise.bonus(kind) * (1.0 + 0.1 * SPICES.filter(func(s): return owned.has(s)).size() if kind == "magic" else 1.0)
 
 func apply_bonuses() -> void:
 	player.boost = bonus("walk")
@@ -437,6 +445,8 @@ func _process(delta: float) -> void:
 	_update_pour(delta)
 	features.update(delta)
 	raid.update(delta)
+	surprise.update(delta)
+	_place_wizard(delta)
 	day.update(delta)
 	scenery.wizard.watch = player.global_position
 	_pop = maxf(_pop - delta * 5.0, 0.0)
@@ -445,6 +455,9 @@ func _process(delta: float) -> void:
 	_message_time -= delta
 	if _message_time <= 0.0:
 		_message.text = ""
+	_ring.much = cleaning.flow
+	_ring.visible = _cross.visible and cleaning.flow > 0.03
+	_ring.queue_redraw()
 	_cross.visible = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	_update_hud()
 	tutorial.update(delta)
@@ -587,6 +600,7 @@ func pour() -> void:
 	_owed_part = _owed
 	scenery.pots[c].pour(cleaning.arms.mouth, amount, hand._sprig)
 	cleaning.arms.pour(amount, bag_id())
+	surprise.poured()
 	_pot_at = cauldrons[c] + Vector3(0, scenery.pots[c]._splash.position.y - 0.25, 0)
 	_heave_next = 0
 
@@ -1020,6 +1034,30 @@ func next_step(a: int) -> String:
 		return held.name
 	return "Clean it"
 
+## When a side is clean and only he can go on, he comes to where he is needed,
+## so nobody has to walk back across the valley for him.
+func _place_wizard(delta: float) -> void:
+	_call_in -= delta
+	if _call_in > 0.0 or turning >= 0 or _ending != null or tutorial.active():
+		return
+	_call_in = 1.5
+	var to: Vector3 = scenery.wizard_home
+	if not awake and not ready_to_wake():
+		var a := turn_candidate()
+		if a >= 0 and finished[a][hand.settled_side(a)] and hand.turns[a] == 0:
+			var spot: Vector3 = hand.watch_spot(a)
+			to = Vector3(spot.x, 0.0, spot.z)
+	if scenery.wizard.position.distance_to(to) > 1.0:
+		scenery.wizard.position = to
+		quake_puff(to)
+		if to != scenery.wizard_home:
+			sfx.play("chime", 0.8, -4.0)
+
+func quake_puff(where: Vector3) -> void:
+	surprise._pop.global_position = where + Vector3(0, 1.0, 0)
+	surprise._pop.restart()
+	surprise._pop.emitting = true
+
 func ready_to_wake() -> bool:
 	return range(hand.AREAS.size()).all(func(a): return done(a))
 
@@ -1038,6 +1076,11 @@ func ask_wizard() -> void:
 			if hand.can_turn(n) and not done(n) and hand.clean_share(n, hand.settled_side(n)) >= FIRST_TURN_CLEAN and waiting_for(n) != "":
 				say("Wizard: Not yet. For his %s, %s." % [hand.AREAS[n].name.to_lower(), waiting_for(n)], 4.0)
 				return
+		var tired := surprise.pester()
+		if tired != "":
+			if tired != " ":
+				say(tired, 4.0)
+			return
 		say("Wizard: He cannot feel me through the curse. Clear %d%% of a part first." % roundi(FIRST_TURN_CLEAN * 100), 4.0)
 		return
 	turn(a)
@@ -1121,7 +1164,7 @@ func _check_areas() -> void:
 			_restored(a)
 		else:
 			var why := waiting_for(a)
-			say("That side of his %s is clean. " % hand.AREAS[a].name.to_lower() + ("The wizard can move it." if why == "" else "To move it, %s." % why), 5.0)
+			say("That side of his %s is clean. " % hand.AREAS[a].name.to_lower() + ("The wizard is on his way to move it." if why == "" else "To move it, %s." % why), 5.0)
 			sfx.play("buy", 0.8)
 		save_game()
 
@@ -1284,7 +1327,7 @@ func save_game() -> bool:
 	# mid-turn he counts as already turned
 	lands[str(guardian)] = {"turns": hand.turns, "finished": finished, "restored": restored, "awake": awake, "share": hand.overall(), "piles": lying,
 		"moss": hand.save_state(), "features": features.save_state(), "player": [player.position.x, player.position.y, player.position.z, player.rotation.y]}
-	var data := {"version": 4, "guardian": guardian, "tool": tool, "owned": owned.keys(), "workshop": workshop_seen, "sponge": sponge_known, "beautiful": beautiful, "tutorial": tutorial.step, "magic": magic, "power": power, "sack": sack, "hour": day.hour, "lands": lands}
+	var data := {"version": 4, "guardian": guardian, "tool": tool, "owned": owned.keys(), "workshop": workshop_seen, "sponge": sponge_known, "beautiful": beautiful, "tutorial": tutorial.step, "magic": magic, "power": power, "sack": sack, "surprise": surprise.save_state(), "hour": day.hour, "lands": lands}
 	# write beside the old file first, and keep the old one as a backup
 	var file := FileAccess.open(save_path + ".tmp", FileAccess.WRITE)
 	if file == null or not file.store_string(JSON.stringify(data)):
@@ -1341,6 +1384,7 @@ func _restore_shared(data: Dictionary) -> void:
 	power = int(data.power)
 	sack = data.sack
 	lands = data.get("lands", {})
+	surprise.load_state(data.get("surprise", {}))
 	day.hour = clampf(float(data.get("hour", day.MORNING)), 0.0, 1.0)
 	if int(data.version) >= 3:
 		for id in data.owned:
@@ -1425,6 +1469,16 @@ func _migrate(data: Dictionary) -> void:
 
 # ---------- HUD ----------
 
+## Round the aim: how deep into the rhythm of it you are.
+class FlowRing extends Control:
+	var much := 0.0
+	func _draw() -> void:
+		var middle := size / 2.0
+		var full := much >= 0.995
+		var colour := Color(Look.GOLD if full else Look.INK, 0.35 + 0.55 * much)
+		draw_arc(middle, 17.0, -PI * 0.5, -PI * 0.5 + TAU, 40, Color(Look.DARK, 0.28), 5.0, true)
+		draw_arc(middle, 17.0, -PI * 0.5, -PI * 0.5 + TAU * much, 40, colour, 3.4 if full else 2.6, true)
+
 func _build_hud() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
@@ -1441,6 +1495,9 @@ func _build_hud() -> void:
 	_cross.add_theme_stylebox_override("panel", dot)
 	_cross.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(_cross)
+	_ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ring.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(_ring)
 	_cross.set_anchors_preset(Control.PRESET_CENTER)
 	_cross.offset_left = -4
 	_cross.offset_top = -4

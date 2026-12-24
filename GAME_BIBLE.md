@@ -71,20 +71,20 @@ An ancient stone golem about 150 m long, asleep on his back and partly sunk into
 
 ## Progression
 
-You begin able to walk, hop and pick one patch at a time into a 30 moss pouch. Running, fast picking, climbing and convenience are all bought. The workshop introduces the upgrade menu; after that it opens anywhere (Tab). Numbers live in `godot/slice/upgrades.gd`.
+You begin able to walk, hop and pick one patch at a time into a 50 moss pouch. Running, fast picking, climbing and convenience are all bought. The workshop introduces the upgrade menu; after that it opens anywhere (Tab). Numbers live in `godot/slice/upgrades.gd`.
 
 | Track | Steps |
 |---|---|
 | Items | bare hands, gardening gloves, hand scraper, wide scraper, stone brush, rotary brush, enchanted rotary brush, moss vacuum, cyclone vacuum, pressure sprayer, enchanted pressure sprayer, wind staff, ancient cleansing staff |
 | Abilities | potions: Sprint I/II, Quick Hands I/II, Light Feet, Climbing I/II/III, High Jump, Nimble Fingers, Spider, Gliding, Wind Runner, Floating. The Grappling Hook hangs with the items. |
-| Bags | pouch 30, cloth bag 75, leather 150, reinforced 350, enchanted 750, bottomless sack 1,500, compression 3,000, portable cauldron, magical connection |
+| Bags | pouch 50, cloth bag 200, leather 500, reinforced 1,200, enchanted 2,500, bottomless sack 6,000, compression 15,000, cauldron spice I to V, portable cauldron, magical connection |
 | Pixies | first pixie, two companions, courier, improved pixies, swarm, greater pixies |
 
 Rules that keep it fair:
 - Climbing never gates the money for climbing: far more moss lies within reach of the ground than it costs.
 - Moss that does not fit in the bag falls in a heap at your feet. Nothing is lost.
 - Pixies only clean moss they can see, and stay much weaker than the player.
-- Restoring a part pays a bonus; after three, cauldrons can carry you across the valley.
+- Restoring a part pays a bonus; after the first, cauldrons can carry you across the valley.
 
 ## Where it stands
 The whole loop runs on the giant: eight areas, surface climbing, four upgrade tracks, turning hands, forearms and legs, and the awakening. The early game is paced by a bot that plays without cheats (`godot/tests/playthrough.gd`). Sound and late-game length are the weak parts. The earlier nine-tool game is kept in `godot/main.tscn`.
@@ -139,14 +139,33 @@ No prestige reset, no respawning moss, one currency.
 - Every tool lifts at least 5% more than the one before it, whatever potions you
   have; quick potions work on hands and scrapers. Later parts grip harder to match.
 - Pixies: count x mittens (load) x wings (pace), all in `slice/pixies.gd`.
-- Model (`python3 tools/balance.py`): Guardian I about 2.4 h (2.3 to 3.1 by
-  buying style), Guardian II about 2.0 h. **Not verified by a person.**
+- Model (`python3 tools/balance.py`): Guardian I about 2.3 h (2.3 to 2.6 by
+  buying style), Guardian II about 1.8 h. **Not verified by a person.**
 - The total is below the 6 to 9 hour target.
+
+- `--fit` works every price out from the waits in `WAIT`: under half a minute at
+  first, about three and a half at the end. `UNLUCKY` in the report proves that
+  everything can be bought without catching a single surprise.
+- The mountain starts no harder than the valley ends and gets harder part by part.
+
+### Keeping it lively (as built)
+- **Rhythm** (`cleaning.gd`): steady work speeds you up, 20% at first and 80% with
+  the last potion. The ring round the aim shows it. A rest or a walk lets it fade.
+- **Thunderclap:** every few seconds of work ends in a clap that clears a ring.
+- **Tenths:** every tenth of a side pays a little.
+- **Surprises** (`slice/surprise.gd`): golden moss, a mossling, warm rain, a sneeze,
+  a lost hen, a falling star, one every 80 to 130 seconds of work (sooner with
+  clover). All good; missing one costs nothing.
+- **What Osric left** (`slice/trinkets.gd`): one thing under the moss of each part,
+  15 in all, telling what became of the last cleaner. Each makes moss worth 2% more.
+- **Oddities:** he is ticklish, the wizard loses patience, there is a duck, Button
+  can be petted, and moss grows on whoever stands still.
+- **Less walking:** bigger bags, the wizard comes when a side is ready to turn,
+  rune travel after the first part, and the last tenth of a side drops off by itself.
 
 ### Known limitations
 - The "partial roll" is a sit-up, not a roll.
 - The head has a quiet-tool bonus, not a noise meter.
-- Secrets are simple glowing markers; no new art or music.
 - Scale stays at 150 m; 250 to 350 m was not adopted.
 - Frame rate on real hardware is unmeasured.
 

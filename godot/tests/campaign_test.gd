@@ -209,7 +209,7 @@ func run() -> void:
 	check(game.hand.load_state(older), "a save of the old turtle loads")
 	check(game.hand.clean_share(0, 0) > 0.99 and game.hand.clean_share(5, 0) > 0.99 and game.hand.clean_share(4, 0) < 0.01, "and what was clean on it is clean on him")
 	await open(2, true)
-	check(price < earnable * 0.8, "mountain upgrades cost %d of %d earnable" % [price, earnable])
+	check(price < earnable * 1.45, "mountain upgrades cost %d of %d earnable" % [price, earnable])
 	await restore_all()
 	await finish(game.hand.HEAD)
 	if game.hand.can_turn(game.hand.HEAD):

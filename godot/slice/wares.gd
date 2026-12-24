@@ -28,12 +28,17 @@ const POTIONS := {
 	"cloak": ["twin", Color("a7f0e0"), 1], "wind_boots": ["gem", Color("6ff0c8"), 2], "levitation": ["round", Color("c79bff"), 2],
 	"stone_grip": ["square", Color("c9a56a"), 3], "keen_eye": ["round", Color("ffd84a"), 2], "stride": ["tall", Color("7fe0ff"), 3],
 	"deep_hands": ["flask", Color("e0443a"), 3], "charm1": ["gem", Color("a8d84a"), 1], "charm2": ["gem", Color("9ab6c8"), 2], "charm3": ["gem", Color("f0f4ff"), 3],
+	"flow1": ["twin", Color("ffc84a"), 1], "flow2": ["twin", Color("ffa62e"), 2], "flow3": ["twin", Color("ff7f2e"), 3],
+	"burst1": ["flask", Color("fff36b"), 1], "burst2": ["flask", Color("ffe02e"), 2], "burst3": ["flask", Color("ffc400"), 3], "burst4": ["flask", Color("fffbd0"), 4],
+	"clover1": ["round", Color("4fdc5a"), 1], "clover2": ["round", Color("1fc47a"), 2],
+	"dexterity2": ["gem", Color("ff5fc0"), 2], "deep_hands2": ["flask", Color("b8203a"), 4], "charm4": ["gem", Color("b9a8ff"), 4], "charm5": ["gem", Color("ffe9a0"), 5],
+	"spice1": ["square", Color("ff8a4a"), 1], "spice2": ["square", Color("ff6a3a"), 2], "spice3": ["square", Color("f04a3a"), 3], "spice4": ["square", Color("d8305a"), 4], "spice5": ["square", Color("b83ad0"), 5],
 }
 ## Pixies: how many in the jar, their light, and how big they are.
 const JARS := {
 	"pixie1": [1, Color("8fe8ff"), 1.0], "pixies": [2, Color("8fe8ff"), 0.82], "courier": [1, Color("ffc36b"), 1.0], "bright": [2, Color("fff2a0"), 0.82],
-	"mitts1": [1, Color("a8f08a"), 1.0], "mitts2": [1, Color("7fe0a0"), 1.0], "mitts3": [1, Color("5fd8c0"), 1.0], "wings1": [1, Color("fff2a0"), 1.0],
-	"swarm": [4, Color("8fe8ff"), 0.6], "greater": [2, Color("ff9be8"), 0.95], "elders": [3, Color("ffd76a"), 0.8],
+	"mitts1": [1, Color("a8f08a"), 1.0], "mitts2": [1, Color("7fe0a0"), 1.0], "mitts3": [1, Color("5fd8c0"), 1.0], "mitts4": [1, Color("5fb8f0"), 1.0], "mitts5": [1, Color("a88cff"), 1.0], "wings1": [1, Color("fff2a0"), 1.0], "wings3": [3, Color("fff2a0"), 0.7],
+	"swarm": [4, Color("8fe8ff"), 0.6], "swarm2": [6, Color("c8b8ff"), 0.5], "greater": [2, Color("ff9be8"), 0.95], "elders": [3, Color("ffd76a"), 0.8],
 }
 ## How a tool is turned to show its best side.
 const SHOW := {"grab": Vector3(PI * 0.5, 0, 0), "scraper": Vector3(PI * 0.5, 0, 0), "brush": Vector3(0.35, 0.5, 0), "rotary": Vector3(0.3, 0, 0),
@@ -160,7 +165,7 @@ static func jar(id: String) -> Node3D:
 	var out := Jar.new()
 	var what: Array = JARS[id]
 	var light: Color = what[1]
-	out.fast = 1.8 if id in ["bright", "wings1"] else 1.0
+	out.fast = 1.8 if id in ["bright", "wings1", "wings3"] else 1.0
 	var body := Node3D.new()
 	body.position.y = -TALL * 0.5
 	out.add_child(body)
@@ -176,7 +181,7 @@ static func jar(id: String) -> Node3D:
 		_part(out.pixies[0], note, Kit.cloth())
 	if id.begins_with("mitts"):              # wearing them, and proud of it
 		var mitt: Node3D = (load("res://assets/items/gloves.glb") as PackedScene).instantiate()
-		mitt.scale = Vector3.ONE * (0.36 + 0.08 * int(id.right(1)))
+		mitt.scale = Vector3.ONE * (0.36 + 0.08 * mini(int(id.right(1)), 3))
 		mitt.rotation = Vector3(PI * 0.5, 0, 0)
 		mitt.position = Vector3(0.05, -0.17, 0.08)
 		out.pixies[0].add_child(mitt)

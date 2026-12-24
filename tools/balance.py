@@ -3,6 +3,7 @@ the strategies then check that no order of buying is a trap.
 
     python3 tools/balance.py            # report
     python3 tools/balance.py --write    # also write the prices into upgrades.gd
+    python3 tools/balance.py --fit      # work the prices out again from the waits in WAIT
 """
 import pathlib
 import re
@@ -12,49 +13,66 @@ UPGRADES = pathlib.Path(__file__).parent.parent / "godot" / "slice" / "upgrades.
 AIM = 0.6            # share of a tool's ceiling a real player reaches
 UNIT = 0.25          # square metres per moss
 # (square metres of coat, mean toughness cost, mean value) in the order played
-REGIONS = [("right hand", 1465, 1.09, 1.05), ("left hand", 1428, 1.10, 1.05), ("right arm", 1379, 2.22, 1.29),
-           ("left arm", 1353, 2.39, 1.24), ("right leg", 3655, 3.83, 1.54), ("left leg", 3667, 4.17, 1.49),
-           ("chest and back", 5793, 6.64, 1.90), ("head", 3630, 9.36, 2.42)]
+REGIONS = [("right hand", 1465, 1.09, 1.05), ("left hand", 1428, 1.54, 1.05), ("right arm", 1379, 4.29, 1.29),
+           ("left arm", 1353, 4.78, 1.24), ("right leg", 3655, 8.57, 1.54), ("left leg", 3667, 9.73, 1.49),
+           ("chest and back", 5793, 15.89, 1.90), ("head", 3630, 23.09, 2.42)]
 MOUNTAIN = [("front right leg", 997, 23.04, 2.06),
-            ("front left leg", 989, 22.99, 2.06),
-            ("back right leg", 445, 26.95, 2.38),
-            ("back left leg", 437, 29.99, 2.61),
-            ("southern slope", 5990, 27.41, 2.37),
-            ("northern slope", 5137, 26.62, 2.31),
-            ("head", 1465, 32.27, 2.72)]
+            ("front left leg", 989, 25.54, 2.06),
+            ("back right leg", 445, 32.93, 2.38),
+            ("back left leg", 437, 41.65, 2.61),
+            ("southern slope", 5990, 68.52, 2.37),
+            ("northern slope", 5137, 79.86, 2.31),
+            ("head", 1465, 129.08, 2.72)]
 TURN_SECONDS, TURNS = 30.0, 6
 # What everything costs, in the order a balanced player buys it. Every price is at
 # least the one before it, so each list in the shop runs from cheap to dear.
 PRICES = [
-    ("quick1", 40), ("sprint", 80), ("cloth_bag", 140), ("climb1", 240), ("gloves", 400),
-    ("boots", 650), ("backpack", 850), ("scraper", 900), ("pixie1", 1000), ("quick2", 1200), ("mitts1", 1700),
-    ("wide_scraper", 2000), ("wings1", 2200), ("climb2", 2450), ("pixies", 2600), ("legs", 2700), ("backpack2", 2900), ("brush", 3050), ("mitts2", 3100),
-    ("sprint2", 3150), ("portable", 3250), ("rotary", 3350), ("climb3", 3450), ("bright", 3500),
-    ("rotary2", 3600), ("dexterity", 3650), ("grapple", 3700), ("backpack3", 3750), ("vacuum", 3800),
-    ("courier", 3850), ("spider", 3900), ("cyclone", 3950), ("bottomless", 4050),
-    ("sprayer", 4100), ("cloak", 4150), ("compression", 4200), ("sprayer2", 4250), ("swarm", 4300),
-    ("wind_boots", 4350), ("connection", 4400), ("mitts3", 4400), ("wind_staff", 4450), ("greater", 4500), ("levitation", 4600),
-    ("ancient_staff", 4800),
+    ("quick1", 40), ("sprint", 70), ("cloth_bag", 100), ("climb1", 180), ("gloves", 230), ("boots", 330),
+    ("flow1", 390), ("scraper", 450), ("pixie1", 670), ("backpack", 750), ("burst1", 1000), ("quick2", 1200),
+    ("mitts1", 1350), ("wide_scraper", 1350), ("wings1", 1400), ("clover1", 1500), ("climb2", 1650), ("pixies", 1650),
+    ("backpack2", 1650), ("spice1", 1650), ("legs", 1650), ("portable", 1650), ("brush", 1800), ("mitts2", 2050),
+    ("sprint2", 2200), ("rotary", 2350), ("flow2", 2350), ("climb3", 2350), ("bright", 2350), ("backpack3", 2350),
+    ("rotary2", 2350), ("dexterity", 2500), ("grapple", 3150), ("burst2", 3350), ("vacuum", 3500), ("courier", 3850),
+    ("spider", 3850), ("cyclone", 3850), ("spice2", 3900), ("bottomless", 4300), ("sprayer", 4400), ("cloak", 4900),
+    ("swarm", 5050), ("sprayer2", 5050), ("wind_boots", 5350), ("compression", 5600), ("mitts3", 5750), ("wind_staff", 6200),
+    ("connection", 6650), ("greater", 6750), ("levitation", 6850), ("ancient_staff", 7150),
 ]
-MOUNTAIN_PRICES = [("keen_eye", 3000), ("stone_grip", 5500), ("runed_scraper", 7500), ("charm1", 10000), ("stride", 11500),
-                   ("elders", 12500), ("charm2", 13500), ("deep_hands", 14500), ("sun_staff", 15500), ("charm3", 16500)]
-PIXIES = ["pixie1", "mitts1", "wings1", "pixies", "mitts2", "bright", "swarm", "mitts3", "greater", "elders"]
+MOUNTAIN_PRICES = [
+    ("keen_eye", 3550), ("flow3", 3750), ("mitts4", 4100), ("spice3", 4100), ("stone_grip", 4600), ("runed_scraper", 4600),
+    ("burst3", 4600), ("charm1", 4600), ("wings3", 4600), ("clover2", 4600), ("stride", 4600), ("deep_hands", 4600),
+    ("spice4", 4600), ("charm2", 4600), ("elders", 4600), ("sun_staff", 5100), ("dexterity2", 6100), ("charm3", 6900),
+    ("swarm2", 7350), ("spice5", 8350), ("burst4", 9100), ("charm4", 9800), ("mitts5", 10500), ("deep_hands2", 10500),
+    ("star_sprayer", 10500), ("charm5", 11250),
+]
+PIXIES = ["pixie1", "mitts1", "wings1", "pixies", "mitts2", "bright", "swarm", "mitts3", "greater", "elders", "mitts4", "wings3", "swarm2", "mitts5"]
 PIXIE_AIM = 0.7      # share of the time a pixie is at a patch and not on the way
-MITTS = {"mitts1": 1.4, "mitts2": 1.3, "mitts3": 1.25}
-WINGS = {"wings1": 1.3, "bright": 1.3}
+MITTS = {"mitts1": 1.4, "mitts2": 1.3, "mitts3": 1.25, "mitts4": 1.25, "mitts5": 1.25}
+WINGS = {"wings1": 1.3, "bright": 1.3, "wings3": 1.3}
+
+
+FLOW = {"flow1": 0.4, "flow2": 0.6, "flow3": 0.8}
+FLOW_AIM = 0.6       # how full the rhythm is, on average
+BURST = {"burst1": 9.0, "burst2": 7.0, "burst3": 5.0, "burst4": 3.5}
+CLAP = 1.5           # seconds of work in one clap
+CHARMS = {"charm1": 0.08, "charm2": 0.08, "charm3": 0.08, "charm4": 0.10, "charm5": 0.12}
+SPICE = ["spice1", "spice2", "spice3", "spice4", "spice5"]
+SURPRISE, TENTHS = 0.12, 0.08      # what surprises and every tenth cleaned pay, beside the moss
+# Minutes to wait for the next thing: at the start of a guardian, and at its end.
+THRIFT = 0.88        # so that nobody needs luck to buy it all
+WAIT = {1: (0.42, 3.5), 2: (2.1, 3.6)}
 
 
 def pixie_rate(owned):
     """m2/s of soft moss from all of them, as in slice/pixies.gd"""
     if "pixie1" not in owned:
         return 0.0
-    out = 0.6 * (7 if "swarm" in owned else 3 if "pixies" in owned else 1) * PIXIE_AIM
+    out = 0.6 * (10 if "swarm2" in owned else 7 if "swarm" in owned else 3 if "pixies" in owned else 1) * PIXIE_AIM
     for k, v in list(MITTS.items()) + list(WINGS.items()) + [("elders", 2.0)]:
         out *= v if k in owned else 1.0
     return out
 
 
-BAGS = {"cloth_bag": 75, "backpack": 150, "backpack2": 350, "backpack3": 750, "bottomless": 1500, "compression": 3000}
+BAGS = {m[1]: int(m[2]) for m in re.finditer(r'"id": "(\w+)".*?"capacity": (\d+)', UPGRADES.read_text())}
 
 
 def load():
@@ -85,23 +103,69 @@ def rates(owned, tools, toughness, value):
                   for name, rate in tools.items() if name in owned or name == "hands")
     if "quick1" not in owned:
         ceiling *= 0.9                           # a click for every handful
-    ceiling *= (1.0 + 0.3 * ("dexterity" in owned)) * (1.0 + 0.15 * ("deep_hands" in owned)) * (1.0 + 0.08 * sum(k in owned for k in ("charm1", "charm2", "charm3")))
+    ceiling *= 1.5 if "dexterity2" in owned else 1.3 if "dexterity" in owned else 1.0
+    ceiling *= 1.0 + 0.15 * sum(k in owned for k in ("deep_hands", "deep_hands2"))
+    ceiling *= 1.0 + sum(v for k, v in CHARMS.items() if k in owned)
+    ceiling *= 1.0 + FLOW_AIM * max([0.2] + [v for k, v in FLOW.items() if k in owned])
+    ceiling *= 1.0 + max([0.0] + [CLAP / v for k, v in BURST.items() if k in owned])
     coat = (ceiling * AIM + pixie_rate(owned)) / toughness
     # time lost walking to empty the bag
-    magic = coat * value / UNIT
+    luck = SURPRISE * (1.7 if "clover2" in owned else 1.4 if "clover1" in owned else 1.0)
+    magic = coat * value / UNIT * (1.0 + luck + TENTHS) * (1.0 + 0.1 * sum(k in owned for k in SPICE))
     lost = 0.0
     if "connection" not in owned:
-        bag = max([30] + [v for k, v in BAGS.items() if k in owned])
+        bag = max([BAGS["pouch"]] + [v for k, v in BAGS.items() if k in owned])
         trip = 14.0 * (0.75 if "boots" in owned else 1.0) * (0.7 if "sprint" in owned else 1.0)
         if "portable" in owned or "courier" in owned:
             trip = 1.5
-        lost = (magic / bag) * trip
+        lost = (coat * value / UNIT / bag) * trip
     share = 1.0 / (1.0 + lost)
     # reaching moss higher up
     if "climb1" not in owned:
         share *= 0.85
     share *= 1.0 + 0.04 * sum(k in owned for k in ("climb2", "climb3", "grapple", "spider", "legs", "cloak", "levitation", "wind_boots", "sprint2"))
     return magic * share, coat * share
+
+
+def nice(price):
+    step = 10 if price < 1000 else 50 if price < 10000 else 250
+    return int(round(price / step)) * step
+
+
+def fit(land, order, start=()):
+    """Prices such that each thing takes a little longer to earn than the one before."""
+    tools = load()[0]
+    regions = MOUNTAIN if land == 2 else REGIONS
+    spans = []
+    owned, out = set(start), []
+    region, left, money, waited, least = 0, regions[0][1], 0.0, 0.0, 40
+    first, last = WAIT[land]
+    for n, item in enumerate(order):
+        want = 60.0 * (first + (last - first) * (n / (len(order) - 1)) ** 0.8)
+        got = 0.0
+        while want > 0.0:
+            _, area, toughness, value = regions[region]
+            magic, coat = rates(owned, tools, toughness, value)
+            got += magic
+            left -= coat
+            want -= 1.0
+            if left <= 0.0 and region < len(regions) - 1:
+                region += 1
+                left += regions[region][1]
+        least = max(least, nice(got * THRIFT))
+        out.append((item, least))
+        owned.add(item)
+    return out
+
+
+def keep(land, table):
+    """write the prices into this file and into upgrades.gd"""
+    here = pathlib.Path(__file__)
+    text = here.read_text()
+    for name, price in table:
+        text = re.sub(r'\("%s", \d+\),' % name, '("%s", %d),' % (name, price), text, count=1)
+    here.write_text(text)
+    write(table)
 
 
 def play(tools, needs, order, prices=None, schedule=None, regions=None, start=()):
@@ -173,6 +237,11 @@ def mountain():
 def main():
     for table in (PRICES, MOUNTAIN_PRICES):
         assert all(a[1] <= b[1] for a, b in zip(table, table[1:])), "prices must never fall"
+    if "--fit" in sys.argv:
+        PRICES[:] = fit(1, [k for k, _ in PRICES])
+        MOUNTAIN_PRICES[:] = fit(2, [k for k, _ in MOUNTAIN_PRICES], {k for k, _ in PRICES} | {"hands", "pouch"})
+        keep(1, PRICES)
+        keep(2, MOUNTAIN_PRICES)
     if "--write" in sys.argv:
         write(PRICES + MOUNTAIN_PRICES)
     tools, prices, needs = load()
@@ -193,6 +262,20 @@ def main():
             print("  bought at", " ".join("%s %.1f" % (k, t) for k, t in when.items()))
 
 
+def unlucky():
+    """No surprise ever caught, and the spices bought last: everything must still be affordable."""
+    global SURPRISE
+    was, SURPRISE = SURPRISE, 0.0
+    tools, prices, needs = load()
+    last = lambda table: [k for k, _ in table if k not in SPICE] + [k for k, _ in table if k in SPICE]
+    one, _, left, spare = play(tools, needs, last(PRICES), prices=prices)
+    print("UNLUCKY  valley: %d of %d bought, %d magic over" % (len(one), len(PRICES), spare))
+    two, _, left, spare = play(tools, needs, last(MOUNTAIN_PRICES), prices=everything(), regions=MOUNTAIN, start=set(prices) | {"hands", "pouch"})
+    print("UNLUCKY  mountain: %d of %d bought, %d magic over" % (len(two), len(MOUNTAIN_PRICES), spare))
+    SURPRISE = was
+
+
 if __name__ == "__main__":
     main()
     mountain()
+    unlucky()

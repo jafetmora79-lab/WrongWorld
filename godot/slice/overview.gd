@@ -51,7 +51,7 @@ func refresh() -> void:
 	var all: Vector2i = game.features.total_tally()
 	var quiet := "[color=#a9afa0]%s[/color]"
 	var lines := ["[font_size=32][b]%s[/b][/font_size]" % hand.title(),
-		"[color=#93e25c]%d%% restored[/color]      %d of %d secrets found\n" % [int(hand.overall() * 100.0), all.x, all.y], "[table=4]"]
+		"[color=#93e25c]%d%% restored[/color]      %d of %d secrets found      %d of %d lost things\n" % [int(hand.overall() * 100.0), all.x, all.y, game.surprise.lost_count(), game.surprise.lost_all()], "[table=4]"]
 	for heading in ["Area", "Restored", "Secrets", "Next"]:
 		lines.append("[cell]" + quiet % heading + "[/cell]")
 	for a in hand.AREAS.size():

@@ -28,6 +28,16 @@ var _sponge_up := 0.0            # 0 the tool, 1 the sponge
 var _washing := false
 var _wash_far := 1.0
 var _scrub_in := 0.0
+var flow := 0.0                  # 0..1: how long you have kept at it without a pause
+var worked_at := Vector3.INF     # where moss or stone was last touched, for whoever asks
+var _busy := 0.0
+var _clap_in := 0.0              # work done toward the next clap
+var _clapping := false
+
+const FLOW_FULL := 11.0          # seconds of steady work to the top
+const FLOW_GONE := 7.0           # and of rest to the bottom
+const CLAPS := {"burst1": [9.0, 3.2], "burst2": [7.0, 4.0], "burst3": [5.0, 4.8], "burst4": [3.5, 5.6]}      # seconds, metres
+const CLAP_WORK := 1.5           # seconds of work in one clap
 
 func setup(owner_game: Node) -> void:
 	game = owner_game
@@ -62,17 +72,66 @@ func wait_of(n: int) -> float:
 	var t: float = Upgrades.EQUIPMENT[n].cooldown
 	if Upgrades.EQUIPMENT[n].kind in ["grab", "scraper"] and not Upgrades.EQUIPMENT[n].has("land"):      # the runes set their own pace
 		t *= 0.6 if game.owned.has("quick2") else 0.7 if game.owned.has("quick1") else 1.0
-	if game.owned.has("dexterity"):
+	if game.owned.has("dexterity2"):
+		t /= 1.5
+	elif game.owned.has("dexterity"):
 		t /= 1.3
 	return t
 
 ## What one use of the tool in hand can lift, in square metres of soft moss.
 func bite(share := 1.0) -> Dictionary:
-	var size: float = spec().area * strength()
+	var size: float = spec().area * strength() * (1.0 + flow * flow_most()) * (2.0 if game.surprise.kind == "rain" else 1.0)
 	return {"left": size * share, "size": size, "tool": spec().kind}
 
+const CHARMS := {"charm1": 0.08, "charm2": 0.08, "charm3": 0.08, "charm4": 0.10, "charm5": 0.12}
+
 func strength() -> float:
-	return game.bonus("bite") * (1.15 if game.owned.has("deep_hands") else 1.0) * (1.0 + 0.08 * ["charm1", "charm2", "charm3"].filter(func(c): return game.owned.has(c)).size())
+	var charm := 1.0
+	for id: String in CHARMS:
+		charm += CHARMS[id] if game.owned.has(id) else 0.0
+	return game.bonus("bite") * charm * (1.30 if game.owned.has("deep_hands2") else 1.15 if game.owned.has("deep_hands") else 1.0)
+
+func busy() -> bool:
+	return _busy > 0.0
+
+func flow_most() -> float:
+	return 0.8 if game.owned.has("flow3") else 0.6 if game.owned.has("flow2") else 0.4 if game.owned.has("flow1") else 0.2
+
+func _keep_time(delta: float) -> void:
+	_busy = maxf(_busy - delta, 0.0)
+	if busy():
+		flow = minf(flow + delta / FLOW_FULL, 1.0)
+		_clap_in += delta
+	elif not arms.pouring():
+		flow = maxf(flow - delta / FLOW_GONE, 0.0)
+
+## All the strength of a good while's work, let go at once.
+func _clap(at: Vector3) -> void:
+	var best: Array = []
+	for id: String in CLAPS:
+		if game.owned.has(id):
+			best = CLAPS[id]
+	if best.is_empty() or _clap_in < best[0]:
+		return
+	_clap_in = 0.0
+	_clapping = true
+	var facing: Vector3 = (game.player.camera.global_position - at).normalized()
+	var size: float = game.hand.UNIT_AREA * rate(game.tool) * CLAP_WORK * (1.0 + flow * flow_most())
+	var got: Dictionary = game.scrape(at, best[1], facing, Callable(), {"left": size, "size": size, "tool": spec().kind})
+	_take(got, at, facing)
+	_clapping = false
+	var ring := TorusMesh.new()
+	ring.inner_radius = 0.965
+	ring.outer_radius = 1.0
+	var node: MeshInstance3D = game.scenery.part(ring, StandardMaterial3D.new(), at + facing * 0.4, self)
+	node.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	node.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	node.material_override.albedo_color = Color(1.0, 0.86, 0.42, 0.5)
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.basis = Basis(Quaternion(Vector3.UP, facing))
+	_waves.append({"node": node, "age": 0.0, "dir": facing, "reach": 0.3, "radius": best[1] * 0.75, "fade": node.material_override})
+	game.sfx.play("thud", 1.9, -7.0)
+	game.sfx.play("plop", 0.7)
 
 ## Soft moss a second, at best, with the potions you have now.
 func rate(n: int) -> float:
@@ -83,6 +142,7 @@ func update(delta: float, pressed: bool, down: bool, can_use: bool) -> void:
 	cooldown -= delta
 	_bits_in -= delta
 	_clicked = _clicked or pressed
+	_keep_time(delta)
 	stream.emitting = false
 	_wash(delta, down or pressed, can_use)
 	if not can_use or not sign_here.is_empty():
@@ -176,6 +236,8 @@ func _finish_reach() -> void:
 	var use := bite()
 	var got: Dictionary = game.scrape(hit.position, spec().radius, hit.normal, Callable(), use)
 	_take(got, hit.position, game.player.camera.global_position - hit.position)
+	if got.area <= 0.0 and got.tough == 0:
+		game.surprise.poke(hit.position)
 	arms.filled(clampf(got.area / use.size, 0.35, 1.0) if got.area > 0.0 else 0.0)
 	if got.area > 0.0 and got.kind == 0:
 		game.sfx.play("rip", 1.0 if game.tool == 0 else 0.85)
@@ -371,6 +433,8 @@ func _update_waves(delta: float) -> void:
 		node.position += w.dir * w.reach * delta * 1.4
 		var size: float = 0.5 + w.age * w.radius * 2.0
 		node.scale = Vector3(size, 1.0, size)
+		if w.has("fade"):
+			w.fade.albedo_color.a = 0.5 * (1.0 - w.age / 0.7)
 		if w.age > 0.7:
 			node.queue_free()
 			_waves.erase(w)
@@ -384,6 +448,9 @@ func _add(got: Dictionary, part: Dictionary) -> void:
 	got.colours.append_array(part.colours)
 
 func _take(got: Dictionary, at: Vector3, toward: Vector3) -> void:
+	worked_at = at
+	if got.area > 0.0 or got.tough > 0:
+		_busy = maxf(_busy, 1.4 + wait_time())
 	# tough growth is felt even when it holds: a dry crack, a few chips
 	if got.kind > 0:
 		game.sfx.play("crack" if got.kind >= 2 else "root", 1.0 if got.area > 0.0 else 1.35)
@@ -401,6 +468,8 @@ func _take(got: Dictionary, at: Vector3, toward: Vector3) -> void:
 	game.lifted += game.units(got.area)
 	game.collect(game.units(worth))
 	_throw(at, toward, got)
+	if not _clapping:
+		_clap(at)
 
 ## Scraps in puffs: a steady tool must not bury itself in leaves.
 func _throw(at: Vector3, toward: Vector3, got: Dictionary) -> void:

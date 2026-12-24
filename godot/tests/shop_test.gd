@@ -2,6 +2,7 @@ extends SceneTree
 ## Speaking to Bodkin: the view, the four kinds, every ware he shows, and buying.
 ##   godot --headless --path godot --fixed-fps 30 -s res://tests/shop_test.gd
 
+const Look := preload("res://slice/look.gd")
 const Upgrades := preload("res://slice/upgrades.gd")
 const Wares := preload("res://slice/wares.gd")
 var game: Node
@@ -111,7 +112,7 @@ func run() -> void:
 		await process_frame
 		looks[fmod(keeper.act_time, 3.6) > 2.0] = true
 	check(looks.size() == 2, "he looks at it, then at you")
-	check(counter.buy.text.contains("400") and not counter.buy.disabled, "the price is on the button")
+	check(counter.buy.text.contains(Look.number(Upgrades.find("gloves").price)) and not counter.buy.disabled, "the price is on the button")
 	await tap(KEY_DOWN)
 	check(not counter._going.is_empty() and not game.rack.hung.gloves.visible, "the gloves' pegs stay empty while they fly home")
 	check(counter.chosen == "scraper" and counter.buy.disabled and counter._why.text.contains("Gardening gloves"), "a locked one says what it needs first")
@@ -122,7 +123,7 @@ func run() -> void:
 	check(game.magic == before, "and cannot be bought")
 	await tap(KEY_UP)
 	await click(counter.buy)
-	check(game.owned.has("gloves") and game.magic == before - 400 and counter.chosen == "" and keeper._joy > 0.0, "Buy hands them over and he is delighted")
+	check(game.owned.has("gloves") and game.magic == before - Upgrades.find("gloves").price and counter.chosen == "" and keeper._joy > 0.0, "Buy hands them over and he is delighted")
 	await wait(40)
 	check(not game.rack.hung.gloves.visible and counter._going.is_empty() and not counter.rows.has("gloves"), "their place on the wall is empty")
 	# ---- the others

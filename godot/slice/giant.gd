@@ -78,7 +78,7 @@ func title() -> String:
 
 ## How hard the curse grips each area: the further into the job, the harder.
 func hardness(a: int) -> float:
-	return [1.0, 1.0, 1.5, 1.7, 2.1, 2.4, 2.8, 3.0][a]
+	return [1.0, 1.4, 2.9, 3.4, 4.7, 5.6, 6.7, 7.4][a]
 
 func _load_info() -> void:
 	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/giant/giant.json"))

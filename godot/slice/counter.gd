@@ -371,6 +371,8 @@ func _worth(up: Dictionary) -> String:
 		var now: float = game.pixies.rate(game.owned)
 		var then: float = game.pixies.rate(with)
 		return "Your pixies would lift %s moss a second, %s" % [_moss(then), "up from %s." % _moss(now) if now > 0.0 else "all by themselves."]
+	if up.id.begins_with("spice"):
+		return "Your moss is worth %d%% of its weight in magic now." % roundi(game.bonus("magic") * 100.0)
 	return ""
 
 func _moss(n: float) -> String:
