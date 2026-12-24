@@ -75,10 +75,10 @@ You begin able to walk, hop and pick one patch at a time into a 50 moss pouch. R
 
 | Track | Steps |
 |---|---|
-| Items | bare hands, gardening gloves, hand scraper, wide scraper, stone brush, rotary brush, enchanted rotary brush, moss vacuum, cyclone vacuum, pressure sprayer, enchanted pressure sprayer, wind staff, ancient cleansing staff |
-| Abilities | potions: Sprint I/II, Quick Hands I/II, Light Feet, Climbing I/II/III, High Jump, Nimble Fingers, Spider, Gliding, Wind Runner, Floating. The Grappling Hook hangs with the items. |
+| Items | bare hands, gardening gloves, hand scraper, wide scraper, stone brush, rotary brush, enchanted rotary brush, moss vacuum, cyclone vacuum, pressure sprayer, enchanted pressure sprayer, wind staff, ancient cleansing staff; on the mountain runed scraper, sun staff, star sprayer |
+| Abilities | potions: Sprint I/II, Quick Hands I/II, Light Feet, Climbing I/II/III, High Jump, Nimble Fingers, Spider, Gliding, Wind Runner, Floating, Rhythm I to III, Thunderclap I to IV, Clover I/II, and the mountain ones. The Grappling Hook hangs with the items. |
 | Bags | pouch 50, cloth bag 200, leather 500, reinforced 1,200, enchanted 2,500, bottomless sack 6,000, compression 15,000, cauldron spice I to V, portable cauldron, magical connection |
-| Pixies | first pixie, two companions, courier, improved pixies, swarm, greater pixies |
+| Pixies | first pixie, two companions, courier, swarm, greater pixies, swarm of ten; mitts I to V (bigger handfuls), wings I to III (faster) |
 
 Rules that keep it fair:
 - Climbing never gates the money for climbing: far more moss lies within reach of the ground than it costs.
