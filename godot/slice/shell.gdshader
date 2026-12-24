@@ -39,6 +39,26 @@ float noise(vec3 p) {
 		mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
 }
 
+// The nearest round blister: which way its side leans, and how high it stands here (0 to 1).
+vec4 blisters(vec3 p, float share) {
+	vec3 cell = floor(p - 0.5);
+	vec4 best = vec4(0.0);
+	for (int n = 0; n < 8; n++) {
+		vec3 c = cell + vec3(float(n & 1), float((n >> 1) & 1), float(n >> 2));
+		float h = hash(c);
+		if (h > share) {
+			continue;
+		}
+		vec3 middle = c + 0.5 + (vec3(hash(c + 7.0), hash(c + 13.0), hash(c + 29.0)) - 0.5) * 0.5;
+		vec3 away = (p - middle) / mix(0.28, 0.52, h / share);
+		float high = 1.0 - dot(away, away);
+		if (high > best.w) {
+			best = vec4(away, high);
+		}
+	}
+	return best;
+}
+
 void vertex() {
 	float row = floor(UV.y + 0.5);
 	float growth = floor((row + 0.5) / 1000.0);
@@ -126,10 +146,18 @@ void fragment() {
 	}
 	// corruption: an oily black skin covered in sickly blisters
 	if (skin > 0.001) {
-		float blister = smoothstep(0.58, 0.72, noise(local * 2.4));
-		vec3 oil = mix(vec3(0.012, 0.02, 0.018), vec3(0.05, 0.13, 0.11), noise(local * 1.1 + layer)) + blister * vec3(0.22, 0.30, 0.02);
-		ALBEDO = mix(ALBEDO, oil, skin);
-		EMISSION = mix(EMISSION, vec3(0.10, 0.20, 0.01) * blister * layer, skin);
+		vec4 big = blisters(local * 1.15, 0.62);
+		vec4 small = blisters(local * 3.1 + 40.0, 0.5);
+		vec4 one = big.w > 0.0 ? big : small;
+		float dome = sqrt(one.w);
+		float blister = smoothstep(0.10, 0.45, dome);
+		vec3 oil = mix(vec3(0.014, 0.022, 0.020), vec3(0.045, 0.085, 0.070), noise(local * 1.1 + layer)) * (0.6 + fine * 0.8);
+		oil *= 1.0 - 0.6 * smoothstep(0.0, 0.12, dome) * (1.0 - blister);     // a dark ring where it swells out
+		vec3 pus = mix(vec3(0.055, 0.085, 0.012), vec3(0.24, 0.27, 0.045), dome * dome) * (0.75 + fine * 0.5);
+		pus = mix(pus, vec3(0.42, 0.38, 0.14), smoothstep(0.93, 0.99, dome));  // the pale head of it
+		ALBEDO = mix(ALBEDO, mix(oil, pus, blister), skin);
+		EMISSION = mix(EMISSION, vec3(0.05, 0.09, 0.008) * dome * blister * layer * (0.5 + night), skin);
+		NORMAL = normalize(NORMAL + (VIEW_MATRIX * MODEL_MATRIX * vec4(one.xyz, 0.0)).xyz * 0.85 * skin * step(0.001, one.w));
 		ROUGHNESS = mix(ROUGHNESS, 0.3, skin);
 	}
 	// the deep curse: black roots with a red light under them
