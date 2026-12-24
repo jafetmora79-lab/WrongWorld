@@ -2,7 +2,7 @@ extends RefCounted
 ## How everything on screen looks: fonts, colours, and the few shapes it is made of.
 
 const INK := Color("f7f0dd")                 # words
-const QUIET := Color(0.97, 0.94, 0.87, 0.66) # lesser words
+const QUIET := Color(0.97, 0.94, 0.87, 0.76) # lesser words
 const DARK := Color("15211d")                # cards: the green-black of deep moss
 const MOSS := Color("93e25c")                # magic, clean, yes
 const GOLD := Color("ffcf5a")                # you can have this now
@@ -23,10 +23,10 @@ static func _font(file: String) -> Font:
 		_fonts[file] = f
 	return _fonts[file]
 
-static func body() -> Font: return _font("grenze-latin-500")
-static func bold() -> Font: return _font("grenze-latin-600")
-static func heavy() -> Font: return _font("grenze-latin-800")
-static func title() -> Font: return _font("berkshire-swash-latin-400")
+static func body() -> Font: return _font("nunito-latin-600")
+static func bold() -> Font: return _font("nunito-latin-700")
+static func heavy() -> Font: return _font("nunito-latin-900")
+static func title() -> Font: return _font("fredoka-latin-600")
 
 static func theme() -> Theme:
 	var t := Theme.new()

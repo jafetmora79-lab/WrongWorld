@@ -17,6 +17,7 @@ var pots: Array = []             # one per cauldron, in the same order
 # set these before adding the node, to lay out a smaller scene
 var cauldrons: Array = CAULDRONS
 var wizard_home := CAULDRONS[0] + Vector3(2.4, 0, 0.6)
+const WOOD := 28.0                          # trees are drawn in blocks this wide
 var clearing := Rect2(-58, -100, 116, 258)  # no forest inside this
 var village_offset := Vector3.ZERO
 var meadow := Rect2i(-5, -4, 10, 15)         # in 16 m blocks
@@ -400,7 +401,6 @@ func _village() -> void:
 func _forest() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 8
-	var reach := clearing.grow(30.0)      # nobody walks further than this
 	var spots := [[], [], []]
 	var total := 0
 	var clumps := FastNoiseLite.new()
@@ -411,6 +411,7 @@ func _forest() -> void:
 		if clearing.has_point(Vector2(at.x, at.z)) or clumps.get_noise_2d(at.x, at.z) < -0.05 or town != null and town.worn(at.x, at.z) > 0.0:
 			continue
 		spots[2 if clumps.get_noise_2d(at.z, at.x) > 0.2 else rng.randi() % 2].append(at)
+		_solid(at, 0.4, 4.0)
 		total += 1
 	var own: Array = town.trees if town != null else []      # the town's, broad and kept
 	for tree: Array in own:
@@ -434,25 +435,17 @@ func _forest() -> void:
 			if mine:
 				var asked: Array = own[own.size() - 1 - i]
 				kind = asked[2] if asked.size() > 2 else Trees.OAK
-			var close := reach.has_point(Vector2(at.x, at.z))
-			var wide := 25.0 if close else 50.0
-			var key := [close, floori(at.x / wide), floori(at.z / wide), kind]
+			var key := [floori(at.x / WOOD), floori(at.z / WOOD), kind]
 			if not blocks.has(key):
 				blocks[key] = []
 			var tall := size * rng.randf_range(0.92, 1.12)
 			blocks[key].append([Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(size, tall, size)), at), shades[rng.randi() % 4]])
 	for key: Array in blocks:
-		var wide := 25.0 if key[0] else 50.0
-		var middle := Vector3(key[1] + 0.5, 0, key[2] + 0.5) * wide
-		if key[0]:
-			Quality.plant(_stand(meshes[key[3]][0], blocks[key], middle), 0.0, 58.0)
-			Quality.plant(_stand(meshes[key[3]][1], blocks[key], middle), 58.0, 110.0)
-			Quality.plant(_stand(meshes[key[3]][2], blocks[key], middle), 110.0, 4000.0)
-			var shade := _stand(meshes[key[3]][2], blocks[key], middle)      # the plain one throws the shadow for all three
-			shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
-			shade.visibility_range_end = 135.0
-		else:
-			_stand(meshes[key[3]][2], blocks[key], middle)
+		var middle := Vector3(key[0] + 0.5, 0, key[1] + 0.5) * WOOD
+		_grove(meshes[key[2]], blocks[key], middle)
+		var shade := _stand(meshes[key[2]][2], blocks[key], middle)      # the plain one throws the shadow for all three
+		shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		shade.visibility_range_end = 135.0
 
 	# and up the first slopes, so the woods run into the hills
 	var slopes := {}
@@ -461,13 +454,22 @@ func _forest() -> void:
 		var r := lerpf(PEAKS_FROM + 3.0, 292.0, rng.randf())
 		var at := Vector3(cos(a) * r, 0, 55.0 + sin(a) * r)
 		at.y = upland(at.x, at.z) - 0.6
-		var key := Vector2i(floori(a / TAU * 14.0), 0 if clumps.get_noise_2d(at.x, at.z) < 0.12 else 1)
+		var key := Vector2i(floori(a / TAU * 34.0), 0 if clumps.get_noise_2d(at.x, at.z) < 0.12 else 1)
 		if not slopes.has(key):
 			slopes[key] = []
 		var size := rng.randf_range(1.1, 2.1)
 		slopes[key].append([Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * size), at), shades[rng.randi() % 4]])
 	for key: Vector2i in slopes:
-		_stand(meshes[Trees.SPRUCE if key.y == 0 else Trees.OAK][2], slopes[key], slopes[key][0][0].origin)
+		var middle := Vector3.ZERO
+		for tree: Array in slopes[key]:
+			middle += tree[0].origin / slopes[key].size()
+		_grove(meshes[Trees.SPRUCE if key.y == 0 else Trees.OAK], slopes[key], middle)
+
+## A block of like trees, simpler with every step you are away from it.
+func _grove(finenesses: Array, trees: Array, middle: Vector3) -> void:
+	Quality.plant(_stand(finenesses[0], trees, middle), 0.0, 58.0)
+	Quality.plant(_stand(finenesses[1], trees, middle), 58.0, 125.0)
+	Quality.plant(_stand(finenesses[2], trees, middle), 125.0, 4000.0)
 
 func _stand(mesh: Mesh, trees: Array, middle: Vector3) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()

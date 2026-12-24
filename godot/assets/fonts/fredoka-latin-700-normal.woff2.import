@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://bbltgaitw5o86"
-path="res://.godot/imported/berkshire-swash-latin-400-normal.woff2-1c6b97b9425ce7312a83820393b69ae4.fontdata"
+uid="uid://bo1nl4ljkxkqc"
+path="res://.godot/imported/fredoka-latin-700-normal.woff2-164a41eb815dc5131b03ccdda2e153e5.fontdata"
 
 [deps]
 
-source_file="res://assets/fonts/berkshire-swash-latin-400-normal.woff2"
-dest_files=["res://.godot/imported/berkshire-swash-latin-400-normal.woff2-1c6b97b9425ce7312a83820393b69ae4.fontdata"]
+source_file="res://assets/fonts/fredoka-latin-700-normal.woff2"
+dest_files=["res://.godot/imported/fredoka-latin-700-normal.woff2-164a41eb815dc5131b03ccdda2e153e5.fontdata"]
 
 [params]
 

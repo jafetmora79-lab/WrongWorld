@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://bk0jog5ykeaue"
-path="res://.godot/imported/alegreya-sans-latin-500-normal.woff2-61c3cae9d39ee8756ca7bae1a04027bb.fontdata"
+uid="uid://cyovmrguklqy3"
+path="res://.godot/imported/nunito-latin-700-normal.woff2-e3df44c85064d243da89de5c63275eca.fontdata"
 
 [deps]
 
-source_file="res://assets/fonts/alegreya-sans-latin-500-normal.woff2"
-dest_files=["res://.godot/imported/alegreya-sans-latin-500-normal.woff2-61c3cae9d39ee8756ca7bae1a04027bb.fontdata"]
+source_file="res://assets/fonts/nunito-latin-700-normal.woff2"
+dest_files=["res://.godot/imported/nunito-latin-700-normal.woff2-e3df44c85064d243da89de5c63275eca.fontdata"]
 
 [params]
 

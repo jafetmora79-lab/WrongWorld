@@ -16,7 +16,7 @@ half = len(pack) // 2
 (out / "index2.pck").write_bytes(pack[half:])
 (out / "index.pck").unlink()
 
-SHIM = r"""<meta name="claude:search" content="Godot build of Wake the Giant, a first-person incremental cleaning game. Pull, rake or wash cursed moss off a huge sleeping stone giant and feed it to cauldrons to buy better tools, in a mountain valley. Stylised 3D, early version.">
+SHIM = r"""<meta name="claude:search" content="Godot build of A Giant Mess, a first-person incremental cleaning game. Pull, rake or wash cursed moss off a huge sleeping stone giant and feed it to cauldrons to buy better tools, in a mountain valley. Stylised 3D, early version.">
 <script>
 // The engine and the data are stored gzipped, the data in two halves; put them right as Godot asks for them.
 const realFetch = window.fetch.bind(window);

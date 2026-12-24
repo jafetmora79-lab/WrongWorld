@@ -1,4 +1,4 @@
-# Wake the Giant
+# A Giant Mess
 
 A first-person incremental cleaning game: a cursed, sleeping stone giant and the moss that covers him.
 What the game is and where it is going: [GAME_BIBLE.md](GAME_BIBLE.md). Progress: [OVERHAUL_CHECKLIST.md](OVERHAUL_CHECKLIST.md).

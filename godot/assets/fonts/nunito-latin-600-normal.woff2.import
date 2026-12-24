@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://clhfv8r260hq2"
-path="res://.godot/imported/grenze-latin-800-normal.woff2-1b31e2b9fd9bfb78520a0c373db7f0c1.fontdata"
+uid="uid://b32ofvag47em"
+path="res://.godot/imported/nunito-latin-600-normal.woff2-5b01bf4034725a79ddca0610a4c35039.fontdata"
 
 [deps]
 
-source_file="res://assets/fonts/grenze-latin-800-normal.woff2"
-dest_files=["res://.godot/imported/grenze-latin-800-normal.woff2-1b31e2b9fd9bfb78520a0c373db7f0c1.fontdata"]
+source_file="res://assets/fonts/nunito-latin-600-normal.woff2"
+dest_files=["res://.godot/imported/nunito-latin-600-normal.woff2-5b01bf4034725a79ddca0610a4c35039.fontdata"]
 
 [params]
 

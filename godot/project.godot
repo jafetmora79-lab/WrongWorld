@@ -2,7 +2,7 @@ config_version=5
 
 [application]
 
-config/name="Wake the Giant"
+config/name="A Giant Mess"
 config/use_custom_user_dir=true
 config/custom_user_dir_name="godot/app_userdata/Don't Wake Him"
 config/custom_user_dir_name.windows="Godot/app_userdata/Don't Wake Him"

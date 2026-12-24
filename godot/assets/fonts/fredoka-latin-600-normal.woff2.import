@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://csddk8ksqvfn6"
-path="res://.godot/imported/grenze-latin-500-normal.woff2-fb68083441aba1ba964fb1d19e0d25a2.fontdata"
+uid="uid://4xr21nke1jfy"
+path="res://.godot/imported/fredoka-latin-600-normal.woff2-c120789b9c1cc53ab9f91d012108c4c4.fontdata"
 
 [deps]
 
-source_file="res://assets/fonts/grenze-latin-500-normal.woff2"
-dest_files=["res://.godot/imported/grenze-latin-500-normal.woff2-fb68083441aba1ba964fb1d19e0d25a2.fontdata"]
+source_file="res://assets/fonts/fredoka-latin-600-normal.woff2"
+dest_files=["res://.godot/imported/fredoka-latin-600-normal.woff2-c120789b9c1cc53ab9f91d012108c4c4.fontdata"]
 
 [params]
 

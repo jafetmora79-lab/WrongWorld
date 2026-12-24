@@ -1,8 +1,8 @@
-# Wake the Giant: game bible
+# A Giant Mess: game bible
 
 What the game is, what it should feel like, and where it goes next. When a new idea disagrees with this file, decide which is right and update this file.
 
-*"Wake the Giant" is the working title. It was "Don't Wake Him" until December 2026; the save folder keeps that old name so nobody loses a game.*
+*"A Giant Mess" is the working title. It was "Don't Wake Him", then for a day "Wake the Giant"; the save folder keeps that old name so nobody loses a game.*
 
 ## In one paragraph
 A first-person incremental cleaning game. A giant who protected a town was cursed by an evil wizard, filled with a coat of evil moss and put to sleep. Nobody dares clean him: the last one who tried was stomped on while the giant slept. You are brave and have a plan. You strip the moss by hand, then with better and better tools, feed it to the town wizard's cauldrons, and use the gathered power to reach the giant in his dreams and ask him to turn over, part by part, until he is clean and can wake.
@@ -213,7 +213,7 @@ the moon sponge. Without the sponge a sign cannot be washed.
 
 ## Screen and prices
 - `slice/look.gd` holds every font, colour and shape; `hud.gd` is the play screen, `shop.gd` the workshop. Change the look there, never in the screens.
-- Fonts: Berkshire Swash (titles) and Grenze (everything else), under the Open Font License (`assets/fonts/`).
+- Fonts: Fredoka (titles, buttons, the logo) and Nunito (everything else), under the Open Font License (`assets/fonts/`).
 - Prices live in `tools/balance.py` and are written into `upgrades.gd` with `--write`. A price never falls along the list, so every shop list runs from cheap to dear.
 - The cauldron is the Meshy model made ready by `assets/prep_cauldron.py`; the brew is made in `slice/brew.gd`.
 

@@ -79,21 +79,15 @@ def save(name, colour, alpha, half=2.0):
     print(name, im.size)
 
 
-def wood(h, w, seed, tone=(0.215, 0.135, 0.078), plank=0):
-    grain = noise(h, w, 26, seed, (0.35, 9))
-    fine = noise(h, w, 7, seed + 1, (0.4, 22))
-    wave = np.sin((grain * 7 + fine * 1.5) * np.pi * 2) * 0.5 + 0.5
-    height = wave * 0.9 + fine * 0.9
-    shade, _ = lit(height, 0.55)
-    v = 0.72 + 0.34 * grain + 0.20 * wave * fine
-    colour = np.asarray(tone) * (v * shade)[..., None]
-    colour[..., 0] += 0.02 * grain
-    if plank:
-        y = np.arange(h)[:, None] * np.ones((1, w))
-        gap = np.abs((y + plank / 2) % plank - plank / 2)
-        colour *= (0.35 + 0.65 * smooth(0, 7, gap))[..., None]
-        colour *= (0.9 + 0.2 * np.random.default_rng(seed).random(h // plank + 2)[((y + plank / 2) // plank).astype(int)])[..., None]
-    return colour
+def leather(h, w, seed, tone):
+    """Smooth, soft hide, lighter in the middle. Words stand on it, so nothing in it may look like a line."""
+    grain = noise(h, w, 9, seed)
+    shade, _ = lit(nd.gaussian_filter(grain, 1.2) * 2.2, 0.5)
+    if h < 400:                 # the small boards stretch to any width, and stretched grain is streaks
+        return np.asarray(tone) * np.linspace(1.06, 0.94, h)[:, None, None] * np.ones((h, w, 1))
+    y, x = np.mgrid[0:h, 0:w]
+    middle = np.clip(1 - ((x / w - 0.5) ** 2 + (y / h - 0.42) ** 2) * 1.5, 0.55, 1)
+    return np.asarray(tone) * ((0.97 + 0.06 * noise(h, w, 120, seed + 1)) * shade * middle)[..., None]
 
 
 def metal(height, tone, seed, dent=0.5):
@@ -110,13 +104,11 @@ def rim(d, wide):
     return np.sqrt(np.clip(1 - (2 * t - 1) ** 2, 0, 1)) * wide * 0.5
 
 
-def board(name, h, w, seed, radius=34, wide=15, tone=(0.215, 0.135, 0.078), trim=BRONZE, plank=0, corners=True, alpha=1.0, glow=0.0):
+def board(name, h, w, seed, radius=34, wide=15, tone=(0.205, 0.137, 0.094), trim=BRONZE, corners=True, alpha=1.0):
     d = rounded(h, w, 8, radius)
-    body = wood(h, w, seed, tone, plank)
+    body = leather(h, w, seed, tone)
     inner = np.clip(d - wide, 0, None)
-    body *= (0.45 + 0.55 * smooth(0, 26, inner))[..., None]             # the frame throws a shadow
-    body *= (1.0 + 0.22 * smooth(40, 0, inner) * 0)[..., None]
-    body += np.array([1.0, 0.72, 0.3]) * (glow * smooth(46, 0, inner))[..., None]
+    body *= (0.45 + 0.55 * smooth(0, 26 if h > 400 else 9, inner))[..., None]             # the frame throws a shadow
     a = smooth(-1, 1, d) * alpha
     frame = metal(rim(d, wide), trim, seed + 9)
     on = smooth(-1, 1, d) * smooth(1, -1, d - wide)
@@ -125,11 +117,10 @@ def board(name, h, w, seed, radius=34, wide=15, tone=(0.215, 0.135, 0.078), trim
     if corners:
         y, x = np.mgrid[0:h, 0:w] + 0.5
         fx, fy = np.minimum(x, w - x), np.minimum(y, h - y)
-        # a leaf-shaped plate in each corner, held by a rivet
-        s = wide * 4.2
-        plate = np.minimum(d, s - (fx + fy - 8) * 0.72 + 5 * np.cos((fx - fy) * 0.16))
-        height = np.clip(plate, 0, 5) * 1.4
+        # a round cap on each corner, held by a rivet
         r = np.hypot(fx - wide * 1.75 - 6, fy - wide * 1.75 - 6)
+        plate = np.minimum(d, wide * 1.55 - r)
+        height = np.clip(plate, 0, 5) * 1.4
         height += np.sqrt(np.clip(1 - (r / 8.5) ** 2, 0, 1)) * 8
         leaf = metal(height, trim, seed + 21)
         leaf *= (0.5 + 0.5 * smooth(0, 3, plate))[..., None]
@@ -198,14 +189,14 @@ def slot(name, on):
 
 def logo():
     from fontTools.ttLib import TTFont
-    font = TTFont(HERE / "fonts/alegreya-latin-800-normal.woff2")
+    font = TTFont(HERE / "fonts/fredoka-latin-700-normal.woff2")
     font.flavor = None
     raw = io.BytesIO()
     font.save(raw)
     h, w = 520, 2560
     im = Image.new("L", (w, h))
-    face = ImageFont.truetype(io.BytesIO(raw.getvalue()), 330)
-    ImageDraw.Draw(im).text((w / 2, h / 2 - 20), "Wake the Giant", 255, face, anchor="mm")
+    face = ImageFont.truetype(io.BytesIO(raw.getvalue()), 360)
+    ImageDraw.Draw(im).text((w / 2, h / 2 - 20), "A Giant Mess", 255, face, anchor="mm")
     mask = np.asarray(im) / 255.0
     d = nd.distance_transform_edt(mask > 0.5)
     out = nd.distance_transform_edt(mask <= 0.5)
@@ -260,11 +251,11 @@ def face(name, moon):
 
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
-    board("panel.png", 1024, 1024, 11, 44, 18, plank=128)
-    board("board.png", 200, 480, 21, 34, 11, corners=False, tone=(0.17, 0.112, 0.068), alpha=0.94)
-    board("board_gold.png", 200, 480, 21, 34, 13, corners=False, tone=(0.235, 0.155, 0.082), trim=GOLD, glow=0.13)
-    board("button.png", 176, 720, 31, 30, 12, tone=(0.255, 0.16, 0.09), corners=False)
-    board("button_on.png", 176, 720, 31, 30, 14, tone=(0.40, 0.255, 0.13), trim=GOLD, corners=False, glow=0.16)
+    board("panel.png", 1024, 1024, 11, 44, 18)
+    board("board.png", 200, 480, 21, 34, 11, corners=False, tone=(0.150, 0.098, 0.066), alpha=0.94)
+    board("board_gold.png", 200, 480, 21, 34, 13, corners=False, tone=(0.300, 0.205, 0.115), trim=GOLD)
+    board("button.png", 176, 720, 31, 30, 12, tone=(0.285, 0.185, 0.115), corners=False)
+    board("button_on.png", 176, 720, 31, 30, 14, tone=(0.50, 0.335, 0.165), trim=GOLD, corners=False)
     parchment("parchment.png", 320, 960, 51)
     dial("dial.png")
     slot("slot.png", False)
