@@ -369,9 +369,8 @@ func _tuft(colour: Color, size: float) -> Node3D:
 func _mossling() -> Node3D:
 	var out := Node3D.new()
 	var fur := MeshInstance3D.new()              # long all over him, but short on his face
-	fur.mesh = Pat.build(func(way: Vector3) -> Vector3: return way * 0.262, func(way: Vector3) -> float:
-		return lerpf(0.012, 0.13, clampf(maxf((0.72 - way.z) * 3.0, (absf(way.y - 0.1) - 0.42) * 4.0), 0.0, 1.0)), 30, 20, 11)
-	fur.material_override = Pat.stuff(Color(0.27, 0.47, 0.05), 0.0, 75.0)
+	fur.mesh = Pat.build(func(way: Vector3) -> Vector3: return way * (0.262 + 0.045 * clampf((0.72 - way.z) * 3.0, 0.0, 1.0)), func(_way: Vector3) -> float: return 0.0, 2600, 2.2, 3)
+	fur.material_override = Pat.stuff()
 	fur.position.y = 0.30
 	out.add_child(fur)
 	var kit := Kit.new(7)

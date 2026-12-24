@@ -156,8 +156,8 @@ No prestige reset, no respawning moss, one currency.
 - **Surprises** (`slice/surprise.gd`): golden moss, a mossling, warm rain, a sneeze,
   a lost hen, a falling star, one every 80 to 130 seconds of work (sooner with
   clover). All good; missing one costs nothing.
-- **Loose moss** (`slice/pat.gd`, `pat.gdshader`): moss off the stone is torn cushions and
-  rolled mats with a fine short pile over brown root, never spikes. The same few shapes are
+- **Loose moss** (`slice/pat.gd`, `pat.gdshader`): moss off the stone is ragged pads of tiny
+  curled fronds with brown root under them, never spikes or bristles, and held by the hand from above. The same few shapes are
   the handful in your hand, the roll on a scraper, the top of the sack, what flies, heaps and
   the mossling. The coat on the guardian himself is the approved one (`shell.gdshader`).
 - **Signs lie under the moss** (`slice/features.gd`): made on the stone when you come within

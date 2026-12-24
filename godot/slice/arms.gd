@@ -56,7 +56,7 @@ func setup(owner_game: Node) -> void:
 	game = owner_game
 	_dress()
 	for i in 2:
-		var clump := Pat.piece(i, 1.15)
+		var clump := Pat.piece(i, 1.35)
 		clump.visible = false
 		add_child(clump)
 		_clumps.append(clump)
@@ -228,7 +228,8 @@ func _pose_grab(pose: Dictionary, g: Dictionary, i: int, side: float) -> void:
 	var reached := {"at": out, "out": way * 0.6 + bend * 2.4, "face": Vector3(-side * 0.2, -0.25, -1.0), "curl": 0.02, "spread": 1.0}
 	var gripped := {"at": out + way * 0.05, "out": way * 0.7 + Vector3(-side * 0.1, 0.6, 0), "face": Vector3(-side * 0.35, -0.6, -0.8), "curl": 0.75, "spread": 0.0}
 	# torn up and back with a twist of the wrist
-	var torn := {"at": Vector3(side * 0.17, -0.14, -0.56), "out": Vector3(-side * 0.55, 0.55, -0.8), "face": Vector3(-side * 0.75, 0.25, 0.6), "curl": 0.72, "spread": 0.0}
+	# clutched from above, the back of the hand toward you and the roots hanging
+	var torn := {"at": Vector3(side * 0.16, -0.12, -0.62), "out": Vector3(-side * 0.6, 0.45, -0.75), "face": Vector3(-side * 0.55, -0.7, -0.6), "curl": 0.62, "spread": 0.25}
 	var bagged := {"at": Vector3(side * 0.3, -0.62, -0.3), "out": Vector3(-side * 0.2, -0.75, -0.6), "face": Vector3(-side * 0.4, -0.4, 0.8), "curl": 0.1, "spread": 0.6}
 	_toward(pose, reached, ease(clampf(f / 0.2, 0.0, 1.0), 0.45))
 	if g.amount > 0.0 or f <= CONTACT:
@@ -249,12 +250,17 @@ func _pose_grab(pose: Dictionary, g: Dictionary, i: int, side: float) -> void:
 	var clump: Node3D = _clumps[i]
 	if g.amount > 0.0 and f > CONTACT and f < 0.9:
 		clump.visible = true
-		var held := _held_at(pose, 0.035)
+		var grip: Vector3 = (pose.face as Vector3).normalized()
+		var held := _held_at(pose, 0.06) + (pose.out as Vector3).normalized() * 0.055      # out in the fingers, where you see it
 		# from further off than an arm's length, it flies the rest of the way to you
 		var fly := smoothstep(0.32, 0.46, f) if far > REACH + 0.2 else 1.0
 		clump.position = spot.lerp(held, fly) + Vector3(0, sin(fly * PI) * 0.25 if far > REACH + 0.2 else 0.0, 0)
 		var size: float = lerpf(0.55, 0.95, g.amount) * smoothstep(CONTACT, 0.4, f) * (1.0 - smoothstep(0.82, 0.9, f))
-		clump.basis = Basis.from_euler(Vector3(f * 2.0, side * f * 3.0, 0.3)).scaled(Vector3.ONE * maxf(size, 0.01))
+		# its green side lies in the hand, and it swings a little as it comes away
+		var ahead: Vector3 = (pose.out as Vector3).normalized()
+		var along := ahead.cross(grip).normalized()
+		var swing := sin((f - 0.4) * 22.0) * 0.28 * (1.0 - smoothstep(0.4, 0.8, f)) if f > 0.4 else 0.0
+		clump.basis = Basis(along, -grip, along.cross(-grip)) * Basis.from_euler(Vector3(swing, side * 0.6, swing * 0.5)) * Basis.from_scale(Vector3.ONE * maxf(size, 0.01))
 
 ## Both hands on the sack: up from your hip, over, and heaved empty.
 func _pose_pour(pose: Dictionary, _i: int, side: float) -> void:

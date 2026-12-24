@@ -1,51 +1,37 @@
 shader_type spatial;
-// A torn cushion of moss: its surface drawn in thin layers, each keeping fewer
-// and finer strands, so it has a soft pile. Underneath it is matted brown root.
-render_mode cull_back, diffuse_lambert_wrap, specular_disabled;
+// Loose moss: hundreds of tiny curled fronds over a dark tangle, the way it
+// comes off a stone. UV runs across and along a frond; UV2 = (how far out of the
+// tangle, 1 for the tangle itself); COLOR = its own tint, alpha 0 for dead brown.
+render_mode cull_disabled, diffuse_lambert_wrap, specular_disabled;
 
 global uniform float night;
-uniform vec3 dye = vec3(0.34, 0.56, 0.05);   // the tips, before the light
-uniform float fine = 260.0;                   // strands to a metre
+uniform vec3 dye = vec3(0.40, 0.52, 0.055);
 uniform float glow = 0.0;
 
-varying vec3 base;
-varying float layer;
-varying float under;
-varying vec3 tint;
-
-float hash(vec3 p) {
-	return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453);
-}
-
-float noise(vec3 p) {
-	vec3 i = floor(p);
-	vec3 f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x), mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y),
-		mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
-}
+varying float brown;
 
 void vertex() {
-	base = VERTEX;
-	layer = UV2.x;
-	tint = COLOR.rgb;
-	under = COLOR.a < 0.5 ? 1.0 : 0.0;
-	float around = fine * 0.22;
-	vec3 lean = vec3(noise(base * around), noise(base * around + 7.0), noise(base * around + 13.0)) - 0.5;
-	VERTEX += (NORMAL + lean * layer * 1.3) * layer * UV2.y * (0.65 + noise(base * fine * 0.12) * 0.7);
+	brown = 1.0 - COLOR.a;
 }
 
 void fragment() {
-	vec3 p = (base + (vec3(noise(base * 40.0), noise(base * 40.0 + 9.0), noise(base * 40.0 + 17.0)) - 0.5) * 0.02) * fine;
-	float tall = 0.55 + 0.45 * hash(floor(p));
-	if (layer > 0.01 && length(fract(p) - 0.5) > 0.8 * (1.0 - layer / tall * 0.85)) {
-		discard;
+	float tangle = UV2.y;
+	float across = abs(UV.x - 0.5) * 2.0;
+	if (tangle < 0.5) {
+		// a feather: a rib, and leaflets slanting forward off it, shorter to the tip
+		float wide = sin(clamp(UV.y * 0.86 + 0.14, 0.0, 1.0) * 3.14159) * 0.95;
+		float comb = fract(UV.y * 6.0 - across * 1.1);
+		if (across > 0.16 && (across > wide || comb > 0.62)) {
+			discard;
+		}
 	}
-	float patch_ = noise(base * fine * 0.10 + 3.0);
-	vec3 tip = mix(dye, dye * vec3(1.45, 1.08, 0.9), smoothstep(0.45, 0.8, patch_)) * tint;
-	vec3 green = mix(tip * 0.26, tip * (0.85 + 0.35 * hash(floor(p) + 5.0)), smoothstep(0.0, 0.75, layer));
-	vec3 earth = mix(vec3(0.09, 0.048, 0.022), vec3(0.42, 0.25, 0.12), layer) * (0.7 + 0.6 * patch_);
-	ALBEDO = mix(green, earth, under);
-	EMISSION = green * (glow + night * 0.12) * (1.0 - under);
+	vec3 live = dye * COLOR.rgb;
+	vec3 dead = vec3(0.30, 0.165, 0.07) * COLOR.rgb;
+	vec3 c = mix(live, dead, brown) * mix(0.42, 1.12, UV2.x);
+	ALBEDO = mix(c, mix(dye * 0.34, vec3(0.13, 0.075, 0.034), brown), tangle);
+	EMISSION = c * (glow + night * 0.12) * (1.0 - tangle) * (1.0 - brown);
+	BACKLIGHT = c * 0.35;
+	// both faces of a frond take the light of the tuft it grows on
+	NORMAL = FRONT_FACING ? NORMAL : -NORMAL;
 	ROUGHNESS = 1.0;
 }
