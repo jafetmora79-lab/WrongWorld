@@ -118,7 +118,7 @@ func run() -> void:
 	e.physical_keycode = KEY_E
 	e.pressed = true
 	Input.parse_input_event(e)
-	await wait(4)
+	await wait(180)                              # the view glides back to your own eyes
 	check(game._ending == null and not game.player.frozen and game.player.camera.current, "E, and the valley is yours")
 	e = e.duplicate()
 	e.pressed = false

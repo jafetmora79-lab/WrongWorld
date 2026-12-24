@@ -163,7 +163,7 @@ func run() -> void:
 	await wait(3)
 	await press(KEY_E)
 	check(game.turning == 0, "he turns the hand")
-	await wait(int(game.TURN_SECONDS * 60) + 40)
+	await turned(40)
 	check(game.tutorial.id() == "end", "the last card sums it up")
 	await wait(60 * 15)
 	check(not game.tutorial.active() and game.hud._task.visible, "and then it leaves you to it")
@@ -295,3 +295,11 @@ func town_and_tools() -> void:
 			if a < b and paths[a].distance_to(paths[b]) < 0.004:
 				same.append(a + "/" + b)
 	print("INFO alike: ", same)
+
+## Waits for the whole move, the way there and all, and a little more.
+func turned(more: int) -> void:
+	var most := 60 * 20
+	while game.turning >= 0 and most > 0:
+		await wait(5)
+		most -= 5
+	await wait(more)

@@ -52,6 +52,9 @@ Pull moss → fill your bag → pour it into a cauldron with `E` → get **magic
 An ancient stone golem about 150 m long, asleep on his back and partly sunk into the earth. Modelled in Meshy (`source_assets/`), cut into regions by script: hands, forearms, upper arms, legs, torso, head.
 
 - The coat of moss follows every stone, thinner in the joints so his shape still reads. Purple cursed growth sits in the hollows.
+- **How he moves** (`perform` in `slice/giant.gd` and `slice/turtle.gd`, shapes in `slice/beat.gd`): he stirs and draws breath, winds up a little the wrong way, heaves, rolls, drops with a blow at 84% of the move, and settles. The rest of the limb, shoulder, chest and head follow, never at the same moment. Thud, dust and jolt come with the blow. Sitting up, he tries once, sinks back, then heaves himself up on his hands. The turtle pushes twice.
+- Nothing cuts: the view glides to where you watch (`slice/glide.gd`), the boards on screen give way, and shaking is smooth waves, never random. A slow frame holds the picture; it never leaps ahead.
+- His shoulders are one stone with his head, so his head only ever nods a little.
 - A part rolls about the middle of its joint, so the joint never comes apart. Feet stay as they lie. Stones, earth and dust fall from him while he moves.
 - The wizard asks him to turn a part. The first turn needs most of the side clean and costs power; **turning back is always free**.
 - A side that is nearly clean sheds its last scraps by itself.

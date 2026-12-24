@@ -5,6 +5,7 @@ extends CanvasLayer
 
 signal over
 
+const Beat := preload("res://slice/beat.gd")
 const Look := preload("res://slice/look.gd")
 const Wizard := preload("res://slice/wizard.gd")
 const Gargoyle := preload("res://slice/gargoyle.gd")
@@ -179,11 +180,11 @@ func update(delta: float) -> void:
 	# what happens
 	_dark(smoothstep(13.0, 17.5, t) * (1.0 - smoothstep(26.0, 31.0, t)))
 	var fall := clampf((t - 22.0) / 3.6, 0.0, 1.0)
-	fall = fall * fall
+	fall = Beat.fall(0.0, 1.0, fall) - 0.02 * Beat.swell(25.6, 26.4, t)   # down on his back, and one small bounce
 	if t < 28.0:
 		# he holds his head up to look over the valley, and it sinks as he goes
-		game.hand._nod = (0.92 + sin(t * 0.5) * 0.03) * (1.0 - fall)
-		game.hand.sit(1.0 - fall)
+		game.hand._nod = (0.07 + sin(t * 0.5) * 0.03) * (1.0 - fall)
+		game.hand._sit_to(1.0 - fall)
 		_moss(clampf((t - 19.6) / 6.8, 0.0, 0.999))
 	elif not _told.has("grown"):
 		_told.grown = true
@@ -191,8 +192,7 @@ func update(delta: float) -> void:
 		game.hand.sit(0.0)
 		_moss(1.0)
 	var open := 1.0 - smoothstep(20.5, 23.5, t)
-	if t > 9.6 and t < 9.85:                 # one slow blink
-		open = 0.1
+	open *= 1.0 - 0.92 * pow(sin(PI * clampf((t - 9.5) / 0.5, 0.0, 1.0)), 2.0)   # one slow blink
 	for eye: MeshInstance3D in _eyes:
 		eye.scale = game.hand.eye_shape(open)
 		eye.visible = open > 0.03
@@ -272,7 +272,7 @@ func _film(t: float) -> void:
 			from = Vector3(98, 26, -58).lerp(Vector3(82, 34, -40), s)
 			to = Vector3(0, 34, 0).lerp(Vector3(0, 8, 22), smoothstep(0.25, 0.8, f))
 			var jolt := (1.0 - clampf((t - 25.6) / 1.2, 0.0, 1.0)) if t > 25.6 else smoothstep(21.5, 25.0, t) * 0.2
-			from += Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * jolt * 0.55
+			from += Vector3(sin(t * 31.0), sin(t * 37.0 + 1.0), sin(t * 27.0 + 2.0)) * jolt * jolt * 0.5
 		4:   # asleep, with the name of the game over him
 			from = Vector3(74, 58, -96).lerp(Vector3(56, 50, -84), s)
 			to = Vector3(0, 6, 8)

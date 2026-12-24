@@ -62,7 +62,7 @@ func finish(a: int) -> void:
 func turn(a: int) -> void:
 	game.power = maxi(game.power, game.turn_cost(a))
 	game.turn(a)
-	await wait(int(game.TURN_SECONDS * 60) + 20)
+	await turned(20)
 
 ## Every point on its own mossy surface.
 func check_features(expected: int) -> void:
@@ -247,3 +247,11 @@ func run() -> void:
 
 	print("RESULT %d failures" % failures)
 	quit()
+
+## Waits for the whole move, the way there and all, and a little more.
+func turned(more: int) -> void:
+	var most := 60 * 20
+	while game.turning >= 0 and most > 0:
+		await wait(5)
+		most -= 5
+	await wait(more)

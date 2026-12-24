@@ -278,8 +278,7 @@ func _puff(at: Vector3) -> void:
 func _giant(t: float) -> void:
 	var hand: Node3D = game.hand
 	var open := smoothstep(OPEN, OPEN + 0.7, t)
-	if t > 47.0 and t < 47.25:                   # one slow blink, at you
-		open = 0.1
+	open *= 1.0 - 0.92 * pow(sin(PI * clampf((t - 46.9) / 0.5, 0.0, 1.0)), 2.0)   # one slow blink, at you
 	for eye: MeshInstance3D in game._eyes:
 		eye.scale = hand.eye_shape(open)
 		eye.visible = open > 0.03
@@ -287,7 +286,7 @@ func _giant(t: float) -> void:
 	var lean := 0.62 * smoothstep(19.6, LAND, t) * (1.0 - smoothstep(25.2, 28.0, t)) + 0.16 * smoothstep(25.2, 28.0, t) * (1.0 - smoothstep(34.0, 37.0, t))
 	lean += 0.42 * smoothstep(37.2, 38.4, t) * (1.0 - smoothstep(41.2, 43.4, t)) - 0.12 * sin(PI * smoothstep(36.4, 38.0, t))
 	hand._lean = lean
-	hand._nod = 0.92 * smoothstep(OPEN - 0.8, OPEN + 1.2, t) - 0.30 * smoothstep(19.6, LAND, t) * (1.0 - smoothstep(25.2, 27.0, t)) + sin(t * 0.8) * 0.015
+	hand._nod = 0.07 * smoothstep(OPEN - 0.8, OPEN + 1.2, t) - 0.08 * smoothstep(19.6, LAND, t) * (1.0 - smoothstep(25.2, 27.0, t)) + sin(t * 0.8) * 0.015
 	# his right hand comes down over them; it stays until the dragon has turned
 	var guard := smoothstep(19.9, LAND, t) * (1.0 - smoothstep(25.6, 28.4, t))
 	var high := Vector3(36, 62, -62).lerp(SHIELD, pow(smoothstep(20.4, LAND, t), 1.6))

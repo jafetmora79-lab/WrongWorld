@@ -415,21 +415,16 @@ func stir(event: Dictionary) -> void:
 func _update_stir(delta: float) -> void:
 	if _stir.is_empty():
 		return
-	if game.turning >= 0:
-		_stir = {}
-		return
-	_stir_time += delta
+	# if he is asked to turn meanwhile, he lies down first, but he does lie down
+	_stir_time += minf(delta, 0.05) * (4.0 if game.turning >= 0 else 1.0)
 	var a: int = _stir.area
-	var t := clampf(_stir_time / 3.5, 0.0, 1.0)
-	var swell := sin(t * PI)
+	var t := 1.0 if game.turning >= 0 and game.turn_time >= 0.0 else clampf(_stir_time / 4.2, 0.0, 1.0)
+	var swell := pow(sin(t * PI), 2.0)
 	game.hand.stir_pose(a, swell)
-	var shake := swell * 0.05
-	game.player.camera.h_offset = randf_range(-shake, shake)
-	game.player.camera.v_offset = randf_range(-shake, shake)
+	game.player.quiver(swell * 0.04)
 	if t >= 1.0:
 		game.hand.stir_pose(a, 0.0)
-		game.player.camera.h_offset = 0.0
-		game.player.camera.v_offset = 0.0
+		game.player.quiver(0.0)
 		game.sfx.play("thud", 1.4)
 		_stir = {}
 

@@ -163,6 +163,8 @@ var _area_meter := Look.Meter.new(130, 9)
 var _seek_tip := Look.row(7)
 var _objective := Look.words("", Look.SMALL)
 var _told := 0.0
+var _middle: Control
+var _watching := 0.0                     # 1 while he moves: the boards give way, only the words stay
 var _map_side := Control.new()
 var _map: Control
 var _dial := Dial.new()
@@ -286,6 +288,7 @@ func _build_task() -> void:
 	message.custom_minimum_size = Vector2(620, 0)
 	middle.add_child(message)
 	_corner(middle, PRESET_CENTER_TOP)
+	_middle = middle
 
 func _build_map(map: Control) -> void:
 	_map = map
@@ -372,6 +375,7 @@ func prompt(key: String, text: String) -> void:
 	_prompt_text.add_theme_font_size_override("font_size", Look.WORD if text.length() < 60 else Look.SMALL)
 
 func update(magic: int, power: int, goal: Dictionary, area: int, share: float, objective: String) -> void:
+	_give_way()
 	_show_purse(magic, power)
 	_area.text = game.hand.AREAS[area].name
 	_area_share.text = "%d%%" % int(share * 100.0)
@@ -386,6 +390,13 @@ func update(magic: int, power: int, goal: Dictionary, area: int, share: float, o
 	_show_tools()
 	_show_goal(magic, goal)
 
+func _give_way() -> void:
+	var film: bool = game.turning >= 0
+	_watching = move_toward(_watching, 1.0 if film else 0.0, minf(get_process_delta_time(), 0.05) * 2.0)
+	for board: Control in [_left, _task, _map_side, _tools, _goal]:
+		board.modulate.a = 1.0 - _watching
+	_middle.offset_top = 500.0 if film else EDGE # his words go under the picture
+
 func _show_purse(magic: int, power: int) -> void:
 	# what just came in floats up beside the counter
 	if _last_magic >= 0 and magic > _last_magic:
@@ -395,7 +406,7 @@ func _show_purse(magic: int, power: int) -> void:
 		_pot.stir = 1.0
 	_last_magic = magic
 	_gain_age += get_process_delta_time()
-	_gain.modulate.a = smoothstep(1.7, 0.9, _gain_age)
+	_gain.modulate.a = smoothstep(1.7, 0.9, _gain_age) * (1.0 - _watching)
 	_gain.position = _left.position + Vector2(_purse.size.x + 12.0, 20.0 - _gain_age * 9.0)      # beside the board, never on it
 	# the counter runs up to the new number
 	_shown_magic = float(magic) if _shown_magic < 0.0 or magic < _shown_magic else move_toward(_shown_magic, magic, maxf((magic - _shown_magic) * 0.2, 1.0))

@@ -174,7 +174,37 @@ func _slide(label: String, f: float, lift := 0.0) -> void:
 func pose(a: int, f: float, rise := 0.0, twitch := 0.0) -> void:
 	var label: String = AREAS[a].turns
 	if label != "":
-		_slide(label, f, rise * 9.0 + twitch * sin(Time.get_ticks_msec() * 0.02) * 0.2)
+		_slide(label, f, rise * 9.0 + twitch * sin(_clock * 17.0) * 0.08)
+
+func act_seconds(a: int) -> float:
+	return 9.4 if a == HEAD else 8.0
+
+## He works it out in two long pushes with a rest between, the hill lifting a little
+## off the limb each time. His head looks slowly about before it lies down.
+func perform(a: int, t: float, from: float, to: float) -> float:
+	var label: String = AREAS[a].turns
+	var one := Beat.ease_to(0.14, 0.42, t)
+	var two := Beat.ease_to(0.46, 0.78, t)
+	var heft := Beat.swell(0.1, 0.46, t) * 0.7 + Beat.swell(0.42, 0.86, t)
+	var far := lerpf(from, to, 0.4 * one + 0.6 * two)
+	pose(a, Beat.unsmooth(far), 0.0, Beat.swell(0.0, 0.2, t))
+	var node: Node3D = parts[label].node
+	node.position.y += 2.6 * Beat.ease_to(0.12, 0.3, t) * (1.0 - Beat.fall(0.7, 0.84, t)) + 0.3 * Beat.swell(0.84, 0.94, t)
+	var box: AABB = parts[label].box
+	var pivot: Vector3 = box.get_center() - LIMBS[label].out * box.size.length() * 0.3
+	var look := 0.09 * (Beat.swell(0.4, 0.66, t) - Beat.swell(0.58, 0.86, t)) * (1.0 if a == HEAD else 0.35)
+	var nod_ := 0.05 * heft if a == HEAD else 0.0
+	var turned := Basis(Vector3.UP, look) * Basis(Vector3.RIGHT, nod_)
+	node.transform = Transform3D(turned, node.position + pivot - turned * pivot)
+	for shell: String in ["shell_f", "shell_b"]:
+		parts[shell].node.position.y = _rise + 0.9 * heft
+	return maxf(0.3 * Beat.swell(0.0, 0.18, t), clampf(heft, 0.0, 1.0))
+
+func settle(a: int) -> void:
+	parts[AREAS[a].turns].node.basis = Basis.IDENTITY
+	for shell: String in ["shell_f", "shell_b"]:
+		parts[shell].node.position.y = _rise
+	pose(a, float(turns[a] % 2))
 
 func moving(a: int) -> Array:
 	return [AREAS[a].turns] if AREAS[a].turns != "" else []

@@ -5,6 +5,7 @@ extends Node3D
 
 const Growth := preload("res://slice/infestation.gd")
 const MapView := preload("res://slice/map.gd")
+const Beat := preload("res://slice/beat.gd")
 
 const SHELLS := 8
 const UNIT_AREA := 0.25          # square metres of coat in one "moss"
@@ -38,6 +39,9 @@ var _upper := {}                 # "body", "head", "arm_r", "arm_l": what sits u
 var _seats := {}                 # arm side -> [shoulder, hand] at rest
 var _nod := 0.0                  # a passing lift of the head
 var _sat := 0.0
+var _heave := 0.0                # his chest rising with an effort, in radians
+var _shrug := {"r": 0.0, "l": 0.0}   # a shoulder lifting the whole of its arm
+var _clock := 0.0                # for trembling; it never leaps, even after a slow frame
 var _lean := 0.0                 # once awake: how far he bends forward over the town
 var _reach := {}                 # arm side -> {"to": where his hand goes, "much": 0..1, "twist": radians}
 
@@ -140,8 +144,10 @@ func turn_words(a: int) -> Array:
 ## Where to stand to watch an area move.
 func watch_spot(a: int) -> Vector3:
 	if AREAS[a].turns == "sit":
-		return Vector3(55, 0.1, 30)
+		return Vector3(95, 0.1, -12)             # far enough back to see all of him rise
 	var middle := centre(a)
+	if AREAS[a].turns.begins_with("forearm"):    # long, and it swings toward you
+		return Vector3(middle.x + 44.0 * signf(middle.x), 0.1, middle.z - 26.0)
 	return Vector3(middle.x + (30.0 if middle.x >= 0.0 else -30.0), 0.1, middle.z - 18.0)
 
 ## The middle of each socket, in under the brow.
@@ -163,7 +169,7 @@ func eye_shape(open: float) -> Vector3:
 	return Vector3(1.6, 0.3, lerpf(0.02, 0.9, open))
 
 func wake_pose(f: float) -> void:                # sitting up, he looks out over the town
-	nod(lerpf(0.16, 0.92, _sat) * smoothstep(0.0, 1.0, f))
+	nod(lerpf(0.16, 0.07, _sat) * smoothstep(0.0, 1.0, f))
 
 func ending_views() -> Array:
 	var face: Vector3 = centre(HEAD)
@@ -234,7 +240,13 @@ func _bed(part: Dictionary, f: float) -> Basis:
 ## Points only move: their number and order stay, so every save still fits.
 const WORN := 5.0                 # how far up a piece it reaches, in metres
 const JOINTS := {"wrist": {"across": 5.6, "of": ["hand", "forearm"], "ball": Vector3(6.4, 6.0, 4.4)},      # ball: across, up, along the arm
-	"elbow": {"across": 6.2, "of": ["forearm", "upperarm", "torso"], "ball": Vector3(6.9, 6.7, 4.6)}}
+	"elbow": {"across": 6.2, "of": ["forearm", "upperarm", "torso"], "ball": Vector3(6.9, 6.7, 4.6)},
+	"ankle": {"across": 8.4, "of": ["leg", "foot"], "ball": Vector3(8.9, 8.9, 5.0), "free": 14.0},
+	"hip": {"across": 9.6, "of": ["leg", "torso"], "ball": Vector3(10.0, 9.6, 5.4), "free": 15.0}}
+const TURNS_ON := {"hand": "wrist", "forearm": "elbow", "leg": "hip", "foot": "ankle"}
+
+static func _joint_of(part: Dictionary) -> Dictionary:
+	return JOINTS[TURNS_ON[part.name.get_slice("_", 0)]]
 
 func _round_ends(label: String, vertices: PackedVector3Array, normals: PackedVector3Array, indices: PackedInt32Array, data: PackedColorArray) -> void:
 	if _rings.is_empty():
@@ -243,9 +255,9 @@ func _round_ends(label: String, vertices: PackedVector3Array, normals: PackedVec
 		if label.get_slice("_", 0) in JOINTS[joint].of:
 			for side in ["r", "l"]:
 				if label == "torso" or label.ends_with(side):
-					_round_end(_rings[joint + "_" + side], JOINTS[joint].across, vertices, normals, indices, data)
+					_round_end(_rings[joint + "_" + side], JOINTS[joint].across, vertices, normals, indices, data, JOINTS[joint].get("free", 11.0))
 
-func _round_end(ring: Dictionary, across: float, vertices: PackedVector3Array, normals: PackedVector3Array, indices: PackedInt32Array, data: PackedColorArray) -> void:
+func _round_end(ring: Dictionary, across: float, vertices: PackedVector3Array, normals: PackedVector3Array, indices: PackedInt32Array, data: PackedColorArray, free: float) -> void:
 	var middle := Vector3.ZERO
 	for v in vertices:
 		middle += v
@@ -254,13 +266,13 @@ func _round_end(ring: Dictionary, across: float, vertices: PackedVector3Array, n
 	for i in vertices.size():
 		var off: Vector3 = vertices[i] - ring.centre
 		var deep := maxf(off.dot(into), 0.0)
-		if deep >= WORN or off.length() > 16.0:
+		if deep >= WORN or off.length() > free + 5.0:
 			continue
 		var side := off - into * off.dot(into)
 		var wide := side.length()
 		if wide > across:
 			# full strength at the cut, none further up, and none off to the side where it joins the body
-			var worn := pow(1.0 - deep / WORN, 2.0) * (1.0 - smoothstep(11.0, 15.0, wide))
+			var worn := pow(1.0 - deep / WORN, 2.0) * (1.0 - smoothstep(free, free + 4.0, wide))
 			vertices[i] += side / wide * ((across - wide) * worn + _noise.get_noise_3dv(vertices[i] * 6.0) * 0.5 * worn * minf(deep, 1.0))
 			moved[i] = true
 	# smooth light over the new shape: points in one place share a normal
@@ -283,13 +295,21 @@ func _round_end(ring: Dictionary, across: float, vertices: PackedVector3Array, n
 ## The boulder his wrist or elbow turns on. It sits in the seam between two pieces,
 ## so however they settle there is stone behind the gap and not daylight.
 func _add_knuckle(part: Dictionary) -> void:
+	var node := _boulder(_joint_of(part).ball)
+	node.basis = Basis.looking_at(part.rig.axis)
+	node.position = part.rig.pivot - part.rig.base + _sunk(part, 0.0) * 0.5
+	part.lifter.add_child(node)
+	node.create_trimesh_collision()
+	(node.get_child(0) as StaticBody3D).collision_layer = 2
+	part.knuckle = node
+
+func _boulder(size: Vector3) -> MeshInstance3D:
 	var ball := SphereMesh.new()
 	ball.radial_segments = 32
 	ball.rings = 16
 	var arrays := ball.get_mesh_arrays()
 	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
-	var size: Vector3 = JOINTS["wrist" if part.name.begins_with("hand") else "elbow"].ball
 	var tint := PackedColorArray()
 	for i in points.size():
 		normals[i] = (normals[i] / size).normalized()
@@ -308,12 +328,7 @@ func _add_knuckle(part: Dictionary) -> void:
 	var node := MeshInstance3D.new()
 	node.mesh = mesh
 	node.material_override = rock
-	node.basis = Basis.looking_at(part.rig.axis)
-	node.position = part.rig.pivot - part.rig.base + _sunk(part, 0.0) * 0.5
-	part.lifter.add_child(node)
-	node.create_trimesh_collision()
-	(node.get_child(0) as StaticBody3D).collision_layer = 2
-	part.knuckle = node
+	return node
 
 ## The boulders are mossed over like the rest of him. Nobody has to clean them:
 ## each point of one goes bare with the nearest points of the two pieces it joins.
@@ -321,7 +336,8 @@ func _coat_knuckle(part: Dictionary) -> void:
 	var node: MeshInstance3D = part.knuckle
 	var to_world: Transform3D = Transform3D(Basis.IDENTITY, part.rig.base) * node.transform
 	var middle := to_world.origin
-	var joint: Dictionary = JOINTS["wrist" if part.name.begins_with("hand") else "elbow"]
+	var joint: Dictionary = _joint_of(part)
+	var close: float = maxf(81.0, pow(joint.ball.x + 2.6, 2.0))
 	var ball := SphereMesh.new()
 	ball.radial_segments = 20
 	ball.rings = 11
@@ -343,7 +359,7 @@ func _coat_knuckle(part: Dictionary) -> void:
 		var near := PackedInt32Array()
 		for i in piece.vertices.size():
 			var off: Vector3 = piece.vertices[i] + piece.origin - middle
-			if i % 2 == 0 and piece.share[i] > 0.0 and off.length_squared() < 81.0 and absf(off.dot(part.rig.axis)) < 3.0 and piece.coat[i].x > 0.0:
+			if i % 2 == 0 and piece.share[i] > 0.0 and off.length_squared() < close and absf(off.dot(part.rig.axis)) < 3.0 and piece.coat[i].x > 0.0:
 				near.append(i)
 		if near.is_empty():
 			continue
@@ -434,9 +450,10 @@ func _add_part(label: String, area_index: int) -> void:
 		for i in count:
 			vertices[i] -= part.origin
 		part.droop = _droop(label, rig.axis, vertices)
-		part.roll.basis = _bed(part, 0.0)
+		part.lain = _bed(part, 0.0)
+		part.roll.basis = part.lain
 		part.roll.position += _sunk(part, 0.0)
-		if label.begins_with("hand") or label.begins_with("forearm"):
+		if label.get_slice("_", 0) in TURNS_ON:
 			_add_knuckle(part)
 		arrays[Mesh.ARRAY_VERTEX] = vertices
 	part.node = node
@@ -666,6 +683,10 @@ func pose(a: int, f: float, rise := 0.0, twitch := 0.0) -> void:
 	for name_ in moving(a):
 		var rig: Dictionary = parts[name_].rig
 		parts[name_].lifter.basis = Basis(rig.axis.cross(Vector3.UP).normalized(), rise * rig.rise)
+	_spin(label, f, twitch * (sin(_clock * 17.0) + 0.6 * sin(_clock * 27.0 + 1.0)) * 0.014)
+
+## Rolls one piece about its joint: `f` as in pose(), `more` radians on top.
+func _spin(label: String, f: float, more := 0.0) -> void:
 	var part: Dictionary = parts[label]
 	var rig: Dictionary = part.rig
 	# the way a real limb rolls: the top of it goes in toward his body, so the
@@ -674,7 +695,8 @@ func pose(a: int, f: float, rise := 0.0, twitch := 0.0) -> void:
 	part.roll.position = rig.pivot - rig.base + _sunk(part, f)
 	if part.has("knuckle"):
 		part.knuckle.position = rig.pivot - rig.base + _sunk(part, f) * 0.5
-	part.roll.basis = _bed(part, f) * Basis(part.droop[1], part.droop[2] * smoothstep(0.0, 1.0, f)) * Basis(rig.axis, inward * PI * f + twitch * sin(Time.get_ticks_msec() * 0.02) * 0.06)
+	part.lain = _bed(part, f) * Basis(part.droop[1], part.droop[2] * smoothstep(0.0, 1.0, f)) * Basis(rig.axis, inward * (PI * f + more))
+	part.roll.basis = part.get("wrist", Basis.IDENTITY) * part.lain
 
 ## Everything that moves when an area turns: the piece that spins, and whatever
 ## swings up with it so no joint comes apart.
@@ -689,6 +711,83 @@ func moving(a: int) -> Array:
 	if label.begins_with("leg"):
 		return [label, label.replace("leg", "foot")]
 	return []
+
+# ---------- the moves he makes when the wizard asks ----------
+
+## Seconds a move takes: the bigger the part, the slower.
+func act_seconds(a: int) -> float:
+	var label: String = AREAS[a].turns
+	return 10.0 if label == "sit" else 8.4 if label.begins_with("leg") else 7.8 if label.begins_with("forearm") else 7.2
+
+## When its weight comes down, as a share of the whole move.
+func act_lands(_a: int, _to: float) -> float:
+	return 0.84
+
+## The whole move from side `from` to side `to` (0 or 1), `t` going 0 to 1. He stirs
+## and draws breath, winds up a little the wrong way, heaves, rolls, lets the weight
+## drop, and settles. The rest of the limb, his shoulder, chest and head work along.
+## Gives back how hard he is straining, 0 to 1.
+func perform(a: int, t: float, from: float, to: float) -> float:
+	var label: String = AREAS[a].turns
+	var strain := maxf(0.3 * Beat.swell(0.0, 0.2, t), Beat.ease_to(0.12, 0.3, t) * (1.0 - Beat.ease_to(0.8, 0.88, t)))
+	if label == "sit":
+		_perform_sit(t, to)
+		return strain
+	var side := label.right(1)
+	var up := Beat.ease_to(0.16, 0.44, t) * (1.0 - Beat.fall(0.62, 0.84, t)) + 0.045 * Beat.swell(0.84, 0.93, t)
+	var wind := Beat.swell(0.16, 0.42, t)
+	var way := signf(to - from)
+	pose(a, lerpf(from, to, Beat.ease_to(0.32, 0.74, t)) - way * 0.035 * wind, up, Beat.swell(0.0, 0.24, t))
+	_heave = 0.02 * Beat.swell(0.04, 0.62, t)
+	_nod = 0.045 * Beat.swell(0.1, 0.55, t) - 0.03 * Beat.swell(0.8, 1.0, t)
+	# what follows, and never at the same moment
+	if label.begins_with("hand"):
+		_shrug[side] = 0.035 * up
+		_spin("forearm_" + side, _side_of("forearm_" + side), way * 0.3 * Beat.swell(0.3, 0.82, t))
+		curl(label, 2.6 * Beat.swell(0.06, 0.66, t) + 0.7 * Beat.swell(0.8, 1.0, t), 0.0, Vector3.UP)
+	elif label.begins_with("forearm"):
+		_shrug[side] = 0.05 * up
+		var hand := "hand_" + side
+		_spin(hand, _side_of(hand), way * (0.32 * Beat.swell(0.38, 0.9, t) - 0.12 * Beat.swell(0.2, 0.44, t)))
+		curl(hand, 1.6 * Beat.swell(0.14, 0.7, t) + 0.8 * Beat.swell(0.8, 1.0, t), 0.0, Vector3.UP)
+	elif label.begins_with("leg"):               # his foot draws up as he strains and drops with the leg
+		var foot: Dictionary = parts["foot_" + side]
+		foot.roll.basis = Basis(foot.rig.axis.cross(Vector3.UP).normalized(), 0.2 * Beat.swell(0.12, 0.8, t) - 0.07 * Beat.swell(0.8, 1.0, t))
+	sit(_sat)
+	return strain
+
+## Up: he lifts his head, tries, sinks back, and then heaves himself all the way.
+## Down: he sways, goes over, and his back meets the ground. His head comes last.
+func _perform_sit(t: float, to: float) -> void:
+	var k := 0.0
+	if to > 0.5:
+		k = 0.13 * Beat.swell(0.12, 0.4, t) + Beat.ease_to(0.32, 0.84, t) + 0.03 * Beat.swell(0.76, 1.0, t)
+		_nod = 0.13 * Beat.swell(0.04, 0.36, t) - 0.05 * Beat.swell(0.34, 0.8, t) + 0.1 * Beat.swell(0.72, 1.0, t)
+	else:
+		k = 1.0 + 0.04 * Beat.swell(0.06, 0.36, t) - Beat.fall(0.28, 0.84, t) + 0.02 * Beat.swell(0.84, 0.95, t)
+		_nod = 0.09 * Beat.swell(0.2, 0.84, t) - 0.05 * Beat.swell(0.82, 1.0, t)
+	_heave = 0.012 * Beat.swell(0.0, 0.3, t)
+	_sit_to(k)
+
+func _side_of(label: String) -> float:
+	return float(settled_side(parts[label].area_index))
+
+## The move is over: everything lies exactly where it rests.
+func settle(a: int) -> void:
+	_heave = 0.0
+	_nod = 0.0
+	_shrug = {"r": 0.0, "l": 0.0}
+	for name_: String in moving(a):
+		var part: Dictionary = parts[name_]
+		if name_.begins_with("foot"):
+			part.roll.basis = Basis.IDENTITY
+		elif part.has("roll"):
+			_spin(name_, _side_of(name_))
+		if part.has("bend"):
+			curl(name_, 0.0, 0.0)
+	pose(a, float(turns[a] % 2))
+	if not _upper.is_empty():
+		sit(_sat)
 
 # ---------- sitting up ----------
 
@@ -724,31 +823,109 @@ func _build_upper() -> void:
 				sum += v
 				n += 1
 		_seats[side] = [sum / n, _rings["wrist_" + side].centre]
+		var ball := _boulder(Vector3(9.4, 8.4, 8.4))   # stone behind the gap when his arm swings
+		ball.position = _seats[side][0]
+		_upper["arm_" + side].add_child(ball)
 
 static func _about(pivot: Vector3, turn: Basis) -> Transform3D:
 	return Transform3D(Basis.IDENTITY, pivot) * Transform3D(turn, Vector3.ZERO) * Transform3D(Basis.IDENTITY, -pivot)
 
-## 0 lying, 1 sitting: his back comes up off the ground.
+## 0 lying, 1 sitting: his back comes up off the ground. His shoulders are one stone
+## with his head, so it only ever nods a little: any more would tear his collar open.
 func sit(f: float) -> void:
 	_sat = f
-	var k := smoothstep(0.0, 1.0, f)
-	var body := _about(HIPS, Basis(Vector3.RIGHT, -SIT * k - _lean - _lift))
+	_hold(smoothstep(0.0, 1.0, f))
+
+## The same by how far his back is up; a little past 1 is leaning forward.
+func _sit_to(k: float) -> void:
+	_sat = Beat.unsmooth(k)
+	_hold(k)
+
+func _hold(k: float) -> void:
+	var body := _about(HIPS, Basis(Vector3.RIGHT, -SIT * k - _lean - _lift - _heave))
 	_upper.body.transform = body
-	_upper.head.transform = body * _about(NECK, Basis(Vector3.RIGHT, SIT * 0.65 * k - _nod + _lean * 0.35 + _lift * 0.6))
+	_upper.head.transform = body * _about(NECK, Basis(Vector3.RIGHT, -_nod + _lean * 0.1 + (_lift + _heave) * 0.6))
+	var loose := Basis(Vector3.RIGHT, -_lean - _lift - _heave)
+	var upright := _about(HIPS, Basis(Vector3.RIGHT, -SIT) * loose)
 	for side in ["r", "l"]:
-		# the arm swings from the shoulder so the hand stays on the ground
+		# from lying beside him to propping him up, in one steady swing
 		var shoulder: Vector3 = _seats[side][0]
 		var reach: Vector3 = _seats[side][1] - shoulder
 		var up: Vector3 = body * shoulder
-		var down := clampf((5.0 - up.y) / reach.length(), -1.0, 1.0)
-		var out := Vector3(signf(shoulder.x) * 0.35, 0.0, -0.6).normalized() * sqrt(1.0 - down * down)
-		var want := Vector3(out.x, down, out.z).normalized()
-		var carried: Vector3 = (body.basis * reach).normalized()
-		var swing := Basis.IDENTITY.slerp(Basis(Quaternion(carried, want)), k)
-		var held: Basis = swing * body.basis
+		var held := loose.slerp(_propped(shoulder, reach, upright), clampf(k, 0.0, 1.0))
+		_bend_wrist(side, clampf(k, 0.0, 1.0))
+		if _shrug[side] != 0.0:
+			held = Basis(reach.cross(Vector3.UP).normalized(), _shrug[side]) * held
 		if _reach.has(side):
 			held = _reach_out(side, up, held)
 		_upper["arm_" + side].transform = Transform3D(held, up) * Transform3D(Basis.IDENTITY, -shoulder)
+
+## How an arm is held when he sits: down and out, with the hand on the ground.
+func _propped(shoulder: Vector3, reach: Vector3, body: Transform3D) -> Basis:
+	var up: Vector3 = body * shoulder
+	var down := clampf((5.0 - up.y) / reach.length(), -1.0, 1.0)
+	var out := Vector3(signf(shoulder.x) * 0.35, 0.0, -0.6).normalized() * sqrt(1.0 - down * down)
+	var want := Vector3(out.x, down, out.z).normalized()
+	return Basis(Quaternion((body.basis * reach).normalized(), want)) * body.basis
+
+const WRIST := 10                 # steps from lying to sitting
+var _wrists := {}                 # which way up a hand lies -> how far it bends at each step
+
+## His wrist gives as he sits up, so that he leans on his fingers instead of
+## driving them into the earth.
+func _bend_wrist(side: String, k: float) -> void:
+	var hand: Dictionary = parts["hand_" + side]
+	var key := "%s%d" % [side, int(_side_of("hand_" + side))]
+	if k > 0.0 and not _wrists.has(key):
+		_wrists[key] = _plan_wrist(hand, side)
+	var angle := 0.0
+	if k > 0.0:
+		var steps: PackedFloat32Array = _wrists[key]
+		var x := k * WRIST
+		var i := mini(int(x), WRIST - 1)
+		angle = cubic_interpolate(steps[i], steps[i + 1], steps[maxi(i - 1, 0)], steps[mini(i + 2, WRIST)], x - i)
+		if _reach.has(side):
+			angle *= 1.0 - _reach[side].much
+	hand.wrist = Basis(hand.droop[1], angle)
+	hand.roll.basis = hand.wrist * hand.lain
+
+## How far the hand must bend at each step for its lowest point to stay as deep in
+## the ground as it lies now.
+func _plan_wrist(hand: Dictionary, side: String) -> PackedFloat32Array:
+	var shoulder: Vector3 = _seats[side][0]
+	var reach: Vector3 = _seats[side][1] - shoulder
+	var upright := _about(HIPS, Basis(Vector3.RIGHT, -SIT))
+	var propped := _propped(shoulder, reach, upright)
+	var points := PackedVector3Array()
+	for i in range(0, hand.vertices.size(), 40):
+		points.append(hand.lain * hand.vertices[i])
+	var joint: Vector3 = hand.lifter.position + hand.roll.position
+	var out := PackedFloat32Array()
+	var bed := 0.0
+	for n in WRIST + 1:
+		var k := n / float(WRIST)
+		var held := Basis.IDENTITY.slerp(propped, k)
+		var at: Vector3 = _about(HIPS, Basis(Vector3.RIGHT, -SIT * k)) * shoulder + held * (joint - shoulder)
+		if n == 0:
+			bed = _lowest(points, held, at)
+			out.append(0.0)
+			continue
+		var little := 0.0
+		var much := 1.9
+		for step in 9:
+			var angle := (little + much) * 0.5
+			if _lowest(points, held * Basis(hand.droop[1], angle), at) < bed:
+				little = angle
+			else:
+				much = angle
+		out.append(much)
+	return out
+
+static func _lowest(points: PackedVector3Array, turn_: Basis, at: Vector3) -> float:
+	var low := INF
+	for p in points:
+		low = minf(low, (turn_ * p).y + at.y)
+	return low
 
 ## Bends his elbow and turns the whole arm so the middle of his hand gets to a
 ## place, or as near as the arm is long.
@@ -766,14 +943,24 @@ func _reach_out(side: String, shoulder_now: Vector3, resting: Basis) -> Basis:
 	var a := above.length()
 	var b := below.length()
 	var way: Vector3 = plan.to - shoulder_now
-	var far := clampf(way.length(), absf(a - b) + 4.0, a + b - 0.1)
+	# the last of his reach comes ever more slowly, or his elbow would snap straight
+	var easy := a + b - 1.3
+	var far := maxf(way.length(), absf(a - b) + 4.0)
+	if far > easy:
+		far = easy + 1.25 * (1.0 - exp((easy - far) / 1.25))
 	var bend := acos(clampf((far * far - a * a - b * b) / (2.0 * a * b), -1.0, 1.0))
 	var hinge := above.cross(Vector3.UP).normalized()
 	var fold := Basis.IDENTITY.slerp(Basis(Quaternion(below.normalized(), above.normalized().rotated(hinge, bend))), plan.much)
 	for label in ["forearm_", "hand_"]:
 		parts[label + side].lifter.basis = fold
 	var carried := (resting * (elbow + fold * below - shoulder)).normalized()
-	var goal := Basis(way.normalized(), plan.get("twist", 0.0)) * Basis(Quaternion(carried, way.normalized())) * resting
+	# his left swings back and round, by way of a place out before him: the shortest turn
+	# flips over as the hand passes right behind where the arm hangs
+	var before := Vector3(signf(shoulder.x) * 0.6, 0.0, -0.8)
+	var turned := Basis(Quaternion(carried, way.normalized()))
+	if side == "l":
+		turned = Basis(Quaternion(before, way.normalized())) * Basis(Quaternion(carried, before))
+	var goal := Basis(way.normalized(), plan.get("twist", 0.0)) * turned * resting
 	return resting.orthonormalized().slerp(goal.orthonormalized(), plan.much)
 
 ## `much` 0 puts the arm back where it rests.
@@ -852,9 +1039,8 @@ func stir_pose(a: int, swell: float) -> void:
 	if a == HEAD:
 		nod(swell * 0.12)
 	elif AREAS[a].turns == "sit":
-		_upper.body.transform = _about(HIPS, Basis(Vector3.RIGHT, -swell * 0.02 - SIT * smoothstep(0.0, 1.0, _sat)))
-		if swell == 0.0:
-			sit(_sat)
+		_heave = swell * 0.02
+		sit(_sat)
 	elif AREAS[a].turns != "":
 		pose(a, float(turns[a] % 2), swell * 0.11, swell)
 
@@ -943,9 +1129,9 @@ func reachable(world: Vector3, normal: Vector3) -> bool:
 	return world.y > 0.2 and normal.y > -0.45
 
 ## What can be seen can be cleaned: a thumb held off the ground is worked from
-## below too, without waiting for the hand to turn.
+## below too, without waiting for the hand to turn, and so is his chin when he sits.
 func workable(part: Dictionary, world: Vector3, normal: Vector3) -> bool:
-	return reachable(world, normal) or (world.y > 0.9 and part.name.begins_with("hand"))
+	return reachable(world, normal) or (world.y > 0.9 and (part.name.begins_with("hand") or (part.name == "head" and _sat > 0.0)))
 
 func _clear(part: Dictionary, i: int) -> void:
 	part.has[i] = 0
@@ -976,10 +1162,11 @@ func _plan_fingers(part: Dictionary) -> void:
 
 ## Lifts the fingertips of a hand by up to `much` metres. Only a picture: the stone
 ## you stand on stays where it is, so it is done when nobody is near.
-func curl(label: String, much: float, when: float) -> void:
+## `way` is where to, in the hand's own space; up toward the sky if not given.
+func curl(label: String, much: float, when: float, way := Vector3.ZERO) -> void:
 	var part: Dictionary = parts[label]
 	var bend: Dictionary = part.bend.duplicate()
-	bend.merge({"curl": much, "when": when, "lift": part.node.global_basis.inverse() * Vector3.UP})
+	bend.merge({"curl": much, "when": when, "lift": way if way != Vector3.ZERO else part.node.global_basis.inverse() * Vector3.UP})
 	for mat: ShaderMaterial in [part.stone] + part.shells.slice(0, SHELLS).map(func(s): return s.material_override):
 		for key: String in bend:
 			mat.set_shader_parameter(key, bend[key])
@@ -1015,6 +1202,7 @@ func _dry(delta: float) -> void:
 		mat.set_shader_parameter("wet_count", _wet.size())
 
 func _process(delta: float) -> void:
+	_clock += minf(delta, 0.05)
 	_dry(delta)
 	for part in parts.values():
 		if part.has("over") and part.over.any(func(o): return parts[o[0]].dirty):

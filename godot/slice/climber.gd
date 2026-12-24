@@ -348,3 +348,10 @@ func _pulled(delta: float) -> void:
 				if not hit.is_empty() and hit.normal.y < WALKABLE and _may_hold(hit.normal):
 					_grab(hit)
 					return
+
+## The ground trembling under you, `much` metres at most. Smooth, so that it shakes
+## the picture without tearing it.
+func quiver(much: float) -> void:
+	var t := Time.get_ticks_msec() * 0.001
+	camera.h_offset = much * (0.6 * sin(t * 23.0) + 0.4 * sin(t * 37.0 + 1.0))
+	camera.v_offset = much * (0.6 * sin(t * 29.0 + 2.0) + 0.4 * sin(t * 41.0))

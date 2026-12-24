@@ -13,6 +13,7 @@ const Pixies := preload("res://slice/pixies.gd")
 const Arms := preload("res://slice/arms.gd")
 const Shop := preload("res://slice/shop.gd")
 const Quake := preload("res://slice/quake.gd")
+const Glide := preload("res://slice/glide.gd")
 const Features := preload("res://slice/features.gd")
 const Village := preload("res://slice/village.gd")
 const Overview := preload("res://slice/overview.gd")
@@ -47,7 +48,8 @@ const TOOLS := Upgrades.EQUIPMENT
 const FIRST_TURN_CLEAN := 0.7
 const DONE_CLEAN := 0.90          # past this the last scraps drop off
 const TURN_PRICE := 0.25          # of the moss on the side facing up
-const TURN_SECONDS := 7.0
+const TURN_SECONDS := 7.0          # how long his words stay up
+const LAND_SHAKE := 1.1
 const RUNE_AFTER := 1            # restored areas before cauldrons can carry you
 const RESTORE_BONUS := 150
 const SPICES := ["spice1", "spice2", "spice3", "spice4", "spice5"]
@@ -92,7 +94,11 @@ var finished: Array = []          # per area: [side 0 done, side 1 done]
 var restored := 0                 # areas finished
 var awake := false
 var turning := -1                 # which area is moving
-var turn_time := 0.0
+var turn_time := 0.0              # below 0 you are still on your way to watch
+var glide := Glide.new()
+var _thudded := false
+var _wizard_to := Vector3.INF
+var _woke_from := Transform3D()
 var autosave := true
 var save_path := SAVE
 var base_path := SAVE            # the first slot; the others are named after it
@@ -199,6 +205,7 @@ func _ready() -> void:
 	cleaning.setup(self)
 	rack.setup(self)
 	add_child(quake)
+	add_child(glide)
 	add_child(features)
 	features.setup(self)
 	add_child(village)
@@ -465,6 +472,7 @@ func _process(delta: float) -> void:
 	elif pressed and near_wizard():
 		ask_wizard()
 		pressed = false
+	glide.update(minf(delta, 0.05))
 	_update_turn(delta)
 	_update_ending(delta)
 	var can_use := turning < 0 and _ending == null and not shop.visible and not near_bench() and not near_wizard() and not cleaning.arms.pouring()
@@ -1143,47 +1151,86 @@ func turn(a: int) -> void:
 			_gain(int(pile.count))
 			pile.node.queue_free()
 			piles.erase(pile)
+	var eye: Transform3D = player.camera.global_transform
+	_take_places(a)
+	say(hand.turn_words(a)[1], TURN_SECONDS)
+	_thudded = false
+	player.frozen = true
+	# you are led to where it can be seen before he stirs
+	turn_time = -glide.start(eye, player.camera.fov, player.camera)
+
+## Where you and the wizard stand to watch. If he is already near the place he stays
+## where he is and you step back beside him; otherwise he is there when you arrive.
+func _take_places(a: int) -> void:
 	var middle: Vector3 = hand.centre(a)
 	var spot: Vector3 = hand.watch_spot(a)
 	var out := 1.0 if middle.x >= 0.0 else -1.0
+	var beside := Vector3(-out * 7.0, -0.1, 3.4)
+	var wizard: Node3D = scenery.wizard
+	var stands: Vector3 = wizard.position + wizard._stroll
+	var back := Vector3(stands.x, 0.0, stands.z) - beside
+	_wizard_to = Vector3.INF
+	if back.distance_to(spot) < 16.0 and _clear_view(back, middle):
+		spot = back
+	else:
+		_wizard_to = spot + beside
 	player.position = spot
 	player.velocity = Vector3.ZERO
 	player.rotation.y = atan2(-(middle.x - spot.x), -(middle.z - spot.z))
-	player.camera.rotation.x = 0.14 if a != 6 else 0.4
-	scenery.wizard.position = spot + Vector3(-out * 7.0, -0.1, 3.4)
-	say(hand.turn_words(a)[1], TURN_SECONDS)
-	sfx.play("quake")
-	var pieces: Array = hand.moving(a).map(func(n): return hand.parts[n])
-	quake.start(pieces)
+	player.camera.rotation.x = 0.36 if hand.AREAS[a].turns == "sit" else 0.24
+
+## Nothing stands in the way of you, or right before your eyes.
+func _clear_view(spot: Vector3, middle: Vector3) -> bool:
+	var eyes := spot + Vector3(0, 1.65, 0)
+	var room := PhysicsShapeQueryParameters3D.new()
+	var ball := SphereShape3D.new()
+	ball.radius = 0.6
+	room.shape = ball
+	room.transform.origin = spot + Vector3(0, 1.1, 0)
+	room.exclude = [player.get_rid()]
+	var space: PhysicsDirectSpaceState3D = player.get_world_3d().direct_space_state
+	if not space.intersect_shape(room, 1).is_empty():
+		return false
+	var hit := ray(eyes, middle + Vector3(0, 4, 0))
+	return hit.is_empty() or eyes.distance_to(hit.position) > 11.0
 
 func _update_turn(delta: float) -> void:
+	delta = minf(delta, 0.05)                    # a slow frame holds the picture; it never leaps ahead
 	if _shake_left > 0.0:  # the jolt of the limb landing, dying away
-		_shake_left -= delta
-		var jolt := maxf(_shake_left, 0.0) * 0.35
-		player.camera.h_offset = randf_range(-jolt, jolt)
-		player.camera.v_offset = randf_range(-jolt, jolt)
+		_shake_left = maxf(_shake_left - delta, 0.0)
+		player.quiver(0.3 * pow(_shake_left / LAND_SHAKE, 2.0))
 	if turning < 0:
 		return
-	turn_time += delta
 	var a := turning
+	if turn_time < 0.0:
+		turn_time += delta
+		if _wizard_to != Vector3.INF and glide._time > glide._long * 0.5:
+			scenery.wizard.position = _wizard_to
+			_wizard_to = Vector3.INF
+		scenery.wizard.evoke(0.0, hand.centre(a))
+		if turn_time < 0.0 or glide.going:
+			turn_time = minf(turn_time, -0.001)
+			return
+		turn_time = 0.0
+		player.frozen = false
+		sfx.play("quake")
+		quake.start(hand.moving(a).map(func(n): return hand.parts[n]))
+	turn_time += delta
 	var to := float(hand.turns[a] % 2)
-	var t := turn_time / TURN_SECONDS
-	# twitch, lift, roll, settle
-	var twitch := sin(clampf(t / 0.2, 0.0, 1.0) * PI)
-	var lift := smoothstep(0.15, 0.4, t) * (1.0 - smoothstep(0.72, 0.95, t))
-	hand.pose(a, lerpf(1.0 - to, to, smoothstep(0.35, 0.75, t)), lift, twitch)
-	var strength := clampf(maxf(lift, twitch * 0.6), 0.0, 1.0)
-	var shake := 0.06 + 0.2 * strength
-	player.camera.h_offset = randf_range(-shake, shake)
-	player.camera.v_offset = randf_range(-shake, shake)
+	var t: float = minf(turn_time / hand.act_seconds(a), 1.0)
+	var strength: float = hand.perform(a, t, 1.0 - to, to)
+	if _shake_left <= 0.0:
+		player.quiver(0.02 + 0.09 * strength if t < 0.8 else 0.0)
 	quake.update(delta, strength)
 	scenery.wizard.evoke(t, hand.centre(a))
-	if turn_time >= TURN_SECONDS:
-		turning = -1
-		hand.pose(a, to)
+	if not _thudded and t >= hand.act_lands(a, to):   # the blow, the dust and the thud all at once
+		_thudded = true
 		quake.land()
-		_shake_left = 0.9
+		_shake_left = LAND_SHAKE
 		sfx.play("thud")
+	if t >= 1.0:
+		turning = -1
+		hand.settle(a)
 		scenery.wizard.go_to(scenery.wizard_home)
 		say(hand.turn_words(a)[2], 4.0)
 		sfx.play("pull", 0.3)
@@ -1250,6 +1297,7 @@ func wake() -> void:
 	sfx.play("rumble", 0.6)
 	hand.wake_pose(0.0)
 	_give_eyes(0.0)
+	_woke_from = player.camera.global_transform
 	_ending = Camera3D.new()
 	_ending.far = 900.0
 	_ending.cull_mask &= ~MapView.PAINT
@@ -1301,6 +1349,10 @@ func _update_ending(delta: float) -> void:
 	var from: Vector3 = views[0].lerp(views[2], away)
 	var to: Vector3 = views[1].lerp(views[3], away)
 	_ending.look_at_from_position(from, to)
+	if guardian != 1 and t < 3.0:                # from your own eyes to his face, without a cut
+		var leave := smoothstep(0.0, 3.0, t)
+		_ending.global_transform = _woke_from.interpolate_with(_ending.global_transform, leave)
+		_ending.global_position.y += 26.0 * sin(PI * leave)
 	hand.wake_pose(smoothstep(6.0, 12.0, t) if guardian != 1 else 1.0)
 	if t > 14.0:
 		_end_panel.visible = true
@@ -1313,11 +1365,11 @@ func _update_ending(delta: float) -> void:
 			reload(true)
 			return
 		_end_panel.visible = false
+		glide.start(_ending.global_transform, _ending.fov, player.camera)
 		_ending.queue_free()
 		_ending = null
 		day.rush = 1.0
 		player.frozen = false
-		player.camera.make_current()
 
 # ---------- guidance ----------
 

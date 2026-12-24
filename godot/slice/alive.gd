@@ -66,13 +66,15 @@ func _curl(delta: float) -> void:
 			var a: int = game.hand.parts[label].area_index
 			var off := _off(label)
 			if off > 7.0 and off < 60.0 and game.hand.clean_share(a, game.hand.settled_side(a)) > 0.3:
-				_dream = {"part": label, "time": 0.0}
+				_dream = {"part": label, "time": 0.0, "much": 0.0, "broken": false}
 		return
 	_dream.time += delta
 	var t: float = _dream.time / 4.5
-	var gone: bool = t >= 1.0 or _busy() or _off(_dream.part) < 4.0
-	game.hand.curl(_dream.part, 0.0 if gone else sin(PI * t) * 0.75, _dream.time)
-	if gone:
+	if _busy() or _off(_dream.part) < 4.0:        # the dream breaks off and his fingers sink back
+		_dream.broken = true
+	_dream.much = move_toward(_dream.much, 0.0 if t >= 1.0 or _dream.broken else pow(sin(PI * t), 2.0) * 0.75, delta * 0.9)
+	game.hand.curl(_dream.part, _dream.much, _dream.time)
+	if _dream.much <= 0.0 and (t > 0.5 or _dream.broken):
 		_dream = {}
 
 # ---------- birds ----------

@@ -546,7 +546,7 @@ func run() -> void:
 	var cost: int = game.turn_cost(0)
 	await ask_wizard_with_key()
 	check(game.turning == 0 and game.power >= 5000 - cost and game.power < 5200 - cost, "the wizard starts the turn and takes %d power" % cost)
-	await wait(int(game.TURN_SECONDS * 60) + 30)
+	await turned(30)
 	check(game.turning < 0 and hand.settled_side(0) == 1, "the hand has turned over")
 	check(moss_count() == kept, "no moss was gained or lost by turning")
 	target = await find_target(4.5)
@@ -573,7 +573,7 @@ func run() -> void:
 		var count := all_moss()
 		game.power = 10000
 		game.turn(a)
-		await wait(int(game.TURN_SECONDS * 60) + 30)
+		await turned(30)
 		var now: Transform3D = moving.node.global_transform
 		var low_was := INF
 		var low_now := INF
@@ -706,7 +706,7 @@ func run() -> void:
 			if side == 1:
 				game.power = 100000
 				game.turn(a)
-				await wait(int(game.TURN_SECONDS * 60) + 30)
+				await turned(30)
 			clean(a, side, game.DONE_CLEAN)
 			await wait(5)
 		check(game.done(a), "%s can be finished" % hand.AREAS[a].name)
@@ -741,3 +741,11 @@ func run() -> void:
 	DirAccess.remove_absolute("user://game_test.json.bak")
 	print("RESULT %d failures" % failures)
 	quit(failures)
+
+## Waits for the whole move, the way there and all, and a little more.
+func turned(more: int) -> void:
+	var most := 60 * 20
+	while game.turning >= 0 and most > 0:
+		await wait(5)
+		most -= 5
+	await wait(more)

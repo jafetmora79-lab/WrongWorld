@@ -26,8 +26,13 @@ func _ready() -> void:
 	_stones = _solid(170, 2.6, 1.3, Color(0.42, 0.33, 0.24), 0.45, 1.8)
 	_dirt = _solid(700, 2.2, 0.45, Color(0.19, 0.11, 0.05), 0.5, 1.6)
 	_haze = _dust(140, 3.0, 7.0, Color(0.55, 0.45, 0.32, 0.7))
-	_ground = _dust(170, 3.2, 12.0, Color(0.50, 0.40, 0.28, 0.75))
-	_burst = _dust(200, 3.5, 13.0, Color(0.56, 0.46, 0.33, 0.85))
+	_ground = _dust(170, 3.2, 12.0, Color(0.50, 0.40, 0.28, 0.5))
+	_burst = _dust(200, 3.5, 13.0, Color(0.56, 0.46, 0.33, 0.42))
+	var billow := Curve.new()                    # it wells up from the ground and thins out
+	billow.add_point(Vector2(0.0, 0.25))
+	billow.add_point(Vector2(0.35, 0.8))
+	billow.add_point(Vector2(1.0, 1.0))
+	_burst.scale_amount_curve = billow
 	_burst.one_shot = true
 	_burst.explosiveness = 0.92
 	_burst.initial_velocity_min = 4.0

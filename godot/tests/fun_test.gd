@@ -1,6 +1,6 @@
 extends SceneTree
 
-const POINTS := 2349634495            # the giant's points, in order
+const POINTS := 1432677048            # the giant's points, in order
 ## What breaks up the work: surprises, lost things, oddities, the rhythm, the clap
 ## and the wizard who comes to you.
 ##     godot --headless --path godot --fixed-fps 60 -s tests/fun_test.gd
@@ -309,9 +309,10 @@ func _walks(mage: Node3D) -> bool:
 func alive_and_drawn() -> void:
 	var h: Node3D = game.hand
 	# a save says which point of the stone is clean by its number: new import settings must not renumber them
+	# (the points as they are read, before the joints are worn round: that moves them but keeps their numbers)
 	var order := []
 	for label: String in h.parts:
-		order.append([label, hash(h.parts[label].vertices)])
+		order.append([label, hash(h._mesh_arrays(label)[Mesh.ARRAY_VERTEX]), h.parts[label].vertices.size()])
 	check(hash(order) == POINTS, "his points are numbered as in every save (%d)" % hash(order))
 	var a: Node = game.alive
 	var rest: Transform3D = h._upper.body.transform
@@ -341,7 +342,7 @@ func alive_and_drawn() -> void:
 	bird._process(0.1)
 	check(bird._mood == "go", "and is off when you come near")
 	game.player.global_position = Vector3(70, 1, -40)
-	a._dream = {"part": "hand_r", "time": 0.0}
+	a._dream = {"part": "hand_r", "time": 0.0, "much": 0.0, "broken": false}
 	a._curl(2.0)
 	check(h.parts.hand_r.stone.get_shader_parameter("curl") > 0.3, "his fingers curl in a dream")
 	a._curl(4.0)

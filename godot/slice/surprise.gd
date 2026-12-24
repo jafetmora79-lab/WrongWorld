@@ -299,8 +299,7 @@ func _run(delta: float) -> void:
 				_hits = 1
 				_sneeze()
 			var shake := 0.12 * maxf(1.0 - absf(time - 2.7) / 0.7, 0.0)
-			game.player.camera.h_offset = randf_range(-shake, shake)
-			game.player.camera.v_offset = randf_range(-shake, shake)
+			game.player.quiver(shake)
 		"hen":
 			var over: Vector3 = _thing.global_position + Vector3(0, 2.5, 0)
 			var hit: Dictionary = game.ray(over, over + Vector3(0, -8, 0))
@@ -614,8 +613,7 @@ func _oddities(delta: float) -> void:
 	if _giggle > 0.0:
 		_giggle -= delta
 		var shake := 0.05 * sin(clampf(_giggle, 0.0, 1.0) * PI * 0.5)
-		game.player.camera.h_offset = randf_range(-shake, shake) if _giggle > 0.0 else 0.0
-		game.player.camera.v_offset = randf_range(-shake, shake) if _giggle > 0.0 else 0.0
+		game.player.quiver(shake if _giggle > 0.0 else 0.0)
 	_pester_in -= delta
 	if _pester_in <= 0.0:
 		_pester = 0
