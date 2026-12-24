@@ -315,6 +315,12 @@ func spray(at: Vector3, way: Vector3, up: Vector3, long: float, wide: float, col
 		var a := k + r * 2
 		order.append_array([a, a + 2, a + 1, a + 1, a + 2, a + 3])
 
+## The same card, cut into a bough of needles.
+func needles(at: Vector3, way: Vector3, up: Vector3, long: float, wide: float, colour: Color, sway := 0.0, light := Vector3.UP) -> void:
+	spray(at, way, up, long, wide, colour, sway, light)
+	for n in range(cards.size() - (4 if coarse else 6), cards.size()):
+		cards[n].x += 2.0
+
 ## A dome of leaves with shadow inside it.
 func bush(at: Vector3, size: Vector3, count: int, colour: Color, long: float, flower := Color(0, 0, 0, 0)) -> void:
 	for n in 5:
@@ -360,12 +366,15 @@ func fern(at: Vector3, tall: float, fronds: int, colour: Color) -> void:
 			before = here
 
 ## Ivy over a wall. `at` is the foot of it, `right` along the wall, `out` off it.
-func ivy(at: Vector3, right: Vector3, out: Vector3, wide: float, tall: float, count: int) -> void:
+func ivy(at: Vector3, right: Vector3, out: Vector3, wide: float, tall: float, count: int, bloom := Color(0, 0, 0, 0)) -> void:
 	for n in count:
 		var u := rng.randf_range(-1.0, 1.0)
 		var reach := tall * (0.55 + 0.3 * sin(u * 5.0 + wide * 3.0) + 0.2 * sin(u * 11.0)) * (1.0 - u * u * 0.6)
 		var h := rng.randf() * reach
-		var from := at + right * u * wide * 0.5 + Vector3(0, h, 0) + out * rng.randf_range(0.02, 0.1)
-		var way := Vector3(0, -1, 0) + right * rng.randf_range(-0.8, 0.8) + out * rng.randf_range(0.15, 0.7)
-		var tone := rng.randf_range(0.6, 1.2) * lerpf(0.75, 1.1, h / tall)
-		leaf(from, way, out, rng.randf_range(0.13, 0.24), 0.17, Color(0.13 * tone, 0.24 * tone, 0.05 * tone), 0.12, (out + Vector3.UP * 0.5).normalized())
+		var from := at + right * u * wide * 0.5 + Vector3(0, h, 0) + out * rng.randf_range(0.05, 0.14)
+		var way := Vector3(0, rng.randf_range(-1.0, 0.5), 0) + right * rng.randf_range(-0.9, 0.9) + out * rng.randf_range(0.05, 0.35)
+		var tone := rng.randf_range(0.7, 1.25) * lerpf(0.75, 1.15, h / tall)
+		spray(from, way, out, rng.randf_range(0.34, 0.55), 0.32, Color(0.17 * tone, 0.31 * tone, 0.06 * tone), 0.10, (out + Vector3.UP * 0.5).normalized())
+		if bloom.a > 0.0 and n % 2 == 0:
+			for p in 5:
+				leaf(from + out * 0.12, right * cos(p * 1.257) + Vector3(0, sin(p * 1.257), 0), out, 0.085, 0.08, Color(bloom.srgb_to_linear() * rng.randf_range(0.85, 1.15), 1.0), 0.1, out)

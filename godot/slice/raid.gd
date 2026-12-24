@@ -223,7 +223,7 @@ func _on_roof(h: Dictionary, kit: Kit) -> Node3D:
 	var node := MeshInstance3D.new()
 	node.mesh = kit.mesh(Kit.material(0.0))
 	node.visibility_range_end = 120.0
-	node.transform = Transform3D(Basis(Vector3.UP, h.turn), h.at) * Kit.put(Vector3(0, roof[0] + roof[2] * 0.60, roof[1] * 0.20), Vector3(atan2(roof[2], roof[1] * 0.5), 0, 0)) * Transform3D(Basis(), Vector3(0, 0.19, 0))
+	node.transform = Transform3D(Basis(Vector3.UP, h.turn), h.at) * Kit.put(Vector3(0, roof[0] + roof[2] * Houses.hang(0.40), roof[1] * 0.20), Vector3(atan2(roof[2] * 1.08, roof[1] * 0.5), 0, 0)) * Transform3D(Basis(), Vector3(0, 0.19, 0))
 	add_child(node)
 	return node
 

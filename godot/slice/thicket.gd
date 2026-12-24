@@ -209,7 +209,7 @@ func grow() -> void:
 				chance = maxf(chance, 0.55)
 			elif verge:
 				chance = maxf(chance * 0.7, 0.4)
-			if rng.randf() > chance or not _open(at, 0.0) or town.built(at, 0.7):
+			if rng.randf() > chance or not _open(at, 0.0) or town.built(at, 0.7) or town.trees.any(func(t): return t[0].distance_squared_to(at) < 2.6):
 				continue
 			var roll := rng.randf()
 			var kind := 3

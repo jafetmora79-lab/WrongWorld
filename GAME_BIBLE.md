@@ -130,6 +130,11 @@ No prestige reset, no respawning moss, one currency.
   his stone (`slice/sign.gd`, pictures from `assets/make_signs.py`). Clear the moss
   and wash them off with the moon sponge, which comes out by itself. The curse's
   own signs glow through the moss. Binding and root signs hold a limb until clean.
+- **Look of the land:** storybook, and nothing flat-shaded. Trees (`slice/trees.gd`) are six
+  kinds (spruce, oak, birch, poplar, apple, blossom), each in three finenesses by distance.
+  Houses (`slice/houses.gd`, `SHAPES`) are eight designs with curved, sagging roofs, thatch or
+  round tiles, gables, dormers and stair towers. The mountains (`scenery.upland`) are one
+  worn-down range with woods, rock and snow (`shaders/mountain.gdshader`).
 - **Town** (`slice/village.gd`): six stages, each with a perk.
 - **Maps** (corner and `M`): a second camera looks straight down (`slice/map.gd`);
   growth is painted red and clean stone green, live. **Saves** (version 4) hold both guardians; older saves load

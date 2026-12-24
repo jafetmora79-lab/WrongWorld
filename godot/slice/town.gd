@@ -6,6 +6,7 @@ extends Node3D
 const Kit := preload("res://slice/kit.gd")
 const Houses := preload("res://slice/houses.gd")
 const Folk := preload("res://slice/folk.gd")
+const Trees := preload("res://slice/trees.gd")
 const Hen := preload("res://slice/hen.gd")
 
 const SQUARE := Vector3(81, 0, -72)
@@ -120,7 +121,7 @@ func _place_homes() -> void:
 		var far := Kit.new(k + 11)
 		far.plain = true
 		Houses.home(far, null, wide, deep, 2 if k in [1, 4, 6] else 1, k)
-		models.append({"wide": wide, "deep": deep, "far": far.mesh(Kit.material(1.0)), "house": kit.mesh(Kit.material(1.0)), "ivy": leafy.mesh(Kit.leaves()), "smoke": smoke, "roof": kit.get_meta("roof"), "door": kit.get_meta("door"), "blocks": kit.blocks})
+		models.append({"wide": wide, "deep": deep, "far": far.mesh(Kit.material(1.0)), "house": kit.mesh(Kit.material(1.0)), "ivy": leafy.mesh(Kit.leaves()), "smoke": smoke, "roof": kit.get_meta("roof"), "door": kit.get_meta("door"), "front": kit.get_meta("front"), "blocks": kit.blocks})
 	var next := 0
 	for path: Array in [[street, 40.0, 205.0, 2.5], [lane, 7.0, 47.0, 1.9]]:
 		for side in [1.0, -1.0]:
@@ -174,7 +175,7 @@ func _home(model: Dictionary, at: Vector3, turn: float, n: int) -> void:
 			node.visibility_range_end = 62.0
 		root.add_child(node)
 	Kit.harden(root, model.blocks)
-	homes.append({"at": at, "turn": turn, "wide": model.wide, "deep": model.deep, "root": root, "roof": model.roof, "door": root.transform * Vector3(model.door, 0, model.deep * 0.5 + 0.7)})
+	homes.append({"at": at, "turn": turn, "wide": model.wide, "deep": model.deep, "root": root, "roof": model.roof, "front": model.front, "door": root.transform * Vector3(model.door, 0, model.deep * 0.5 + 0.7)})
 	if n % 3 == 0:
 		smoke(root, model.smoke)
 
@@ -223,18 +224,20 @@ func _furnish() -> void:
 		var d: float = h.deep * 0.5
 		var inside := Transform3D(Basis(Vector3.UP, h.turn), h.at)
 		if n % 2 == 0:
-			Houses.logs(kit, Kit.put(Vector3(-w - 0.55, 0, -0.4), Vector3(0, PI * 0.5, 0)), d * 1.2)
+			Houses.logs(kit, Kit.put(Vector3(-w - 0.62, 0, -d * 0.45), Vector3(0, PI * 0.5, 0)), d * 1.0)
 		else:
-			Houses.barrel(kit, Vector3(w + 0.55, 0, d - 0.6))
-			Houses.barrel(kit, Vector3(w + 0.6, 0, d - 1.45), 0.85)
-			Houses.crate(kit, Vector3(w + 0.55, 0, d - 2.3), 0.6, Color("b8452f") if n % 4 == 1 else Color(0, 0, 0, 0))
+			var z := d - (2.4 if _front(h, w) > 0.0 else 0.6)      # not where the tower stands
+			Houses.barrel(kit, Vector3(w + 0.62, 0, z))
+			Houses.barrel(kit, Vector3(w + 0.66, 0, z - 0.85), 0.85)
+			Houses.crate(kit, Vector3(w + 0.62, 0, z - 1.7), 0.6, Color("b8452f") if n % 4 == 1 else Color(0, 0, 0, 0))
 		var bed := -w * 0.62 if n % 2 == 1 else w * 0.62      # flowers under the window
 		for k in 9:
-			var at := Vector3(bed + (k - 4) * 0.16, 0.0, d + 0.24 + 0.09 * (k % 2))
+			var at := Vector3(bed + (k - 4) * 0.16, 0.0, d + _front(h, bed + (k - 4) * 0.16) + 0.24 + 0.09 * (k % 2))
 			leafy.fern(at, 0.17, 4, Color(0.18, 0.33, 0.08))
 			leafy.ball(Vector3(0.045, 0.035, 0.045), at + Vector3(0, 0.20 + 0.04 * (k % 3), 0), Houses.BLOOMS[(n + k) % Houses.BLOOMS.size()], 6)
 		if n % 3 == 1:
-			Houses.seat(kit, Kit.put(Vector3(-w * 0.55 if n % 2 == 0 else w * 0.5, 0, d + 0.75)))
+			var x := -w * 0.55 if n % 2 == 0 else w * 0.5
+			Houses.seat(kit, Kit.put(Vector3(x, 0, d + 0.75 + _front(h, x) * 0.8)))
 		# a garden behind, if the ground there is free
 		var back := inside * Vector3(0, 0, -d - 4.5)
 		if worn(back.x, back.z) < 0.02 and not built(back, 2.6):
@@ -252,7 +255,9 @@ func _furnish() -> void:
 				Houses.plot(kit, leafy, Kit.put(Vector3(0, 0, -d - 4.0)), h.wide - 0.8, 4.4)
 			else:
 				Houses.hay(kit, Vector3(w * 0.4, 0, -d - 4.6))
-				trees.append([inside * Vector3(-w * 0.5, 0, -d - 4.8), 0.62])
+				trees.append([inside * Vector3(-w * 0.5, 0, -d - 4.6), 0.85, Trees.APPLE if n % 2 == 0 else Trees.BLOSSOM])
+			if n % 3 == 0:
+				trees.append([inside * Vector3(w * 0.7, 0, -d - 6.0), 0.7, Trees.BLOSSOM if n % 2 == 0 else Trees.APPLE])
 		_add(kit, leafy, inside, 75.0)
 	# along the street
 	var kit := Kit.new(400)
@@ -280,9 +285,26 @@ func _furnish() -> void:
 	Houses.hay(kit, Vector3(69.5, 0, -93), 0.9)
 	Houses.hay(kit, Vector3(71.8, 0, -95), 1.15)
 	_add(kit, null, Transform3D(), 130.0)
-	for spot in [[Vector3(67.5, 0, -58), 0.95], [Vector3(103, 0, -80), 1.1], [Vector3(99, 0, -58), 0.9], [Vector3(70, 0, -101), 1.05], [Vector3(-6, 0, -106), 0.8], [Vector3(-64, 0, -106), 1.0], [Vector3(38, 0, -98), 0.85]]:
+	for spot in [[Vector3(67.5, 0, -58), 0.95, Trees.BIRCH], [Vector3(107.5, 0, -82), 1.3, Trees.OAK], [Vector3(99, 0, -58), 0.95, Trees.POPLAR], [Vector3(70, 0, -101), 1.1, Trees.OAK], [Vector3(-6, 0, -106), 0.8, Trees.OAK], [Vector3(-64, 0, -106), 1.0, Trees.OAK], [Vector3(38, 0, -98), 0.95, Trees.BLOSSOM],
+			[Vector3(103, 0, -62), 1.0, Trees.POPLAR], [Vector3(106, 0, -67), 0.9, Trees.POPLAR], [Vector3(75, 0, -94), 1.0, Trees.BLOSSOM]]:
 		if worn(spot[0].x, spot[0].z) < 0.02 and (not built(spot[0], 1.5) or spot[0].distance_to(SQUARE) < 40.0):
 			trees.append(spot)
+
+	# and wherever the street has room beside it
+	var rows := RandomNumberGenerator.new()
+	rows.seed = 21
+	for step in 60:
+		var by := 30.0 + step * 3.2
+		var here := street.sample_baked(by)
+		var out := (street.sample_baked(by + 1.0) - here).normalized().cross(Vector3.UP) * (1.0 if step % 2 == 0 else -1.0)
+		var at := here + out * rows.randf_range(5.2, 7.5)
+		if at.z > -86.0 or worn(at.x, at.z) > 0.02 or built(at, 2.2) or trees.any(func(t): return t[0].distance_to(at) < 6.5) or lamps.any(func(l): return l.distance_to(at) < 2.6):
+			continue
+		trees.append([at, rows.randf_range(0.7, 0.95), [Trees.POPLAR, Trees.BLOSSOM, Trees.BIRCH, Trees.APPLE, Trees.OAK][step % 5]])
+
+## How far the front of a house stands out at `x` along it.
+func _front(h: Dictionary, x: float) -> float:
+	return h.front[2] if x > h.front[0] and x < h.front[1] else 0.0
 
 func _add(kit: Kit, leafy: Kit, at: Transform3D, seen: float) -> void:
 	Kit.harden(self, kit.blocks, at)

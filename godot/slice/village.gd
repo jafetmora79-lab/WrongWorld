@@ -182,15 +182,20 @@ func _build(k: int) -> void:
 			Houses.stones(kit, Vector3(4.4, 0.4, 4.4), Transform3D(), Houses.STONE, 0.7)
 			kit.round_block(2.42, 9.0, Vector3.ZERO)
 			kit.block(Vector3(1.1, 0.8, 0.6), Kit.put(Vector3(2.65, 0.4, 1.7)))
-			kit.turned([Vector2(2.35, 0.3), Vector2(2.1, 2.8)], 12, Transform3D(), Color("8f887d"))
+			kit.turned([Vector2(2.28, 0.3), Vector2(2.03, 2.8)], 14, Transform3D(), Color("6f675c"))
+			for row in 8:                        # fieldstone, course by course
+				var r := remap(row, 0.0, 7.0, 2.30, 2.09)
+				for n in 17:
+					var a := TAU * (n + 0.5 * (row % 2)) / 17.0
+					kit.box(Vector3(TAU * r / 17.0 * 0.94, 0.29, 0.16), Kit.put(Vector3(sin(a) * r, 0.46 + row * 0.312, cos(a) * r), Vector3(-0.08, a, kit.rng.randf_range(-0.03, 0.03))), kit.vary(Color("b3a692"), 0.17))
 			kit.turned([Vector2(2.14, 2.8), Vector2(1.6, 7.0)], 12, Transform3D(), Color("e2d5b8"))
 			for y in [2.8, 4.9, 7.0]:
 				var r := remap(y, 2.8, 7.0, 2.22, 1.68)
-				kit.turned([Vector2(r - 0.02, y - 0.1), Vector2(r + 0.03, y), Vector2(r - 0.05, y + 0.1)], 12, Transform3D(), Houses.WOOD)
+				kit.turned([Vector2(r - 0.02, y - 0.1), Vector2(r + 0.03, y), Vector2(r - 0.05, y + 0.1)], 12, Transform3D(), Houses.TIMBER)
 			for n in 12:
 				var a := TAU * n / 12.0
 				var out := Vector3(sin(a), 0, cos(a))
-				kit.beam(out * 2.14 + Vector3(0, 2.8, 0), out * 1.62 + Vector3(0, 7.0, 0), 0.12, kit.vary(Houses.WOOD))
+				kit.beam(out * 2.14 + Vector3(0, 2.8, 0), out * 1.62 + Vector3(0, 7.0, 0), 0.12, kit.vary(Houses.TIMBER))
 			kit.turned([Vector2(2.0, 6.9), Vector2(1.95, 7.05), Vector2(1.2, 8.3), Vector2(0.4, 9.1), Vector2(0, 9.3)], 12, Transform3D(), Color("8a4a32"), Vector2.ONE, 0.01)
 			Houses.door(kit, Kit.put(Vector3(0, 0.3, 2.22), Vector3(-0.06, 0, 0)), Houses.PAINT[2])
 			for y in [3.9, 5.8]:
@@ -198,10 +203,10 @@ func _build(k: int) -> void:
 			for n in 4:
 				kit.ball(Vector3(0.42, 0.3, 0.3), Vector3(2.4 + n % 2 * 0.5, 0.24 + n / 2 * 0.4, 1.7), kit.vary(Color("d9cba6")), 9)
 			var sails := Kit.new(77)
-			sails.turned([Vector2(0.22, -0.9), Vector2(0.26, 0.2), Vector2(0, 0.45)], 8, Kit.put(Vector3.ZERO, Vector3(PI * 0.5, 0, 0)), Houses.WOOD)
+			sails.turned([Vector2(0.22, -0.9), Vector2(0.26, 0.2), Vector2(0, 0.45)], 8, Kit.put(Vector3.ZERO, Vector3(PI * 0.5, 0, 0)), Houses.TIMBER)
 			for arm in 4:
 				var t := Kit.put(Vector3.ZERO, Vector3(0, 0, arm * PI * 0.5 + 0.3))
-				sails.beam(t.origin, t * Vector3(0, 4.7, 0), 0.14, Houses.WOOD)
+				sails.beam(t.origin, t * Vector3(0, 4.7, 0), 0.14, Houses.TIMBER)
 				for bar in 9:
 					sails.beam(t * Vector3(-0.12, 0.9 + bar * 0.46, 0), t * Vector3(0.95, 0.9 + bar * 0.46, 0.06), 0.05, Houses.PALE)
 				sails.beam(t * Vector3(0.95, 0.9, 0.06), t * Vector3(0.95, 4.6, 0.06), 0.05, Houses.PALE)
@@ -211,14 +216,16 @@ func _build(k: int) -> void:
 			spin.tween_property(hub, "rotation:z", TAU, 14.0).from(0.0)
 		5:                                   # the hall with its bell, a statue of him, and lights
 			Houses.home(kit, null, 7.6, 5.2, 2, 9, 0.0)
+			kit.base = Kit.put(Vector3(0, 1.15, 0))      # the belfry stands on the ridge
 			for x in [-0.7, 0.7]:
 				for z in [-0.7, 0.7]:
-					kit.beam(Vector3(x, 6.4, z), Vector3(x, 10.0, z), 0.18, Houses.WOOD)
+					kit.beam(Vector3(x, 6.4, z), Vector3(x, 10.0, z), 0.18, Houses.TIMBER)
 			kit.box(Vector3(1.8, 1.4, 1.8), Kit.put(Vector3(0, 7.8, 0)), Color("e6d6b4"), true)
-			kit.box(Vector3(1.9, 0.14, 1.9), Kit.put(Vector3(0, 8.55, 0)), Houses.WOOD, true)
+			kit.box(Vector3(1.9, 0.14, 1.9), Kit.put(Vector3(0, 8.55, 0)), Houses.TIMBER, true)
 			kit.turned([Vector2(0.38, 8.85), Vector2(0.27, 9.05), Vector2(0.2, 9.4), Vector2(0, 9.5)], 12, Transform3D(), Color("c99a3a"))
-			kit.box(Vector3(2.1, 0.12, 2.1), Kit.put(Vector3(0, 9.95, 0)), Houses.WOOD, true)
+			kit.box(Vector3(2.1, 0.12, 2.1), Kit.put(Vector3(0, 9.95, 0)), Houses.TIMBER, true)
 			kit.turned([Vector2(1.5, 9.95), Vector2(0.55, 11.1), Vector2(0, 12.6)], 4, Kit.put(Vector3.ZERO, Vector3(0, PI * 0.25, 0)), Color("4f6076"))
+			kit.base = Transform3D()
 			# him, asleep on a plinth
 			var where := Kit.put(Vector3(-5.6, 0, 5.2), Vector3(0, 0.5, 0))
 			Houses.stones(kit, Vector3(2.6, 0.9, 1.6), where, Color("9a948a"))

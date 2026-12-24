@@ -4,6 +4,7 @@ extends Node3D
 const CAULDRONS := [Vector3(-38, 0, -4), Vector3(-43, 0, 55), Vector3(-30, 0, 108), Vector3(38, 0, -4), Vector3(43, 0, 55), Vector3(30, 0, 108), Vector3(0, 0, -30)]
 
 const Quality := preload("res://slice/quality.gd")
+const Trees := preload("res://slice/trees.gd")
 const Brew := preload("res://slice/brew.gd")
 const Wizard := preload("res://slice/wizard.gd")
 const CAULDRON_SIZE := 0.48
@@ -122,43 +123,86 @@ func _land() -> void:
 	var shape := CollisionShape3D.new()
 	shape.shape = WorldBoundaryShape3D.new()
 	ground.add_child(shape)
-	_mountains(250.0, 40.0, Color("263b39"), 1)
-	_mountains(350.0, 90.0, Color("3d476b"), 2)
+	_mountains()
 
-## A ring of jagged ridges around the valley, with snow on the high peaks.
-func _mountains(radius: float, tall: float, colour: Color, seed_value: int) -> void:
-	var noise := FastNoiseLite.new()
-	noise.seed = seed_value
-	noise.frequency = 0.9
-	noise.fractal_octaves = 5
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.set_smooth_group(-1)
-	var around := 180
-	var rows := [[-30.0, 0.0], [-12.0, 0.45], [0.0, 1.0], [25.0, 0.1]]
-	var point := func(k: int, row: int) -> Vector3:
-		var angle := TAU * (k % around) / around
-		var peak := tall * (0.55 + noise.get_noise_2d(cos(angle) * 6.0, sin(angle) * 6.0) * 1.1)
-		var wobble := noise.get_noise_2d(cos(angle) * 14.0 + row * 9.0, sin(angle) * 14.0)
-		var r: float = radius + rows[row][0] + wobble * 16.0
-		var h: float = maxf(peak * rows[row][1] * (1.0 + wobble * 0.5), 0.0) - (2.0 if row == 0 else 0.0)
-		return Vector3(cos(angle) * r, h, 55.0 + sin(angle) * r)
-	for k in around:
-		for row in rows.size() - 1:
-			var a: Vector3 = point.call(k, row)
-			var b: Vector3 = point.call(k + 1, row)
-			var c: Vector3 = point.call(k + 1, row + 1)
-			var d: Vector3 = point.call(k, row + 1)
-			for v in [a, b, c, a, c, d]:
-				var snow := smoothstep(tall * 0.78, tall * 0.95, v.y) if tall > 60.0 else 0.0
-				st.set_color(colour.lerp(Color("aeb4cc"), snow))
-				st.add_vertex(v)
-	st.generate_normals()
-	var mat := _mat(Color.WHITE, 1.0)
-	mat.vertex_color_use_as_albedo = true
-	mat.vertex_color_is_srgb = true
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	part(st.commit(), mat, Vector3.ZERO)
+const PEAKS_FROM := 226.0             # how far from the middle of the valley the hills begin
+const PEAKS_TO := 452.0
+var _ridges := FastNoiseLite.new()
+var _swell := FastNoiseLite.new()
+
+## The height of the land outside the valley: hills first, then the high range.
+func upland(x: float, z: float) -> float:
+	var r := Vector2(x, z - 55.0).length()
+	var hills := smoothstep(PEAKS_FROM, 275.0, r) * (9.0 + 9.0 * _swell.get_noise_2d(x * 2.2, z * 2.2))
+	var climb := pow(smoothstep(248.0, 392.0, r), 1.25)
+	var sharp := 0.0
+	for step in [Vector2(9, 0), Vector2(-9, 0), Vector2(0, 9), Vector2(0, -9), Vector2.ZERO]:      # worn round, so none ends in a needle
+		sharp += (_ridges.get_noise_2d(x + step.x, z + step.y) * 0.5 + 0.5) * 0.2         # crests like blown cloth, never cones
+	var big := _swell.get_noise_2d(x * 0.75, z * 0.75) * 0.5 + 0.5
+	var high := climb * (18.0 + 165.0 * sharp * sharp * (0.35 + big))
+	return (hills + high) * (1.0 - 0.75 * smoothstep(400.0, PEAKS_TO, r)) - 1.5 * (1.0 - smoothstep(PEAKS_FROM, PEAKS_FROM + 8.0, r))
+
+func _mountains() -> void:
+	_ridges.seed = 12
+	_ridges.frequency = 0.0068
+	_ridges.fractal_type = FastNoiseLite.FRACTAL_RIDGED
+	_ridges.fractal_octaves = 5
+	_ridges.fractal_gain = 0.42
+	_swell.seed = 4
+	_swell.frequency = 0.006
+	var around := 480
+	var deep := 34
+	var points := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var colours := PackedColorArray()
+	for row in deep + 1:
+		var r := lerpf(PEAKS_FROM, PEAKS_TO, pow(float(row) / deep, 1.1))
+		for k in around + 1:
+			var a := TAU * (k % around) / around
+			points.append(Vector3(cos(a) * r, 0, 55.0 + sin(a) * r))
+			points[-1].y = upland(points[-1].x, points[-1].z)
+	for row in deep + 1:
+		for k in around + 1:
+			var here := points[row * (around + 1) + k]
+			var east := points[row * (around + 1) + (k + 1) % around] - points[row * (around + 1) + (k - 1 + around) % around]
+			var out := points[mini(row + 1, deep) * (around + 1) + k] - points[maxi(row - 1, 0) * (around + 1) + k]
+			var n := east.cross(out).normalized()
+			normals.append(n if n.y > 0.0 else -n)
+			# hollows are darker than crests
+			var near := 0.0
+			for by in [-3, 3]:
+				near += points[row * (around + 1) + (k + by + around) % around].y * 0.25 + points[clampi(row + by / 2, 0, deep) * (around + 1) + k].y * 0.25
+			var open := clampf(0.55 + (here.y - near) * 0.055, 0.0, 1.0)
+			colours.append(Color(open, open, open))
+	# in twelve pieces, so what is behind you is not drawn
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/mountain.gdshader")
+	for piece in 12:
+		var order := PackedInt32Array()
+		var used := PackedVector3Array()
+		var used_n := PackedVector3Array()
+		var used_c := PackedColorArray()
+		var each := around / 12
+		for row in deep + 1:
+			for k in each + 1:
+				var i := row * (around + 1) + piece * each + k
+				used.append(points[i])
+				used_n.append(normals[i])
+				used_c.append(colours[i])
+		for row in deep:
+			for k in each:
+				var i := row * (each + 1) + k
+				order.append_array([i, i + each + 1, i + 1, i + 1, i + each + 1, i + each + 2])
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = used
+		arrays[Mesh.ARRAY_NORMAL] = used_n
+		arrays[Mesh.ARRAY_COLOR] = used_c
+		arrays[Mesh.ARRAY_INDEX] = order
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		mat.render_priority = 0
+		part(mesh, mat, Vector3.ZERO).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 ## Called once the giant exists: shade around him, then plants wherever he is not.
 func dress(giant: Node3D) -> void:
@@ -353,53 +397,10 @@ func _village() -> void:
 			solid.add_child(shape)
 		house.add_child(solid)
 
-## Rough-edged foliage: stacked cones for pines, clustered balls for broad trees.
-func _crown(pine: bool, seed_value: int, far := false) -> ArrayMesh:
-	var noise := FastNoiseLite.new()
-	noise.seed = seed_value
-	noise.frequency = 1.3
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.set_smooth_group(-1)
-	var shapes := []
-	if pine:
-		for tier in 4:
-			shapes.append([cylinder(0.0, 2.4 - tier * 0.42, 2.6, 6 if far else 11), Vector3(0, 2.4 + tier * 1.35, 0)])
-	else:
-		for blob in [[Vector3(0, 4.4, 0), 2.1], [Vector3(1.3, 3.6, 0.4), 1.5], [Vector3(-1.2, 3.8, -0.5), 1.6], [Vector3(0.2, 5.8, -0.2), 1.4]]:
-			var sphere := ball(blob[1])
-			sphere.radial_segments = 7 if far else 11
-			sphere.rings = 3 if far else 6
-			shapes.append([sphere, blob[0]])
-	for shape in shapes:
-		var arrays: Array = shape[0].get_mesh_arrays()
-		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-		for i in arrays[Mesh.ARRAY_INDEX]:
-			var v: Vector3 = vertices[i]
-			var at: Vector3 = v * (1.0 + noise.get_noise_3dv(v + shape[1]) * 0.45) + shape[1]
-			var shade := clampf(0.45 + (v.y + 1.3) * 0.28, 0.4, 1.15)
-			st.set_color(Color(shade, shade, shade))
-			st.add_vertex(at)
-	st.generate_normals()
-	var mesh := st.commit()
-	var mat := _mat(Color.WHITE, 1.0)
-	mat.vertex_color_use_as_albedo = true
-	mesh.surface_set_material(0, mat)
-	return mesh
-
 func _forest() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 8
-	var stem := cylinder(0.25, 0.5, 3.2, 8)
-	stem.material = _mat(Color("4a3122"))
-	var post := cylinder(0.25, 0.5, 3.2, 4)
-	post.rings = 1
-	stem.rings = 1
-	post.material = stem.material
-	var crowns := [_crown(true, 1), _crown(true, 2), _crown(false, 3)]
-	var far_crowns := [_crown(true, 1, true), _crown(true, 2, true), _crown(false, 3, true)]
 	var reach := clearing.grow(30.0)      # nobody walks further than this
-	var tints := [Color("24452e"), Color("35532b"), Color("597232")]
 	var spots := [[], [], []]
 	var total := 0
 	var clumps := FastNoiseLite.new()
@@ -415,34 +416,71 @@ func _forest() -> void:
 	for tree: Array in own:
 		spots[2].push_front(tree[0])
 		_solid(tree[0], 0.45, 4.0)
-	# in blocks, so that woods behind you, or beyond the reach of a shadow, cost nothing
-	for kind in 3:
-		var blocks := {}
-		for i in spots[kind].size():
-			var size: float = own[own.size() - 1 - i][1] if kind == 2 and i < own.size() else rng.randf_range(0.7, 1.6)
-			var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * size)
-			var at: Vector3 = spots[kind][i]
-			var key := Vector2i(floori(at.x / 50.0), floori(at.z / 50.0))
+	# in blocks, so that woods behind you cost nothing, and simpler with every step away
+	var meshes := []
+	for kind in 6:
+		meshes.append([])
+		for fine in 3:
+			meshes[kind].append(Trees.make(kind, kind + 3, fine))
+	var shades := [Color(1, 1, 1), Color(1.18, 1.08, 0.85), Color(0.86, 0.95, 1.0), Color(1.05, 1.0, 0.9)]
+	var blocks := {}
+	for group in 3:
+		for i in spots[group].size():
+			var mine: bool = group == 2 and i < own.size()
+			var at: Vector3 = spots[group][i]
+			var size: float = own[own.size() - 1 - i][1] if mine else rng.randf_range(0.8, 1.6)
+			var grove := clumps.get_noise_2d(at.x * 0.9 + 300.0, at.z * 0.9)       # like stands with like
+			var kind: int = Trees.SPRUCE if group < 2 and grove < 0.22 else Trees.BIRCH if grove > 0.10 else Trees.OAK
+			if mine:
+				var asked: Array = own[own.size() - 1 - i]
+				kind = asked[2] if asked.size() > 2 else Trees.OAK
+			var close := reach.has_point(Vector2(at.x, at.z))
+			var wide := 25.0 if close else 50.0
+			var key := [close, floori(at.x / wide), floori(at.z / wide), kind]
 			if not blocks.has(key):
 				blocks[key] = []
-			blocks[key].append([at, basis, size, tints[kind].lightened(rng.randf() * 0.18).srgb_to_linear()])
-		for key: Vector2i in blocks:
-			var middle := Vector3(key.x + 0.5, 0, key.y + 0.5) * 50.0
-			var close := reach.has_point(Vector2(middle.x, middle.z))
-			for top in [false, true]:
-				var mm := MultiMesh.new()
-				mm.transform_format = MultiMesh.TRANSFORM_3D
-				mm.use_colors = top
-				mm.mesh = (crowns if close else far_crowns)[kind] if top else stem if close else post
-				mm.instance_count = blocks[key].size()
-				for i in blocks[key].size():
-					var tree: Array = blocks[key][i]
-					mm.set_instance_transform(i, Transform3D(tree[1], tree[0] - middle + (Vector3.ZERO if top else Vector3(0, 1.6 * tree[2], 0))))
-					if top:
-						mm.set_instance_color(i, tree[3])
-				var node := MultiMeshInstance3D.new()
-				node.multimesh = mm
-				node.position = middle
-				if not close:
-					node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				add_child(node)
+			var tall := size * rng.randf_range(0.92, 1.12)
+			blocks[key].append([Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(size, tall, size)), at), shades[rng.randi() % 4]])
+	for key: Array in blocks:
+		var wide := 25.0 if key[0] else 50.0
+		var middle := Vector3(key[1] + 0.5, 0, key[2] + 0.5) * wide
+		if key[0]:
+			Quality.plant(_stand(meshes[key[3]][0], blocks[key], middle), 0.0, 58.0)
+			Quality.plant(_stand(meshes[key[3]][1], blocks[key], middle), 58.0, 110.0)
+			Quality.plant(_stand(meshes[key[3]][2], blocks[key], middle), 110.0, 4000.0)
+			var shade := _stand(meshes[key[3]][2], blocks[key], middle)      # the plain one throws the shadow for all three
+			shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+			shade.visibility_range_end = 135.0
+		else:
+			_stand(meshes[key[3]][2], blocks[key], middle)
+
+	# and up the first slopes, so the woods run into the hills
+	var slopes := {}
+	for n in 460:
+		var a := rng.randf() * TAU
+		var r := lerpf(PEAKS_FROM + 3.0, 292.0, rng.randf())
+		var at := Vector3(cos(a) * r, 0, 55.0 + sin(a) * r)
+		at.y = upland(at.x, at.z) - 0.6
+		var key := Vector2i(floori(a / TAU * 14.0), 0 if clumps.get_noise_2d(at.x, at.z) < 0.12 else 1)
+		if not slopes.has(key):
+			slopes[key] = []
+		var size := rng.randf_range(1.1, 2.1)
+		slopes[key].append([Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * size), at), shades[rng.randi() % 4]])
+	for key: Vector2i in slopes:
+		_stand(meshes[Trees.SPRUCE if key.y == 0 else Trees.OAK][2], slopes[key], slopes[key][0][0].origin)
+
+func _stand(mesh: Mesh, trees: Array, middle: Vector3) -> MultiMeshInstance3D:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = mesh
+	mm.instance_count = trees.size()
+	for i in trees.size():
+		mm.set_instance_transform(i, trees[i][0].translated(-middle))
+		mm.set_instance_color(i, trees[i][1])
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = mm
+	node.position = middle
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(node)
+	return node

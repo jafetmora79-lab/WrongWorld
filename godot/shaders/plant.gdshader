@@ -19,7 +19,19 @@ void vertex() {
 void fragment() {
 	NORMAL = FRONT_FACING ? NORMAL : -NORMAL;
 	vec3 colour = COLOR.rgb;
-	if (UV2.x > 0.5) {
+	if (UV2.x > 2.5) {
+		// a bough of needles: side twigs swept forward, shorter toward the tip
+		float along = UV2.x - 3.0;
+		float across = abs(UV2.y);
+		float reach = (1.0 - along * 0.86) * smoothstep(-0.12, 0.16, along);
+		float at = along * 9.0 - across * 3.4 + step(0.0, UV2.y) * 0.5;
+		float gap = abs(fract(at) - 0.5) * 2.0;
+		float ragged = 0.80 + 0.20 * fract(sin(floor(at) * 12.7 + COLOR.g * 91.0) * 437.5);
+		if (across > reach * ragged || gap > 0.86 - across * 0.25 && across > 0.07) {
+			discard;
+		}
+		colour *= mix(0.55, 1.45, clamp(across * 0.6 + along * 0.6, 0.0, 1.0)) * mix(1.12, 0.8, gap);
+	} else if (UV2.x > 0.5) {
 		// a spray: a twig, and pairs of pointed leaves leaning up it
 		float along = UV2.x - 1.0;
 		float across = UV2.y;
