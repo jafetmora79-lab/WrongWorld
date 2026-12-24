@@ -197,6 +197,7 @@ func _corner(node: Control, preset: LayoutPreset) -> void:
 	node.grow_vertical = GROW_DIRECTION_BEGIN if node.anchor_top == 1.0 else GROW_DIRECTION_END
 
 var _purse := Control.new()
+var _board := PanelContainer.new()        # magic and power
 var _left := Look.column(8)       # under it: the first steps, and what you carry for Bodkin
 var _pocket := PanelContainer.new()
 var _pocket_text := Look.words("", 15, Look.bold())
@@ -231,7 +232,7 @@ func _build_purse() -> void:
 	_pocket.size_flags_horizontal = SIZE_SHRINK_BEGIN
 	_pocket.add_child(_pocket_text)
 	_left.add_child(_pocket)
-	var card := PanelContainer.new()
+	var card := _board
 	_stand(card, _pot, Vector2(0, 0), Vector2(108, 98), 190, 78)
 	var rows := Look.column(-6)
 	rows.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -412,7 +413,7 @@ func _show_purse(magic: int, power: int) -> void:
 	_last_magic = magic
 	_gain_age += get_process_delta_time()
 	_gain.modulate.a = smoothstep(1.7, 0.9, _gain_age)
-	_gain.position = Vector2(256, 34.0 - _gain_age * 9.0)
+	_gain.position = Vector2(_board.position.x + _board.size.x + 10.0, 44.0 - _gain_age * 9.0)      # beside the board, never on it
 	# the counter runs up to the new number
 	_shown_magic = float(magic) if _shown_magic < 0.0 or magic < _shown_magic else move_toward(_shown_magic, magic, maxf((magic - _shown_magic) * 0.2, 1.0))
 	_magic.text = Look.number(int(_shown_magic))
