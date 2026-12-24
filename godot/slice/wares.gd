@@ -3,6 +3,7 @@ extends RefCounted
 ## bags, a potion for each ability, and pixies in jars. Each comes centred on its
 ## own middle, front toward +z, about half a metre big.
 
+const Finish := preload("res://slice/finish.gd")
 const Kit := preload("res://slice/kit.gd")
 const Upgrades := preload("res://slice/upgrades.gd")
 const BRASS := Color("c8993f")
@@ -57,6 +58,7 @@ static func make(id: String, game: Node) -> Node3D:
 		inside.rotation = SHOW[up.kind]
 	else:
 		inside = (load("res://assets/items/%s.glb" % id) as PackedScene).instantiate()
+		Finish.dress(inside)
 	out.add_child(inside)
 	var room := bounds(inside)
 	inside.position = -room.get_center()

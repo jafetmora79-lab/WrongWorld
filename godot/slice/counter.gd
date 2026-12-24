@@ -448,7 +448,9 @@ func _move(delta: float) -> void:
 		ware.position = _start.lerp(stage, s) + lift
 	var full := _big(chosen, ware.get_meta("size"))
 	ware.scale = Vector3.ONE * lerpf(minf(full, 0.62 if how != "rack" else full * 0.72), full, s)
-	ware.rotation.y = 0.0 if _time < wait else (_time - wait) * 0.95
+	var turned := maxf(_time - wait, 0.0) * 0.95
+	# a thin blade would vanish edge-on: it sways to show both its faces' shine
+	ware.rotation.y = sin(turned) * 0.9 if chosen.ends_with("scraper") else turned
 	if how == "under":
 		ware.visible = _time > wait * 0.8
 	if _time - delta < long and _time >= long:

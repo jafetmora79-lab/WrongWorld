@@ -2,6 +2,7 @@ extends Node3D
 ## The tool in your hands. Each kind of tool has its own way of taking moss off:
 ## grab, scraper, brush, rotary, vacuum, sprayer and staff.
 
+const Finish := preload("res://slice/finish.gd")
 const Upgrades := preload("res://slice/upgrades.gd")
 const Arms := preload("res://slice/arms.gd")
 const Sponge := preload("res://slice/sponge.gd")
@@ -484,14 +485,21 @@ func model(n: int) -> Node3D:
 	if id != "hands":
 		var row: Dictionary = Upgrades.EQUIPMENT[n]
 		var out: Node3D = load("res://assets/items/%s.glb" % row.get("model", id)).instantiate()
+		Finish.dress(out)
 		if row.has("tint"):
 			# the crystal and the steel take the new light; the wood only darkens
 			for mesh: MeshInstance3D in out.find_children("*", "MeshInstance3D", true, false):
 				for k in mesh.mesh.get_surface_count():
 					var was := mesh.mesh.surface_get_material(k) as BaseMaterial3D
-					var cold: bool = was != null and was.albedo_color.b >= was.albedo_color.r * 0.95
-					var colour := Color(row.tint) if cold else was.albedo_color.darkened(0.35)
-					mesh.set_surface_override_material(k, game.scenery._mat(colour, 0.35, 0.7 if cold else 0.0))
+					var mat: StandardMaterial3D = was.duplicate()
+					if was.emission_enabled:
+						mat.albedo_color = Color(row.tint).darkened(0.25)
+						mat.emission = Color(row.tint)
+					elif was.albedo_color.b >= was.albedo_color.r * 0.95:
+						mat.albedo_color = was.albedo_color.lerp(Color(row.tint), 0.45)
+					else:
+						mat.albedo_color = was.albedo_color.darkened(0.3)
+					mesh.set_surface_override_material(k, mat)
 		return out
 	return Node3D.new()           # bare hands are the arms themselves
 

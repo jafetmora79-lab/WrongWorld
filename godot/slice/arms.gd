@@ -23,7 +23,7 @@ const GRIPS := {
 	"scraper": [[Vector3(0, 0.0, 0.1), Vector3(-0.55, 0.05, -0.8), Vector3(0, -1, 0), 0.85]],
 	# the wide blade wants the other hand on its back
 	"wide": [[Vector3(0, 0.0, 0.09), Vector3(-0.45, 0.05, -0.85), Vector3(0, -1, 0), 0.85],
-		[Vector3(-0.13, -0.045, -0.2), Vector3(0.35, -0.05, -0.95), Vector3(0, -1, 0), 0.25]],
+		[Vector3(-0.15, 0.012, -0.235), Vector3(0.30, -0.18, -0.93), Vector3(0, -1, -0.2), 0.10]],
 	"brush": [[Vector3(0, 0.075, 0.03), Vector3(-0.1, -0.1, -1), Vector3(0, -1, 0), 0.4]],
 	"rotary": [[Vector3(0, 0.08, 0.03), Vector3(-0.2, -0.1, -1), Vector3(0, -1, 0), 0.55],
 		[Vector3(-0.15, -0.06, 0.02), Vector3(0.1, 0.0, -1), Vector3(1, 0, 0), 0.35]],

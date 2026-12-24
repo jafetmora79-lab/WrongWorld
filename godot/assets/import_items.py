@@ -1,9 +1,8 @@
 """Turns the equipment pack in source_assets/equipment_pack/ into game models (its pictures: make_pictures.py).
 
-    pip install bpy        (Python 3.13)
-    python3 godot/assets/import_items.py [name ...]
+    uv run --no-project --python 3.13 --with bpy --with numpy python assets/import_items.py [name ...]
 
-Held tools are turned to point forward (Blender +Y, Godot -Z), scaled to hand
+The scrapers are made in make_scrapers.py. Held tools are turned to point forward (Blender +Y, Godot -Z), scaled to hand
 size and moved so the grip sits at the origin.
 """
 import math
@@ -12,6 +11,8 @@ import sys
 
 import bpy
 from mathutils import Matrix, Vector
+
+import smooth
 
 HERE = pathlib.Path(__file__).resolve().parent
 PACK = HERE.parent.parent / "source_assets" / "equipment_pack" / "glb"
@@ -24,8 +25,6 @@ RENAME = {"quick_i": "quick1", "quick_ii": "quick2", "climb_i": "climb1", "climb
 # name: (turn about X, turn about Z in degrees, scale, grip point in the turned model before scaling)
 HELD = {
     "gloves": (0, 180, 0.3, (0.45, -0.45, 0.35)),
-    "scraper": (90, 0, 0.55, (0, -0.99, 0.05)),
-    "wide_scraper": (90, 0, 0.45, (0, -0.99, 0.05)),
     "brush": (0, 90, 0.3, (0, 0, 0.6)),
     "rotary": (0, 90, 0.3, (0, 0, 0.7)),
     "rotary2": (0, 90, 0.3, (0, 0, 0.8)),
@@ -85,6 +84,7 @@ def export_held(name, source):
     obj = joined(meshes)
     obj.data.transform(Matrix.Scale(scale, 4) @ Matrix.Translation(-Vector(grip)))
     obj.name = name
+    smooth.finish(obj)
     bpy.ops.export_scene.gltf(filepath=str(MODELS / f"{name}.glb"), use_selection=True, export_yup=True)
 
 
@@ -97,6 +97,7 @@ def export_shown(name, source):
     middle = Vector([(low[k] + high[k]) / 2 for k in range(3)])
     obj.data.transform(Matrix.Scale(size, 4) @ Matrix.Translation(-middle))
     obj.name = name
+    smooth.finish(obj)
     bpy.ops.export_scene.gltf(filepath=str(MODELS / f"{name}.glb"), use_selection=True, export_yup=True)
 
 

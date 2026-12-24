@@ -19,7 +19,7 @@ const EQUIPMENT := [
 	{"id": "sprayer2", "area": 1.42, "name": "Enchanted pressure sprayer", "price": 5050, "kind": "sprayer", "radius": 5.2, "reach": 46.0, "cooldown": 0.07, "text": "A wide crystal stream."},
 	{"id": "wind_staff", "area": 24.2, "name": "Wind staff", "price": 6200, "kind": "staff", "radius": 4.5, "reach": 36.0, "cooldown": 1.1, "text": "A gust tears moss away ahead of you."},
 	{"id": "ancient_staff", "area": 25.5, "name": "Ancient cleansing staff", "price": 7150, "kind": "staff", "radius": 7.5, "reach": 56.0, "cooldown": 1.0, "text": "The old magic. Clears hillsides."},
-	{"id": "runed_scraper", "area": 22.0, "name": "Runed stone scraper", "price": 4600, "kind": "scraper", "width": 4.5, "length": 7.0, "reach": 8.0, "cooldown": 0.8, "model": "wide_scraper", "tint": "5fd8ff", "land": 2, "text": "Mountain work: lifts a doorway of moss at a stroke."},
+	{"id": "runed_scraper", "area": 22.0, "name": "Runed stone scraper", "price": 4600, "kind": "scraper", "width": 4.5, "length": 7.0, "reach": 8.0, "cooldown": 0.8, "land": 2, "text": "Mountain work: lifts a doorway of moss at a stroke."},
 	{"id": "sun_staff", "area": 36.0, "name": "Sun staff", "price": 5100, "kind": "staff", "radius": 8.5, "reach": 60.0, "cooldown": 1.0, "model": "ancient_staff", "tint": "ffd24a", "land": 2, "text": "Noon in your hands. Even the deep curse shrinks from it."},
 	{"id": "star_sprayer", "area": 2.75, "name": "Star sprayer", "price": 10500, "kind": "sprayer", "radius": 6.0, "reach": 60.0, "cooldown": 0.07, "model": "sprayer2", "tint": "e8b8ff", "land": 2, "text": "Hoses him down with starlight."},
 ]

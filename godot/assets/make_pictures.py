@@ -23,7 +23,7 @@ BAGS = {"pouch": "pouch", "cloth_bag": "cloth_bag", "backpack": "backpack", "bac
 STEPS = 5                    # pictures of a bag from empty to full
 BAG = 208
 # where to look from, if not from the front right and above; and how far to tip the thing over
-VIEW = {"ancient_staff": ((0.3, -1, 0.15), 38), "wind_staff": ((0.3, -1, 0.15), 38), "scraper": ((0.45, -1, 0.35), 24), "wide_scraper": ((0.45, -1, 0.35), 14),
+VIEW = {"ancient_staff": ((0.3, -1, 0.15), 38), "wind_staff": ((0.3, -1, 0.15), 38), "scraper": ((0.45, -1, 0.35), 24), "wide_scraper": ((0.45, -1, 0.35), 14), "runed_scraper": ((0.45, -1, 0.35), 14),
         "cauldron": ((0.25, -1, 0.62), 0), "portable": ((0.35, -1, 0.7), 0)}
 
 
@@ -324,14 +324,20 @@ def main():
     sources = {RENAME.get(p.stem, p.stem): p.stem for p in PACK.glob("*.glb")}
     sources["greater"] = "pixie"            # the pack's own is a backpack; the upgrade is Greater pixies
     sources["spider"] = "climb_iii"         # and this one a vacuum
-    for name in sys.argv[1:] or [*sorted(sources), "cauldron", *("bag:" + b for b in BAGS)]:
+    for name in sys.argv[1:] or [*sorted(sources), "runed_scraper", "cauldron", *("bag:" + b for b in BAGS)]:
         if name.startswith("bag:"):
             bag(name[4:])
             continue
         if name == "cauldron":
             cauldron()
             continue
-        meshes = load(PACK / f"{sources[name]}.glb")
+        if name.endswith("scraper"):        # our own (make_scrapers.py), stood on end
+            meshes = load(HERE / "items" / f"{name}.glb")
+            for o in meshes:
+                o.matrix_world = Matrix.Rotation(math.radians(90), 4, "X") @ o.matrix_world
+            bpy.context.view_layer.update()
+        else:
+            meshes = load(PACK / f"{sources[name]}.glb")
         if name == "greater":
             tinted((0.55, 0.2, 1.0))
         if name == "spider":

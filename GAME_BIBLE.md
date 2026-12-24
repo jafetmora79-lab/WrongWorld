@@ -163,6 +163,13 @@ No prestige reset, no respawning moss, one currency.
 - **Less walking:** bigger bags, the wizard comes when a side is ready to turn,
   rune travel after the first part, and the last tenth of a side drops off by itself.
 
+### How the tools look (as built)
+- The three scrapers are our own (`assets/make_scrapers.py`): a blade a few
+  millimetres thick, brass socket, turned handle. The rest is the equipment pack,
+  its round parts shaded round (`assets/smooth.py`).
+- `slice/finish.gd` gives every tool and bag its surface by material name: wood grain,
+  brushed metal, leather, crystal with a slow swirl (`assets/make_finishes.py`).
+
 ### Known limitations
 - The "partial roll" is a sit-up, not a roll.
 - The head has a quiet-tool bonus, not a noise meter.
