@@ -20,6 +20,11 @@ night={
 "value": 0.0
 }
 
+walker={
+"type": "vec3",
+"value": Vector3(0, -100, 0)
+}
+
 [rendering]
 
 renderer/rendering_method="gl_compatibility"

@@ -59,6 +59,8 @@ var _rings := {}                 # joint -> {centre, normal}: where the pieces m
 var _sprig: ArrayMesh
 var _rock: ShaderMaterial
 var _noise := FastNoiseLite.new()
+var _wet: Array = []             # places lately cleaned: where, and how wet
+var _lift := 0.0                 # of his chest, while he breathes in
 
 func _ready() -> void:
 	_load_info()
@@ -376,6 +378,7 @@ func _coat_knuckle(part: Dictionary) -> void:
 		mat.shader = load("res://slice/shell.gdshader")
 		mat.set_shader_parameter("mask", part.ball_mask)
 		mat.set_shader_parameter("layer", float(s) / (SHELLS - 1))
+		mat.render_priority = SHELLS - 1 - s     # the outermost first: what it hides is never painted
 		var coat_node := MeshInstance3D.new()
 		coat_node.mesh = mesh
 		coat_node.material_override = mat
@@ -443,6 +446,9 @@ func _add_part(label: String, area_index: int) -> void:
 	var body_mesh := MeshInstance3D.new()
 	body_mesh.mesh = stone
 	body_mesh.material_override = _rock
+	if label.begins_with("hand"):                    # its own, so it can move its fingers
+		part.stone = _rock.duplicate()
+		body_mesh.material_override = part.stone
 	node.add_child(body_mesh)
 
 	var faces := PackedVector3Array()
@@ -474,6 +480,8 @@ func _add_part(label: String, area_index: int) -> void:
 			share[indices[t + k]] += piece
 
 	part.vertices = vertices
+	if part.has("stone"):
+		_plan_fingers(part)
 	part.normals = normals
 	part.share = share
 	part.coat = coat
@@ -555,6 +563,7 @@ func _add_coat(part: Dictionary, arrays: Array) -> void:
 		mat.shader = load("res://slice/shell.gdshader")
 		mat.set_shader_parameter("mask", part.texture)
 		mat.set_shader_parameter("layer", float(s) / (SHELLS - 1))
+		mat.render_priority = SHELLS - 1 - s     # the outermost first: what it hides is never painted
 		var node := MeshInstance3D.new()
 		node.mesh = mesh
 		node.material_override = mat
@@ -723,9 +732,9 @@ static func _about(pivot: Vector3, turn: Basis) -> Transform3D:
 func sit(f: float) -> void:
 	_sat = f
 	var k := smoothstep(0.0, 1.0, f)
-	var body := _about(HIPS, Basis(Vector3.RIGHT, -SIT * k - _lean))
+	var body := _about(HIPS, Basis(Vector3.RIGHT, -SIT * k - _lean - _lift))
 	_upper.body.transform = body
-	_upper.head.transform = body * _about(NECK, Basis(Vector3.RIGHT, SIT * 0.65 * k - _nod + _lean * 0.35))
+	_upper.head.transform = body * _about(NECK, Basis(Vector3.RIGHT, SIT * 0.65 * k - _nod + _lean * 0.35 + _lift * 0.6))
 	for side in ["r", "l"]:
 		# the arm swings from the shoulder so the hand stays on the ground
 		var shoulder: Vector3 = _seats[side][0]
@@ -925,6 +934,8 @@ func scrape(centre: Vector3, radius: float, facing: Vector3, allowed := Callable
 		if result.points.size() < 12 and i % 5 == 0:
 			result.points.append(part.node.global_transform * part.vertices[i])
 			result.colours.append(part.coat[i].y > 0.5)
+	if result.area > 0.0:
+		splash(centre)
 	return result
 
 ## Moss against the ground or facing it cannot be worked on until he turns.
@@ -955,7 +966,56 @@ func bare(a: int, side: int) -> void:
 					_clear(part, i)
 	left[a][side] = 0.0                          # and no crumb of rounding
 
-func _process(_delta: float) -> void:
+## Points the shaders along his fingers.
+func _plan_fingers(part: Dictionary) -> void:
+	var out: Vector3 = part.rig.axis.normalized()
+	var far := 0.0
+	for v: Vector3 in part.vertices:
+		far = maxf(far, v.dot(out))
+	part.bend = {"fingers": out, "across_hand": out.cross(Vector3.UP).normalized(), "finger_from": far * 0.45, "finger_to": far}
+
+## Lifts the fingertips of a hand by up to `much` metres. Only a picture: the stone
+## you stand on stays where it is, so it is done when nobody is near.
+func curl(label: String, much: float, when: float) -> void:
+	var part: Dictionary = parts[label]
+	var bend: Dictionary = part.bend.duplicate()
+	bend.merge({"curl": much, "when": when, "lift": part.node.global_basis.inverse() * Vector3.UP})
+	for mat: ShaderMaterial in [part.stone] + part.shells.slice(0, SHELLS).map(func(s): return s.material_override):
+		for key: String in bend:
+			mat.set_shader_parameter(key, bend[key])
+
+## His chest rises with a breath, 0 to 1. Head and arms go with it.
+func breathe(swell: float) -> void:
+	if _upper.is_empty():
+		return
+	_lift = swell * 0.011
+	sit(_sat)
+
+## Fresh stone is wet for a while.
+func splash(at: Vector3) -> void:
+	for w in _wet.size():
+		if Vector3(_wet[w].x, _wet[w].y, _wet[w].z).distance_to(at) < 1.0:
+			_wet[w].w = 1.0
+			return
+	_wet.push_front(Vector4(at.x, at.y, at.z, 1.0))
+	if _wet.size() > 10:
+		_wet.pop_back()
+
+func _dry(delta: float) -> void:
+	if _wet.is_empty():
+		return
+	for w in _wet.size():
+		_wet[w].w -= delta / 13.0
+	_wet = _wet.filter(func(w: Vector4) -> bool: return w.w > 0.0)
+	var list := _wet.duplicate()
+	while list.size() < 10:
+		list.append(Vector4.ZERO)
+	for mat: ShaderMaterial in [_rock] + parts.values().filter(func(p): return p.has("stone")).map(func(p): return p.stone):
+		mat.set_shader_parameter("wet", list)
+		mat.set_shader_parameter("wet_count", _wet.size())
+
+func _process(delta: float) -> void:
+	_dry(delta)
 	for part in parts.values():
 		if part.has("over") and part.over.any(func(o): return parts[o[0]].dirty):
 			_shade_knuckle(part)

@@ -1,14 +1,43 @@
 shader_type spatial;
 render_mode cull_disabled, specular_disabled, diffuse_lambert_wrap;
 
+global uniform vec3 walker;
+
 void vertex() {
 	vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float sway = sin(TIME * 1.6 + world.x * 0.35 + world.z * 0.27) + 0.4 * sin(TIME * 3.1 + world.z);
 	VERTEX.x += sway * 0.07 * UV.y;
+	// it leans out of your way as you push through
+	vec2 off = world.xz - walker.xz;
+	float push = (1.0 - smoothstep(0.2, 1.3, length(off))) * step(abs(world.y - walker.y - 0.5), 2.0) * min(UV.y, 1.2);
+	if (push > 0.0) {
+		vec2 out_ = normalize(off + vec2(0.001));
+		VERTEX += inverse(mat3(MODEL_MATRIX)) * vec3(out_.x, -0.55, out_.y) * push * 0.38;
+	}
 }
 
 void fragment() {
 	NORMAL = FRONT_FACING ? NORMAL : -NORMAL;
-	ALBEDO = COLOR.rgb;
+	vec3 colour = COLOR.rgb;
+	if (UV2.x > 0.5) {
+		// a spray: a twig, and pairs of pointed leaves leaning up it
+		float along = UV2.x - 1.0;
+		float across = UV2.y;
+		float reach = sin(3.1416 * (0.10 + along * 0.82)) * 0.98;
+		float out_ = abs(across) / max(reach, 0.01);
+		float at = along * 5.5 - abs(across) * 1.25 + step(0.0, across) * 0.5;
+		float gap = abs(fract(at) - 0.5) * 2.0;
+		float leaf = pow(max(4.0 * out_ * (1.0 - out_), 0.0), 0.55) * 0.95;
+		float twig = step(abs(across), 0.05) * step(along, 0.9);
+		if (gap > leaf && twig < 0.5) {
+			discard;
+		}
+		float own = fract(sin(floor(at) * 12.7 + sign(across) * 4.1 + COLOR.r * 91.0) * 437.5);
+		colour *= mix(0.62, 1.22, out_) * (0.82 + own * 0.36);
+		colour *= mix(0.80, 1.0, smoothstep(0.0, 0.16, gap));          // the rib down the middle of each
+		colour = mix(colour, colour * vec3(1.25, 1.05, 0.6), step(0.86, own) * 0.7);
+		colour = mix(colour, vec3(0.10, 0.06, 0.03), twig * step(gap, 2.0) * step(leaf, gap));
+	}
+	ALBEDO = colour;
 	ROUGHNESS = 1.0;
 }

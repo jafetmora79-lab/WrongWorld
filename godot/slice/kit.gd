@@ -9,6 +9,8 @@ var points := PackedVector3Array()
 var normals := PackedVector3Array()
 var colours := PackedColorArray()
 var uvs := PackedVector2Array()
+var cards := PackedVector2Array()  # (1 + along, across) on a spray of leaves, nothing elsewhere
+var coarse := false               # fewer and bigger leaves: for plants seen from far off
 var order := PackedInt32Array()
 ## For a body: given a place, returns [four bones, four weights].
 var skin := Callable()
@@ -96,6 +98,9 @@ func mesh(mat: Material) -> ArrayMesh:
 	arrays[Mesh.ARRAY_COLOR] = colours
 	arrays[Mesh.ARRAY_TEX_UV] = uvs
 	arrays[Mesh.ARRAY_INDEX] = order
+	if not cards.is_empty():
+		cards.resize(points.size())
+		arrays[Mesh.ARRAY_TEX_UV2] = cards
 	if not bones.is_empty():
 		arrays[Mesh.ARRAY_BONES] = bones
 		arrays[Mesh.ARRAY_WEIGHTS] = weights
@@ -273,12 +278,42 @@ func leaf(at: Vector3, way: Vector3, up: Vector3, long: float, wide: float, colo
 	var n := (base.basis * (light if light != Vector3.ZERO else up)).normalized()
 	var k := points.size()
 	_corner(base * at, n, Color(colour * 0.7, 1.0), sway * 0.7)
+	if wide > long * 0.38 and not coarse:        # a broad leaf: round shoulders and a point
+		var low := at + way * long * 0.24
+		var high := at + way * long * 0.62
+		_corner(base * (low - side * 0.9 + lift), n, Color(colour * 0.92, 1.0), sway * 0.8)
+		_corner(base * (high - side * 0.88 + lift), n, Color(colour * 1.08, 1.0), sway * 0.9)
+		_corner(base * (at + way * long), n, Color(colour * 1.2, 1.0), sway)
+		_corner(base * (high + side * 0.88 + lift), n, Color(colour * 0.92, 1.0), sway * 0.9)
+		_corner(base * (low + side * 0.9 + lift), n, Color(colour * 0.78, 1.0), sway * 0.8)
+		order.append_array([k, k + 1, k + 2, k, k + 2, k + 3, k, k + 3, k + 4, k, k + 4, k + 5])
+		return
 	_corner(base * (middle - side + lift), n, colour, sway * 0.85)
 	_corner(base * (at + way * long), n, Color(colour * 1.2, 1.0), sway)
 	_corner(base * (middle + side + lift), n, Color(colour * 0.88, 1.0), sway * 0.85)
 	order.append_array([k, k + 1, k + 2, k, k + 2, k + 3])
 
 # ---------- plants, for the leaf material ----------
+
+## A twig with leaves up both sides, on one bent card: the leaf material cuts it out.
+func spray(at: Vector3, way: Vector3, up: Vector3, long: float, wide: float, colour: Color, sway := 0.0, light := Vector3.UP) -> void:
+	way = way.normalized()
+	var side := way.cross(up)
+	side = side.normalized() * wide * 0.5 if side.length() > 0.01 else Vector3.RIGHT * wide * 0.5
+	var over := side.cross(way).normalized()
+	var n := (base.basis * light).normalized()
+	var k := points.size()
+	cards.resize(k)                              # whatever came before was no card
+	var rows := 2 if coarse else 3
+	for r in rows:
+		var t := float(r) / (rows - 1)
+		var middle := at + way * long * t - over * long * 0.22 * t * t      # it hangs over at the end
+		for s in [-1.0, 1.0]:
+			_corner(base * (middle + side * s - over * wide * 0.10), n, Color(colour * lerpf(0.72, 1.15, t), 1.0), sway * lerpf(0.7, 1.0, t))
+			cards.append(Vector2(1.0 + t, s))
+	for r in rows - 1:
+		var a := k + r * 2
+		order.append_array([a, a + 2, a + 1, a + 1, a + 2, a + 3])
 
 ## A dome of leaves with shadow inside it.
 func bush(at: Vector3, size: Vector3, count: int, colour: Color, long: float, flower := Color(0, 0, 0, 0)) -> void:
@@ -290,6 +325,8 @@ func bush(at: Vector3, size: Vector3, count: int, colour: Color, long: float, fl
 		for c in [[-side, 0.0], [side, 0.0], [out * 0.2, 0.8]]:
 			_corner(base * (at + (out * 0.25 + c[0] * 0.75) * size + Vector3(0, c[1] * size.y, 0)), Vector3.UP, Color(colour * 0.3, 1.0))
 		order.append_array([k, k + 1, k + 2])
+	var bigger := 1.75 if coarse else 1.0
+	count = int(count * (0.3 if coarse else 0.85))
 	for n in count:
 		var h := rng.randf()
 		var a := n * 2.39996 + rng.randf() * 0.5
@@ -303,7 +340,7 @@ func bush(at: Vector3, size: Vector3, count: int, colour: Color, long: float, fl
 			for p in 4:
 				leaf(from + out * 0.05, Vector3(cos(p * 1.57), 0.4, sin(p * 1.57)), out, long * 0.42, long * 0.4, flower, h, out)
 			continue
-		leaf(from, way, out, long * rng.randf_range(0.7, 1.25), long * 0.5, Color(colour * tone, 1.0), 0.3 + h, (out + Vector3.UP * 0.6).normalized())
+		spray(from - way * long * 0.3, way, out, long * bigger * rng.randf_range(1.0, 1.6), long * bigger * 0.95, Color(colour * tone, 1.0), 0.3 + h, (out + Vector3.UP * 0.6).normalized())
 
 func fern(at: Vector3, tall: float, fronds: int, colour: Color) -> void:
 	for f in fronds:
@@ -311,14 +348,15 @@ func fern(at: Vector3, tall: float, fronds: int, colour: Color) -> void:
 		var out := Vector3(cos(a), 0, sin(a))
 		var long := tall * rng.randf_range(0.8, 1.2)
 		var before := at
-		for s in range(1, 8):
-			var t := s / 7.0
+		var steps := 3 if coarse else 7
+		for s in range(1, steps + 1):
+			var t := float(s) / steps
 			var here := at + out * long * t * 0.95 + Vector3(0, long * (1.15 * t - 0.85 * t * t), 0)
 			var way := (here - before).normalized()
 			var side := way.cross(Vector3.UP).normalized()
 			var size := long * 0.3 * sin(PI * (0.12 + t * 0.85)) + 0.02
 			for turn in [-1.0, 1.0]:
-				leaf(before, side * turn + way * 0.55, Vector3.UP, size, size * 0.42, Color(colour * lerpf(0.65, 1.2, t), 1.0), t)
+				leaf(before, side * turn + way * 0.55, Vector3.UP, size, size * (0.8 if coarse else 0.42), Color(colour * lerpf(0.65, 1.2, t), 1.0), t)
 			before = here
 
 ## Ivy over a wall. `at` is the foot of it, `right` along the wall, `out` off it.

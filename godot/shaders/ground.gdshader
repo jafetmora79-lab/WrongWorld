@@ -55,6 +55,21 @@ void fragment() {
 	vec3 colour = mix(vec3(0.10, 0.20, 0.045), vec3(0.24, 0.31, 0.08), big);
 	colour = mix(colour, vec3(0.25, 0.18, 0.09), smoothstep(0.72, 0.9, noise(world.xz * 0.11 + 31.0)) * 0.6);
 	colour *= 0.75 + fine * 0.5;
+	// underfoot: short turf in tufts, bare spots, clover and small stones
+	float close = 1.0 - smoothstep(7.0, 30.0, length(VERTEX));
+	if (close > 0.0) {
+		vec2 p = world.xz;
+		float blade = noise(p * 31.0) * 0.5 + noise(p.yx * 67.0 + 9.0) * 0.5;
+		float tuft = noise(p * 5.5) * 0.6 + noise(p * 13.0) * 0.4;
+		vec3 turf = colour * mix(0.45, 1.6, blade) * mix(0.72, 1.18, tuft);
+		turf = mix(turf, vec3(0.30, 0.27, 0.10), smoothstep(0.72, 0.86, blade) * 0.35);       // dry blades
+		float soil = smoothstep(0.66, 0.78, noise(p * 0.8 + 50.0) * 0.7 + noise(p * 3.7) * 0.3);
+		turf = mix(turf, vec3(0.17, 0.115, 0.06) * (0.6 + fine * 0.8), soil * 0.8);
+		vec2 stone = cobble(p * 2.6);
+		float lies = step(0.94, stone.y) * smoothstep(0.30, 0.36, stone.x);
+		turf = mix(turf, vec3(0.30, 0.285, 0.25) * (0.7 + stone.x * 0.5 + fine * 0.2), lies);
+		colour = mix(colour, turf, close * 0.9);
+	}
 	vec3 way = texture(road_map, (world.xz - road_from) / road_size).rgb;
 	float ragged = noise(world.xz * 0.9) * 0.6 + noise(world.xz * 3.1) * 0.4;
 	float bare = smoothstep(0.30, 0.52, max(way.r, way.b) + (ragged - 0.5) * 0.5);

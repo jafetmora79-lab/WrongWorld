@@ -8,6 +8,15 @@ uniform sampler2D mask : filter_nearest, repeat_disable;
 uniform float layer = 0.0;
 uniform float grown = 1.0;   // below 1 only while the curse is spreading, in the opening film
 
+// a hand dreaming: how far its fingertips lift, and which way they lie
+uniform float curl = 0.0;
+uniform float when = 0.0;
+uniform vec3 fingers = vec3(0.0);
+uniform vec3 across_hand = vec3(0.0);
+uniform vec3 lift = vec3(0.0);
+uniform float finger_from = 0.0;
+uniform float finger_to = 1.0;
+
 varying vec3 local;
 varying vec3 local_normal;
 varying float amount;
@@ -53,16 +62,34 @@ void vertex() {
 	thick = mix(thick, 0.55 * noise(VERTEX * 2.2) + 0.15, corrupt);
 	thick = mix(thick, 0.75 * lump, curse_root);
 	VERTEX += NORMAL * (0.025 + layer * thick) * smoothstep(0.35, 1.0, amount);
+	if (curl > 0.0) {
+		float out_ = dot(VERTEX, fingers);
+		float tip = smoothstep(finger_from, finger_to, out_);
+		VERTEX += lift * curl * tip * tip * (0.55 + 0.45 * sin(dot(VERTEX, across_hand) * 0.75 + when * 2.2));
+	}
 }
 
 void fragment() {
+	ROUGHNESS = 1.0;
+	if (amount < 0.024) {
+		discard;
+	}
+	// where one growth meets another the edge is broken, never a blur
+	float broken = (noise(local * 4.3) - 0.5) * 0.7 + (noise(local * 13.0) - 0.5) * 0.35;
+	float plate = smoothstep(0.42, 0.58, crust + broken * step(0.02, crust) * step(crust, 0.98));
+	float skin = smoothstep(0.42, 0.58, corrupt + broken * step(0.02, corrupt) * step(corrupt, 0.98));
 	// ragged edges
 	float edge = amount + (noise(local * 3.2) - 0.5) * 0.75 + (noise(local * 9.0) - 0.5) * 0.3;
 	if (edge < 0.55) {
 		discard;
 	}
 	float strand = noise(local * 12.0) * 0.65 + noise(local * 29.0) * 0.35;
-	if (crust + corrupt < 0.5 && layer > 0.01 && strand < 0.16 + layer * 0.58) {
+	// close to, the layers fray into each other and do not show as steps
+	float close = 1.0 - smoothstep(5.0, 16.0, length(VERTEX));
+	if (close > 0.0) {
+		strand += (noise(local * 83.0) - 0.5) * 0.34 * close;
+	}
+	if (plate + skin < 0.5 && layer > 0.01 && strand < 0.16 + layer * 0.58) {
 		discard;
 	}
 	float patch_ = noise(local * 0.8);
@@ -76,24 +103,39 @@ void fragment() {
 	// at night the moss gives off a light of its own
 	EMISSION += mix(vec3(0.030, 0.085, 0.018), vec3(0.075, 0.022, 0.120), curse) * night * layer * (0.35 + 0.65 * patch_);
 	// rooted growth: darker leaf, netted with pale brown roots
-	float net = abs(noise(local * 1.3 + noise(local * 2.0) * 0.8) - 0.5);
-	float root = rooted * (1.0 - smoothstep(0.04, 0.11, net));
-	ALBEDO = mix(ALBEDO, ALBEDO * 0.6, rooted);
-	ALBEDO = mix(ALBEDO, vec3(0.40, 0.23, 0.09) * (0.8 + layer * 0.7), root);
+	if (rooted > 0.001) {
+		float net = abs(noise(local * 1.3 + noise(local * 2.0) * 0.8) - 0.5);
+		float root = rooted * (1.0 - smoothstep(0.04, 0.11, net));
+		ALBEDO = mix(ALBEDO, ALBEDO * 0.6, rooted);
+		ALBEDO = mix(ALBEDO, vec3(0.40, 0.23, 0.09) * (0.8 + layer * 0.7), root);
+	}
 	// crust: broken plates of dull violet, glowing faintly in the seams
-	float seam = 1.0 - smoothstep(0.015, 0.05, abs(noise(local * 1.9) - 0.5));
-	vec3 slab = mix(vec3(0.085, 0.05, 0.10), vec3(0.16, 0.14, 0.11), noise(local * 3.0)) * (0.7 + fine * 0.6);
-	ALBEDO = mix(ALBEDO, mix(slab, vec3(0.02, 0.01, 0.03), seam), crust);
-	EMISSION = mix(EMISSION, vec3(0.22, 0.03, 0.30) * seam * layer * 0.6, crust);
-	ROUGHNESS = mix(1.0, 0.55, crust);
+	if (plate > 0.001) {
+		float seam = 1.0 - smoothstep(0.015, 0.05, abs(noise(local * 1.9) - 0.5));
+		vec3 slab = mix(vec3(0.085, 0.05, 0.10), vec3(0.16, 0.14, 0.11), noise(local * 3.0)) * (0.7 + fine * 0.6);
+		if (close > 0.0) {                       // flaking, close to: grit, scabs and fine splits
+			float grit = noise(local * 47.0);
+			float flake = smoothstep(0.52, 0.58, noise(local * 7.5 + noise(local * 15.0) * 0.6));
+			float split = 1.0 - smoothstep(0.006, 0.035, abs(noise(local * 5.3 + noise(local * 11.0) * 0.5) - 0.5));
+			vec3 worn = slab * (0.62 + grit * 0.75) * mix(0.8, 1.35, flake) * (1.0 - split * 0.6);
+			slab = mix(slab, worn, close);
+		}
+		ALBEDO = mix(ALBEDO, mix(slab, vec3(0.02, 0.01, 0.03), seam), plate);
+		EMISSION = mix(EMISSION, vec3(0.22, 0.03, 0.30) * seam * layer * 0.6, plate);
+		ROUGHNESS = mix(1.0, 0.55, plate);
+	}
 	// corruption: an oily black skin covered in sickly blisters
-	float blister = smoothstep(0.58, 0.72, noise(local * 2.4));
-	vec3 oil = mix(vec3(0.012, 0.02, 0.018), vec3(0.05, 0.13, 0.11), noise(local * 1.1 + layer)) + blister * vec3(0.22, 0.30, 0.02);
-	ALBEDO = mix(ALBEDO, oil, corrupt);
-	EMISSION = mix(EMISSION, vec3(0.10, 0.20, 0.01) * blister * layer, corrupt);
-	ROUGHNESS = mix(ROUGHNESS, 0.3, corrupt);
+	if (skin > 0.001) {
+		float blister = smoothstep(0.58, 0.72, noise(local * 2.4));
+		vec3 oil = mix(vec3(0.012, 0.02, 0.018), vec3(0.05, 0.13, 0.11), noise(local * 1.1 + layer)) + blister * vec3(0.22, 0.30, 0.02);
+		ALBEDO = mix(ALBEDO, oil, skin);
+		EMISSION = mix(EMISSION, vec3(0.10, 0.20, 0.01) * blister * layer, skin);
+		ROUGHNESS = mix(ROUGHNESS, 0.3, skin);
+	}
 	// the deep curse: black roots with a red light under them
-	float vein = 1.0 - smoothstep(0.02, 0.07, abs(noise(local * 1.6 + noise(local * 2.5)) - 0.5));
-	ALBEDO = mix(ALBEDO, vec3(0.05, 0.008, 0.012) * (0.6 + fine), curse_root);
-	EMISSION = mix(EMISSION, vec3(0.75, 0.03, 0.05) * vein * (0.2 + layer), curse_root);
+	if (curse_root > 0.001) {
+		float vein = 1.0 - smoothstep(0.02, 0.07, abs(noise(local * 1.6 + noise(local * 2.5)) - 0.5));
+		ALBEDO = mix(ALBEDO, vec3(0.05, 0.008, 0.012) * (0.6 + fine), curse_root);
+		EMISSION = mix(EMISSION, vec3(0.75, 0.03, 0.05) * vein * (0.2 + layer), curse_root);
+	}
 }

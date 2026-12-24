@@ -1,4 +1,6 @@
 extends SceneTree
+
+const POINTS := 2349634495            # the giant's points, in order
 ## What breaks up the work: surprises, lost things, oddities, the rhythm, the clap
 ## and the wizard who comes to you.
 ##     godot --headless --path godot --fixed-fps 60 -s tests/fun_test.gd
@@ -79,6 +81,8 @@ func run() -> void:
 	game.cleaning._clap(at)
 	check(game.hand.left[0][0] < before and game.cleaning._clap_in == 0.0, "the clap clears a ring of moss (%.1f m2)" % (before - game.hand.left[0][0]))
 	# ---- every surprise ----
+	var lost: Array = s._spots            # a star may land on one, and that pays as well
+	s._spots = []
 	for kind: String in s.KINDS:
 		at = await face(Vector3(randf_range(40, 60), 4, randf_range(-20, -5)))
 		for go in 25:
@@ -138,6 +142,7 @@ func run() -> void:
 	s._end()
 	s.on = false
 	# ---- what Osric left ----
+	s._spots = lost
 	check(s._spots.size() == 8, "one lost thing in each part of him (%d)" % s._spots.size())
 	for land in Trinkets.THINGS:
 		for thing: Array in Trinkets.THINGS[land]:
@@ -245,6 +250,7 @@ func run() -> void:
 	check(game.surprise.found.is_empty(), "a new game starts with nothing found")
 	game.surprise.load_state({})
 	check(game.surprise.pours == 0, "an older save simply has nothing yet")
+	await alive_and_drawn()
 	game.free()
 	game = null
 	for end in ["", ".bak", ".tmp"]:
@@ -264,3 +270,68 @@ func _walks(mage: Node3D) -> bool:
 		if mage.going_to() == mage.position:
 			return ok
 	return false
+
+## Signs of life, and the picture settings: neither may change the game.
+func alive_and_drawn() -> void:
+	var h: Node3D = game.hand
+	# a save says which point of the stone is clean by its number: new import settings must not renumber them
+	var order := []
+	for label: String in h.parts:
+		order.append([label, hash(h.parts[label].vertices)])
+	check(hash(order) == POINTS, "his points are numbered as in every save (%d)" % hash(order))
+	var a: Node = game.alive
+	var rest: Transform3D = h._upper.body.transform
+	game.player.global_position = Vector3(70, 1, -40)
+	a._depth = 0.0
+	a._time = 0.0
+	for i in 60 * 6:
+		a._breathe(1.0 / 60.0)
+	check(h._upper.body.transform != rest, "his chest rises while you stand off")
+	game.player.global_position = h.parts.torso.node.global_transform * h.parts.torso.box.get_center()
+	for i in 60 * 3:
+		a._breathe(1.0 / 60.0)
+	check(h._upper.body.transform.is_equal_approx(rest), "and lies still when you are on him")
+	var before: float = h.overall()
+	h.bare(0, 0)
+	game.player.global_position = Vector3(70, 1, -40)
+	for i in 8:
+		a._call_birds()
+	check(a.birds.size() >= 2 and a.birds.size() <= a.MOST, "birds come to bare stone (%d)" % a.birds.size())
+	var bird: Node3D = a.birds[0]
+	for i in 60 * 12:
+		bird._process(1.0 / 60.0)
+		if bird._mood == "sit":
+			break
+	check(bird._mood == "sit" and bird.global_position.distance_to(a.spot(bird._perch)) < 0.2, "one sits down on him")
+	game.player.global_position = bird.global_position + Vector3(2, 0, 0)
+	bird._process(0.1)
+	check(bird._mood == "go", "and is off when you come near")
+	game.player.global_position = Vector3(70, 1, -40)
+	a._dream = {"part": "hand_r", "time": 0.0}
+	a._curl(2.0)
+	check(h.parts.hand_r.stone.get_shader_parameter("curl") > 0.3, "his fingers curl in a dream")
+	a._curl(4.0)
+	check(h.parts.hand_r.stone.get_shader_parameter("curl") == 0.0 and a._dream.is_empty(), "and settle again")
+	h.splash(Vector3(1, 2, 3))
+	h._dry(1.0)
+	check(h._wet.size() >= 1 and h._rock.get_shader_parameter("wet_count") >= 1, "washed stone is wet")
+	h._dry(20.0)
+	check(h._wet.is_empty() and h._rock.get_shader_parameter("wet_count") == 0, "and dries")
+	check(h.overall() >= before, "none of it brings moss back")
+	# ---- how much is drawn ----
+	var was: Variant = game.Settings.value("graphics")
+	var part: Dictionary = h.parts.leg_l
+	var near: Vector3 = part.node.global_transform * (part.box.get_center() + Vector3(0, 6, 0))
+	game.player.global_position = near
+	await wait(2)
+	for level in [2, 0, 1]:
+		game.Settings.all().graphics = level
+		game.quality.apply()
+		game.quality._process(1.0)
+		var up: int = part.shells.slice(0, 8).filter(func(n): return n.layers == 2).size()
+		check(up == [5, 8, 8][level], "level %d: %d layers of moss close to" % [level, up])
+		check(part.shells[8].layers == game.MapView.PAINT and part.shells.all(func(n): return n.visible), "level %d: the map keeps its own" % level)
+		game.fringe.look(near, true)
+		check((game.fringe._beds.has("leg_l") and game.fringe._beds.leg_l.node.multimesh.instance_count > 50) == (level > 0), "level %d: fronds %s" % [level, "none" if level == 0 else "stand near you"])
+	game.Settings.all().graphics = was
+	game.quality.apply()

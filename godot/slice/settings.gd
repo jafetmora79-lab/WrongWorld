@@ -3,7 +3,7 @@ extends RefCounted
 ## game, so nothing here can touch your progress.
 
 static var file_name := "user://settings.json"
-const FIRST := {"music": 0.6, "sound": 0.8, "mouse": 1.0, "view": 75.0, "picture": 1.0, "nights": true, "wide": false, "slot": 1}
+const FIRST := {"music": 0.6, "sound": 0.8, "mouse": 1.0, "view": 75.0, "picture": 1.0, "nights": true, "wide": false, "slot": 1, "graphics": -1}
 
 static var now := {}
 
@@ -16,6 +16,8 @@ static func all() -> Dictionary:
 				for key: String in FIRST:
 					if typeof(read.get(key)) == typeof(FIRST[key]) or (read.get(key) is float and FIRST[key] is int):
 						now[key] = read[key]
+		if int(now.graphics) < 0:            # not chosen yet: a browser has less to spare
+			now.graphics = 1 if OS.has_feature("web") else 2
 	return now
 
 static func value(key: String) -> Variant:

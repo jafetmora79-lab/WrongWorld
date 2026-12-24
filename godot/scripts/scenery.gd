@@ -3,6 +3,7 @@ extends Node3D
 
 const CAULDRONS := [Vector3(-38, 0, -4), Vector3(-43, 0, 55), Vector3(-30, 0, 108), Vector3(38, 0, -4), Vector3(43, 0, 55), Vector3(30, 0, 108), Vector3(0, 0, -30)]
 
+const Quality := preload("res://slice/quality.gd")
 const Brew := preload("res://slice/brew.gd")
 const Wizard := preload("res://slice/wizard.gd")
 const CAULDRON_SIZE := 0.48
@@ -192,13 +193,51 @@ func _blades(colour: Color, count: int, tall: float, width: float, spread: float
 				st.add_vertex(tip + corner)
 	var mesh := st.commit()
 	var mat := ShaderMaterial.new()
-	mat.shader = load("res://shaders/plant.gdshader")
+	mat.shader = load("res://shaders/grass.gdshader")
+	mesh.surface_set_material(0, mat)
+	return mesh
+
+## A low mat of clover with a few white heads.
+func _clover() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 17
+	for n in 34:
+		var a := n * 2.4
+		var at := Vector3(cos(a), 0, sin(a)) * sqrt(n / 34.0) * 0.55 + Vector3(0, rng.randf_range(0.05, 0.11), 0)
+		var green := Color(0.10, 0.25, 0.05) * rng.randf_range(0.8, 1.35)
+		if n % 9 == 4:
+			at.y += 0.06
+			for c in 5:
+				var d := TAU * c / 5.0
+				var e := TAU * (c + 1) / 5.0
+				for v in [Vector3(cos(d) * 0.03, 0, sin(d) * 0.03), Vector3(0, 0.05, 0), Vector3(cos(e) * 0.03, 0, sin(e) * 0.03)]:
+					st.set_color(Color(0.80, 0.74, 0.76))
+					st.set_uv(Vector2(0, 0.4))
+					st.set_normal(Vector3.UP)
+					st.add_vertex(at + v)
+			continue
+		for leaf in 3:
+			var d := a + TAU * leaf / 3.0
+			var out := Vector3(cos(d), 0.12, sin(d)) * rng.randf_range(0.055, 0.075)
+			var side := Vector3(-sin(d), 0, cos(d)) * 0.034
+			for v in [[Vector3.ZERO, 0.6], [out * 0.75 + side, 1.0], [out, 1.25], [Vector3.ZERO, 0.6], [out, 1.25], [out * 0.75 - side, 1.0]]:
+				st.set_color(green * v[1])
+				st.set_uv(Vector2(0, 0.25))
+				st.set_normal(Vector3.UP)
+				st.add_vertex(at + v[0])
+	var mesh := st.commit()
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/grass.gdshader")
 	mesh.surface_set_material(0, mat)
 	return mesh
 
 ## Grass and flowers, in blocks so that far ones are not drawn.
 func _meadow(giant: Node3D) -> void:
 	var grass := _blades(Color(0.22, 0.36, 0.08), 26, 0.34, 0.022, 0.75)
+	var thin := _blades(Color(0.22, 0.36, 0.08), 8, 0.36, 0.045, 0.8)      # the same patch from far off
+	var clover := _clover()
 	var flowers := [
 		_blades(Color(0.14, 0.28, 0.05), 9, 0.6, 0.025, 0.45, Color(1.0, 0.85, 0.2)),
 		_blades(Color(0.14, 0.28, 0.05), 9, 0.55, 0.025, 0.45, Color(0.95, 0.95, 0.9)),
@@ -208,7 +247,7 @@ func _meadow(giant: Node3D) -> void:
 	var patch := 16.0
 	for bx in range(meadow.position.x, meadow.end.x):
 		for bz in range(meadow.position.y, meadow.end.y):
-			var lists := [[], [], [], []]
+			var lists := [[], [], [], [], []]
 			var x := bx * patch
 			while x < (bx + 1) * patch:
 				var z := bz * patch
@@ -226,13 +265,15 @@ func _meadow(giant: Node3D) -> void:
 						kind = 1 + absi(floori(at.x / 9.0) + floori(at.z / 7.0)) % 3
 					var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.6, 1.35))
 					lists[kind].append(Transform3D(basis, at))
+					if posmod(int(at.x * 7.0) * 31 + int(at.z * 7.0), 5) == 0 and sin(at.x * 0.31) * sin(at.z * 0.27) > 0.15:
+						lists[4].append(Transform3D(Basis(Vector3.UP, at.x * 9.0).scaled(Vector3.ONE * (0.8 + fmod(absf(at.z), 0.5))), at + Vector3(0.5, 0, 0.35)))
 				x += 1.25
-			for kind in 4:
+			for kind in 5:
 				if lists[kind].is_empty():
 					continue
 				var mm := MultiMesh.new()
 				mm.transform_format = MultiMesh.TRANSFORM_3D
-				mm.mesh = grass if kind == 0 else flowers[kind - 1]
+				mm.mesh = grass if kind == 0 else clover if kind == 4 else flowers[kind - 1]
 				mm.instance_count = lists[kind].size()
 				var centre := Vector3((bx + 0.5) * patch, 0, (bz + 0.5) * patch)
 				for i in lists[kind].size():
@@ -242,9 +283,11 @@ func _meadow(giant: Node3D) -> void:
 				var node := MultiMeshInstance3D.new()
 				node.multimesh = mm
 				node.position = centre
-				node.visibility_range_end = 85.0
 				node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				add_child(node)
+				Quality.plant(node, 0.0, [36.0, 70.0, 70.0, 70.0, 30.0][kind])
+				if kind == 0:
+					Quality.plant(Quality.again(node, lists[0], thin), 36.0, 85.0)
 
 func _near_cauldron(at: Vector3) -> bool:
 	for c in cauldrons:
@@ -311,7 +354,7 @@ func _village() -> void:
 		house.add_child(solid)
 
 ## Rough-edged foliage: stacked cones for pines, clustered balls for broad trees.
-func _crown(pine: bool, seed_value: int) -> ArrayMesh:
+func _crown(pine: bool, seed_value: int, far := false) -> ArrayMesh:
 	var noise := FastNoiseLite.new()
 	noise.seed = seed_value
 	noise.frequency = 1.3
@@ -321,12 +364,12 @@ func _crown(pine: bool, seed_value: int) -> ArrayMesh:
 	var shapes := []
 	if pine:
 		for tier in 4:
-			shapes.append([cylinder(0.0, 2.4 - tier * 0.42, 2.6, 11), Vector3(0, 2.4 + tier * 1.35, 0)])
+			shapes.append([cylinder(0.0, 2.4 - tier * 0.42, 2.6, 6 if far else 11), Vector3(0, 2.4 + tier * 1.35, 0)])
 	else:
 		for blob in [[Vector3(0, 4.4, 0), 2.1], [Vector3(1.3, 3.6, 0.4), 1.5], [Vector3(-1.2, 3.8, -0.5), 1.6], [Vector3(0.2, 5.8, -0.2), 1.4]]:
 			var sphere := ball(blob[1])
-			sphere.radial_segments = 11
-			sphere.rings = 6
+			sphere.radial_segments = 7 if far else 11
+			sphere.rings = 3 if far else 6
 			shapes.append([sphere, blob[0]])
 	for shape in shapes:
 		var arrays: Array = shape[0].get_mesh_arrays()
@@ -349,7 +392,13 @@ func _forest() -> void:
 	rng.seed = 8
 	var stem := cylinder(0.25, 0.5, 3.2, 8)
 	stem.material = _mat(Color("4a3122"))
+	var post := cylinder(0.25, 0.5, 3.2, 4)
+	post.rings = 1
+	stem.rings = 1
+	post.material = stem.material
 	var crowns := [_crown(true, 1), _crown(true, 2), _crown(false, 3)]
+	var far_crowns := [_crown(true, 1, true), _crown(true, 2, true), _crown(false, 3, true)]
+	var reach := clearing.grow(30.0)      # nobody walks further than this
 	var tints := [Color("24452e"), Color("35532b"), Color("597232")]
 	var spots := [[], [], []]
 	var total := 0
@@ -366,21 +415,34 @@ func _forest() -> void:
 	for tree: Array in own:
 		spots[2].push_front(tree[0])
 		_solid(tree[0], 0.45, 4.0)
+	# in blocks, so that woods behind you, or beyond the reach of a shadow, cost nothing
 	for kind in 3:
-		var trunk := MultiMesh.new()
-		var leaves := MultiMesh.new()
-		for pair in [[trunk, stem], [leaves, crowns[kind]]]:
-			pair[0].transform_format = MultiMesh.TRANSFORM_3D
-			pair[0].use_colors = pair[0] == leaves
-			pair[0].mesh = pair[1]
-			pair[0].instance_count = spots[kind].size()
+		var blocks := {}
 		for i in spots[kind].size():
 			var size: float = own[own.size() - 1 - i][1] if kind == 2 and i < own.size() else rng.randf_range(0.7, 1.6)
 			var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * size)
-			trunk.set_instance_transform(i, Transform3D(basis, spots[kind][i] + Vector3(0, 1.6 * size, 0)))
-			leaves.set_instance_transform(i, Transform3D(basis, spots[kind][i]))
-			leaves.set_instance_color(i, tints[kind].lightened(rng.randf() * 0.18).srgb_to_linear())
-		for mm in [trunk, leaves]:
-			var node := MultiMeshInstance3D.new()
-			node.multimesh = mm
-			add_child(node)
+			var at: Vector3 = spots[kind][i]
+			var key := Vector2i(floori(at.x / 50.0), floori(at.z / 50.0))
+			if not blocks.has(key):
+				blocks[key] = []
+			blocks[key].append([at, basis, size, tints[kind].lightened(rng.randf() * 0.18).srgb_to_linear()])
+		for key: Vector2i in blocks:
+			var middle := Vector3(key.x + 0.5, 0, key.y + 0.5) * 50.0
+			var close := reach.has_point(Vector2(middle.x, middle.z))
+			for top in [false, true]:
+				var mm := MultiMesh.new()
+				mm.transform_format = MultiMesh.TRANSFORM_3D
+				mm.use_colors = top
+				mm.mesh = (crowns if close else far_crowns)[kind] if top else stem if close else post
+				mm.instance_count = blocks[key].size()
+				for i in blocks[key].size():
+					var tree: Array = blocks[key][i]
+					mm.set_instance_transform(i, Transform3D(tree[1], tree[0] - middle + (Vector3.ZERO if top else Vector3(0, 1.6 * tree[2], 0))))
+					if top:
+						mm.set_instance_color(i, tree[3])
+				var node := MultiMeshInstance3D.new()
+				node.multimesh = mm
+				node.position = middle
+				if not close:
+					node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				add_child(node)

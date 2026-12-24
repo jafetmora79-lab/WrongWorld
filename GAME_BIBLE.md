@@ -240,3 +240,14 @@ What a building is made of also makes it solid: `Kit.block`, `round_block` and `
 - Its own music, `dragon` in `make_music.py`, lands on the eyes, the hand, the blow and the sunrise, and ends on the lullaby played wide awake.
 - Awake he now holds his head up and keeps his open eyes when you come back to a saved game.
 - Saved only when it is over: close the game in the middle and it is still to come. The Mountain Guardian wakes without a dragon.
+
+## How it is drawn, and signs of life (as built)
+- **Graphics: Low, Medium, High** (`slice/quality.gd`, in the settings; Medium in a browser and High on a computer until you choose). It sets how far shadows reach, how many of the eight moss layers are drawn near, at mid distance and far off, edge smoothing, how far plants show and how many real fronds stand near you. It never changes the game or the save.
+- **Far things are simple.** The forest is in blocks with plain crowns and no shadows outside the clearing; grass, plants and people each have a plain far version or stop at a distance. The opening view went from 5.4 to 2.4 million triangles.
+- **Sounds are baked** into `assets/sounds.res` by `assets/make_sounds.gd`: run it again after changing a sound. Loading is about 4 seconds shorter.
+- **Fronds** (`slice/fringe.gd`): real tufts stand in the moss within 7 to 10 metres of you and go when that spot is cleaned.
+- **Stone** shows grain, chips and hairline cracks close up, and what you have just cleaned is wet for 13 seconds. Crust has broken edges.
+- **Ground**: turf, bare earth, small stones, clover; grass and bushes bend away from you.
+- **Air** (`slice/air.gd`): mist at dawn, shafts of light, pollen.
+- **Signs of life** (`slice/alive.gd`, `slice/bird.gd`): his chest rises while nobody stands on it, the fingers of a mostly clean hand curl in a dream while you are far off, and up to nine birds come to bare stone and leave when you come near.
+- **Never change the import settings of `assets/giant` or `assets/turtle`.** A save names each clean point by its number, and other settings renumber them. `tests/fun_test.gd` watches this.

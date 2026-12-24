@@ -561,6 +561,9 @@ func run() -> void:
 			climbed += 1
 	check(climbed > 0, "and it can be climbed in its new pose (%d sides)" % climbed)
 
+	game.alive.set_process(false)              # his breathing would move the chest, which must not follow a limb
+	game.alive._depth = 0.0
+	hand.breathe(0.0)
 	for a in [1, 2, 3, 4, 5]:
 		var label: String = hand.AREAS[a].turns
 		var moving: Dictionary = hand.parts[label]

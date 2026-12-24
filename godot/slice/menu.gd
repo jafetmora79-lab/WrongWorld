@@ -277,7 +277,7 @@ func remove(slot: int) -> void:
 		game.reload(false)
 
 func _settings_page() -> void:
-	var rows := _panel("Settings", 600.0)
+	var rows := _panel("Settings", 660.0)
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 26)
@@ -287,7 +287,8 @@ func _settings_page() -> void:
 	_slide(grid, "Sounds", "sound", 0.0, 1.0, 0.05)
 	_slide(grid, "Mouse speed", "mouse", 0.3, 2.5, 0.1)
 	_slide(grid, "Width of view", "view", 60.0, 100.0, 1.0)
-	_pick(grid, "Picture", "picture", [["Fast", 0.6], ["Good", 0.8], ["Best", 1.0]])
+	_pick(grid, "Graphics", "graphics", [["Low", 0], ["Medium", 1], ["High", 2]])
+	_pick(grid, "Sharpness", "picture", [["Fast", 0.6], ["Good", 0.8], ["Best", 1.0]])
 	_pick(grid, "Time of day", "nights", [["Day and night", true], ["Always day", false]])
 	if not OS.has_feature("web"):
 		_pick(grid, "Screen", "wide", [["Window", false], ["Full screen", true]])

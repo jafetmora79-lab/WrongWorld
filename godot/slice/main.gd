@@ -35,6 +35,10 @@ const Houses := preload("res://slice/houses.gd")
 const Tutorial := preload("res://slice/tutorial.gd")
 const Menu := preload("res://slice/menu.gd")
 const Settings := preload("res://slice/settings.gd")
+const Quality := preload("res://slice/quality.gd")
+const Fringe := preload("res://slice/fringe.gd")
+const Air := preload("res://slice/air.gd")
+const Alive := preload("res://slice/alive.gd")
 const Day := preload("res://slice/day.gd")
 const Music := preload("res://slice/music.gd")
 const SAVE := "user://dont_wake_him.json"
@@ -108,6 +112,10 @@ var _bit_next := 0
 var _beams: Array = []           # columns of light over what is left, for a few seconds after H
 var _villagers: Array = []
 var _save_in := 20.0
+var quality := Quality.new()
+var fringe := Fringe.new()
+var air := Air.new()
+var alive := Alive.new()
 var _breath_in := 3.0
 var _seek := 0.0                 # how much longer they show
 var _earned := 0.0                # fractions of a unit not yet paid
@@ -198,6 +206,14 @@ func _ready() -> void:
 	surprise.on = autosave
 	add_child(day)
 	day.setup(self)
+	add_child(quality)
+	quality.setup(self)
+	add_child(fringe)
+	fringe.setup(self)
+	add_child(air)
+	air.setup(self)
+	add_child(alive)
+	alive.setup(self)
 	add_child(menu)
 	menu.setup(self)
 	add_child(music)
@@ -237,6 +253,8 @@ func reload(into: bool) -> void:
 		get_tree().reload_current_scene()
 
 func apply_settings() -> void:
+	if quality.game != null:
+		quality.apply()
 	player.hand_speed = float(Settings.value("mouse"))
 	player.camera.fov = float(Settings.value("view"))
 	if not OS.has_feature("web") and DisplayServer.get_name() != "headless":

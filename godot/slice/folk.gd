@@ -2,6 +2,7 @@ extends "res://slice/figure.gd"
 ## One of the townsfolk. They walk the road, stand and talk, work, sit, play,
 ## and stop to look when you come near.
 
+const Quality := preload("res://slice/quality.gd")
 const LOOKS := [
 	{"model": "farmer", "skin": Color("e6b592"), "hair": Color("6b3f22"), "style": "short", "beard": "full", "dress": "tunic", "top": Color("7f8f5a"), "low": Color("5a4634"), "trim": Color("d8c9a4"), "vest": Color("6b4a30"), "girth": 1.18, "nose": 1.5, "hat": "straw", "rolled": true, "sleeve": Color("e0d4b8"), "extra": ["pouch"]},
 	{"model": "basket_lady", "carries": "basket", "skin": Color("f0c6a6"), "hair": Color("a5562a"), "style": "braid", "dress": "dress", "top": Color("4f7480"), "low": Color("3f5f6e"), "trim": Color("d9b870"), "apron": Color("e8dfc8"), "eyes": Color("4b7a4a"), "hat": "none", "rolled": true, "holds": "basket"},
@@ -52,7 +53,7 @@ func be(n: int, holds := "") -> void:
 	_step = n * 1.37
 	pace = (2.6 if _child else 0.8 if look_.get("old", false) else 1.25) * (0.9 + 0.02 * (n % 11))
 	scale = Vector3.ONE * (0.66 if _child else 0.95 if look_.get("old", false) else 1.02) * (0.97 + 0.012 * (n % 6))
-	body.visibility_range_end = 130.0
+	Quality.plant(body, 0.0, 105.0)
 
 ## The bell: run for a door, or duck where they stand if it is too far.
 func flee(door: Vector3, after: float) -> void:

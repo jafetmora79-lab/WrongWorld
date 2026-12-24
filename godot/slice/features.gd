@@ -69,8 +69,11 @@ func setup(owner_game: Node) -> void:
 func _around(label: String, i: int, reach: float) -> PackedInt32Array:
 	var part: Dictionary = game.hand.parts[label]
 	var out := PackedInt32Array()
-	for j in part.vertices.size():
-		if part.has[j] and part.side[j] == part.side[i] and part.vertices[j].distance_to(part.vertices[i]) < reach and part.normals[j].dot(part.normals[i]) > 0.3:
+	var points: PackedVector3Array = part.vertices
+	var at := points[i]
+	var far := reach * reach
+	for j in points.size():
+		if points[j].distance_squared_to(at) < far and part.has[j] and part.side[j] == part.side[i] and part.normals[j].dot(part.normals[i]) > 0.3:
 			out.append(j)
 	return out
 
@@ -90,8 +93,9 @@ func _anchor(label: String, want: Vector3, side: int) -> int:
 	var target: Vector3 = part.frame.position + part.frame.size * want
 	var best := -1
 	var gap := INF
-	for i in part.vertices.size():
-		if not part.has[i] or part.side[i] != side or part.share[i] <= 0.0 or _taken.has([label, i]):
+	var points: PackedVector3Array = part.vertices
+	for i in points.size():
+		if points[i].distance_squared_to(target) >= gap or not part.has[i] or part.side[i] != side or part.share[i] <= 0.0 or _taken.has([label, i]):
 			continue
 		if side == 0 and part.normals[i].y < (0.55 if label.begins_with("hand") else 0.2):
 			continue
@@ -103,9 +107,10 @@ func _anchor(label: String, want: Vector3, side: int) -> int:
 
 ## Whether other stone hangs over a point: nobody would find a sign there.
 func _covered(part: Dictionary, i: int) -> bool:
-	var at: Vector3 = part.vertices[i]
-	for j in range(0, part.vertices.size(), 3):
-		var to: Vector3 = part.vertices[j] - at
+	var points: PackedVector3Array = part.vertices
+	var at := points[i]
+	for j in range(0, points.size(), 3):
+		var to := points[j] - at
 		if to.y > 1.2 and Vector2(to.x, to.z).length() < to.y * 0.5 + 0.8:
 			return true
 	return false

@@ -4,6 +4,7 @@ extends Node3D
 ## You can walk through all of it except the rocks.
 
 const Kit := preload("res://slice/kit.gd")
+const Quality := preload("res://slice/quality.gd")
 const Houses := preload("res://slice/houses.gd")
 const BLOCK := 24.0
 const GREEN := Color(0.15, 0.27, 0.055)
@@ -95,7 +96,7 @@ func _build_rises() -> void:
 
 # ---------- what grows ----------
 
-func _plants() -> Array:
+func _plants(coarse := false) -> Array:
 	var out := []
 	var kinds := [
 		func(k: Kit): k.bush(Vector3.ZERO, Vector3(0.95, 0.95, 0.9), 120, GREEN, 0.34),
@@ -111,6 +112,7 @@ func _plants() -> Array:
 	]
 	for n in kinds.size():
 		var kit := Kit.new(n + 500)
+		kit.coarse = coarse
 		kinds[n].call(kit)
 		out.append(kit.mesh(Kit.leaves()))
 	return out
@@ -183,6 +185,7 @@ func _mushrooms() -> ArrayMesh:
 func grow() -> void:
 	_build_rises()
 	var plants := _plants()
+	var sparse := _plants(true)
 	var rocks := _rocks()
 	var meshes := plants + rocks + [_mushrooms()]
 	var spots := {}
@@ -243,10 +246,15 @@ func grow() -> void:
 		var node := MultiMeshInstance3D.new()
 		node.multimesh = mm
 		node.position = middle
-		node.visibility_range_end = 55.0 if key.z in [3, 6, 10] else 85.0
 		if not key.z in [2, 7, 8, 9]:
 			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(node)
+		var seen := 55.0 if key.z in [3, 6, 10] else 85.0
+		if key.z in [0, 1, 2, 3]:                # simpler ones further off
+			Quality.plant(node, 0.0, 34.0)
+			Quality.plant(Quality.again(node, spots[key], sparse[key.z]), 34.0, seen)
+		else:
+			Quality.plant(node, 0.0, seen)
 	_left_behind()
 
 ## What people put down and never came back for.
