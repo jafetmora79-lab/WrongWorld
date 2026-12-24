@@ -37,7 +37,7 @@ const THINGS := {
 ## Where each one is wedged: piece, point of it, and the side of the part it is on. The
 ## side that comes up last wherever he can be turned, so none is found at the very start.
 const PLACES := {
-	1: [["hand_r", 2906, 1], ["hand_l", 1736, 1], ["forearm_r", 1130, 1], ["forearm_l", 1814, 1], ["leg_r", 5028, 1], ["leg_l", 4316, 1], ["torso", 11910, 1], ["head", 9894, 0]],
+	1: [["hand_r", 2906, 1], ["hand_l", 1736, 1], ["forearm_r", 1130, 1], ["forearm_l", 1814, 1], ["leg_r", 5028, 1], ["leg_l", 4316, 1], ["torso", 11910, 1], ["head", 14368, 0]],
 	2: [["leg_fr", 1606, 1], ["leg_fl", 784, 1], ["leg_br", 684, 1], ["leg_bl", 334, 1], ["shell_f", 3866, 0], ["shell_b", 8394, 0], ["head", 2934, 1]],
 }
 
