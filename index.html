@@ -3,17 +3,17 @@
 	<head>
 		<meta charset="utf-8">
 		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
-		<title>Don't Wake Him</title>
-<meta name="claude:search" content="Godot build of Don't Wake Him, a first-person incremental cleaning game. Pull, rake or wash cursed moss off a huge sleeping stone giant and feed it to cauldrons to buy better tools, in a mountain valley. Stylised 3D, early version.">
+		<title>Wake the Giant</title>
+<meta name="claude:search" content="Godot build of Wake the Giant, a first-person incremental cleaning game. Pull, rake or wash cursed moss off a huge sleeping stone giant and feed it to cauldrons to buy better tools, in a mountain valley. Stylised 3D, early version.">
 <script>
-// The engine is stored gzipped and the data in two halves; put them right as Godot asks for them.
+// The engine and the data are stored gzipped, the data in two halves; put them right as Godot asks for them.
 const realFetch = window.fetch.bind(window);
 window.fetch = async (url, options) => {
   if (String(url).endsWith('index.pck')) {
     const halves = await Promise.all([1, 2].map(n => realFetch(String(url).replace(/index\.pck$/, 'index' + n + '.pck'), options)));
     const bad = halves.find(h => !h.ok);
     if (bad) return bad;
-    return new Response(new ReadableStream({
+    const joined = new ReadableStream({
       async start(out) {
         try {
           for (const half of halves) {
@@ -22,7 +22,8 @@ window.fetch = async (url, options) => {
           }
           out.close();
         } catch (error) { out.error(error); }
-      }}), {headers: {'Content-Type': 'application/octet-stream'}});
+      }});
+    return new Response(joined.pipeThrough(new DecompressionStream('gzip')), {headers: {'Content-Type': 'application/octet-stream'}});
   }
   if (!String(url).endsWith('index.wasm')) return realFetch(url, options);
   const packed = await realFetch(url + '.gz', options);
@@ -139,7 +140,7 @@ body {
 
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":62091496,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":61094072,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
