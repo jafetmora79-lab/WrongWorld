@@ -101,8 +101,12 @@ func run() -> void:
 	eye.shape = ball
 	eye.collision_mask = SEEN
 	game.owned["sprint"] = true
-	var stand := draw_solid(game.keeper.get_parent())
+	var stand := draw_solid(game.stands.frames[0])
 	check((await besiege(game.bench, 6.5)).is_empty(), "nobody walks into Bodkin's stand")
+	stand.queue_free()
+	var other := 3 + land
+	stand = draw_solid(game.stands.frames[other])
+	check((await besiege(game.stands.spots[other][0], 6.5)).is_empty(), "nor into an empty one")
 	var in_reach := 0
 	game.player.position = game.keeper.to_global(Vector3(0.3, 0.1, 4.0))
 	game.player.look_at(game.player.global_position - game.keeper.global_basis.z)

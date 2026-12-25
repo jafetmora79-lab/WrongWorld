@@ -15,6 +15,12 @@ const FINE := {"model": "fine_bodkin", "skin": Color("cf9870"), "hair": Color("6
 const STOOP := {"Spine": Vector3(20, 0, 4), "Chest": Vector3(33, 0, 12), "Neck": Vector3(-12, 0, -9), "Head": Vector3(-34, 0, -3), "ThighR": Vector3(-20, 0, 0), "ShinR": Vector3(26, 0, 0), "FootR": Vector3(-6, 0, 0), "ThighL": Vector3(-24, 0, 0), "ShinL": Vector3(30, 0, 0), "FootL": Vector3(-6, 0, 0),
 	"ArmR": Vector3(-40, 0, -8), "ArmL": Vector3(-40, 0, -8)}
 const SPOT := Vector3(-0.25, 0.20, -0.95)
+const COUNTER := 1.005             # the top of it
+## His arm at eight places round the circle, so that the hand never leaves the wood:
+## upper arm forward and out, forearm forward and in.
+const RUBS := [Vector4(-87.3, 28.0, -11.6, -20.1), Vector4(-94.5, 22.8, -6.0, -20.1), Vector4(-98.5, 15.2, -6.1, -20.0), Vector4(-87.9, 13.1, -33.6, -26.4), Vector4(-78.1, 14.8, -52.0, -31.4), Vector4(-65.8, 16.2, -62.0, -19.7), Vector4(-62.7, 27.9, -60.5, -22.0), Vector4(-70.4, 18.2, -37.6, 18.9)]
+const FINE_RUBS := [Vector4(-70.9, 19.0, -6.0, -24.7), Vector4(-73.3, 14.9, -6.0, -24.6), Vector4(-73.9, 8.0, -6.0, -24.6), Vector4(-72.2, 0.5, -6.0, -24.6), Vector4(-69.2, -2.9, -6.0, -24.4), Vector4(-67.0, 0.5, -6.0, -24.0), Vector4(-66.8, 10.4, -6.1, -26.9), Vector4(-68.4, 18.0, -6.0, -26.6)]
+const TIDY := [4, 5, 4, 0, 5, 1]    # what he does with himself, round and round
 const JAR := Vector3(-0.98, 1.0, 0.02)
 const FIRST := "\"Don't stare. I was handsome once! Bring me magic, and I will be again.\""
 const HELLO := ["\"Ah, my favourite customer. You smell of moss.\"", "\"Magic for tools, tools for moss. Fair, no?\"", "\"They wrote songs about my chin, you know.\"", "\"Come in, come in. Mind the mirror, it is shy.\"",
@@ -40,7 +46,7 @@ var beautiful := false
 var acting := false                # the spell is moving him
 var _body := Figure.new()
 var _time := 0.0
-var _task := 0                    # 0 rub a bottle, 1 look in the hand mirror, 2 wait on you, 3 potter along the bench
+var _task := 4                    # 0 rub a bottle, 1 look in the hand mirror, 2 wait on you, 4 wipe the counter, 5 look over his wares
 var _task_in := 5.0
 var _talk := 0.0
 var _joy := 0.0
@@ -61,6 +67,13 @@ var _bottle := MeshInstance3D.new()
 var _mirror := MeshInstance3D.new()
 var _cat := Cat.new()
 var _level := 0.0
+var _cloth := MeshInstance3D.new()
+var _next := 0
+var _on_task := 0.0               # seconds at this
+var _seen := 0.0                  # how long you have been looking at him, up to a second
+var _polite := 0.0                # seconds he still has for you before he goes on
+var _shown := 9.0                 # since he appeared
+var _held: Node3D                 # the thing on the wall under his hand
 # while you are at his counter (slice/counter.gd says what he does)
 var visiting := false
 var act := "wait"                 # wait, rack (takes it off the wall), under (from below the counter), set (puts a bottle down), rub
@@ -77,6 +90,13 @@ func _ready() -> void:
 	kit.ball(Vector3(0.075, 0.095, 0.012), Vector3(0, 0.17, 0), Color("c8993f"), 16)
 	kit.ball(Vector3(0.062, 0.080, 0.013), Vector3(0, 0.17, 0.003), Color("b7d2d6"), 16)
 	_mirror.mesh = kit.mesh(Kit.cloth())
+	kit = Kit.new(3)
+	kit.ball(Vector3(0.105, 0.017, 0.075), Vector3.ZERO, Color("e9dcc0"), 14)
+	kit.ball(Vector3(0.050, 0.030, 0.045), Vector3(0.02, 0.016, 0.01), Color("dccba8"), 10)
+	kit.ball(Vector3(0.040, 0.012, 0.030), Vector3(-0.09, 0.0, 0.05), Color("c65a4a"), 8)
+	_cloth.mesh = kit.mesh(Kit.cloth())
+	_cloth.visible = false
+	add_child(_cloth)
 	_dress()
 	add_child(_jar)
 	_build_jar()
@@ -176,6 +196,32 @@ func _build_jar() -> void:
 	_motes.gravity = Vector3.ZERO
 	_motes.spread = 8.0
 	add_child(_motes)
+
+# ---------- out of thin air ----------
+
+func appear() -> void:
+	_shown = 0.0
+	_place = SPOT
+	_goal = SPOT
+	_talk = 0.0
+	_joy = 0.0
+	_wave = 0.0
+	_met = true                                  # the bow will do for a wave
+	_polite = 3.5
+	_task_in = 4.0
+
+## So many seconds after the puff: how much of him, the jar and the cat there is.
+func arrive(t: float) -> void:
+	var full: Vector3 = Vector3(1.03, 1.06, 1.03) if beautiful else Vector3.ONE * 1.12
+	var f := clampf((t - 0.10) / 0.42, 0.0, 1.0)
+	var big := 1.0 + 2.2 * pow(f - 1.0, 3.0) + 1.2 * pow(f - 1.0, 2.0)
+	_body.scale = full * maxf(big, 0.02)
+	_jar.scale = Vector3.ONE * maxf(_jump(t - 0.55), 0.01)
+	_cat.scale = Vector3.ONE * 1.12 * maxf(_jump(t - 0.85), 0.01)
+
+func _jump(t: float) -> float:
+	var f := clampf(t / 0.36, 0.0, 1.0)
+	return 1.0 + 2.4 * pow(f - 1.0, 3.0) + 1.4 * pow(f - 1.0, 2.0)
 
 # ---------- what he is told ----------
 
@@ -331,7 +377,7 @@ func _bow(much: float) -> void:
 # ---------- moving him ----------
 
 func _process(delta: float) -> void:
-	if game.player == null or acting:
+	if game.player == null or acting or not is_visible_in_tree():
 		return
 	var camera := get_viewport().get_camera_3d()
 	if camera == null or camera.global_position.distance_squared_to(global_position) > 3600.0:
@@ -352,20 +398,42 @@ func _process(delta: float) -> void:
 	if near and not _met:
 		_wave = 1.9
 	_met = near or _met and you.length() < 11.0
+	_shown += delta
+	_notice(delta, near)
 	_choose(delta, near)
 	_pose(delta, near)
 
+## He looks up when you look at him, for a while; then there is work to do.
+func _notice(delta: float, near: bool) -> void:
+	var camera: Camera3D = game.player.camera
+	var to := _body.global_position + Vector3(0, 1.4, 0) - camera.global_position
+	var looking := near and (-camera.global_basis.z).angle_to(to) < 0.36
+	var was := _seen
+	_seen = move_toward(_seen, 1.0 if looking else 0.0, delta * (2.2 if looking else 0.7))
+	if _seen >= 1.0 and was < 1.0:
+		_polite = randf_range(4.0, 6.0)
+	_polite = maxf(_polite - delta * (1.0 if looking else 2.5), 0.0)
+
 func _choose(delta: float, near: bool) -> void:
 	_task_in -= delta
+	_on_task += delta
 	var attending: bool = _talk > 0.0 or game.shop.visible
 	if attending:
 		_task = 2
 		_goal = Vector3(-0.62, SPOT.y, -0.88) if visiting else SPOT
 		_task_in = 3.0
 	elif _task_in <= 0.0:
-		_task = [0, 1, 3][randi() % 3] if _task != 3 else [0, 1][randi() % 2]
-		_task_in = randf_range(6.0, 11.0)
-		_goal = Vector3(randf_range(-0.75, 0.55), SPOT.y, SPOT.z) if _task == 3 else SPOT
+		_task = TIDY[_next % TIDY.size()]
+		_next += 1
+		_on_task = 0.0
+		_task_in = randf_range(8.0, 13.0) if _task >= 4 else randf_range(6.0, 9.0)
+		_goal = Vector3(-0.62, SPOT.y, SPOT.z) if _task >= 4 else SPOT
+	elif _polite > 0.0 and _task != 2:
+		_goal = _place
+	elif _task >= 4 and _goal.distance_to(_place) < 0.03 and fmod(_on_task, 2.6) < delta:      # and a step along
+		_goal = Vector3(clampf(_place.x + (0.38 if _next % 2 == 1 else -0.38), -0.72, 0.62), SPOT.y, SPOT.z)
+		if absf(_goal.x - _place.x) < 0.1:       # at the end: back again
+			_goal.x = -0.1
 	var step := _goal - _place
 	var moving := step.length() > 0.03
 	if moving:
@@ -380,11 +448,15 @@ func _choose(delta: float, near: bool) -> void:
 	elif visiting:
 		var to := to_local(_eyes() if act == "wait" else ware) - _place
 		way = clampf(atan2(to.x, to.z), -0.9, 1.1) * 0.7
-	elif near or attending:
+	elif _polite > 0.0 or attending or _wave > 0.0:
 		var to := to_local(game.player.global_position) - _place
 		way = clampf(atan2(to.x, to.z) + 0.5, -0.9, 1.1)      # side on, so his back shows
 	elif _task == 1:
 		way = 0.7
+	elif _task == 4:
+		way = 0.12
+	elif _task == 5:
+		way = 2.75                               # his back to you, and the hump
 	_body.rotation.y = lerp_angle(_body.rotation.y, way, 1.0 - exp(-(9.0 if visiting else 5.0) * delta))
 	_body.position = _place + Vector3(0, 0, -0.50 * _back())
 
@@ -394,6 +466,9 @@ func _pose(delta: float, near: bool) -> void:
 	var want := _body.want
 	_body.speaking = 1.0 if _talk > 0.0 else 0.0
 	var moving := _goal.distance_to(_place) > 0.03
+	var working := _polite <= 0.0 and _talk <= 0.0 and not visiting
+	_wall(null)
+	_cloth.visible = false
 	var up := Vector3(0, 0.0 if beautiful else -0.045, 0)
 	if moving:
 		_body.walk(_step, 0.85, TAU / 6.5 / _body.scale.y)
@@ -405,7 +480,9 @@ func _pose(delta: float, near: bool) -> void:
 		_body.add(STOOP)
 	var rubbing := false
 	var gazing := false
-	if _joy > 0.0 and beautiful:
+	if _shown < 2.4 and _talk <= 0.0:            # ta-da
+		_ta_da()
+	elif _joy > 0.0 and beautiful:
 		_bow(smoothstep(0.0, 0.4, minf(_joy, 1.6 - _joy)))
 	elif _joy > 0.0:                             # a hop and a clap
 		up.y += absf(sin(t * 9.0)) * 0.05
@@ -437,7 +514,11 @@ func _pose(delta: float, near: bool) -> void:
 		want.HandR = Vector3(0, -80, 0)
 		_body.smile = 1.0
 		_body.brow = 0.7
-	elif _task == 1 and not moving:              # the hand mirror. a tilt, a smile, a sigh
+	elif _task == 4 and working:                 # round and round with a cloth
+		_wipe()
+	elif _task == 5 and working and not moving:  # is everything there? is it straight?
+		_look_over()
+	elif _task == 1 and working and not moving:              # the hand mirror. a tilt, a smile, a sigh
 		gazing = true
 		var sigh := smoothstep(0.3, 0.9, sin(t * 0.9)) * (-0.8 if beautiful else 1.0)     # these days the chin goes up
 		want.ArmR = Vector3(-66, 0, 2)
@@ -450,7 +531,7 @@ func _pose(delta: float, near: bool) -> void:
 		_body.worry = 0.0 if beautiful else maxf(sigh, 0.0)
 		_body.smile = 0.9 if beautiful else 0.5 - maxf(sigh, 0.0) * 1.3
 		_body.brow = 0.7 if beautiful else 0.2
-	elif not moving:                             # rubs a bottle bright
+	elif not moving and working:                 # rubs a bottle bright
 		rubbing = true
 		want.ArmL = Vector3(-60, 0, 2)
 		want.ForeL = Vector3(-52, -34, 0)
@@ -466,11 +547,73 @@ func _pose(delta: float, near: bool) -> void:
 			_body.look(_eyes() if fmod(act_time, 3.6) > 2.0 else ware, 0.85)
 		elif not (act == "rack" and act_time < 0.75):
 			_body.look(ware, 0.7)
-	elif visiting or (near and not gazing and not rubbing) or _talk > 0.0 or _wave > 0.0:
+	elif visiting or near and _polite > 0.0 or _talk > 0.0 or _wave > 0.0:
 		want.Head.y = 0.0
 		_body.look(_eyes(), 0.7)
 	_body.lift(up)
 	_body.settle(delta, 8.0)
+
+## Arms flung wide, chin up, and then a small nod.
+func _ta_da() -> void:
+	var want := _body.want
+	var out := smoothstep(0.55, 0.9, _shown) * (1.0 - smoothstep(1.9, 2.4, _shown))
+	want.ArmR = (want.ArmR as Vector3).lerp(Vector3(-52, 0, -62), out)
+	want.ForeR = (want.ForeR as Vector3).lerp(Vector3(-18, 0, -34), out)
+	want.HandR = Vector3(0, -80, 0) * out
+	want.ArmL = (want.ArmL as Vector3).lerp(Vector3(-52, 0, 62), out)
+	want.ForeL = (want.ForeL as Vector3).lerp(Vector3(-18, 0, 34), out)
+	want.HandL = Vector3(0, 80, 0) * out
+	_body.add({"Chest": Vector3(-14, 0, 0), "Head": Vector3(-6, 0, 0)}, out)
+	_body.smile = 1.0
+	_body.brow = 0.9
+
+## The cloth stays on the wood, and his hand on the cloth.
+func _wipe() -> void:
+	var want := _body.want
+	var a := _on_task * 4.6
+	var hand := to_local(_body.at("HandR"))
+	var rubs: Array = FINE_RUBS if beautiful else RUBS
+	var n := fposmod(a / TAU * 8.0, 8.0)
+	var arm: Vector4 = rubs[int(n)].lerp(rubs[(int(n) + 1) % 8], n - floorf(n))
+	want.ArmR = Vector3(arm.x, 0, arm.y)
+	want.ForeR = Vector3(arm.z, arm.w, 0)
+	want.ArmL = Vector3(-46, 0, 14)              # leans on the other
+	want.ForeL = Vector3(-24, -10, 0)
+	want.Head += Vector3(20, 4 + cos(a) * 5.0, 0)
+	_body.add({"Spine": Vector3(20, 0, 0), "Chest": Vector3(24, 0, 0), "Head": Vector3(-22, 0, 0)} if beautiful else {"Spine": Vector3(6, 0, 0), "Chest": Vector3(5, 0, 0)})
+	_body.worry = -0.25
+	_cloth.visible = hand.z > -0.55 and hand.y < COUNTER + 0.16      # not before his hand is there
+	_cloth.position = Vector3(hand.x, COUNTER, clampf(hand.z + 0.05, -0.38, 0.3))
+	_cloth.rotation.y = sin(a * 0.5) * 0.5
+
+## Up to the nearest thing on its pegs: sets it straight, taps it, nods.
+func _look_over() -> void:
+	var want := _body.want
+	var t := fmod(_on_task, 2.6)
+	var up := smoothstep(0.35, 0.75, t) * (1.0 - smoothstep(1.75, 2.15, t))
+	var fix := sin(t * 15.0) * smoothstep(0.7, 0.8, t) * (1.0 - smoothstep(1.3, 1.5, t))
+	want.ArmR = (want.ArmR as Vector3).lerp(Vector3(-122, 0, 4 + fix * 4.0), up)
+	want.ForeR = (want.ForeR as Vector3).lerp(Vector3(-26 + fix * 6.0, 0, 0), up)
+	want.ArmL = Vector3(-34, 0, 10)              # the other hand on his chin
+	want.ForeL = Vector3(-122, -34, 0)
+	want.Head += Vector3(-10 * up + 9.0 * smoothstep(1.9, 2.15, t) * (1.0 - smoothstep(2.25, 2.5, t)), sin(_time * 0.9) * 9.0, 5)
+	_body.brow = 0.4
+	var best: Node3D = null
+	for id: String in game.rack.hung:
+		var thing: Node3D = game.rack.hung[id]
+		if thing.visible and thing.position.y < 1.6 and (best == null or absf(thing.position.x - _place.x) < absf(best.position.x - _place.x)):
+			best = thing
+	if best != null and absf(best.position.x - _place.x) < 0.45:
+		_wall(best)
+		best.rotation.z = best.get_meta("hangs") + fix * 0.09
+
+## Whatever he had hold of hangs still again.
+func _wall(thing: Node3D) -> void:
+	if _held != null and is_instance_valid(_held) and _held != thing:
+		_held.rotation.z = _held.get_meta("hangs")
+	if thing != null and not thing.has_meta("hangs"):
+		thing.set_meta("hangs", thing.rotation.z)
+	_held = thing
 
 ## How far he has gone down behind the counter, in metres.
 func _duck() -> float:

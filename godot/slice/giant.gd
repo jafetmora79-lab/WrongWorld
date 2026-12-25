@@ -3,6 +3,7 @@ extends Node3D
 ## them, and how his hands, arms and legs turn. Moss state is kept per surface
 ## point, in each region's own space, so it stays put whatever pose he is in.
 
+const Stands := preload("res://slice/stands.gd")
 const Growth := preload("res://slice/infestation.gd")
 const MapView := preload("res://slice/map.gd")
 const Beat := preload("res://slice/beat.gd")
@@ -123,7 +124,8 @@ func _load_info() -> void:
 		_rings[key] = {"centre": Vector3(c[0], c[1], c[2]), "normal": Vector3(n[0], n[1], n[2])}
 ## Where things stand in this valley.
 func places() -> Dictionary:
-	return {"bench": Vector3(43, 0, -34), "start": Vector3(55, 0.1, -39), "wizard": Vector3(48.5, 0, -34), "cauldrons": [
+	return {"stands": Stands.toward([Vector3(43, 0, -34), Vector3(66, 0, 4), Vector3(34, 0, 60), Vector3(-6, 0, 86), Vector3(-32, 0, 60), Vector3(-66, 0, 6), Vector3(-46, 0, -36), Vector3(12, 0, -93)],
+		[Vector3.ZERO, Vector3(40, 0, 0), Vector3(10, 0, 52), Vector3(-2, 0, 60), Vector3(-8, 0, 52), Vector3(-40, 0, 2), Vector3(-20, 0, -40), Vector3(4, 0, -70)]), "start": Vector3(55, 0.1, -39), "wizard": Vector3(48.5, 0, -34), "cauldrons": [
 		Vector3(63, 0, -17), Vector3(32, 0, -18), Vector3(-63, 0, -17), Vector3(-32, 0, -18),
 		Vector3(56, 0, 22), Vector3(-56, 0, 22), Vector3(46, 0, 48), Vector3(-46, 0, 48),
 		Vector3(36, 0, -48), Vector3(-36, 0, -48), Vector3(0, 0, -84),

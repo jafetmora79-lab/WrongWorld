@@ -112,7 +112,7 @@ func run() -> void:
 	await step("buy")
 	game.magic = 200
 	await wait(30)
-	check(game.tutorial.marker.at.distance_to(game.bench) < 4.0, "with the money for it, it points to the workshop")
+	check(game.tutorial.marker.at.distance_to(game.stands.spots[game.stands.nearest(game.player.position)][0]) < 4.0, "with the money for it, it points to the nearest stand")
 	check(game.buy(game.next_goal().id), "the first upgrade is bought")
 	await step("clean")
 	check(not "sign" in game.tutorial._text.text and not game.sponge_known, "it is about cleaning, with no word of signs")
@@ -201,7 +201,8 @@ func bodkin() -> void:
 	check(keeper.global_position.distance_to(game.bench) < 1.0, "Bodkin keeps the workshop")
 	var jar: float = keeper.share
 	var had := {"owned": game.owned.duplicate(), "magic": game.magic, "tool": game.tool, "seen": game.workshop_seen, "at": game.player.position}
-	game.player.position = game.bench + Vector3(1.4, 0.1, 2.4)
+	game.player.position = keeper.to_global(Vector3(0.1, 0.1, 2.7))
+	await wait(3)                                # there he is
 	game.open_shop()
 	check(game.shop.visible and game.shop.counter._says.text != "" and keeper._talk > 0.0, "he greets you: %s" % game.shop.counter._says.text)
 	var cheapest: Dictionary = game.shop._for_sale(0)[0]

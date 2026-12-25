@@ -218,9 +218,9 @@ func _tell() -> void:
 			var price: int = goal.get("price", 0)
 			share = clampf(float(g.magic) / maxf(price, 1.0), 0.0, 1.0)
 			if g.magic >= price:
-				words = "You can afford %s. Get it from Bodkin at the workshop." % goal.get("name", "it")
-				at = g.bench + Vector3(0, 2.4, 0)
-				_show_keys([["E", "open the workshop"]])
+				words = "You can afford %s. Walk up to a stand and Bodkin will be there." % goal.get("name", "it")
+				at = g.stands.spots[g.stands.nearest(g.player.position)][0] + Vector3(0, 2.4, 0)
+				_show_keys([["E", "speak to Bodkin"]])
 			else:
 				words = "%s costs %d magic, and you have %d. Bring more moss." % [goal.get("name", "It"), price, g.magic]
 				at = g.nearest_cauldron(g.player.position) + Vector3(0, 1.4, 0) if g.bag_room() < 1.0 or g.magic + g.sack >= price else _moss()

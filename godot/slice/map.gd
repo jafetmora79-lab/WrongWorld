@@ -73,7 +73,9 @@ func _draw() -> void:
 	draw_texture_rect(source.get_texture(), Rect2(Vector2.ZERO, size), false)
 	for at: Vector3 in game.cauldrons:
 		draw_circle(spot(at), 2.5 if not named else 4.0, Color("9dff8a"))
-	_mark(game.bench, Look.GOLD, "Workshop")
+	var close: int = game.stands.nearest(game.player.global_position)
+	for n: int in game.stands.spots.size():
+		_mark(game.stands.spots[n][0], Look.GOLD, "Bodkin's" if n == close else "")
 	_mark(game.scenery.wizard.global_position, Look.RUNE, "Wizard", 19.0)
 	if game.guardian == 1:
 		_mark(Vector3(25, 0, -124), Color(0, 0, 0, 0), "Town")

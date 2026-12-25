@@ -47,7 +47,8 @@ func places() -> Dictionary:
 		var angle := TAU * n / 12.0 + 0.26
 		cauldrons.append(Vector3(cos(angle) * 68.0, 0, sin(angle) * 88.0))
 	cauldrons.append_array([Vector3(48, 0, 0), Vector3(-48, 0, 0), Vector3(25, 0, -62)])
-	return {"bench": Vector3(68, 0, -30), "start": Vector3(80, 0.1, -36), "wizard": Vector3(73.5, 0, -30), "cauldrons": cauldrons}
+	return {"stands": Stands.toward([Vector3(68, 0, -30), Vector3(62, 0, 9), Vector3(35, 0, 74), Vector3(-15, 0, 94), Vector3(-36, 0, 74), Vector3(-68, 0, 14), Vector3(-60, 0, -43), Vector3(-2, 0, -95)],
+		[Vector3.ZERO, Vector3(35, 0, 9), Vector3(12, 0, 55), Vector3(0, 0, 76), Vector3(-12, 0, 55), Vector3(-36, 0, 14), Vector3(-34, 0, -36), Vector3(0, 0, -70)]), "start": Vector3(80, 0.1, -36), "wizard": Vector3(73.5, 0, -30), "cauldrons": cauldrons}
 
 func _load_info() -> void:
 	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/turtle/turtle.json"))
