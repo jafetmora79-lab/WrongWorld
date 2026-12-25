@@ -382,7 +382,8 @@ func _build_prompt() -> void:
 func prompt(key: String, text: String) -> void:
 	_prompt.visible = text != ""
 	_prompt_key.visible = key != ""
-	_prompt_key.text = key
+	if _prompt_key.what != key:
+		_prompt_key.what = key
 	_prompt_text.text = text
 	_prompt_text.add_theme_font_size_override("font_size", Look.WORD if text.length() < 60 else Look.SMALL)
 

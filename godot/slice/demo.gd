@@ -85,7 +85,7 @@ func _write(data: Dictionary) -> void:
 	file.close()
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if not (event is InputEventKey and event.pressed and not event.echo):
+	if event.device == game.Controls.OURS or not (event is InputEventKey and event.pressed and not event.echo):
 		return
 	match event.physical_keycode:
 		KEY_G: grant()

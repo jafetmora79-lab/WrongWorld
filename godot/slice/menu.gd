@@ -123,7 +123,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			if page == "pause":
 				resume()
 			elif page != "title":
-				show_page("games" if page == "sure" else _home)
+				show_page("games" if page == "sure" else "settings" if page == "controls" else _home)
+		elif event.physical_keycode in [KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT] and get_viewport().gui_get_focus_owner() == null:
+			_arrows = true
+			focus()
+			_arrows = false
 		elif event.physical_keycode in [KEY_ENTER, KEY_SPACE] and page == "title":
 			play()
 	get_viewport().set_input_as_handled()
@@ -140,6 +144,9 @@ func _process(delta: float) -> void:
 # ---------- pages ----------
 
 func show_page(what: String) -> void:
+	var now := get_viewport().gui_get_focus_owner()
+	_at = maxi(_stops().find(now), 0) if what == page and now != null else 0
+	game.controls.waiting = Callable()
 	page = what
 	for holder: Control in [_side, _middle]:
 		for node in holder.get_children():
@@ -154,6 +161,39 @@ func show_page(what: String) -> void:
 		"pause": _pause_page()
 		"games": _games_page()
 		"settings": _settings_page()
+		"controls": _controls_page()
+		"deeds": _deeds_page()
+	focus()
+
+## With a controller, or the arrows, one of the buttons is always the chosen one.
+func focus() -> void:
+	var all := _stops()
+	if not (game.Controls.pad or _arrows):
+		var now := get_viewport().gui_get_focus_owner()
+		if now != null:
+			now.release_focus()
+		return
+	for one: Control in all:
+		one.focus_mode = Control.FOCUS_ALL
+	if not all.is_empty():
+		all[clampi(_at, 0, all.size() - 1)].grab_focus()
+
+func _stops() -> Array:
+	return _root.find_children("*", "Button", true, false).filter(_can_stop) + _root.find_children("*", "HSlider", true, false).filter(_can_stop) if page != "settings" and page != "controls" else _in_order(_middle)
+
+func _can_stop(one: Control) -> bool:
+	return one.is_visible_in_tree() and not one.is_queued_for_deletion() and not (one is Button and one.disabled)
+
+func _in_order(node: Node) -> Array:
+	var out := []
+	for one in node.get_children():
+		if (one is Button or one is HSlider) and _can_stop(one):
+			out.append(one)
+		out.append_array(_in_order(one))
+	return out
+
+var _at := 0                      # which one, when a page is drawn anew
+var _arrows := false
 
 func _add(holder: Control, text: String, what: Callable, size := 25, wide := 310.0) -> Button:
 	var b := Look.button(text, size, wide)
@@ -170,6 +210,7 @@ func _title_page() -> void:
 		about.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_side.add_child(about)
 	_add(_side, "Saved games" if not newcomer or _any() else "New game", show_page.bind("games"))
+	_add(_side, "Deeds", show_page.bind("deeds"))
 	_add(_side, "Settings", show_page.bind("settings"))
 	if not OS.has_feature("web"):
 		_add(_side, "Quit", quit)
@@ -196,7 +237,11 @@ func _pause_page() -> void:
 	kept.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	rows.add_child(kept)
 	_centred(_add(rows, "Keep cleaning", resume, 28))
+	_centred(_add(rows, "Deeds", show_page.bind("deeds")))
 	_centred(_add(rows, "Settings", show_page.bind("settings")))
+	_centred(_add(rows, "Back to the start", func() -> void:
+		resume()
+		game.unstick()))
 	_centred(_add(rows, "Main menu", leave))
 	if not OS.has_feature("web"):
 		_centred(_add(rows, "Save and quit", quit))
@@ -204,7 +249,7 @@ func _pause_page() -> void:
 	keys.columns = 4
 	keys.add_theme_constant_override("h_separation", 12)
 	keys.add_theme_constant_override("v_separation", 7)
-	for pair: Array in [["W A S D", "walk"], ["Shift", "run"], ["Click", "clean"], ["Wheel", "change tool"], ["E", "use, trade"], ["M", "big map"], ["H", "show what is left"], ["R", "back to the start"]]:
+	for pair: Array in [["W A S D", "walk"], ["Shift", "run"], ["Click", "clean"], ["Wheel", "change tool"], ["E", "use, trade"], ["M", "big map"], ["H", "show what is left"], ["B", "Golden Broom"]]:
 		var cap := Look.key(pair[0], 14)
 		cap.size_flags_horizontal = Control.SIZE_SHRINK_END
 		keys.add_child(cap)
@@ -294,7 +339,72 @@ func _settings_page() -> void:
 	_pick(grid, "Time of day", "nights", [["Day and night", true], ["Always day", false]])
 	if not OS.has_feature("web"):
 		_pick(grid, "Screen", "wide", [["Window", false], ["Full screen", true]])
-	_centred(_add(rows, "Back", show_page.bind(_home), 22, 200.0))
+	var foot := Look.row(14)
+	_add(foot, "Keys and controller", show_page.bind("controls"), 22, 270.0)
+	_add(foot, "Back", show_page.bind(_home), 22, 200.0)
+	rows.add_child(_centred(foot))
+
+## Every key and button, to be changed by pressing the new one.
+func _controls_page() -> void:
+	var Controls: GDScript = game.Controls
+	var rows := _panel("Keys and controller", 930.0)
+	var both := Look.row(34)
+	rows.add_child(_centred(both))
+	var half := ceili(Controls.ACTIONS.size() / 2.0)
+	for side in 2:
+		var grid := GridContainer.new()
+		grid.columns = 3
+		grid.add_theme_constant_override("h_separation", 8)
+		grid.add_theme_constant_override("v_separation", 4)
+		both.add_child(grid)
+		for heading: String in ["", "Key", "Controller"]:
+			var l := Look.words(heading, 16, null, Look.QUIET)
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			grid.add_child(l)
+		for row: Array in Controls.ACTIONS.slice(side * half, (side + 1) * half):
+			var l := Look.words(row[1], 18, Look.bold())
+			l.custom_minimum_size.x = 176
+			l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			grid.add_child(l)
+			for on_pad: bool in [false, true]:
+				if on_pad and row[3] < 0:
+					var none := Look.words("Left stick" if row[0] != "home" else "", 16, null, Look.QUIET)
+					none.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+					grid.add_child(none)
+					continue
+				var b := Look.button(Controls.button_name(Controls.button_of(row[0])) if on_pad else Controls.key_name(Controls.key_of(row[0])), 16, 116.0)
+				b.pressed.connect(_ask_key.bind(b, row[0], on_pad))
+				grid.add_child(b)
+	var low := GridContainer.new()
+	low.columns = 4
+	low.add_theme_constant_override("h_separation", 20)
+	low.add_theme_constant_override("v_separation", 5)
+	rows.add_child(_centred(low))
+	_slide(low, "Stick speed", "stick", 0.3, 2.5, 0.1, 230.0)
+	_pick(low, "Rumble", "buzz", [["On", true], ["Off", false]], 230.0)
+	_pick(low, "Look up and down", "flip", [["Normal", false], ["Swapped", true]], 230.0)
+	var foot := Look.row(14)
+	_add(foot, "As they were", func() -> void:
+		Controls.forget()
+		show_page("controls"), 20, 200.0)
+	_add(foot, "Back", show_page.bind("settings"), 20, 200.0)
+	rows.add_child(_centred(foot))
+
+func _ask_key(b: Button, id: String, on_pad: bool) -> void:
+	b.text = "..."
+	b.add_theme_stylebox_override("normal", Look.plate("button_on", 10))
+	await get_tree().process_frame               # the press that asked is not the answer
+	if page != "controls":
+		return
+	game.controls.waiting = func(from_pad: bool, code: int) -> void:
+		if from_pad == on_pad and (on_pad and code != JOY_BUTTON_START or not on_pad and game.Controls.may(code)):
+			game.Controls.bind(id, code, on_pad)
+		show_page.call_deferred("controls")
+
+## What you have done, over all your games.
+func _deeds_page() -> void:
+	game.deeds.page(_panel("Deeds", 1010.0))
+	_centred(_add(_middle.get_child(0).get_child(0), "Back", show_page.bind(_home), 20, 200.0))
 
 func _change(key: String, what: Variant) -> void:
 	Settings.choose(key, what)
@@ -306,15 +416,16 @@ func _label(grid: Control, text: String) -> void:
 	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	grid.add_child(l)
 
-func _slide(grid: Control, text: String, key: String, low: float, high: float, step: float) -> void:
+func _slide(grid: Control, text: String, key: String, low: float, high: float, step: float, wide := 340.0) -> void:
 	_label(grid, text)
 	var bar := HSlider.new()
 	bar.focus_mode = Control.FOCUS_NONE
+	bar.add_theme_stylebox_override("focus", Look.chosen())
 	bar.min_value = low
 	bar.max_value = high
 	bar.step = step
 	bar.value = Settings.value(key)
-	bar.custom_minimum_size = Vector2(340, 38)
+	bar.custom_minimum_size = Vector2(wide, 38)
 	bar.add_theme_stylebox_override("slider", Look.box(Color(0, 0, 0, 0.55), 6, 6))
 	bar.add_theme_stylebox_override("grabber_area", Look.box(Look.MOSS.darkened(0.15), 6, 6))
 	bar.add_theme_stylebox_override("grabber_area_highlight", Look.box(Look.MOSS, 6, 6))
@@ -323,10 +434,10 @@ func _slide(grid: Control, text: String, key: String, low: float, high: float, s
 	bar.value_changed.connect(func(v): _change(key, v))
 	grid.add_child(bar)
 
-func _pick(grid: Control, text: String, key: String, options: Array) -> void:
+func _pick(grid: Control, text: String, key: String, options: Array, wide := 340.0) -> void:
 	_label(grid, text)
 	var row := Look.row(8)
-	row.custom_minimum_size.x = 340
+	row.custom_minimum_size.x = wide
 	for option: Array in options:
 		var b := Look.button(option[0], 18, 0.0)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -335,6 +446,6 @@ func _pick(grid: Control, text: String, key: String, options: Array) -> void:
 			b.add_theme_color_override("font_color", Look.GOLD)
 		b.pressed.connect(func():
 			_change(key, option[1])
-			show_page("settings"))
+			show_page(page))
 		row.add_child(b)
 	grid.add_child(row)

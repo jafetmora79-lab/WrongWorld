@@ -87,6 +87,7 @@ var _chased := 20.0                  # until the next time
 var _yawed := 0.0                    # how fast they are turning on the spot
 var _was_turned := 0.0
 var stand_at := Vector3.ZERO         # before their own door (slice/owners.gd)
+var hurry := 1.25                    # how fast they get there
 var _carry: BoneAttachment3D
 var _full := 0.0                     # how wide what they carry is, to either side; 0: nothing
 
@@ -274,7 +275,7 @@ func _process(delta: float) -> void:
 	elif mood == "play":
 		_play(delta, gone, absf(you.y))
 	elif mood == "owner" and _speed + global_position.distance_to(stand_at) > 0.3:
-		_run_to(stand_at, 1.25, delta)
+		_run_to(stand_at, hurry, delta)
 	if mood == "chat" or _with != null:
 		_converse(delta, off)
 	var spot := facing_spot

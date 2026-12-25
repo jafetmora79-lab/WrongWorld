@@ -577,7 +577,7 @@ func pick_up() -> void:
 	game.save_game()
 
 func give_sponge(_from_: Vector3) -> void:
-	game.reading.open(MoonSponge.new(), "The moon sponge", "Nothing else washes off an ancient sign. Go up to a sign, press E, and scrub until all the ink is out.", "", "Take it", "The wizard gives you")
+	game.reading.open(MoonSponge.new(), "The moon sponge", "Nothing else washes off an ancient sign. Go up to a sign, press {E}, and scrub until all the ink is out.", "", "Take it", "The wizard gives you")
 	game.sfx.play("chime", 0.8)
 
 ## You are at the counter: he takes what you carry, one thing at a time, and tells

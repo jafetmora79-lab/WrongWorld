@@ -10,6 +10,8 @@ uniform float veil = 0.0;    // 1: only its light, seeping out through the moss
 uniform float rinse = 0.0;   // how far down the clear water has run
 uniform float flash = 0.0;   // the moment it breaks
 
+uniform float gilt = 0.0;    // the empty carving, filled with old gold
+
 uniform float sunk = 0.0;    // how far below its full height it lies, in metres
 uniform float strength = 1.0; // of the veil
 
@@ -70,9 +72,11 @@ void fragment() {
 		float groove = max(line * 0.8, clamp(lip - line, 0.0, 1.0) * 0.4);
 		vec3 dark = ink.rgb * 0.10 * (0.6 + noise(UV * 18.0) * 0.8);
 		ALBEDO = mix(cut, dark, clamp(stain * 1.3, 0.0, 1.0));
+		float shine = 0.75 + 0.35 * noise(UV * 34.0) + 0.5 * pow(max(dot(normalize(NORMAL + vec3(0.25, 0.5, 0.0)), normalize(VIEW)), 0.0), 24.0);
+		ALBEDO = mix(ALBEDO, vec3(0.86, 0.58, 0.20) * shine, line * gilt * (1.0 - inked) * step(far, 1.0));
 		float burning = line * 2.4 + glow * 0.75;
 		EMISSION = ink.rgb * burning * inked * beat + ink.rgb * (glow * 5.0 + 0.6 * step(far, 1.0)) * flash;
-		ALPHA = clamp(max(max(stain * 0.82, groove), glow * inked * 0.8) + flash * glow, 0.0, 1.0);
+		ALPHA = clamp(max(max(stain * 0.82, max(groove, line * gilt * (1.0 - inked))), glow * inked * 0.8) + flash * glow, 0.0, 1.0);
 		// lather: heaped bubbles, thick where it was rubbed and ragged at the edge
 		float suds = texture(wash, UV).g;
 		if (suds > 0.01) {

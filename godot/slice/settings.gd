@@ -3,7 +3,7 @@ extends RefCounted
 ## game, so nothing here can touch your progress.
 
 static var file_name := "user://settings.json"
-const FIRST := {"music": 0.6, "sound": 0.8, "mouse": 1.0, "view": 75.0, "picture": 1.0, "nights": true, "wide": false, "slot": 1, "graphics": -1, "steady": true, "frames": false}
+const FIRST := {"music": 0.6, "sound": 0.8, "mouse": 1.0, "view": 75.0, "picture": 1.0, "nights": true, "wide": false, "slot": 1, "graphics": -1, "steady": true, "frames": false, "keys": {}, "pads": {}, "stick": 1.0, "flip": false, "buzz": true}
 
 static var now := {}
 

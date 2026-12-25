@@ -190,6 +190,12 @@ func take(a: int) -> void:
 func key(code: int) -> void:
 	if code in [KEY_E, KEY_ESCAPE, KEY_TAB] and _time > 0.3:
 		game.chosen(-1)
+	elif code in [KEY_UP, KEY_DOWN, KEY_W, KEY_S]:
+		var free: Array = rows.keys().filter(func(a: int) -> bool: return not rows[a].disabled)
+		if not free.is_empty():
+			over = free[posmod(free.find(over) + (1 if code in [KEY_DOWN, KEY_S] else -1), free.size())] if over in free else free[0]
+	elif code in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
+		take(over)
 	elif code >= KEY_1 and code <= KEY_9:
 		take(code - KEY_1)
 

@@ -43,6 +43,8 @@ const Houses := preload("res://slice/houses.gd")
 const Tutorial := preload("res://slice/tutorial.gd")
 const Menu := preload("res://slice/menu.gd")
 const Settings := preload("res://slice/settings.gd")
+const Deeds := preload("res://slice/deeds.gd")
+const Controls := preload("res://slice/controls.gd")
 const Quality := preload("res://slice/quality.gd")
 const Fringe := preload("res://slice/fringe.gd")
 const Air := preload("res://slice/air.gd")
@@ -124,6 +126,8 @@ var autosave := true
 var save_path := SAVE
 var base_path := SAVE            # the first slot; the others are named after it
 var menu := Menu.new()
+var controls := Controls.new()
+var deeds := Deeds.new()
 var day := Day.new()
 var music := Music.new()
 var _had_mouse := false
@@ -281,6 +285,10 @@ func _ready() -> void:
 	air.setup(self)
 	add_child(alive)
 	alive.setup(self)
+	add_child(deeds)
+	deeds.setup(self)
+	add_child(controls)
+	controls.setup(self)
 	add_child(menu)
 	menu.setup(self)
 	add_child(music)
@@ -377,7 +385,7 @@ func say(text: String, seconds := 3.0) -> void:
 			scenery.wizard.talk(minf(seconds, 5.0))
 		speech.call_out(text, seconds)
 		return
-	_message.text = text
+	_message.text = Controls.tell(text)
 	_message_time = seconds
 
 func units(area: float) -> float:
@@ -404,6 +412,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 			_tried_capture = true
 			_ask_time = maxf(_ask_time, 0.0)
+			intro.begin()
+		elif event is InputEventKey and event.pressed and event.physical_keycode == Controls.CLEAN:
 			intro.begin()
 		return
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_M and not engaged():
@@ -462,6 +472,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_H: seek()
 			KEY_F: surprise.make_rain()
 			KEY_B: broom.toggle()
+			KEY_BRACKETLEFT: switch_tool(-1)
+			KEY_BRACKETRIGHT: switch_tool(1)
+			Controls.CLEAN: _clicked = true
 			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9:
 				travel(event.physical_keycode - KEY_1)
 			KEY_F5:
@@ -493,6 +506,8 @@ func interact() -> void:
 		ask_wizard()
 	elif mossy.owners.at_hand() != "":
 		mossy.owners.talk()
+	elif mossy.helper.at_hand():
+		mossy.helper.talk()
 	elif mossy.at_pie():
 		mossy.eat()
 	elif at_cauldron() >= 0:
@@ -534,10 +549,25 @@ func travel(n: int) -> void:
 	player.velocity = Vector3.ZERO
 	sfx.play("chime", 1.4)
 
+## The same with a controller: the next place, or the one before. False when there is no
+## travelling from here.
+func travel_on(by: int) -> bool:
+	if town_score() < RUNE_AFTER or at_cauldron() < 0:
+		return false
+	_travelled = posmod(_travelled + by, 9)
+	travel(_travelled)
+	return true
+
+var _travelled := -1
+
+## You aim with the middle of the picture: the mouse is caught, or a controller is in your hands.
+func steering() -> bool:
+	return Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or Controls.pad
+
 ## Some browsers will not hand over the mouse, or not at once. Then moving it looks
 ## around all the same.
 func _watch_mouse(delta: float) -> void:
-	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or not _tried_capture:
+	if steering() or not _tried_capture:
 		_ask_time = -1.0
 		player.free_look = false
 	elif _ask_time >= 0.0:
@@ -577,7 +607,7 @@ func _process(delta: float) -> void:
 		spell.update(delta)
 		day.update(delta)
 		return
-	var down := _tried_capture and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or (Input.is_physical_key_pressed(KEY_E) and at_cauldron() < 0)
+	var down := _tried_capture and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Controls.held("clean") or (Controls.held("use") and at_cauldron() < 0)
 	var pressed := _clicked
 	_clicked = false
 	if pressed and near_bench():
@@ -616,10 +646,10 @@ func _process(delta: float) -> void:
 	_ring.much = cleaning.flow
 	_ring.visible = _cross.visible and cleaning.flow > 0.03
 	_ring.queue_redraw()
-	_cross.visible = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not scrub.on and not speech.on
+	_cross.visible = steering() and not scrub.on and not speech.on
 	_update_hud()
 	tutorial.update(delta)
-	if autosave and _ending == null and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not player.free_look and not engaged() and _message_time <= 0.0:
+	if autosave and _ending == null and not steering() and not player.free_look and not engaged() and _message_time <= 0.0:
 		_message.text = "Click to take control"
 	if player.position.y < -12.0:
 		unstick()
@@ -637,7 +667,7 @@ func _process(delta: float) -> void:
 
 func aim_direction() -> Vector3:
 	var camera: Camera3D = player.camera
-	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or _cursor.x < 0:
+	if steering() or _cursor.x < 0:
 		return -camera.global_basis.z
 	return camera.project_ray_normal(_cursor)
 
@@ -1312,6 +1342,7 @@ func _update_turn(delta: float) -> void:
 	if not _thudded and t >= hand.act_lands(a, to):   # the blow, the dust and the thud all at once
 		_thudded = true
 		quake.land()
+		Controls.buzz(1.0, 1.0, 0.9)
 		_shake_left = LAND_SHAKE
 		sfx.play("thud")
 	if t >= 1.0:
@@ -1355,7 +1386,7 @@ func _restored(a: int) -> void:
 	restored += 1
 	golden.over(hand.AREAS[a].parts.map(func(label): return hand.parts[label].node.get_child(0)), 1.5)
 	if restored == RUNE_AFTER:
-		text += "\nRune travel: stand at a cauldron and press a number to cross the valley."
+		text += "\nRune travel: stand at a cauldron and press %s to" % ("left or right" if Controls.pad else "a number") + " cross the valley."
 	if head_open() and not done(hand.HEAD):
 		text += "\nOnly the head is left. The curse there is weakening."
 	text += _new_wares(parts_clean() - 1)
@@ -1457,7 +1488,7 @@ func _update_ending(delta: float) -> void:
 		var tally: Vector2i = features.total_tally()
 		_end_panel.text = "%s is awake.\n\nSecrets uncovered: %d of %d.\n\n%s\n\nPress E to walk the restored valley." % [hand.title(), tally.x, tally.y,
 			"The wizard speaks of another: a mountain that breathes. Ask him when you are ready." if guardian == 1 else "Both guardians watch over the town again. The curse is gone."]
-	if t > 15.0 and Input.is_physical_key_pressed(KEY_E):
+	if t > 15.0 and Controls.held("use"):
 		if replay:
 			reload(true)
 			return
@@ -1718,7 +1749,7 @@ func objective() -> String:
 	if not workshop_seen:
 		if magic >= next_goal().get("price", 0):
 			return "Spend your magic at one of Bodkin's stands"
-		return "Fill your bag" if bag_room() >= 1.0 else "Take it to a cauldron and press E"
+		return "Fill your bag" if bag_room() >= 1.0 else Controls.tell("Take it to a cauldron and press {E}")
 	if sign_puzzle():
 		return "Ask the wizard about the strange mark"
 	var a := current_area()
@@ -1804,12 +1835,14 @@ func _update_prompt() -> void:
 			hud.prompt("E", "Speak to the wizard")
 	elif mossy.owners.at_hand() != "":
 		hud.prompt("E", "Talk to " + mossy.owners.title(mossy.owners.at_hand()))
+	elif mossy.helper.at_hand():
+		hud.prompt("E", "Talk to Pip" if mossy.helper.hired else "Talk to the child")
 	elif mossy.at_pie():
 		hud.prompt("E", "Eat the plum pie")
 	elif at_cauldron() >= 0 and pourable(at_cauldron()) >= 1.0 and not cleaning.arms.pouring():
 		hud.prompt("E", "Pour in your moss  (%s)" % Look.number(int(pourable(at_cauldron()))))
 	elif town_score() >= RUNE_AFTER and at_cauldron() >= 0:
-		hud.prompt("1-9", "Travel to:  1 right hand   2 left hand   3 right arm   4 left arm   5 right leg   6 left leg   7, 8 head   9 feet")
+		hud.prompt("1-9", "Travel to the next cauldron" if Controls.pad else "Travel to:  1 right hand   2 left hand   3 right arm   4 left arm   5 right leg   6 left leg   7, 8 head   9 feet")
 	elif not scenery.town.cottage.prompt().is_empty():
 		var here: Array = scenery.town.cottage.prompt()
 		hud.prompt(here[0], here[1])

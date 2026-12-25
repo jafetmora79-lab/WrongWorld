@@ -6,6 +6,7 @@ extends CharacterBody3D
 ## climbing the body is a small ball that stays a fixed distance off the surface,
 ## following its normals, with the camera kept upright.
 
+const Controls := preload("res://slice/controls.gd")
 const GRAVITY := 21.0
 const WALKABLE := 0.68          # normal.y above this is ground, below it is a wall
 const HOLD := 0.5               # ball centre to stone
@@ -189,7 +190,7 @@ func _get_out(delta: float) -> void:
 			if _trail.size() > 16:
 				_trail.pop_front()
 		return
-	if wish().length() > 0.5 or Input.is_physical_key_pressed(KEY_SPACE):
+	if wish().length() > 0.5 or Controls.held("jump"):
 		_held_up += delta
 	if _held_up < 0.8:
 		return
@@ -258,10 +259,7 @@ func jump_speed() -> float:
 # ---------- input ----------
 
 func wish() -> Vector2:
-	return Vector2(
-		float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A)),
-		float(Input.is_physical_key_pressed(KEY_W)) - float(Input.is_physical_key_pressed(KEY_S))
-	).limit_length(1.0)
+	return Controls.walk()
 
 func inside_stone() -> bool:
 	return hollow(global_position + Vector3(0, 0.9, 0))
@@ -309,8 +307,8 @@ func _step(delta: float) -> void:
 
 func _walk(delta: float) -> void:
 	var input := wish()
-	var speed := run_speed() if Input.is_physical_key_pressed(KEY_SHIFT) else walk_speed()
-	var gliding := owned.has("cloak") and not is_on_floor() and velocity.y < -3.0 and Input.is_physical_key_pressed(KEY_SPACE)
+	var speed := run_speed() if Controls.held("run") else walk_speed()
+	var gliding := owned.has("cloak") and not is_on_floor() and velocity.y < -3.0 and Controls.held("jump")
 	var move := transform.basis * Vector3(input.x, 0.0, -input.y) * speed * (1.7 if gliding else 1.0)
 	# quick to start and stop, a little less steerable in the air
 	var grip := 70.0 if is_on_floor() else 18.0
@@ -318,11 +316,11 @@ func _walk(delta: float) -> void:
 	velocity.z = move_toward(velocity.z, move.z, grip * delta)
 	if is_on_floor():
 		float_energy = minf(float_energy + delta * 0.5, 1.0)
-		if Input.is_physical_key_pressed(KEY_SPACE):
+		if Controls.held("jump"):
 			velocity.y = jump_speed()
 	else:
 		velocity.y -= GRAVITY * delta
-		if owned.has("levitation") and Input.is_physical_key_pressed(KEY_SPACE) and velocity.y < 1.0 and float_energy > 0.0:
+		if owned.has("levitation") and Controls.held("jump") and velocity.y < 1.0 and float_energy > 0.0:
 			velocity.y = 6.0
 			float_energy -= delta / 4.0
 		elif gliding:
@@ -382,7 +380,7 @@ func _axes() -> Array:
 
 func _climb(delta: float) -> void:
 	var centre := global_position + Vector3(0, 0.9, 0)
-	if Input.is_physical_key_pressed(KEY_SPACE) and _timer > 0.15:
+	if Controls.held("jump") and _timer > 0.15:
 		let_go(normal * 6.0 + Vector3(0, 5.0, 0))
 		return
 	_timer += delta
@@ -517,8 +515,8 @@ func fly() -> void:
 func _fly(delta: float) -> void:
 	var input := wish()
 	var way := camera.global_basis * Vector3(input.x, 0, -input.y)
-	way.y += float(Input.is_physical_key_pressed(KEY_SPACE))
-	var want := way.limit_length(1.0) * FLIES * boost * (1.8 if Input.is_physical_key_pressed(KEY_SHIFT) else 1.0)
+	way.y += float(Controls.held("jump"))
+	var want := way.limit_length(1.0) * FLIES * boost * (1.8 if Controls.held("run") else 1.0)
 	var here := global_position
 	if here.y > CEILING:
 		want.y = minf(want.y, 0.0)
@@ -545,7 +543,7 @@ func _pulled(delta: float) -> void:
 	# a tug, then faster and faster, and gently up to it
 	var want := minf(lerpf(7.0, 36.0, smoothstep(0.0, 0.5, _timer)), 6.0 + gap.length() * 6.0)
 	velocity = gap.normalized() * want
-	if _timer > 0.25 and Input.is_physical_key_pressed(KEY_SPACE):      # let go, and fly on
+	if _timer > 0.25 and Controls.held("jump"):      # let go, and fly on
 		state = WALK
 		_pull_to = Vector3.INF
 		return

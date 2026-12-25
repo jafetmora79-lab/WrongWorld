@@ -147,3 +147,14 @@ Automatic raid test: `godot --headless --path godot --fixed-fps 20 -s res://test
 5. Try the keys: 1 to 4, W and S, Enter, E to leave.
 6. Walk and jump into the stand, houses, fences, carts and barrels. Can you get in or see inside anywhere? Does anything invisible stop you?
 7. Read the screens for a while: is the font pleasant, and is the small text easy to read?
+
+## R. Pip, the signs' things, controller, keys and deeds (20 min)
+- [ ] Clean six houses: a child with a broom comes to you. Say yes. Pip sweeps low parts, walks round houses, never finishes one.
+- [ ] Wash a keeper's sign: the thing rises out of it, then shows on the card.
+- [ ] Flame signs burn in a bowl, breathing signs blow, thorns fall from root signs, washed signs show gold.
+- [ ] Controller: walk, look, clean, climb, hook, shop, wizard, sign, map, pause, all without the mouse. Caps show its buttons.
+- [ ] Settings, Keys and controller: change three keys; the words on screen follow. "As they were" puts them back.
+- [ ] Deeds: the small board at the lower left, and the page in both menus. An older save gets what it has earned.
+- [ ] The Golden Broom: the last owner gives a present, then the broom.
+
+For a whole playthrough use the playtest checklist page.

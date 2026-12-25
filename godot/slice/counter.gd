@@ -385,7 +385,7 @@ func _tell() -> void:
 	var up := Upgrades.find(chosen)
 	var can: bool = game.can_buy(chosen)
 	_name.text = up.name
-	_text.text = up.text
+	_text.text = game.Controls.tell(up.text)
 	var worth := _worth(up)
 	if worth != "":
 		_text.text += "\n" + worth

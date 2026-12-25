@@ -176,7 +176,7 @@ func open(node: Node3D, title: String, text: String, foot := "", button := "Clos
 	_kind.text = kind
 	_kind.visible = kind != ""
 	_title.text = title
-	_text.text = text
+	_text.text = game.Controls.tell(text)
 	_foot.text = foot
 	_foot.visible = foot != ""
 	for old in _gains.get_children():
@@ -195,7 +195,7 @@ func open(node: Node3D, title: String, text: String, foot := "", button := "Clos
 		chip.add_child(line)
 		if one[0] != "":
 			line.add_child(Look.Sign.new(one[0], 18.0))
-		line.add_child(Look.words(one[1], 16, Look.heavy(), Look.INK))
+		line.add_child(Look.words(game.Controls.tell(one[1]), 16, Look.heavy(), Look.INK))
 		_gains.add_child(chip)
 	_key_text.text = button
 	_then = then

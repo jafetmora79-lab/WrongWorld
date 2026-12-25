@@ -66,5 +66,5 @@ func refresh() -> void:
 	var upcoming: Dictionary = game.village.next()
 	if not upcoming.is_empty():
 		lines.append(quiet % ("Next: %s, when %d areas are restored" % [upcoming.name.to_lower(), upcoming.at] if upcoming.at > 1 else "Next: %s, when one area is restored" % upcoming.name.to_lower()))
-	lines.append("\n[color=#e8604c]Red[/color] is still cursed, [color=#93e25c]green[/color] is clean.      " + quiet % "M closes the map")
+	lines.append("\n[color=#e8604c]Red[/color] is still cursed, [color=#93e25c]green[/color] is clean.      " + quiet % game.Controls.tell("{M} closes the map"))
 	_text.text = "\n".join(lines)

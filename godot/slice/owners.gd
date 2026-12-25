@@ -157,7 +157,7 @@ func _after(key: String) -> void:
 func _give_broom() -> void:
 	mossy.broom = true
 	game.sfx.play("buy", 0.8)
-	game.reading.open(Broom.model(), "The Golden Broom", "Look where you want to go. Space is up.", "", "Take it", "The whole town gives you", [["", "B   Get on and off"]])
+	game.reading.open(Broom.model(), "The Golden Broom", "Look where you want to go. {Space} is up.", "", "Take it", "The whole town gives you", [["", "{B}   Get on and off"]])
 	game.save_game()
 
 func update(delta: float) -> void:

@@ -8,6 +8,7 @@ const Kit := preload("res://slice/kit.gd")
 const Growth := preload("res://slice/infestation.gd")
 const Presents := preload("res://slice/presents.gd")
 const Owners := preload("res://slice/owners.gd")
+const Helper := preload("res://slice/helper.gd")
 const Houses := preload("res://slice/houses.gd")
 const Quality := preload("res://slice/quality.gd")
 const WIDTH := 256
@@ -27,6 +28,7 @@ var done: Array = []              # keys, in the order you finished them
 var broom := false                # yours
 var pie_day := -1.0               # seconds until the next pie, once there are any
 var owners := Owners.new()        # who comes out to thank you
+var helper := Helper.new()        # a child with a broom
 var pie := {}                     # {node, at}
 var last := ""                    # the house you were last at work on
 var _since := 99.0
@@ -57,6 +59,8 @@ func setup(owner_game: Node) -> void:
 	_build_petals()
 	add_child(owners)
 	owners.setup(game, self)
+	add_child(helper)
+	helper.setup(game, self)
 	game.scenery.town.cottage.setup(game, self)
 
 func name_of(key: String) -> String:
@@ -530,6 +534,7 @@ func update(delta: float) -> void:
 		if _thank_in <= 0.0:
 			_thank(_clean_now)
 	owners.update(delta)
+	helper.update(delta)
 	game.scenery.town.cottage.update(delta)
 	if pie_day >= 0.0 and pie.is_empty():
 		var hour: float = game.day.hour
@@ -569,7 +574,7 @@ func save_state() -> Dictionary:
 			if one.has[i] == 1:
 				bits[i >> 3] |= 1 << (i & 7)
 		part[one.key] = {"many": one.has.size(), "share": share(one.key), "bits": Marshalls.raw_to_base64(bits)}
-	return {"done": done, "part": part, "broom": broom, "pie": pie_day, "thanks": owners.waiting}
+	return {"done": done, "part": part, "broom": broom, "pie": pie_day, "thanks": owners.waiting, "helper": helper.hired, "swept": helper.swept}
 
 func load_state(data: Dictionary) -> void:
 	done = data.get("done", []).duplicate()
@@ -577,6 +582,7 @@ func load_state(data: Dictionary) -> void:
 	broom = data.get("broom", false)
 	pie_day = float(data.get("pie", -1.0))
 	owners.load_state(data.get("thanks", []))
+	helper.load_state(data.get("helper", false), float(data.get("swept", 0.0)))
 	for one: Dictionary in homes.values():
 		if clean(one.key):
 			_homely(one)

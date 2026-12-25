@@ -120,6 +120,7 @@ func update(delta: float) -> void:
 		if fly > 0.0 and not one.burst:
 			one.burst = true
 			one.sparks.emitting = true
+			game.Controls.buzz(0.7, 0.4, 0.35)
 			one.wisps.emitting = true
 			game.sfx.play("thud", 1.7, -5.0)
 			game.sfx.play("chime", 0.75)

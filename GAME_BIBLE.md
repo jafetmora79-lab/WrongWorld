@@ -273,7 +273,7 @@ the moon sponge. Without the sponge a sign cannot be washed.
 - **Found and given things** come on a small parchment card at the foot of the screen (`slice/reading.gd`), the thing turning in a round brass window. They are built with `slice/craft.gd`: worn edges, and real glaze, brass, wood, leather, wool and straw. The portrait is made by `assets/make_portrait.py`.
 - **The grappling hook** (`slice/hook.gd`): Q whirls it round on its rope (held, for as long as you like, so you can aim), then it is thrown, the rope snaking after it (`shaders/rope.gdshader`), bites with chips and dust, snaps taut, and you haul yourself in hand over hand until your boots hold. Q or Space on the way lets go and you fly on. Aimed at nothing, it falls short and comes back. The same hook hangs in the shop and in your cottage.
 - **Clean at last** (`slice/golden.gd`): when a whole piece of a guardian (both sides) or a house is done, gold runs over it for a second, bursts into shards and the curse goes up in dark wisps.
-- Still to come: a child with a broom who helps after six houses.
+- **Pip** (`slice/helper.gd`): once six families have thanked you, a child with a broom runs up to you and asks to help. Say yes and Pip sweeps house after house, walking round them, as high as a broom reaches (1.35 m); the moss is yours. Pip never finishes a house: the high parts and the last 14% stay for you. Still nobody tells you to clean one.
 - **Making it:** everything is built in code from small painted pieces (`slice/kit.gd`, `slice/houses.gd`). Far houses use a plain copy.
 - **Tools** (`slice/handling.gd`): each has a motion of its own. A stroke or a spell takes exactly as long as before, so the balance is unchanged; a scraper cuts only on the way home, and a staff looses a third of the way in.
 
@@ -286,6 +286,15 @@ the moon sponge. Without the sponge a sign cannot be washed.
 
 ## Bodkin's counter (as built)
 E at the stand locks the view on his counter (`slice/counter.gd`). On his left are five kinds: **Items** he takes off the rack behind him (`slice/rack.gd`; what you buy leaves its place empty), **Abilities** are potions he sets down, **Bags** and **Pixies** (in jars) come up from under the counter, and **Runes** turn round the tool they are for. The chosen thing turns in the air while he rubs his hands and looks from it to you. Every ware is made in `slice/wares.gd`. There is no other way to buy: he is the shop.
+
+## Keys, controller and deeds (as built)
+- **One layer** (`slice/controls.gd`) turns controller buttons and changed keys into the key the rest of the game knows, so nothing else asks where a press came from. Texts write `{E}`, `{Space}`, `{B}`; what is printed is the key or button of the player's own. Caps on the screen change the moment you touch the other device.
+- **Controller:** sticks walk and look, RT clean, A jump and yes, B back (Golden Broom outside), X use and talk, Y portable cauldron, LB RB tools, LT hook, L3 run, R3 what is left, View map, Menu pause. In menus the cross or stick moves the bright frame.
+- **Settings, Keys and controller:** every key and button may be changed; a taken one changes places. Stick speed, up and down swapped, rumble.
+- **Deeds** (`slice/deeds.gd`): 24, looked up from what is so, so older saves get theirs at once. Kept beside the saves (`..._deeds.json`), never taken away. Icons for Steam in `store/steam` (`assets/make_deeds.gd`). With the GodotSteam addon in the build they are reported to Steam under the same ids; without it nothing changes.
+
+## What the signs hold (as built)
+`slice/keepsakes.gd` has a real object for each of the thirteen keepers' things: washed free, it rises out of the sign and then comes on the parchment card. A washed flame sign carries a stone bowl with a fire that stays lit, a breathing sign a stone lip with the wind to be seen in it, and thorns stand round a root sign until it is clean. Old gold shows in every washed carving, so what is done can be seen from afar.
 
 ## Solid things
 What a building is made of also makes it solid: `Kit.block`, `round_block` and `hull`, gathered while it is drawn and made real by `Kit.harden`. `tests/solid_test.gd` walks and jumps into the stand, houses, ruins and rebuilt town from sixteen sides and fails if the eye ever comes inside anything.

@@ -327,7 +327,7 @@ func update(delta: float) -> void:
 				_swished = round_
 				game.sfx.play("swish", 0.75 + _fast * 0.018, -3.0)
 			# it leaves at the top of its swing, and only once you let go of the key
-			if _time > SPUN and not Input.is_physical_key_pressed(KEY_Q) and fposmod(_turn, TAU) > 0.9 and fposmod(_turn, TAU) < 2.4:
+			if _time > SPUN and not game.Controls.held("hook") and fposmod(_turn, TAU) > 0.9 and fposmod(_turn, TAU) < 2.4:
 				_enter(THROW)
 		THROW:
 			if _time >= LEAVES:
@@ -373,6 +373,7 @@ func _home() -> float:
 
 func _bite() -> void:
 	bites += 1
+	game.Controls.buzz(0.2, 0.8, 0.12)
 	_enter(BITE)
 	for p: CPUParticles3D in [_chips, _dust]:
 		p.global_position = _to + _face * 0.2

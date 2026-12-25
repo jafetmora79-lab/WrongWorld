@@ -1,6 +1,7 @@
 extends RefCounted
 ## How everything on screen looks: fonts, colours, and the few shapes it is made of.
 
+const Controls := preload("res://slice/controls.gd")
 const INK := Color("f7f0dd")                 # words
 const QUIET := Color(0.97, 0.94, 0.87, 0.76) # lesser words
 const DARK := Color("15211d")                # cards: the green-black of deep moss
@@ -54,6 +55,14 @@ static func theme() -> Theme:
 	t.set_stylebox("scroll", "VScrollBar", rail)
 	return t
 
+## Round what a controller stands on.
+static func chosen() -> StyleBoxFlat:
+	var b := box(Color(0, 0, 0, 0), 14)
+	b.border_color = Color("ffe08a")
+	b.set_border_width_all(4)
+	b.set_expand_margin_all(4)
+	return b
+
 static func box(fill: Color, round_: int, margin := 0.0) -> StyleBoxFlat:
 	var b := StyleBoxFlat.new()
 	b.bg_color = fill
@@ -103,6 +112,7 @@ static func button(text: String, size := 24, wide := 300.0) -> Button:
 	b.add_theme_stylebox_override("hover", plate("button_on", 10))
 	b.add_theme_stylebox_override("pressed", plate("button_on", 10, Color(0.85, 0.8, 0.75)))
 	b.add_theme_stylebox_override("disabled", plate("button", 10, Color(1, 1, 1, 0.6)))
+	b.add_theme_stylebox_override("focus", chosen())
 	return b
 
 ## The green button that spends magic.
@@ -157,8 +167,29 @@ static func outline(l: Label, size := 7) -> Label:
 	return l
 
 ## A key you can press, drawn as a key.
-static func key(text: String, size := 16) -> Label:
-	var l := words(text, size, heavy(), DARK)
+## The top of a key. It says what does that now: another key, or a controller's button.
+class Cap extends Label:
+	var what := "":
+		set(v):
+			what = v
+			_show()
+	var _seen := -1
+	func _show() -> void:
+		_seen = Controls.redrawn
+		text = Controls.cap(what)
+		var back := get_theme_stylebox("normal") as StyleBoxFlat
+		if back != null:
+			back.bg_color = Controls.tint(text) if Controls.pad else INK
+	func _process(_delta: float) -> void:
+		if _seen != Controls.redrawn:
+			_show()
+
+static func key(text: String, size := 16) -> Cap:
+	var l := Cap.new()
+	l.add_theme_font_override("font", heavy())
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", DARK)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var cap := box(INK, 6)
 	cap.border_color = Color("b9ad8f")
 	cap.border_width_bottom = 3
@@ -167,6 +198,7 @@ static func key(text: String, size := 16) -> Label:
 	cap.content_margin_top = 0
 	cap.content_margin_bottom = 2
 	l.add_theme_stylebox_override("normal", cap)
+	l.what = text
 	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	return l

@@ -202,7 +202,10 @@ func update(delta: float) -> void:
 	if _leaving and _near <= 0.0:
 		_done()
 		return
-	var down := Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and _near > 0.85 and not _leaving and _won < 0.0
+	var push: Vector2 = game.Controls.stick(0) + game.Controls.stick(1)
+	if push != Vector2.ZERO:
+		point = (point + push.limit_length(1.0) * delta * 900.0).clamp(Vector2.ZERO, _screen())
+	var down: bool = (Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or game.Controls.held("clean") or game.Controls.pad and game.Controls.held("jump")) and _near > 0.85 and not _leaving and _won < 0.0
 	_press = move_toward(_press, 1.0 if down else 0.0, delta * 9.0)
 	var from := _eye.project_ray_origin(point)
 	var way := _eye.project_ray_normal(point)

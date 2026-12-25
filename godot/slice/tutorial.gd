@@ -13,7 +13,7 @@ const SHOWN := 8.0                # the arrow points for so many seconds, and ag
 ## id, title, words, keys: [key, what it does]
 const STEPS := [
 	["walk", "Go to his hand", "A giant sleeps under cursed moss. Your job is to clean him.", [["Mouse", "look"], ["W A S D", "walk"]]],
-	["pull", "Pull off the moss", "Aim at the moss and click to tear off a handful.", [["Click", "pull"]]],
+	["pull", "Pull off the moss", "Aim at the moss and tear off a handful.", [["Click", "pull"]]],
 	["bag", "Fill your bag", "What you pull goes into your bag.", [["Click", "pull"]]],
 	["pour", "Turn moss into magic", "Take it to a cauldron and pour it in.", [["E", "pour"]]],
 	["buy", "Buy your first upgrade", "", []],
@@ -251,7 +251,7 @@ func _tell() -> void:
 				words = "Go to the wizard and ask him to turn the hand over."
 				at = g.scenery.wizard.global_position + Vector3(0, 2.6, 0)
 				_show_keys([["E", "ask"]])
-	_text.text = words
+	_text.text = game.Controls.tell(words)
 	_meter.visible = share >= 0.0
 	_meter.value = maxf(share, 0.0)
 	marker.at = at

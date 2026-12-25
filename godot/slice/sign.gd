@@ -146,9 +146,10 @@ func rinse() -> void:
 		dry()
 		_mat.set_shader_parameter("rinse", 0.0))
 
-## Nothing left but the old carving, dark for good.
+## Nothing left but the old carving, and the gold the keepers laid in it.
 func finish(quiet := false) -> void:
 	washed = 1.0
+	_mat.set_shader_parameter("gilt", 1.0)
 	_ink.fill(0.0)
 	_push()
 	if quiet or not is_inside_tree():

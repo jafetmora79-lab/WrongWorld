@@ -15,6 +15,7 @@ extends Node3D
 
 const Growth := preload("res://slice/infestation.gd")
 const AncientSign := preload("res://slice/sign.gd")
+const Keepsakes := preload("res://slice/keepsakes.gd")
 const Anchors := preload("res://slice/anchors.gd")
 
 const BINDING := ["heart", "chain"]   # a limb cannot turn while one of these holds
@@ -33,6 +34,10 @@ var stirred: Dictionary = {}     # event id -> true
 var _stir := {}                  # the stirring now playing
 var _stir_time := 0.0
 var _check := 0.0
+var _gift := {}                  # what a keeper's sign let go of, until it is shown
+var _rising: Node3D
+var _rise := 0.0
+var _fires: Array = []           # {node, lamp} of the flame signs
 var _taken: Dictionary = {}      # vertices already holding something
 
 func setup(owner_game: Node) -> void:
@@ -227,7 +232,15 @@ func _break(f: Dictionary, p: Dictionary) -> void:
 	var part: Dictionary = game.hand.parts[f.part]
 	var space: Transform3D = part.node.global_transform
 	var out: Vector3 = (space.basis * part.normals[p.i]).normalized()
+	if p.has("thing") and f.type == "heart":     # the thorns shrivel and let go
+		var knot: Node3D = p.thing
+		p.erase("thing")
+		var fall := create_tween().set_parallel()
+		fall.tween_property(knot, "scale", Vector3(1.25, 0.05, 1.25), 1.1).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+		fall.tween_property(knot, "rotation:y", knot.rotation.y + 0.5, 1.1)
+		fall.chain().tween_callback(knot.queue_free)
 	_show(f, p)
+	game.Controls.buzz(0.6, 0.2, 0.3)
 	p.sign.finish()
 	var sparks := CPUParticles3D.new()
 	var speck := BoxMesh.new()
@@ -275,7 +288,11 @@ func _check_done(f: Dictionary, quiet := false) -> void:
 	var reward: int = f.get("reward", 0)
 	game.magic += reward
 	game.sfx.play("chime", 0.8)
-	game.say("%s\n%s%s" % [f.name, f.text, "" if reward == 0 else "  +%d magic" % reward], 7.0)
+	if f.type == "find" and Keepsakes.has(f.id) and game.scrub.on:
+		_gift = f                                # it comes up out of the stone, and then you look at it
+		_lift(f)
+	else:
+		game.say("%s\n%s%s" % [f.name, f.text, "" if reward == 0 else "  +%d magic" % reward], 7.0)
 	if f.type == "joint":
 		stir({"id": f.id, "area": game.hand.parts[f.part].area_index, "text": ""})
 	game.apply_bonuses()
@@ -314,6 +331,7 @@ func _show(f: Dictionary, p: Dictionary, bury := false) -> void:
 	if p.sign == null:
 		return
 	p.sign.rise(p.open)
+	_dress(f, p)
 	if (f.done or p.hits > 0) and p.sign.washed < 1.0:
 		p.sign.finish(true)
 
@@ -336,11 +354,165 @@ func _uncover(f: Dictionary, k: int) -> void:
 	else:
 		game.say("%s uncovered. Scrub it clean." % title(f), 4.0)
 
+## Out of the open sign, up into the light.
+func _lift(f: Dictionary) -> void:
+	var part: Dictionary = game.hand.parts[f.part]
+	_rising = Node3D.new()
+	var thing := Keepsakes.build(f.id)
+	var box: AABB = game.Rack.Wares.bounds(thing)
+	thing.position -= box.get_center()
+	_rising.add_child(thing)
+	_rising.set_meta("size", 1.5 / maxf(box.size.length(), 0.01))
+	var lamp := OmniLight3D.new()
+	lamp.light_color = Color("ffe2a0")
+	lamp.light_energy = 2.0
+	lamp.omni_range = 4.0
+	lamp.position = Vector3(0.4, 0.6, 1.0)
+	_rising.add_child(lamp)
+	add_child(_rising)
+	_rise = 0.0
+	_rising.set_meta("at", part.node.global_transform * part.vertices[f.points[0].i])
+	_rising.set_meta("out", (part.node.global_basis * (part.normals[f.points[0].i] as Vector3)).normalized())
+	_rising.scale = Vector3.ONE * 0.001
+
+func _show_gift(delta: float) -> void:
+	if _gift.is_empty():
+		return
+	_rise += delta
+	var t := smoothstep(0.35, 1.5, _rise)
+	var eye: Camera3D = get_viewport().get_camera_3d()
+	if _rising != null and eye != null:
+		_rising.global_position = (_rising.get_meta("at") as Vector3) + (_rising.get_meta("out") as Vector3) * (0.95 * t)
+		var turn := eye.global_basis.orthonormalized() * Basis(Vector3.UP, 0.5 + sin(_rise * 1.5) * 0.35)
+		_rising.global_basis = turn.scaled(Vector3.ONE * maxf(t, 0.001) * float(_rising.get_meta("size")))
+	if game.scrub.on or game.engaged() or _rise < 1.6:
+		return
+	var f := _gift
+	_gift = {}
+	_rising.queue_free()
+	_rising = null
+	var gains := [["tick", Keepsakes.PERKS.get(f.get("perk", ""), "")]]
+	if f.get("reward", 0) > 0:
+		gains.push_front(["magic", "+%s" % game.Look.number(f.reward)])
+	game.reading.open(Keepsakes.build(f.id), f.name, f.text, "", "Keep it", "The keeper's sign held", gains)
+
+## What stands on the stone by a sign, for as long as the sign is so.
+func _dress(f: Dictionary, p: Dictionary) -> void:
+	var washed: bool = p.hits > 0
+	var want := ""
+	if f.type == "lantern" and washed:
+		want = "bowl"
+	elif f.type == "vent" and washed:
+		want = "lip"
+	elif f.type == "heart":
+		want = "thorns"
+	if want == "" or p.has("thing"):
+		return
+	var node: Node3D = Keepsakes.bowl() if want == "bowl" else Keepsakes.lip() if want == "lip" else Keepsakes.thorns(p.i % 7)
+	if want == "thorns" and washed:
+		node.queue_free()
+		return
+	var part: Dictionary = game.hand.parts[f.part]
+	var up: Vector3 = part.normals[p.i].normalized()
+	if want != "thorns":                         # a fire stands upright, as far as the stone lets it
+		up = up.lerp((part.node.global_basis.inverse() * Vector3.UP).normalized(), 0.75 if want == "bowl" else 0.0).normalized()
+	var side := up.cross(Vector3.BACK if absf(up.z) < 0.9 else Vector3.UP).normalized()
+	node.transform = Transform3D(Basis(side, up, side.cross(up)), part.vertices[p.i])
+	for mesh: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
+		mesh.visibility_range_end = 130.0
+	part.node.add_child(node)
+	p.thing = node
+	if want == "bowl":
+		_light(node)
+	elif want == "lip":
+		_breeze(node)
+
+func _light(node: Node3D) -> void:
+	var fire := CPUParticles3D.new()
+	var puff := SphereMesh.new()
+	puff.radius = 0.16
+	puff.height = 0.34
+	puff.radial_segments = 8
+	puff.rings = 4
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.vertex_color_use_as_albedo = true
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	puff.material = mat
+	fire.mesh = puff
+	fire.amount = 26
+	fire.lifetime = 0.95
+	fire.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	fire.emission_sphere_radius = 0.24
+	fire.direction = Vector3.UP
+	fire.spread = 10.0
+	fire.gravity = Vector3(0, 1.6, 0)
+	fire.initial_velocity_min = 0.5
+	fire.initial_velocity_max = 1.1
+	fire.scale_amount_min = 0.7
+	fire.scale_amount_max = 1.5
+	var shrink := Curve.new()
+	shrink.add_point(Vector2(0, 0.5))
+	shrink.add_point(Vector2(0.25, 1))
+	shrink.add_point(Vector2(1, 0.05))
+	fire.scale_amount_curve = shrink
+	var tints := Gradient.new()
+	tints.offsets = PackedFloat32Array([0.0, 0.35, 1.0])
+	tints.colors = PackedColorArray([Color(1.0, 0.85, 0.42, 0.55), Color(1.0, 0.50, 0.14, 0.42), Color(0.75, 0.14, 0.05, 0.0)])
+	fire.color_ramp = tints
+	fire.position.y = 0.95
+	fire.visibility_range_end = 120.0
+	node.add_child(fire)
+	var lamp := OmniLight3D.new()
+	lamp.light_color = Color("ffae52")
+	lamp.omni_range = 9.0
+	lamp.position.y = 1.5
+	lamp.distance_fade_enabled = true
+	lamp.distance_fade_begin = 50.0
+	node.add_child(lamp)
+	_fires.append(lamp)
+
+## Warm air going up, with bits of leaf in it: that it lifts you is plain to see.
+func _breeze(node: Node3D) -> void:
+	var air := CPUParticles3D.new()
+	var bit := QuadMesh.new()
+	bit.size = Vector2(0.05, 0.75)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.vertex_color_use_as_albedo = true
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
+	bit.material = mat
+	air.mesh = bit
+	air.amount = 22
+	air.lifetime = 1.5
+	air.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
+	air.emission_ring_axis = Vector3.UP
+	air.emission_ring_radius = 1.15
+	air.emission_ring_inner_radius = 0.2
+	air.emission_ring_height = 0.1
+	air.direction = Vector3.UP
+	air.spread = 3.0
+	air.gravity = Vector3.ZERO
+	air.initial_velocity_min = 3.0
+	air.initial_velocity_max = 6.0
+	air.orbit_velocity_min = 0.0
+	var fade := Gradient.new()
+	fade.offsets = PackedFloat32Array([0.0, 0.25, 1.0])
+	fade.colors = PackedColorArray([Color(0.85, 0.97, 1.0, 0.0), Color(0.85, 0.97, 1.0, 0.55), Color(0.85, 0.97, 1.0, 0.0)])
+	air.color_ramp = fade
+	node.add_child(air)
+
 # ---------- every frame ----------
 
 func update(delta: float) -> void:
 	_update_stir(delta)
 	_launch()
+	_show_gift(delta)
+	var t := Time.get_ticks_msec() * 0.001
+	for n in _fires.size():
+		_fires[n].light_energy = 2.2 + 0.5 * sin(t * 9.0 + n) + 0.35 * sin(t * 23.0 + n * 2.0)
 	_check -= delta
 	if _check > 0.0 or game.turning >= 0:
 		return
