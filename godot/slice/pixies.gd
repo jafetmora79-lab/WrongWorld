@@ -37,6 +37,10 @@ static func pace(owned: Dictionary) -> float:
 func rate(owned: Dictionary) -> float:
 	return count(owned) * _each(owned) / Giant.UNIT_AREA
 
+## The same, of the moss as it holds on to him now.
+func lifts(owned: Dictionary) -> float:
+	return rate(owned) * game.hand.pixie_ease() / game.hand.hardness()
+
 func _each(owned: Dictionary) -> float:
 	return LIFT * load_of(owned) * pace(owned) * game.bonus("pixie") * (2.0 if owned.has("elders") else 1.0)
 
@@ -99,7 +103,7 @@ func update(delta: float) -> void:
 			_armful(pixie)
 
 func _armful(pixie: Dictionary) -> void:
-	var size := _each(game.owned) * BEAT / pace(game.owned)
+	var size: float = _each(game.owned) * BEAT / pace(game.owned) * game.hand.pixie_ease()
 	var got: Dictionary = game.scrape(pixie.target, PATCH, pixie.normal, Callable(), {"left": size, "size": size, "tool": "pixie"})
 	if got.area > 0.0:
 		cleaned += game.units(got.area)

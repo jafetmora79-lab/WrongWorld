@@ -67,7 +67,7 @@ func run() -> void:
 	# ---- what there is to sell
 	var shown := 0
 	var counted := 0
-	for c in 4:
+	for c in 5:
 		for up: Dictionary in Upgrades.goods(c):
 			counted += 1
 			if up.price > 0:
@@ -76,7 +76,7 @@ func run() -> void:
 				shown += int(size.length() > 0.2 and size.length() < 1.6 and ResourceLoader.exists("res://assets/icons/%s.png" % Upgrades.find(up.id).icon))
 				thing.free()
 	var all := 0
-	for c in 4:
+	for c in 5:
 		all += Upgrades.list(c).size()
 	check(counted == all and shown == all - 2, "every upgrade is under one heading, with a thing to show and a picture (%d)" % shown)
 	check(Upgrades.group_of("grapple") == 0 and Upgrades.find("grapple").category == 1, "the hook hangs with the tools")
@@ -90,7 +90,7 @@ func run() -> void:
 	await tap(KEY_E)
 	check(counter.active and counter.visible and keeper.visiting and root.get_camera_3d() == counter.camera, "E locks the view on his counter")
 	check(counter.camera.cull_mask & game.MapView.PAINT == 0, "and the giant behind him keeps his own colours")
-	check(counter._hall.visible and counter.kinds.size() == 4 and not counter._card.visible, "first he shows the four kinds")
+	check(counter._hall.visible and counter.kinds.size() == 5 and not counter._card.visible, "first he shows the five kinds")
 	check(counter._says.text != "", "he greets you: %s" % counter._says.text)
 	await wait(32)
 	var there: Vector3 = keeper.to_local(counter.camera.global_position)
@@ -147,7 +147,7 @@ func run() -> void:
 	check(counter.ware.pixies.size() == 1 and counter.ware.position.distance_to(counter.STAGE) < 0.05, "a pixie comes in a jar")
 	# quick fingers
 	for n in 25:
-		counter.open_group(n % 4)
+		counter.open_group(n % 5)
 		var ids: Array = counter.rows.keys()
 		if not ids.is_empty():
 			counter.pick(ids[n % ids.size()])
@@ -166,7 +166,7 @@ func run() -> void:
 	check(game.shop.visible and not counter.active and game.shop.buttons.size() > 5, "Tab is the quick list, anywhere")
 	await tap(KEY_TAB)
 	# a full rack bought empty
-	for c in 4:
+	for c in 5:
 		for up in Upgrades.list(c):
 			game.owned[up.id] = true
 	game.refresh()

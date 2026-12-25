@@ -147,7 +147,7 @@ func worth(seconds: float) -> int:
 	for n in game.TOOLS.size():
 		if game.owned.has(game.TOOLS[n].id):
 			best = maxf(best, game.cleaning.rate(n))
-	var grip: float = game.hand.hardness(game.current_area())
+	var grip: float = game.hand.hardness()
 	return maxi(roundi(best * 0.6 / grip * seconds), 15)
 
 func pay(amount: int, where: Vector3) -> void:

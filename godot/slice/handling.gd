@@ -507,6 +507,12 @@ func _point(from: Vector3, world: Vector3, roll := 0.0) -> Basis:
 	var way := (at - from).normalized() if at.z < -0.5 else Vector3.FORWARD
 	return Basis.looking_at(way, Vector3.UP) * Basis(Vector3.BACK, roll)
 
+## One enormous mouthful: everything in the wind at once, and the crystal blazes.
+func gulp() -> void:
+	flash = 1.0
+	whirl.busy = 1.0
+	stream.busy = 1.0
+
 func _suck(rest: Transform3D, delta: float) -> Transform3D:
 	_speed = move_toward(_speed, 30.0 if touching else 0.0, delta * (45.0 if touching else 16.0))
 	if _spin != null:

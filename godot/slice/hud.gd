@@ -451,15 +451,16 @@ func _show_tools() -> void:
 func _show_goal(magic: int, goal: Dictionary) -> void:
 	if goal.is_empty():
 		return
-	var ready: bool = magic >= goal.price
+	var shut: String = game.still_to_clean(goal)      # everything else is yours: this waits for him
+	var ready: bool = magic >= goal.price and shut == ""
 	Look.show_icon(_goal_icon, goal.icon)
 	_goal_name.text = goal.name
 	_goal_key.visible = ready and game.workshop_seen
-	_goal_where.visible = ready
-	_goal_where.text = "Buy it now" if game.workshop_seen else "Buy it at Bodkin's"
-	_goal_meter.visible = not ready
+	_goal_where.visible = ready or shut != ""
+	_goal_where.text = shut if shut != "" else "Buy it now" if game.workshop_seen else "Buy it at Bodkin's"
+	_goal_meter.visible = not ready and shut == ""
 	_goal_meter.value = float(magic) / goal.price
-	_goal_price.visible = not ready
+	_goal_price.visible = not ready and shut == ""
 	_goal_price.text = "%s left" % Look.number(goal.price - magic)
 	if _goal.get_theme_stylebox("panel") != (_goal_ready if ready else _goal_plain):
 		_goal.add_theme_stylebox_override("panel", _goal_ready if ready else _goal_plain)

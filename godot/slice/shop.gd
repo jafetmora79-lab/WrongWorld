@@ -1,6 +1,6 @@
 extends Control
 ## The upgrades. At Bodkin's counter he shows you each thing (slice/counter.gd);
-## anywhere else this is a quick list: four headings, each from the cheapest to the dearest.
+## anywhere else this is a quick list: five headings, each from the cheapest to the dearest.
 ## Three things a row can be: lit with a green button (you can buy it now), plain
 ## with how much more you need, or dark with what it needs first.
 
@@ -133,13 +133,15 @@ func key(code: int) -> void:
 		counter.key(code)
 	elif code == KEY_TAB or code == KEY_ESCAPE:
 		game.close_shop()
-	elif code >= KEY_1 and code <= KEY_4:
+	elif code >= KEY_1 and code <= KEY_5:
 		show_category(code - KEY_1)
 
 ## What is for sale here, cheapest first.
 func _for_sale(c: int) -> Array:
 	var out: Array = []
 	for row in Upgrades.goods(c):
+		if c == 4 and not row.needs.all(func(n): return game.owned.has(n)):
+			continue                             # the next rune for a tool you have, and no others
 		if not game.owned.has(row.id) and row.get("land", 1) <= game.guardian:
 			out.append(Upgrades.find(row.id))
 	out.sort_custom(func(x, y): return x.price < y.price)
@@ -147,15 +149,15 @@ func _for_sale(c: int) -> Array:
 
 func _picture() -> Dictionary:
 	var can: Array = []
-	for c in 4:
+	for c in Upgrades.CATEGORIES.size():
 		can.append(_for_sale(c).filter(func(up): return game.can_buy(up.id)).map(func(up): return up.id))
-	return {"category": category, "can": can, "owned": game.owned.size()}
+	return {"category": category, "can": can, "owned": game.owned.size(), "clean": game.sides_clean()}
 
 func show_category(c: int) -> void:
 	var same: bool = c == category and not _state.is_empty()
 	category = c
 	_state = _picture()
-	for i in 4:
+	for i in _tabs.size():
 		_tabs[i].button.set_pressed_no_signal(i == c)
 		_tabs[i].badge.visible = not _state.can[i].is_empty()
 		_tabs[i].badge.text = str(_state.can[i].size())
@@ -168,7 +170,7 @@ func show_category(c: int) -> void:
 	for up in _for_sale(c):
 		_rows.add_child(_row(up))
 	if _rows.get_child_count() == 0:
-		var done := Look.words("You own everything in this list.", 20, Look.bold(), Look.QUIET)
+		var done := Look.words("You own everything in this list." if c != 4 else "No runes to carve for the tools you have.", 20, Look.bold(), Look.QUIET)
 		done.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		done.custom_minimum_size.y = ROW
 		done.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -176,6 +178,8 @@ func show_category(c: int) -> void:
 	if not same:
 		_scroll.scroll_vertical = 0
 	var have := Upgrades.goods(c).filter(func(r): return game.owned.has(r.id))
+	if c == 4:                                   # each tool once, by its last rune
+		have = have.filter(func(r): return r.level == 3 or not game.owned.has("%s_%d" % [r.tool, r.level + 1]))
 	_count.text = "Yours"
 	for r in have:
 		var up := Upgrades.find(r.id)
@@ -264,8 +268,7 @@ func _row(up: Dictionary) -> Control:
 		var why := Look.row(6)
 		why.alignment = BoxContainer.ALIGNMENT_CENTER
 		why.add_child(Look.Sign.new("lock", 16))
-		var first: Array = up.needs.filter(func(n): return not game.owned.has(n)).map(func(n): return Upgrades.find(n).name)
-		about.text = "Needs %s" % (", ".join(first) if first.size() < 3 else ", ".join(first.slice(0, -1)) + " and " + first[-1])
+		about.text = game.held_back(up)
 		why.add_child(Look.words("Locked", 15, null, Color(Look.INK, 0.5)))
 		side.add_child(why)
 		side.add_theme_constant_override("separation", 0)

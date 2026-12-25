@@ -95,8 +95,19 @@ func title() -> String:
 	return "The Forest Guardian"
 
 ## How hard the curse grips each area: the further into the job, the harder.
-func hardness(a: int) -> float:
-	return [1.0, 1.4, 2.9, 3.4, 4.7, 5.6, 6.7, 7.4][a]
+## How hard the moss holds on once so many whole parts are clean, whichever they are, so that
+## you can take him in any order: the less the curse has left of him, the harder it grips.
+## From tools/balance.py, to keep pace with the tools that open.
+const GRIP := [1.0, 6.5, 15.6, 42.2, 42.2, 68.6, 113.0, 184.0]
+## Pixies carry no runes: they are helped along, to stay as good beside you as ever.
+const PIXIE_EASE := [1.4, 1.7, 2.5, 3.6, 3.8, 4.6, 8.5, 11.7]
+var freed := 0                      # whole parts clean; the game keeps it up to date
+
+func hardness() -> float:
+	return GRIP[mini(freed, GRIP.size() - 1)]
+
+func pixie_ease() -> float:
+	return PIXIE_EASE[mini(freed, PIXIE_EASE.size() - 1)]
 
 func _load_info() -> void:
 	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/giant/giant.json"))
@@ -353,10 +364,44 @@ func _boulder(size: Vector3) -> MeshInstance3D:
 ## each point of one goes bare with the nearest points of the two pieces it joins.
 func _coat_knuckle(part: Dictionary) -> void:
 	var node: MeshInstance3D = part.knuckle
-	var to_world: Transform3D = Transform3D(Basis.IDENTITY, part.rig.base) * node.transform
-	var middle := to_world.origin
 	var joint: Dictionary = _joint_of(part)
-	var close: float = maxf(81.0, pow(joint.ball.x + 2.6, 2.0))
+	var of: Array = joint.of.map(func(o: String) -> String: return o if o == "torso" else o + "_" + part.name.right(1))
+	_coat_ball(part, node, Transform3D(Basis.IDENTITY, part.rig.base) * node.transform, joint.ball, of, part.rig.axis)
+
+## Closes the slot at his groin, where two thin blades of stone stood apart. It is a
+## stone like those in his joints; the moss shut in behind it goes with what covers it.
+const GROIN := Vector3(0.0, 6.0, -13.2)
+const GROIN_SIZE := Vector3(8.0, 8.2, 4.9)
+
+func _add_groin() -> void:
+	var part: Dictionary = parts.torso
+	var node := _boulder(GROIN_SIZE)
+	node.position = GROIN - part.origin
+	part.node.add_child(node)
+	node.create_trimesh_collision()
+	(node.get_child(0) as StaticBody3D).collision_layer = 2
+	part.knuckle = node
+	_coat_ball(part, node, Transform3D(Basis.IDENTITY, GROIN), GROIN_SIZE, ["torso"], Vector3.ZERO)
+	part.shut_in = []                            # [point, the nearest one in the open]
+	var open_ := PackedInt32Array()
+	var inside := PackedInt32Array()
+	for i in part.vertices.size():
+		var off: Vector3 = (part.vertices[i] + part.origin - GROIN) / GROIN_SIZE
+		if part.has[i] and off.length() < 0.97:
+			inside.append(i)
+		elif part.has[i] and off.length() < 1.6:
+			open_.append(i)
+	for i in inside:
+		var best := -1
+		for o in open_:
+			if part.side[o] == part.side[i] and (best < 0 or part.vertices[o].distance_squared_to(part.vertices[i]) < part.vertices[best].distance_squared_to(part.vertices[i])):
+				best = o
+		if best >= 0:
+			part.shut_in.append(Vector2i(i, best))
+
+func _coat_ball(part: Dictionary, node: MeshInstance3D, to_world: Transform3D, size: Vector3, of: Array, axis: Vector3) -> void:
+	var middle := to_world.origin
+	var close: float = maxf(81.0, pow(size.x + 2.6, 2.0))
 	var ball := SphereMesh.new()
 	ball.radial_segments = 20
 	ball.rings = 11
@@ -367,18 +412,17 @@ func _coat_knuckle(part: Dictionary) -> void:
 	var coat := PackedVector2Array()
 	for i in points.size():
 		var way := points[i].normalized()
-		points[i] = way * joint.ball
-		normals[i] = (way / joint.ball).normalized()
+		points[i] = way * size
+		normals[i] = (way / size).normalized()
 		lookup.append(Vector2(i, 0))
 		coat.append(Vector2(0.3, 0.0))
 	part.over = []                               # [piece, for each point the vertex of that piece nearest to it]
-	for of: String in joint.of:
-		var label: String = of if of == "torso" else of + "_" + part.name.right(1)
+	for label: String in of:
 		var piece: Dictionary = parts[label]
 		var near := PackedInt32Array()
 		for i in piece.vertices.size():
 			var off: Vector3 = piece.vertices[i] + piece.origin - middle
-			if i % 2 == 0 and piece.share[i] > 0.0 and off.length_squared() < close and absf(off.dot(part.rig.axis)) < 3.0 and piece.coat[i].x > 0.0:
+			if i % 2 == 0 and piece.share[i] > 0.0 and off.length_squared() < close and absf(off.dot(axis)) < 3.0 and piece.coat[i].x > 0.0:
 				near.append(i)
 		if near.is_empty():
 			continue
@@ -421,6 +465,9 @@ func _coat_knuckle(part: Dictionary) -> void:
 		coat_node.layers = 2
 		node.add_child(coat_node)
 		part.ball_shells.append(coat_node)
+	var flat := _map_paint(mesh, part.ball_mask)
+	node.add_child(flat)
+	part.ball_shells.append(flat)
 	_shade_knuckle(part)
 
 func _shade_knuckle(part: Dictionary) -> void:
@@ -607,16 +654,21 @@ func _add_coat(part: Dictionary, arrays: Array) -> void:
 		node.layers = 2  # the map leaves the moss out and paints its own
 		part.node.add_child(node)
 		part.shells.append(node)
+	var flat := _map_paint(mesh, part.texture)
+	part.node.add_child(flat)
+	part.shells.append(flat)
+
+## What only the map sees: red where moss grows, green where it is gone.
+func _map_paint(mesh: Mesh, mask: Texture2D) -> MeshInstance3D:
 	var paint := ShaderMaterial.new()
 	paint.shader = load("res://slice/mapcoat.gdshader")
-	paint.set_shader_parameter("mask", part.texture)
+	paint.set_shader_parameter("mask", mask)
 	var flat := MeshInstance3D.new()
 	flat.mesh = mesh
 	flat.material_override = paint
 	flat.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	flat.layers = MapView.PAINT
-	part.node.add_child(flat)
-	part.shells.append(flat)
+	return flat
 
 func _mesh_arrays(label: String) -> Array:
 	var scene: Node = load("res://assets/giant/%s.glb" % label).instantiate()
@@ -845,6 +897,9 @@ func _build_upper() -> void:
 		var ball := _boulder(Vector3(9.4, 8.4, 8.4))   # stone behind the gap when his arm swings
 		ball.position = _seats[side][0]
 		_upper["arm_" + side].add_child(ball)
+		part.knuckle = ball
+		_coat_ball(part, ball, Transform3D(Basis.IDENTITY, ball.position), Vector3(9.4, 8.4, 8.4), ["upperarm_" + side, "torso"], Vector3.ZERO)
+	_add_groin()
 
 static func _about(pivot: Vector3, turn: Basis) -> Transform3D:
 	return Transform3D(Basis.IDENTITY, pivot) * Transform3D(turn, Vector3.ZERO) * Transform3D(Basis.IDENTITY, -pivot)
@@ -1119,7 +1174,7 @@ func scrape(centre: Vector3, radius: float, facing: Vector3, allowed := Callable
 				break
 			var liked := Growth.LIKED if bite.tool in Growth.TYPES[k].likes else 1.0
 			# a few points stand for wide flats: no single one may stall a tool
-			var cost: float = clampf(part.share[i], 0.001, 1.2) * Growth.TYPES[k].toughness * hardness(part.area_index) / liked
+			var cost: float = clampf(part.share[i], 0.001, 1.2) * Growth.TYPES[k].toughness * hardness() / liked
 			if bite.tool == "grab":  # a handful never takes more than four goes
 				cost = minf(cost, bite.size * 4.0)
 			var owing: float = cost * part.health[i]
@@ -1247,6 +1302,9 @@ func _process(delta: float) -> void:
 			_shade_knuckle(part)
 	for part in parts.values():
 		if part.dirty:
+			for pair: Vector2i in part.get("shut_in", []):
+				if part.has[pair.x] and not part.has[pair.y]:
+					_clear(part, pair.x)
 			part.dirty = false
 			part.image.set_data(WIDTH, part.image.get_height(), false, Image.FORMAT_R8, part.pixels)
 			part.texture.update(part.image)

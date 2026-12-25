@@ -84,6 +84,25 @@ You begin able to walk, hop and pick one patch at a time into a 50 moss pouch. R
 | Bags | pouch 50, cloth bag 200, leather 500, reinforced 1,200, enchanted 2,500, bottomless sack 6,000, compression 15,000, cauldron spice I to V, portable cauldron, magical connection |
 | Pixies | first pixie, two companions, courier, swarm, greater pixies, swarm of ten; mitts I to V (bigger handfuls), wings I to III (faster) |
 
+| Runes | for every tool Power, Power II (+12% each) and Mastery, a trick of its own; the next one shows once you have the one before |
+
+**What opens when** (`opens` in `upgrades.gd`): Bodkin holds things back until enough whole parts are clean, in any order, and says how many are missing.
+
+| Parts clean | Valley |
+|---|---|
+| 0 | gloves, hand scraper, sprinting, sticky boots, small bags, first pixie |
+| 1 | wide scraper, stone brush |
+| 2 | rotary, enchanted rotary, Rhythm II, Thunderclap II |
+| 3 | moss vacuum, Nimble Fingers, spice II |
+| 4 | cyclone, courier, swarm, Gliding, bottomless sack |
+| 5 | pressure sprayer, Wind Runner, compression, mitts III |
+| 6 | enchanted sprayer, wind staff, magical connection, greater pixies, Floating |
+| 7 | ancient staff, for the head |
+
+On the mountain: runed scraper 1, sun staff 3, star sprayer 5, the last potions 6. A tool's first rune opens with it, the other two one clean side later. What is owned stays owned, and all of the valley's things are open on the mountain.
+
+**Masteries** (`slice/mastery.gd`): hands and gloves, every fifth grab twice as big; scrapers, the strip runs on; brushes, foam that goes on cleaning; vacuums, one gulp for every 3.5 seconds of running; sprayers, soaked moss slides off; staffs, the spell leaps to a second patch.
+
 Rules that keep it fair:
 - Climbing never gates the money for climbing: far more moss lies within reach of the ground than it costs.
 - Moss that does not fit in the bag falls in a heap at your feet. Nothing is lost.
@@ -145,17 +164,17 @@ No prestige reset, no respawning moss, one currency.
   and a copy is kept as `.before-phase3`.
 
 ### Balance
-- Every tool lifts at least 5% more than the one before it, whatever potions you
-  have; quick potions work on hands and scrapers. Later parts grip harder to match.
+- Every tool is at least as strong new as the one before it with all its runes.
+- How hard the moss grips (`GRIP`) follows how many parts are clean, not which part it is,
+  so any order works. Pixies are helped along (`pixie_ease`) to keep pace beside you.
 - Pixies: count x mittens (load) x wings (pace), all in `slice/pixies.gd`.
-- Model (`python3 tools/balance.py`): Guardian I about 2.3 h (2.3 to 2.6 by
-  buying style), Guardian II about 1.8 h. **Not verified by a person.**
-- The total is below the 6 to 9 hour target.
+- Model (`python3 tools/balance.py`): Guardian I about 3.4 h, Guardian II about 3 h.
+  **Not verified by a person.**
 
-- `--fit` works every price out from the waits in `WAIT`: under half a minute at
-  first, about three and a half at the end. `UNLUCKY` in the report proves that
-  everything can be bought without catching a single surprise.
-- The mountain starts no harder than the valley ends and gets harder part by part.
+- `--fit` shares what each part pays over the things that open for it (`PLAN`), then sets
+  the grip so the part takes its `MINUTES`, and writes both into the game. The report
+  proves that everything can be bought without catching a single surprise.
+- The runes are not counted for Bodkin's jar.
 
 ### Keeping it lively (as built)
 - **Rhythm** (`cleaning.gd`): steady work speeds you up, 20% at first and 80% with
@@ -230,7 +249,7 @@ the moon sponge. Without the sponge a sign cannot be washed.
 - `slice/look.gd` holds every font, colour and shape; `hud.gd` is the play screen, `shop.gd` the workshop. Change the look there, never in the screens.
 - The play screen is one system: one dark leather board, three sizes of words (`BIG`, `WORD`, `SMALL`; nothing smaller than 16), one size of tile. Gold means "this one" or "you can have it now". Parchment is only for what people say and what you find. What is no use now is hidden: what to do fades after nine seconds (H brings it back), the next upgrade waits until the first steps are over.
 - Fonts: Fredoka (titles, buttons, the logo) and Nunito (everything else), under the Open Font License (`assets/fonts/`).
-- Prices live in `tools/balance.py` and are written into `upgrades.gd` with `--write`. A price never falls along the list, so every shop list runs from cheap to dear.
+- Prices live in `tools/balance.py` and are written into `upgrades.gd` with `--fit`. A price never falls along the list, so every shop list runs from cheap to dear.
 - The cauldron is the Meshy model made ready by `assets/prep_cauldron.py`; the brew is made in `slice/brew.gd`.
 
 ## The town, the valley and the tools in hand
@@ -250,7 +269,7 @@ the moon sponge. Without the sponge a sign cannot be washed.
 - **Music:** one lullaby in four settings (title, day, night, raid), written for the game by `assets/make_music.py`, one piece flowing into the next: there is never a silence.
 
 ## Bodkin's counter (as built)
-E at the stand locks the view on his counter (`slice/counter.gd`). On his left are four kinds: **Items** he takes off the rack behind him (`slice/rack.gd`; what you buy leaves its place empty), **Abilities** are potions he sets down, **Bags** and **Pixies** (in jars) come up from under the counter. The chosen thing turns in the air while he rubs his hands and looks from it to you. Every ware is made in `slice/wares.gd`. Tab is still the quick list, anywhere.
+E at the stand locks the view on his counter (`slice/counter.gd`). On his left are five kinds: **Items** he takes off the rack behind him (`slice/rack.gd`; what you buy leaves its place empty), **Abilities** are potions he sets down, **Bags** and **Pixies** (in jars) come up from under the counter, and **Runes** turn round the tool they are for. The chosen thing turns in the air while he rubs his hands and looks from it to you. Every ware is made in `slice/wares.gd`. Tab is still the quick list, anywhere.
 
 ## Solid things
 What a building is made of also makes it solid: `Kit.block`, `round_block` and `hull`, gathered while it is drawn and made real by `Kit.harden`. `tests/solid_test.gd` walks and jumps into the stand, houses, ruins and rebuilt town from sixteen sides and fails if the eye ever comes inside anything.

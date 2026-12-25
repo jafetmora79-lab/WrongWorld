@@ -9,11 +9,13 @@ const Arms := preload("res://slice/arms.gd")
 const Sponge := preload("res://slice/sponge.gd")
 const Sheets := preload("res://slice/sheets.gd")
 const Handling := preload("res://slice/handling.gd")
+const Mastery := preload("res://slice/mastery.gd")
 
 var game: Node
 var held := Node3D.new()          # what you see in your hands (child of the camera)
 var arms := Arms.new()
 var handling := Handling.new()   # how the tool moves
+var mastery := Mastery.new()     # what its last rune adds
 var _bits_in := 0.0               # until the next puff of scraps
 var _casting := -1.0             # seconds until a staff lets go, or -1
 var cooldown := 0.0
@@ -36,6 +38,7 @@ var worked_at := Vector3.INF     # where moss or stone was last touched, for who
 var _busy := 0.0
 var _clap_in := 0.0              # work done toward the next clap
 var _clapping := false
+var _extra := Vector3.ZERO       # the way moss goes that a mastery has just taken
 
 const FLOW_FULL := 11.0          # seconds of steady work to the top
 const FLOW_GONE := 7.0           # and of rest to the bottom
@@ -49,6 +52,8 @@ func setup(owner_game: Node) -> void:
 	handling.setup(game)
 	game.player.camera.add_child(arms)
 	arms.setup(game)
+	add_child(mastery)
+	mastery.setup(game, self)
 	game.player.camera.add_child(sponge)
 	sponge.visible = false
 
@@ -71,8 +76,18 @@ func wait_of(n: int) -> float:
 
 ## What one use of the tool in hand can lift, in square metres of soft moss.
 func bite(share := 1.0) -> Dictionary:
-	var size: float = spec().area * strength() * (1.0 + flow * flow_most()) * (2.0 if game.surprise.kind == "rain" else 1.0)
+	var size: float = spec().area * might(game.tool) * strength() * (1.0 + flow * flow_most()) * (2.0 if game.surprise.kind == "rain" else 1.0)
 	return {"left": size * share, "size": size, "tool": spec().kind, "eye": game.player.camera.global_position}
+
+## What the runes of power carved into a tool make of it.
+func might(n: int) -> float:
+	var id: String = Upgrades.EQUIPMENT[n].id
+	return (Upgrades.POWER if game.owned.has(id + "_1") else 1.0) * (Upgrades.POWER if game.owned.has(id + "_2") else 1.0)
+
+## So many seconds of your work with the tool in hand, all at once.
+func work(seconds: float) -> Dictionary:
+	var size: float = game.hand.UNIT_AREA * rate(game.tool) * seconds * (1.0 + flow * flow_most())
+	return {"left": size, "size": size, "tool": spec().kind, "eye": game.player.camera.global_position}
 
 const CHARMS := {"charm1": 0.08, "charm2": 0.08, "charm3": 0.08, "charm4": 0.10, "charm5": 0.12}
 
@@ -107,26 +122,39 @@ func _clap(at: Vector3) -> void:
 	_clap_in = 0.0
 	_clapping = true
 	var facing: Vector3 = (game.player.camera.global_position - at).normalized()
-	var size: float = game.hand.UNIT_AREA * rate(game.tool) * CLAP_WORK * (1.0 + flow * flow_most())
-	var got: Dictionary = game.scrape(at, best[1], facing, Callable(), {"left": size, "size": size, "tool": spec().kind, "eye": game.player.camera.global_position})
+	var got: Dictionary = game.scrape(at, best[1], facing, Callable(), work(CLAP_WORK))
 	_take(got, at, facing)
 	_clapping = false
-	var ring := TorusMesh.new()
-	ring.inner_radius = 0.965
-	ring.outer_radius = 1.0
-	var node: MeshInstance3D = game.scenery.part(ring, StandardMaterial3D.new(), at + facing * 0.4, self)
-	node.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	node.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	node.material_override.albedo_color = Color(1.0, 0.86, 0.42, 0.5)
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	node.basis = Basis(Quaternion(Vector3.UP, facing))
-	_waves.append({"node": node, "age": 0.0, "dir": facing, "reach": 0.3, "radius": best[1] * 0.75, "fade": node.material_override})
+	ring(at, facing, best[1] * 0.75, Color(1.0, 0.86, 0.42, 0.5))
 	game.sfx.play("thud", 1.9, -7.0)
 	game.sfx.play("plop", 0.7)
 
+## A ring of light that opens over his skin.
+func ring(at: Vector3, facing: Vector3, wide: float, colour: Color) -> void:
+	var hoop := TorusMesh.new()
+	hoop.inner_radius = 0.965
+	hoop.outer_radius = 1.0
+	var node: MeshInstance3D = game.scenery.part(hoop, StandardMaterial3D.new(), at + facing * 0.4, self)
+	node.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	node.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	node.material_override.albedo_color = colour
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.basis = Basis(Quaternion(Vector3.UP, facing))
+	_waves.append({"node": node, "age": 0.0, "dir": facing, "reach": 0.3, "radius": wide, "fade": node.material_override})
+
+## Moss that a mastery took: yours like any other, but no work of your hands.
+func take_extra(got: Dictionary, at: Vector3, way: Vector3) -> void:
+	_extra = way
+	_take(got, at, way)
+	_extra = Vector3.ZERO
+
 ## Soft moss a second, at best, with the potions you have now.
 func rate(n: int) -> float:
-	return Upgrades.EQUIPMENT[n].area * strength() / wait_of(n) / game.hand.UNIT_AREA
+	return Upgrades.EQUIPMENT[n].area * might(n) * strength() / wait_of(n) / game.hand.UNIT_AREA
+
+## The same, of the moss as it holds on to him now.
+func lifts(n: int) -> float:
+	return rate(n) / game.hand.hardness()
 
 ## `pressed` is a fresh click; `down` means the button is being held.
 func update(delta: float, pressed: bool, down: bool, can_use: bool) -> void:
@@ -231,7 +259,16 @@ func _finish_reach() -> void:
 	if spec().kind != "grab" or game.bag_room() <= 0.0:
 		return
 	var use := bite()
-	var got: Dictionary = game.scrape(hit.position, spec().radius, hit.normal, Callable(), use)
+	var huge: bool = mastery.huge()
+	if huge:
+		use.left *= Mastery.HUGE
+		use.size *= Mastery.HUGE
+	var got: Dictionary = game.scrape(hit.position, spec().radius * (1.5 if huge else 1.0), hit.normal, Callable(), use)
+	mastery.grabbed()
+	if huge and got.area > 0.0:
+		ring(hit.position, hit.normal, 1.6, Color(1.0, 0.86, 0.42, 0.5))
+		game.pieces.crumbs(16, got.points, game.bag_mouth, 0.5)
+		game.sfx.play("rip", 0.6)
 	_take(got, hit.position, game.player.camera.global_position - hit.position)
 	if got.area <= 0.0 and got.tough == 0:
 		game.surprise.poke(hit.position)
@@ -287,6 +324,7 @@ func _update_stroke(delta: float) -> void:
 	handling.blade = _stroke.from + _stroke.along * length * t
 	var bite_: Dictionary = _stroke.bite
 	if f >= 1.0:
+		mastery.stroke_over(from + along * length, along, normal, length, spec().width)
 		_stroke = {}
 		handling.stroke = -1.0
 	if not cut:
@@ -309,7 +347,9 @@ func _brush() -> void:
 	if cooldown > 0.0:
 		return
 	cooldown = wait_time()
-	_take(game.scrape(hit.position, spec().radius, hit.normal, Callable(), bite()), hit.position, hit.normal)
+	var got: Dictionary = game.scrape(hit.position, spec().radius, hit.normal, Callable(), bite())
+	_take(got, hit.position, hit.normal)
+	mastery.worked(hit.position, hit.normal, spec().radius, wait_time(), got)
 
 ## The spinning head travels in a circle around the point you aim at.
 func _rotary() -> void:
@@ -330,6 +370,7 @@ func _rotary() -> void:
 		var at: Vector3 = hit.position + (side * cos(_spin + k * PI) + other * sin(_spin + k * PI)) * reach * 0.55
 		_add(got, game.scrape(at, reach * 0.62, hit.normal, Callable(), use))
 	_take(got, hit.position, hit.normal)
+	mastery.worked(hit.position, hit.normal, reach, wait_time(), got)
 	game.sfx.play("whirr", 1.0 if game.tool == 5 else 1.35)
 
 ## A cone of suction: a wider bite the further away it reaches.
@@ -346,7 +387,9 @@ func _vacuum() -> void:
 	var far: float = game.player.camera.global_position.distance_to(hit.position)
 	var radius := clampf(far * tan(deg_to_rad(spec().angle)), spec().radius, 6.0)
 	handling.pull = radius * 0.75
-	_take(game.scrape(hit.position, radius, hit.normal, Callable(), bite()), hit.position, handling.mouth() - hit.position)
+	var got: Dictionary = game.scrape(hit.position, radius, hit.normal, Callable(), bite())
+	_take(got, hit.position, handling.mouth() - hit.position)
+	mastery.worked(hit.position, hit.normal, radius, wait_time(), got)
 
 func _spray() -> void:
 	var hit: Dictionary = game.look_at_point(spec().reach)
@@ -358,7 +401,9 @@ func _spray() -> void:
 		return
 	cooldown = wait_time()
 	game.sfx.play("spray", 1.0 if game.tool == 9 else 0.8)
-	_take(game.scrape(hit.position, spec().radius, hit.normal, Callable(), bite()), hit.position, hit.position - camera.global_position)
+	var got: Dictionary = game.scrape(hit.position, spec().radius, hit.normal, Callable(), bite())
+	_take(got, hit.position, hit.position - camera.global_position)
+	mastery.worked(hit.position, hit.normal, spec().radius, wait_time(), got)
 
 ## A front of wind that rolls outward, cleaning what it can see as it goes.
 func _wave() -> void:
@@ -411,6 +456,7 @@ func _let_go() -> void:
 				last = hit.position
 	_take(got, last, aim)
 	handling.spell.let_go()
+	mastery.cast(handling.cast_at if handling.cast_at != Vector3.ZERO else last, handling.cast_face)
 	game.sfx.play("wave", 1.0 if spec().id == "wind_staff" else 0.65)
 
 func _update_waves(delta: float) -> void:
@@ -438,7 +484,7 @@ func _add(got: Dictionary, part: Dictionary) -> void:
 
 func _take(got: Dictionary, at: Vector3, toward: Vector3) -> void:
 	worked_at = at
-	if got.area > 0.0 or got.tough > 0:
+	if _extra == Vector3.ZERO and (got.area > 0.0 or got.tough > 0):
 		_busy = maxf(_busy, 1.4 + wait_time())
 	# tough growth is felt even when it holds: a dry crack, a few chips
 	if got.kind > 0:
@@ -457,7 +503,7 @@ func _take(got: Dictionary, at: Vector3, toward: Vector3) -> void:
 	game.lifted += game.units(got.area)
 	game.collect(game.units(worth))
 	_show_moss(game.units(worth), got, at)
-	if not _clapping:
+	if not _clapping and _extra == Vector3.ZERO:
 		_clap(at)
 
 ## It holds: a few chips, and nothing that looks like moss for your bag.
@@ -474,6 +520,8 @@ func _show_moss(amount: float, got: Dictionary, at: Vector3) -> void:
 	if kind == "grab" and not _clapping:
 		return
 	if _clapping or kind not in ["vacuum", "sprayer", "staff"]:
+		if kind == "scraper" and _extra != Vector3.ZERO:      # the strip runs on by itself
+			game.sheets.tear(Sheets.BLAST, 1, got, at, _extra, game.bag_mouth, null, 0.45)
 		game.fly_moss(amount, got, at)
 		return
 	var id: String = spec().id
@@ -488,7 +536,7 @@ func _show_moss(amount: float, got: Dictionary, at: Vector3) -> void:
 	match kind:
 		"vacuum":
 			how = Sheets.SPIRAL if id == "cyclone" else Sheets.SUCK
-			many = 2 if id == "cyclone" else 1
+			many = (2 if id == "cyclone" else 1) + (4 if _extra != Vector3.ZERO else 0)
 			wind = handling.whirl
 			to = handling.mouth
 			quick = 0.8 if id == "cyclone" else 0.55
@@ -496,9 +544,13 @@ func _show_moss(amount: float, got: Dictionary, at: Vector3) -> void:
 			many = 1 if id == "sprayer" else 2
 			force = {"sprayer": 0.9, "sprayer2": 1.1}.get(id, 1.5)
 			blast = handling.face
+			if _extra != Vector3.ZERO:               # it only slides down
+				way = _extra
+				force = 0.35
+				blast = Vector3.DOWN
 		"staff":
 			how = Sheets.GUST if id == "wind_staff" else Sheets.RISE
-			many = {"wind_staff": 14, "ancient_staff": 8}.get(id, 11)
+			many = {"wind_staff": 14, "ancient_staff": 8}.get(id, 11) if _extra == Vector3.ZERO else 4
 			wind = handling.stream
 			to = handling.mouth
 			quick = 1.2
@@ -549,6 +601,7 @@ func model(n: int) -> Node3D:
 
 func show_tool() -> void:
 	_stroke = {}
+	mastery.forget()
 	_clicked = false
 	_casting = -1.0
 	for node in held.get_children():

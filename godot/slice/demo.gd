@@ -24,7 +24,7 @@ extends Node
 
 const Upgrades := preload("res://slice/upgrades.gd")
 
-const HELP := "TEST BUILD (its own save): everything is yours\nMouse wheel  change tool     T  quick potions on / off\nP  pixies, one upgrade at a time\nF  fill your bag, then E at a cauldron     Y  all the moss back\nG  +5000 magic     U  all upgrades\nK  finish this area's moss     L  its secrets\nJ  skip to the other guardian     H  hide this\nX  a surprise, each in turn     Z  go to a lost thing\nR  gargoyle raid now     N  later in the day\nV  visit Bodkin's shop\nB  Bodkin's spell     O  the dragon\nI  new game with the opening (your save is kept)"
+const HELP := "TEST BUILD (its own save): everything is yours but the runes\nMouse wheel  change tool     T  quick potions on / off\nP  pixies, one upgrade at a time\nF  fill your bag, then E at a cauldron     Y  all the moss back\nG  +5000 magic     U  all upgrades\nK  finish this area's moss     L  its secrets\nJ  skip to the other guardian     H  hide this\nX  a surprise, each in turn     Z  go to a lost thing\nR  gargoyle raid now     N  later in the day\nV  visit Bodkin's shop\nB  Bodkin's spell     O  the dragon\nI  new game with the opening (your save is kept)"
 
 var game: Node
 var _label := Label.new()
@@ -59,9 +59,9 @@ func setup(owner_game: Node) -> void:
 ## The first time: everything but the two things that empty your bag for you.
 func _begin() -> void:
 	var owned: Array = []
-	for c in 4:
+	for c in Upgrades.CATEGORIES.size():
 		for row in Upgrades.list(c):
-			if row.get("land", 1) == 1 and not row.id in ["connection", "courier"]:
+			if row.get("land", 1) == 1 and c != 4 and not row.id in ["connection", "courier"]:      # the runes are for you to buy; U gives them
 				owned.append(row.id)
 	_write({"version": 4, "guardian": 1, "tool": 2, "owned": owned, "workshop": true, "sponge": true, "beautiful": false, "tutorial": -1,
 		"magic": 20000, "sack": 0.0, "hour": game.day.MORNING, "lands": {"1": _untouched()}})
@@ -184,7 +184,7 @@ func grant() -> void:
 
 func own_all() -> void:
 	game.workshop_seen = true
-	for c in 4:
+	for c in Upgrades.CATEGORIES.size():
 		for row in Upgrades.list(c):
 			if row.get("land", 1) <= game.guardian:
 				game.owned[row.id] = true
@@ -216,7 +216,7 @@ func visit() -> void:
 func bodkin() -> void:
 	if game.spell != null or game.intro != null or game.turning >= 0 or game.shop.visible:
 		return
-	for c in 4:
+	for c in Upgrades.CATEGORIES.size():
 		for row in Upgrades.list(c):
 			game.owned[row.id] = true
 	game.workshop_seen = true

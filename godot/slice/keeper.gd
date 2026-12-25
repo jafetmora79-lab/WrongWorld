@@ -20,12 +20,14 @@ const FIRST := "\"Don't stare. I was handsome once! Bring me magic, and I will b
 const HELLO := ["\"Ah, my favourite customer. You smell of moss.\"", "\"Magic for tools, tools for moss. Fair, no?\"", "\"They wrote songs about my chin, you know.\"", "\"Come in, come in. Mind the mirror, it is shy.\"",
 	"\"My back? It is only my better half, resting.\"", "\"One day you will not know me. You will gasp!\""]
 const THANKS := [["\"Good hands deserve good tools.\"", "\"Mind the edge. I made that one angry.\"", "\"She bites moss, not fingers. Mostly.\""], ["\"Quick feet! I had those. Ladies fainted.\"", "\"Climb well. He is a long way up.\""],
-	["\"Big sack, big heart. Mine is only a big back.\"", "\"Fill it up and bring it all to me.\""], ["\"Be kind to them. They laugh at my nose.\"", "\"Little helpers. They like honey.\""]]
+	["\"Big sack, big heart. Mine is only a big back.\"", "\"Fill it up and bring it all to me.\""], ["\"Be kind to them. They laugh at my nose.\"", "\"Little helpers. They like honey.\""],
+	["\"Carved it with my own thumbnail.\"", "\"Old signs for new work. They like you.\""]]
 const FINE_HELLO := ["\"Yes, it is really me. Take your time.\"", "\"Good day! You may look. Everyone does.\"", "\"The mirror and I are speaking again.\"", "\"I miss the hump a little. It kept my back warm.\"", "\"The chin is back. There will be songs.\"",
 	"\"You did this, you know. You and a great deal of moss.\"", "\"Button still sits with her back to me. She will come round.\""]
 ## Said as he brings something out, one list for each kind of ware.
 const SHOWS := [["\"Feel the weight of that. Go on.\"", "\"Off the wall, just for you.\"", "\"Ooh, this one. This one bites.\""], ["\"One sip. It only burns a little.\"", "\"Brewed it myself. Mind the fumes.\"", "\"Drink it quickly. Do not smell it.\""],
-	["\"I keep the good ones under here.\"", "\"Room in that for a whole hillside.\"", "\"Stitched it by candlelight, I did.\""], ["\"Shh. Don't tap the glass.\"", "\"They asked to come, you know. Nearly.\"", "\"Look at them go! Lovely.\""]]
+	["\"I keep the good ones under here.\"", "\"Room in that for a whole hillside.\"", "\"Stitched it by candlelight, I did.\""], ["\"Shh. Don't tap the glass.\"", "\"They asked to come, you know. Nearly.\"", "\"Look at them go! Lovely.\""],
+	["\"Give it here. Hold still, little tool.\"", "\"A small rune. A big difference.\"", "\"It will hum a bit. That is normal.\""]]
 const BOOTS := ["\"Try them on. Mind where you put your feet.\"", "\"Made from slugs. Happy slugs.\"", "\"Best not wear them to bed. I did, once.\""]
 const POOR := ["\"Ah. A little light in the purse, are we?\"", "\"Look all you like. Looking is free.\"", "\"More moss, my friend. More moss.\""]
 const NEAR_FULL := "\"Look at that jar. Nearly. Nearly!\""
@@ -183,7 +185,7 @@ func welcome() -> void:
 	_say(said, 3.5)
 
 func sold(up: Dictionary) -> void:
-	var lines: Array = THANKS[clampi(up.get("group", up.get("category", 0)), 0, 3)]
+	var lines: Array = THANKS[clampi(up.get("group", up.get("category", 0)), 0, THANKS.size() - 1)]
 	_say(lines[randi() % lines.size()], 2.6)
 	_joy = 1.6
 	var from := to_local(_eyes()) + Vector3(0, -0.5, 0)

@@ -959,7 +959,7 @@ func _build_bench() -> void:
 func bought_share() -> float:
 	var have := 0
 	var all := 0
-	for c in Upgrades.CATEGORIES.size():
+	for c in 4:                                  # not the runes: nobody carves them into every old tool
 		for row: Dictionary in Upgrades.list(c):
 			if row.get("price", 0) > 0:
 				all += 1
@@ -969,7 +969,52 @@ func bought_share() -> float:
 # ---------- buying ----------
 
 func unlocked(up: Dictionary) -> bool:
-	return up.needs.all(func(n): return owned.has(n))
+	return up.needs.all(func(n): return owned.has(n)) and opened(up)
+
+## Bodkin brings out his best things as the guardian gets cleaner: so many whole parts,
+## whichever they are. What was sold beside an earlier guardian is open for good.
+## In the test build you may already own his last tool: then nothing is held back.
+func opened(up: Dictionary) -> bool:
+	return still_to_clean(up) == ""
+
+## How many whole parts of him are clean, and how many sides.
+func parts_clean() -> int:
+	return range(hand.AREAS.size()).filter(done).size()
+
+func sides_clean() -> int:
+	var out := 0
+	for a in hand.AREAS.size():
+		out += 2 if done(a) else int(finished[a][0]) + int(finished[a][1])
+	return out
+
+## What of him must be clean before he sells it, in words; nothing if he does.
+func still_to_clean(up: Dictionary) -> String:
+	if up.get("land", 1) < guardian or awake or (trying and owned.has("ancient_staff")):
+		return ""
+	var parts_: int = up.get("opens", 0) - parts_clean()
+	if parts_ > 0:
+		return "Clean 1 more part of him" if parts_ == 1 else "Clean %d more parts of him" % parts_
+	# never the last part: that one is what they are for
+	if mini(up.get("sides", 0), 2 * (hand.AREAS.size() - 1)) > sides_clean():
+		return "Clean 1 more side of him"
+	return ""
+
+## Why something cannot be bought yet.
+func held_back(up: Dictionary) -> String:
+	var first: String = still_to_clean(up)
+	if first != "":
+		return first
+	var names: Array = up.needs.filter(func(n): return not owned.has(n)).map(func(n): return Upgrades.find(n).name)
+	return "" if names.is_empty() else "Needs %s" % (", ".join(names) if names.size() < 3 else ", ".join(names.slice(0, -1)) + " and " + names[-1])
+
+## What he has just brought out, now that this much is clean.
+func _new_wares(before: int) -> String:
+	var names: Array = []
+	for c in 4:
+		for row: Dictionary in Upgrades.list(c):
+			if row.get("land", 1) == guardian and row.get("opens", 0) > before and row.opens <= parts_clean() and not owned.has(row.id):
+				names.append(row.name)
+	return "" if names.is_empty() else "\nNew at Bodkin's: %s" % ", ".join(names.slice(0, 3)) + (" and more" if names.size() > 3 else "")
 
 func can_buy(id: String) -> bool:
 	var up := Upgrades.find(id)
@@ -1026,6 +1071,7 @@ func spell_over() -> void:
 
 ## Everything that shows what you own.
 func refresh() -> void:
+	hand.freed = _stage()
 	cleaning.show_tool()
 	keeper.fill(bought_share())
 	rack.sync()
@@ -1304,7 +1350,15 @@ func _update_turn(delta: float) -> void:
 		sfx.play("pull", 0.3)
 		save_game()
 
+## How far along he is, for how hard the moss holds. In the test build, where you have
+## every tool from the start, it holds as hard as it would when you got the one in your hand.
+var trying := OS.has_feature("demo")
+
+func _stage() -> int:
+	return maxi(parts_clean(), 0 if not trying or Upgrades.EQUIPMENT[tool].get("land", 1) != guardian else Upgrades.EQUIPMENT[tool].get("opens", 0))
+
 func _check_areas() -> void:
+	hand.freed = _stage()
 	if turning >= 0:
 		return
 	for a in hand.AREAS.size():
@@ -1331,6 +1385,7 @@ func _restored(a: int) -> void:
 		text += "\nRune travel: stand at a cauldron and press a number to cross the valley."
 	if head_open() and not done(hand.HEAD):
 		text += "\nOnly the head is left. The curse there is weakening."
+	text += _new_wares(parts_clean() - 1)
 	if ready_to_wake():
 		text = "He is clean. Go to the wizard."
 		scenery.wizard.go_to(scenery.wizard_home)
@@ -1703,7 +1758,7 @@ func objective() -> String:
 
 ## The upgrade worth aiming for next: the cheapest one open to you.
 func next_goal() -> Dictionary:
-	var key := [owned.hash(), guardian]
+	var key := [owned.hash(), guardian, sides_clean(), awake]
 	if key != _goal_key:                         # asked for many times a picture, changes a few times an hour
 		_goal_key = key
 		_goal_now = _next_goal()
@@ -1711,13 +1766,26 @@ func next_goal() -> Dictionary:
 
 func _next_goal() -> Dictionary:
 	var best := {}
-	for c in 4:
+	var shut := {}
+	for c in Upgrades.CATEGORIES.size():
 		for row in Upgrades.list(c):
-			if owned.has(row.id):
+			if owned.has(row.id) or (c == 4 and row.tool != best_tool()):      # runes only for the best you have
 				continue
 			var up := Upgrades.find(row.id)
-			if up.get("land", 1) <= guardian and unlocked(up) and (best.is_empty() or up.price < best.price):
-				best = up
+			if up.get("land", 1) > guardian:
+				continue
+			if unlocked(up):
+				if best.is_empty() or up.price < best.price:
+					best = up
+			elif still_to_clean(up) != "" and (shut.is_empty() or [up.get("opens", 0), up.price] < [shut.get("opens", 0), shut.price]):
+				shut = up
+	return shut if best.is_empty() else best
+
+func best_tool() -> String:
+	var best := "hands"
+	for row: Dictionary in Upgrades.EQUIPMENT:
+		if owned.has(row.id):
+			best = row.id
 	return best
 
 func _update_hud() -> void:

@@ -1,6 +1,6 @@
 extends Control
 ## Speaking to Bodkin. The view settles in front of his counter; on his left are
-## the four kinds of thing he sells. Pick one and he brings it out: tools off the
+## the five kinds of thing he sells. Pick one and he brings it out: tools off the
 ## wall, bags and jars from under the counter, bottles out of his coat. It turns
 ## in the air between you while he rubs his hands.
 
@@ -13,11 +13,11 @@ const LOOK_AT := Vector3(0.74, 1.36, -0.4)
 const FOV := 42.0
 const STAGE := Vector3(0.50, 1.47, 0.42)
 const GLIDE := 0.75
-const HOW := ["rack", "set", "under", "under"]        # by group
+const HOW := ["rack", "set", "under", "under", "set"]        # by group
 const LONG := {"rack": 1.35, "set": 0.95, "under": 1.55}
 const BEHIND := Vector3(-0.28, 1.45, -0.90)          # over the gap between him and the counter: the way up and down
-const PICTURES := ["wide_scraper", "sticky1", "backpack", "pixie"]
-const ABOUT := ["Tools for your hands", "Potions and magic boots", "Carry more moss", "Little helpers, in jars"]
+const PICTURES := ["wide_scraper", "sticky1", "backpack", "pixie", "rune"]
+const ABOUT := ["Tools for your hands", "Potions and magic boots", "Carry more moss", "Little helpers, in jars", "Make your tools stronger"]
 
 var game: Node
 var shop: Control
@@ -26,7 +26,7 @@ var group := -1                   # which kind is open, -1 when he has just aske
 var chosen := ""
 var rows := {}                    # id -> its button
 var buy := Button.new()
-var kinds: Array = []             # the four big boards
+var kinds: Array = []             # the five big boards
 var ware: Node3D                  # what is on show
 var camera := Camera3D.new()
 var _glide := 0.0                 # 0 at your eyes, 1 at the counter
@@ -85,12 +85,12 @@ func setup(owner_game: Node, owner_shop: Control) -> void:
 	head.add_child(_magic)
 	column.add_child(head)
 	column.add_child(_tabs)
-	for c in 4:
+	for c in Upgrades.CATEGORIES.size():
 		_tab.append(_small(c))
 		_tabs.add_child(_tab[c])
 	column.add_child(_hall)
 	_hall.size_flags_vertical = SIZE_EXPAND_FILL
-	for c in 4:
+	for c in Upgrades.CATEGORIES.size():
 		var board := _kind(c)
 		kinds.append(board)
 		_hall.add_child(board.button)
@@ -155,7 +155,7 @@ func _inside(b: Button, gap: int) -> HBoxContainer:
 	line.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 10)
 	return line
 
-## One of the four kinds, as a big board.
+## One of the five kinds, as a big board.
 func _kind(c: int) -> Dictionary:
 	var b := Button.new()
 	_board(b, "board_gold", "board")
@@ -163,27 +163,35 @@ func _kind(c: int) -> Dictionary:
 	b.pressed.connect(open_group.bind(c))
 	var line := _inside(b, 16)
 	line.offset_left = 18
-	line.add_child(Look.icon(PICTURES[c], 74))
+	line.add_child(Look.icon(PICTURES[c], 66))
 	var words := Look.column(0)
 	words.alignment = BoxContainer.ALIGNMENT_CENTER
 	words.size_flags_horizontal = SIZE_EXPAND_FILL
-	words.add_child(Look.words(Upgrades.CATEGORIES[c], 28, Look.title()))
-	words.add_child(Look.words(ABOUT[c], 18, null, Look.QUIET))
-	var count := Look.words("", 17, Look.bold(), Look.MOSS)
-	words.add_child(count)
+	var top := Look.row(8)
+	var title := Look.words(Upgrades.CATEGORIES[c], 25, Look.title())
+	title.size_flags_horizontal = SIZE_EXPAND_FILL
+	top.add_child(title)
+	var count := Look.words("", 15, Look.bold(), Look.MOSS)
+	top.add_child(count)
+	words.add_child(top)
+	words.add_child(Look.words(ABOUT[c], 16, null, Look.QUIET))
 	line.add_child(words)
 	line.add_child(Look.key(str(c + 1), 15))
 	return {"button": b, "count": count}
+
+func _letters(c: int) -> float:
+	return Upgrades.CATEGORIES[c].length()
 
 func _small(c: int) -> Button:
 	var b := Button.new()
 	_board(b, "button_on", "button")
 	b.toggle_mode = true
 	b.size_flags_horizontal = SIZE_EXPAND_FILL
+	b.size_flags_stretch_ratio = 4.0 + _letters(c)      # as wide as its word needs
 	b.custom_minimum_size.y = 44
 	b.text = Upgrades.CATEGORIES[c]
 	b.add_theme_font_override("font", Look.bold())
-	b.add_theme_font_size_override("font_size", 17)
+	b.add_theme_font_size_override("font_size", 15)
 	b.pressed.connect(open_group.bind(c))
 	return b
 
@@ -279,11 +287,11 @@ func speak(text: String) -> void:
 func key(code: int) -> void:
 	match code:
 		KEY_ESCAPE, KEY_E, KEY_TAB: game.close_shop()
-		KEY_1, KEY_2, KEY_3, KEY_4: open_group(code - KEY_1)
+		KEY_1, KEY_2, KEY_3, KEY_4, KEY_5: open_group(code - KEY_1)
 		KEY_DOWN, KEY_S: _step(1)
 		KEY_UP, KEY_W: _step(-1)
-		KEY_RIGHT, KEY_D: open_group((group + 1) % 4)
-		KEY_LEFT, KEY_A: open_group(posmod(group - 1, 4) if group >= 0 else 3)
+		KEY_RIGHT, KEY_D: open_group((group + 1) % kinds.size())
+		KEY_LEFT, KEY_A: open_group(posmod(group - 1, kinds.size()) if group >= 0 else kinds.size() - 1)
 		KEY_ENTER, KEY_KP_ENTER, KEY_SPACE: take()
 
 func _step(by: int) -> void:
@@ -309,19 +317,19 @@ func open_group(c: int) -> void:
 
 func _look_at() -> Dictionary:
 	var can: Array = []
-	for c in 4:
+	for c in Upgrades.CATEGORIES.size():
 		can.append(shop._for_sale(c).filter(func(up): return game.can_buy(up.id)).map(func(up): return up.id))
-	return {"can": can, "owned": game.owned.size(), "group": group}
+	return {"can": can, "owned": game.owned.size(), "clean": game.sides_clean(), "group": group}
 
 func _lay_out() -> void:
 	_picture = _look_at()
 	_hall.visible = group < 0
 	_tabs.visible = group >= 0
 	_scroll.visible = group >= 0
-	for c in 4:
+	for c in Upgrades.CATEGORIES.size():
 		var left: int = shop._for_sale(c).size()
 		var can: int = _picture.can[c].size()
-		kinds[c].count.text = "You can buy %d now" % can if can > 0 else "%d to save for" % left if left > 0 else "You have them all"
+		kinds[c].count.text = "%d to buy now" % can if can > 0 else "%d to come" % left if left > 0 else "All yours" if c != 4 else ""
 		kinds[c].count.add_theme_color_override("font_color", Look.MOSS if can > 0 else Look.QUIET)
 		_tab[c].set_pressed_no_signal(c == group)
 	for node in _rows.get_children():
@@ -386,8 +394,7 @@ func _tell() -> void:
 	if can:
 		_why.text = ""
 	elif not game.unlocked(up):
-		var first: Array = up.needs.filter(func(n): return not game.owned.has(n)).map(func(n): return Upgrades.find(n).name)
-		_why.text = "First you need: %s" % ", ".join(first)
+		_why.text = game.held_back(up)
 	else:
 		_why.text = "%s more magic" % Look.number(up.price - game.magic)
 	_why.visible = _why.text != ""
@@ -399,12 +406,15 @@ func _worth(up: Dictionary) -> String:
 		for n in up.index:
 			if game.owned.has(Upgrades.EQUIPMENT[n].id):
 				best = n
-		return "Lifts %d moss a second. Your %s: %d." % [roundi(game.cleaning.rate(up.index)), Upgrades.EQUIPMENT[best].name.to_lower(), roundi(game.cleaning.rate(best))]
+		return "Lifts %s moss a second. Your %s: %s." % [_moss(game.cleaning.lifts(up.index)), Upgrades.EQUIPMENT[best].name.to_lower(), _moss(game.cleaning.lifts(best))]
+	if up.category == 4:
+		var n: int = Upgrades.find(up.tool).index
+		return "Now it lifts %s moss a second." % _moss(game.cleaning.lifts(n)) if up.level == 3 else "From %s to %s moss a second." % [_moss(game.cleaning.lifts(n)), _moss(game.cleaning.lifts(n) * Upgrades.POWER)]
 	if up.category == 3 and not up.id in ["courier", "greater"]:
 		var with: Dictionary = game.owned.duplicate()
 		with[up.id] = true
-		var now: float = game.pixies.rate(game.owned)
-		var then: float = game.pixies.rate(with)
+		var now: float = game.pixies.lifts(game.owned)
+		var then: float = game.pixies.lifts(with)
 		return "Your pixies would lift %s moss a second, %s" % [_moss(then), "up from %s." % _moss(now) if now > 0.0 else "all by themselves."]
 	if up.id.begins_with("spice"):
 		return "Your moss is worth %d%% of its weight in magic now." % roundi(game.bonus("magic") * 100.0)
@@ -467,7 +477,7 @@ func _put_back() -> void:
 
 func _big(id: String, size: Vector3) -> float:
 	var tall := maxf(size.x, maxf(size.y, size.z))
-	return (0.80 if tall > 1.0 else 0.60) / tall if Upgrades.group_of(id) == 0 else 0.56 / tall
+	return (0.80 if tall > 1.0 else 0.60) / tall if Upgrades.group_of(id) in [0, 4] else 0.56 / tall
 
 func _move(delta: float) -> void:
 	_time += delta
@@ -486,7 +496,7 @@ func _move(delta: float) -> void:
 	ware.scale = Vector3.ONE * lerpf(minf(full, 0.62 if how != "rack" else full * 0.72), full, s)
 	var turned := maxf(_time - wait, 0.0) * 0.95
 	# a thin blade would vanish edge-on: it sways to show both its faces' shine
-	ware.rotation.y = sin(turned) * 0.9 if chosen.ends_with("scraper") else turned
+	ware.rotation.y = sin(turned) * 0.9 if chosen.contains("scraper") else turned
 	if how == "under":
 		ware.visible = _time > wait * 0.8
 	if _time - delta < long and _time >= long:

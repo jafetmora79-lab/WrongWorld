@@ -32,8 +32,14 @@ func _init() -> void:
 func title() -> String:
 	return "The Mountain Guardian"
 
-func hardness(a: int) -> float:
-	return [9.0, 10.0, 11.0, 12.5, 22.5, 27.0, 36.0][a]      # mountain stone: no worse than the valley at first, far harder by the end
+const HILL_GRIP := [327.0, 485.0, 485.0, 664.0, 1030.0, 1360.0, 2780.0]      # from tools/balance.py, as in giant.gd
+const HILL_PIXIE_EASE := [10.4, 15.5, 15.5, 15.5, 15.5, 15.5, 18.7]
+
+func hardness() -> float:
+	return HILL_GRIP[mini(freed, HILL_GRIP.size() - 1)]
+
+func pixie_ease() -> float:
+	return HILL_PIXIE_EASE[mini(freed, HILL_PIXIE_EASE.size() - 1)]
 
 func places() -> Dictionary:
 	var cauldrons: Array = []

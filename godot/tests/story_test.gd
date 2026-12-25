@@ -225,7 +225,7 @@ func bodkin() -> void:
 
 func Upgrades_all() -> Array:
 	var out := []
-	for c in 4:
+	for c in 5:
 		for row in preload("res://slice/upgrades.gd").list(c):
 			out.append(row.id)
 	return out

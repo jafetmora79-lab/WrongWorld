@@ -55,6 +55,8 @@ static func make(id: String, game: Node) -> Node3D:
 	if BOOTS.has(id):
 		return boots(id)
 	var up := Upgrades.find(id)
+	if up.category == 4:
+		return carved(up, game)
 	var out := Node3D.new()
 	var inside: Node3D
 	if up.category == 0:
@@ -67,6 +69,23 @@ static func make(id: String, game: Node) -> Node3D:
 	var room := bounds(inside)
 	inside.position = -room.get_center()
 	out.set_meta("size", room.size)
+	return out
+
+## A tool of yours with its runes glowing round it: one, two, or three and gold.
+static func carved(up: Dictionary, game: Node) -> Node3D:
+	var out := make(up.tool, game) if up.tool != "hands" else make("gloves", game)
+	var size: Vector3 = out.get_meta("size")
+	var far := maxf(size.x, maxf(size.y, size.z))
+	for n: int in up.level:
+		var a: float = TAU * n / up.level + 0.9
+		var stone := Sprite3D.new()
+		stone.texture = load("res://assets/icons/rune.png")
+		stone.modulate = Color(1.35, 1.1, 0.6) if up.level == 3 else Color.WHITE
+		stone.pixel_size = far * 0.3 / stone.texture.get_width()
+		stone.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		stone.alpha_cut = SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS
+		stone.position = Vector3(cos(a) * 0.62, 0.3 + 0.12 * sin(a * 2.0), sin(a) * 0.62) * far
+		out.add_child(stone)
 	return out
 
 ## The room a thing takes up, in its parent's space.

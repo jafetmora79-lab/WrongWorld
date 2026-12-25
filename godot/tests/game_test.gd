@@ -228,16 +228,16 @@ func run() -> void:
 				earnable += piece.share[i] * 4.0 * [1.0, 1.6, 3.0, 4.0, 6.0][piece.kind[i]]
 	check(Upgrades.total_price() < earnable * 1.2, "everything costs %d and he holds %d, before the oven, two spices, the tenths and Osric's things add over a third: it can never soft-lock" % [Upgrades.total_price(), earnable])
 	check(Upgrades.EQUIPMENT.size() >= 11, "%d pieces of equipment" % Upgrades.EQUIPMENT.size())
-	for c in 4:
+	for c in 5:
 		for row in Upgrades.list(c):
 			var up := Upgrades.find(row.id)
 			if not ResourceLoader.exists("res://assets/icons/%s.png" % up.icon) or not up.needs.all(func(n): return not Upgrades.find(n).is_empty()):
 				check(false, "%s has an icon and real prerequisites" % row.id)
-	for c in 4:
+	for c in 5:
 		var rows := Upgrades.list(c)
 		for row in rows:
 			for before_ in Upgrades.find(row.id).needs:
-				check(Upgrades.find(before_).price <= row.price or row.get("land", 1) != Upgrades.find(before_).get("land", 1), "%s costs no less than what it needs" % row.id)
+				check(Upgrades.find(before_).price <= row.price or c == 4 or row.get("land", 1) != Upgrades.find(before_).get("land", 1), "%s costs no less than what it needs" % row.id)
 	check(hand.overall() == 0.0, "he starts fully covered")
 	# climbing must never be needed to pay for climbing
 	var low := 0.0
@@ -452,6 +452,9 @@ func run() -> void:
 		got[n] = await use_tool(n, 60 * seconds) / float(seconds)
 		restore(state)
 		check(got[n] > 0, "%s cleans (%d points in a second)" % [Upgrades.EQUIPMENT[n].name, got[n]])
+	# and a new one beats the last even with every rune carved into that
+	var plain := func(n: int) -> float: return Upgrades.EQUIPMENT[n].area / game.cleaning.wait_of(n)
+	check(range(1, Upgrades.EQUIPMENT.size()).all(func(n): return n < 3 or plain.call(n) >= plain.call(n - 1) * Upgrades.POWER * Upgrades.POWER * 1.1 * 0.9), "no new tool is a step down")
 	check(got[3] > got[2] and got[6] > got[5] and got[8] >= got[7] and got[10] > got[9] and got[12] > got[11], "each upgrade of a kind beats the one before: %s" % [got])
 	var owned_then: Dictionary = game.owned.duplicate()
 	for brew: Array in [[], ["quick1"], ["quick1", "quick2"], ["quick1", "quick2", "dexterity"]]:

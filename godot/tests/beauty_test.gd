@@ -58,6 +58,8 @@ func run() -> void:
 				dearest = row.price
 				last = row.id
 	game.owned.erase(last)
+	for a in game.hand.AREAS.size():            # he is clean but for his head: Bodkin holds nothing back
+		game.finished[a] = [a != game.hand.HEAD, a != game.hand.HEAD]
 	game.refresh()
 	var bench := keeper.to_global(Vector3(0.6, 0.1, 2.4))
 	game.player.position = bench
