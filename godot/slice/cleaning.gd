@@ -320,10 +320,16 @@ func _update_stroke(delta: float) -> void:
 	if got.area > 0.0:
 		handling.got = minf(handling.got + got.area / bite().size, 1.0)
 
+## A brush has to touch him. Say so to whoever holds one up at moss they cannot reach.
+func _too_far() -> void:
+	if game._message_time <= 0.0 and not game.look_at_point(12.0).is_empty():
+		game.say("Too far away. A brush has to touch the moss.", 2.0)
+
 ## Scrubbing: cleans wherever the bristles touch, for as long as you hold.
 func _brush() -> void:
 	var hit: Dictionary = game.look_at_point(spec().reach)
 	if hit.is_empty():
+		_too_far()
 		return
 	_touch(hit)
 	if cooldown > 0.0:
@@ -337,6 +343,7 @@ func _brush() -> void:
 func _rotary() -> void:
 	var hit: Dictionary = game.look_at_point(spec().reach)
 	if hit.is_empty():
+		_too_far()
 		return
 	_touch(hit)
 	if cooldown > 0.0:

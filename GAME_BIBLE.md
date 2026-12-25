@@ -14,7 +14,7 @@ Short, hands-on incremental games where you start a job by hand and end up with 
 1. **No way to lose.** He never wakes by accident, never throws you off, never takes progress away. Long cleaning must never be wasted.
 2. **Every purchase makes you more capable.** You start ordinary and slow. Tools form one ladder; abilities, bags and pixies are bought beside it.
 3. **A whole coat of moss.** Not scattered pickups. You see exactly where you have been.
-4. **Tools behave like the real thing**, on curved stone: a scraper peels a strip toward you, a brush scrubs, a vacuum sucks a cone. Each kind cleans in its own way.
+4. **Tools behave like the real thing**, on curved stone: a scraper peels a strip toward you, a brush scrubs, a vacuum sucks a cone. Each kind cleans in its own way. Brushes only clean where they touch him (2.3 to 2.5 m from your eyes); working from a distance is for vacuums, sprayers and staffs.
 5. **What you aim at is what you get.**
 6. **The giant is really giant.** He is the whole world of the game and makes it long enough to be worth playing.
 7. **One material.** It is all cursed moss. Variety comes from tools, places and the giant moving.

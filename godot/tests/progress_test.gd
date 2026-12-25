@@ -178,6 +178,15 @@ func masteries() -> void:
 			 "%s: %.1f moss without mastery, %.1f with, %d%% of it by itself" % [up.name, lifted[0], lifted[1], roundi(extra * 100.0)])
 		if up.kind in ["brush", "rotary"]:
 			check(seen > 20, "%s: it leaves foam (%d bubbles)" % [up.name, seen])
+			for part: String in game.hand.parts:
+				game.hand.parts[part].has = moss[part][0].duplicate()
+				game.hand.parts[part].health = moss[part][1].duplicate()
+			var was: float = game.lifted
+			game.player.camera.look_at_from_position(goal + out * 3.6, goal)
+			hold(true)
+			await wait(60)
+			hold(false)
+			check(game.lifted == was and "touch" in game._message.text, "%s: from a few steps away it does nothing, and says why" % up.name)
 	h.stroke = -1.0
 
 ## The hollow between his legs is stone, and the map knows two colours only.

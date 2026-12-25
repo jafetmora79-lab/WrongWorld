@@ -28,6 +28,8 @@ const REST := {
 }
 ## The moment in a stroke or a cast, as a share of the time between two of them.
 const PLANT := 0.2
+## How far out a brush is drawn, in metres: where it touches, so it never looks bigger than it is.
+const CONTACT := 1.35
 const LIFT := 0.76
 const LOOSE := 0.34
 const TIP := {"scraper": Vector3(0, -0.12, -0.54), "wide_scraper": Vector3(0, -0.095, -0.44), "runed_scraper": Vector3(0, -0.095, -0.44),
@@ -473,7 +475,7 @@ func _scrub(rest: Transform3D, delta: float) -> Transform3D:
 		game.sfx.play("brush", 0.8 if going > 0.0 else 0.95)
 	var out := Transform3D(_flat(0.3), Vector3.ZERO)
 	var swing := sin(_phase)
-	out.origin = _near(touch, 0.55, 0.84, 0.12) + out.basis.y * 0.17
+	out.origin = _near(touch, 0.55, CONTACT, 0.12) + out.basis.y * 0.17
 	# across, with a small loop at each end so it never just reverses
 	out.origin += out.basis * Vector3(swing * 0.15, absf(swing) * absf(swing) * 0.02, sin(_phase * 2.0) * 0.045)
 	# leaning onto the leading edge, the back of it trailing
@@ -494,7 +496,7 @@ func _grind(rest: Transform3D, delta: float) -> Transform3D:
 	var out := Transform3D(_flat(0.35), Vector3.ZERO)
 	# the plain one is walked round in circles; the enchanted one skates in figures of eight
 	var round_ := Vector3(cos(_phase), 0, sin(_phase)) if id == "rotary" else Vector3(sin(_phase) * 1.7, 0.12 * absf(cos(_phase)), sin(_phase * 2.0) * 0.8)
-	out.origin = _near(touch, 0.55, 0.82, 0.1) + out.basis.y * 0.19
+	out.origin = _near(touch, 0.55, CONTACT, 0.1) + out.basis.y * 0.19
 	out.origin += out.basis * (round_ * 0.075) + shake
 	# it leans into its circle, and at first the torque takes your wrists with it
 	out.basis = out.basis * Basis.from_euler(Vector3(round_.z * 0.09 + 0.05, -_jolt * _jolt * 0.55, -round_.x * 0.09))
