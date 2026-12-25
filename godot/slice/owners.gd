@@ -31,6 +31,7 @@ var game: Node
 var mossy: Node
 var waiting: Array = []           # keys of the houses with something for you
 var people := {}                  # key -> who stands before it
+var _leaning: Node3D              # the Golden Broom, by the door of the last house
 var _look_in := 0.0
 var _call_in := 0.0
 
@@ -150,11 +151,35 @@ func _give(key: String) -> void:
 func _after(key: String) -> void:
 	var one: Node3D = people.get(key)
 	if not mossy.broom and mossy.done.size() >= mossy.homes.size() and waiting.is_empty() and one != null:
-		game.speech.talk(["Wait, there is one more thing! Every house in the street is clean now.", "So the whole town has put its savings together. Hold on tight. It flies."], _give_broom, one, title(key))
+		_lean("")
+		var broom := Broom.model()               # she had it ready by the door
+		broom.rotation = Vector3(0.0, PI / 2.0, 0.16)
+		broom.position = Vector3(0.12, 0.13, 0.0)
+		broom.scale = Vector3.ONE * 0.85
+		one.bring(broom, 0.155)
+		game.speech.talk(["Wait, there is one more thing! Every house in the street is clean now.", "So the whole town has put its savings together. Hold on tight. It flies."], _give_broom.bind(one), one, title(key))
 	elif one != null:
 		one.farewell(AFTER[randi() % AFTER.size()])
 
-func _give_broom() -> void:
+## Leaning by that door until its time has come; "" puts it away.
+func _lean(key: String) -> void:
+	if key == "":
+		if _leaning != null:
+			_leaning.queue_free()
+			_leaning = null
+		return
+	var h: Dictionary = mossy.homes[key].home
+	var step: Vector3 = h.step if h.has("step") else Vector3(0, 0, h.deep * 0.5)
+	_leaning = Broom.model()
+	_leaning.rotation = Vector3(PI / 2.0 - 0.17, 0, 0)
+	_leaning.position = Vector3(step.x + 0.95, 1.14, step.z + 0.34)
+	h.root.add_child(_leaning)
+
+func _give_broom(one: Node3D) -> void:
+	one.bring(null)
+	for f: Node3D in game.scenery.town.folk:     # the whole town has been waiting for this
+		if f.global_position.distance_to(one.global_position) < 40.0:
+			f.rejoice(randf_range(0.3, 1.8))
 	mossy.broom = true
 	game.sfx.play("buy", 0.8)
 	game.reading.open(Broom.model(), "The Golden Broom", "Look where you want to go. {Space} is up.", "", "Take it", "The whole town gives you", [["", "{B}   Get on and off"]])
@@ -170,6 +195,9 @@ func update(delta: float) -> void:
 	for key: String in waiting:
 		if not people.has(key) and mossy.homes[key].home.at.distance_to(you) < NEAR:
 			_come(key, false)
+	var last: bool = not mossy.broom and waiting.size() == 1 and mossy.done.size() >= mossy.homes.size()
+	if last and _leaning == null:
+		_lean(waiting[0])
 	for key: String in people.keys():
 		var far: float = people[key].global_position.distance_to(you)
 		if game.raid.active:                     # they are running about, and are being swooped at
@@ -183,6 +211,7 @@ func update(delta: float) -> void:
 func load_state(keys: Array) -> void:
 	for key: String in people.keys():
 		_send_in(key)
+	_lean("")
 	waiting = keys.duplicate()
 	if waiting.is_empty() and not mossy.broom and mossy.done.size() >= mossy.homes.size():
 		waiting = [mossy.done.filter(func(k: String) -> bool: return k != "cottage")[-1]]      # the broom is still to come

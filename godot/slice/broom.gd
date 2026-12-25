@@ -70,6 +70,17 @@ func toggle() -> void:
 		you.fly()
 		game.sfx.play("wave", 1.5)
 
+## Both hands on the stick, as long as they have nothing better to do.
+func held() -> bool:
+	var arms: Node3D = game.cleaning.arms
+	return _in > 0.0 and game.player.flying() and game.tool == 0 and arms._grabs.is_empty() and arms._pour < 0.0
+
+func pose(base: Dictionary, i: int, side: float) -> void:
+	var arms: Node3D = game.cleaning.arms
+	var over := Vector3(-side * 0.30, -0.85, -0.25).normalized()      # the palms come down on it
+	var at: Vector3 = arms.global_transform.affine_inverse() * global_transform * Vector3(0, 0.005, -0.50 if i == 1 else -0.23)
+	arms._toward(base, {"at": at - over * 0.04, "out": Vector3(-side * 0.80, 0.18, -0.65), "face": over, "curl": 0.88, "spread": 0.0}, smoothstep(0.0, 1.0, _in))
+
 func update(delta: float) -> void:
 	var on: bool = game.player.flying() and not game.engaged() and game.turning < 0 and game._ending == null
 	_in = move_toward(_in, 1.0 if on else 0.0, delta * 3.5)
@@ -80,5 +91,5 @@ func update(delta: float) -> void:
 	_time += delta
 	# under you, pointing where you go, and never quite still
 	var local: Vector3 = game.player.camera.global_basis.inverse() * game.player.velocity
-	position = position.lerp(Vector3(-local.x * 0.006, lerpf(-1.3, -0.60, smoothstep(0.0, 1.0, _in)) + sin(_time * 1.9) * 0.015, -0.55), 1.0 - exp(-9.0 * delta))
+	position = position.lerp(Vector3(-local.x * 0.006, lerpf(-1.3, -0.53, smoothstep(0.0, 1.0, _in)) + sin(_time * 1.9) * 0.015, -0.55), 1.0 - exp(-9.0 * delta))
 	rotation = Vector3(0.10 + clampf(local.y * 0.008, -0.12, 0.12), clampf(-local.x * 0.012, -0.2, 0.2), clampf(-local.x * 0.02, -0.35, 0.35) + sin(_time * 1.3) * 0.02)

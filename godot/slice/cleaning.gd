@@ -622,7 +622,7 @@ func _update_held(delta: float) -> void:
 	if game.scrub.on:                            # the hands are busy with the sponge
 		return
 	arms.visible = held.visible
-	arms.busy_with = game.hook if game.hook.busy() else null
+	arms.busy_with = game.hook if game.hook.busy() else game.broom if game.broom.held() else null
 	held.position.y = -0.7 if arms.pouring() else -0.7 * smoothstep(0.0, 1.0, game.hook._in) if game.hook.busy() else 0.0    # the tool goes down while the hands do something else
 	handling.update(delta)
 	arms.update(delta, handling.tool, handling.grip if handling.tool != null else kind)
