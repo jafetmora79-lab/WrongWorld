@@ -6,6 +6,7 @@ extends RefCounted
 const Finish := preload("res://slice/finish.gd")
 const Kit := preload("res://slice/kit.gd")
 const Upgrades := preload("res://slice/upgrades.gd")
+const Hook := preload("res://slice/hook.gd")
 const BRASS := Color("c8993f")
 const CORK := Color("a8794a")
 const PAPER := Color("e9dcb8")
@@ -63,6 +64,8 @@ static func make(id: String, game: Node) -> Node3D:
 	if up.category == 0:
 		inside = game.cleaning.model(up.index)
 		inside.rotation = SHOW[up.kind]
+	elif id == "grapple":
+		inside = Hook.display()
 	else:
 		inside = (load("res://assets/items/%s.glb" % id) as PackedScene).instantiate()
 		Finish.dress(inside)

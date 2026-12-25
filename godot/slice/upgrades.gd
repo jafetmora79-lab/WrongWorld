@@ -37,7 +37,7 @@ const ABILITIES := [
 	{"id": "climb3", "name": "Sticky Boots III", "price": 1200, "needs": ["climb2"], "icon": "sticky3", "text": "The stickiest there is: climb faster again."},
 	{"id": "dexterity", "opens": 3, "name": "Nimble Fingers Potion", "price": 1500, "needs": ["quick2"], "icon": "potion_dexterity", "text": "Every tool works 30% faster."},
 	{"id": "spider", "name": "Spider Laces", "price": 3750, "needs": ["climb2"], "icon": "sticky4", "text": "Your boots hold on anywhere, even hanging straight down."},
-	{"id": "grapple", "group": 0, "name": "Grappling Hook", "price": 3050, "needs": ["climb1"], "icon": "grapple", "text": "Press Q to fly to the stone you aim at."},
+	{"id": "grapple", "group": 0, "name": "Grappling Hook", "price": 3050, "needs": ["climb1"], "icon": "grapple", "text": "Q throws it where you aim and hauls you there. Hold Q to keep it whirling."},
 	{"id": "cloak", "opens": 4, "name": "Gliding Potion", "price": 4750, "needs": ["grapple"], "icon": "potion_cloak", "text": "Hold Space while falling to glide."},
 	{"id": "wind_boots", "opens": 5, "name": "Wind Runner Potion", "price": 6150, "needs": ["cloak", "sprint2", "legs"], "icon": "potion_wind_boots", "text": "Run and leap like the wind."},
 	{"id": "levitation", "opens": 6, "name": "Floating Potion", "price": 8550, "needs": ["wind_boots"], "icon": "potion_levitation", "text": "Hold Space in the air to rise, for a few seconds."},

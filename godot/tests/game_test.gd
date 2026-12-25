@@ -746,7 +746,7 @@ func run() -> void:
 	await wait(3)
 	await tap(KEY_Q)
 	high = 0.0
-	for i in 90:
+	for i in 240:                                # whirled, thrown, and hauled in
 		await physics_frame
 		high = maxf(high, game.player.position.y)
 	check(high > 4.0, "the grappling hook pulls you up onto him (%.1f m)" % high)

@@ -36,6 +36,7 @@ const Stands := preload("res://slice/stands.gd")
 const Mossy := preload("res://slice/mossy.gd")
 const Golden := preload("res://slice/golden.gd")
 const Broom := preload("res://slice/broom.gd")
+const Hook := preload("res://slice/hook.gd")
 const Rescue := preload("res://slice/rescue.gd")
 const Beauty := preload("res://slice/beauty.gd")
 const Houses := preload("res://slice/houses.gd")
@@ -137,6 +138,7 @@ var stands := Stands.new()
 var mossy := Mossy.new()          # the houses
 var golden := Golden.new()        # what is clean at last lights up
 var broom := Broom.new()
+var hook := Hook.new()
 var beautiful := false            # Bodkin has cast his spell
 var spell: Beauty                 # while he is casting it
 var raid := Raid.new()
@@ -237,6 +239,8 @@ func _ready() -> void:
 	add_child(golden)
 	golden.setup(self)
 	broom.setup(self)
+	add_child(hook)
+	hook.setup(self)
 	add_child(quake)
 	add_child(glide)
 	add_child(features)
@@ -501,15 +505,10 @@ func unstick() -> void:
 	player.position = start
 	player.velocity = Vector3.ZERO
 
-## Draws you to the stone you aim at.
+## Throws the hook at the stone you aim at (slice/hook.gd).
 func grapple() -> void:
-	if not owned.has("grapple"):
-		return
-	var hit := look_at_point(60.0)
-	if hit.is_empty() or hit.position.y < 1.0:
-		return
-	player.pull(hit.position + hit.normal * 0.8 - Vector3(0, 0.9, 0))
-	sfx.play("wave", 2.0)
+	if owned.has("grapple") and not engaged() and turning < 0 and _ending == null and not cleaning.arms.pouring() and not player.flying() and not scenery.town.cottage.inside():
+		hook.begin()
 
 ## The cauldron you stand at, or -1.
 func at_cauldron() -> int:
@@ -588,8 +587,9 @@ func _process(delta: float) -> void:
 	glide.update(minf(delta, 0.05))
 	_update_turn(delta)
 	_update_ending(delta)
-	var can_use: bool = turning < 0 and _ending == null and not engaged() and not reading.busy() and not speech.busy() and not near_bench() and not near_wizard() and not cleaning.arms.pouring() and not scenery.town.cottage.inside()
+	var can_use: bool = turning < 0 and _ending == null and not engaged() and not reading.busy() and not speech.busy() and not near_bench() and not near_wizard() and not cleaning.arms.pouring() and not hook.busy() and not scenery.town.cottage.inside()
 	cleaning.held.visible = turning < 0 and _ending == null and not shop.counter.showing() and not reading.on and not scrub.on and not speech.on
+	hook.update(delta)
 	cleaning.update(delta, pressed, down, can_use)
 	scrub.update(delta)
 	_update_piles()

@@ -13,6 +13,7 @@ const SOFT := {
 	# rarer, so they may stand out, but never enough to make anyone jump
 	"chime": [4000.0, 0.12], "buy": [3000.0, 0.12], "quake": [2500.0, 0.38], "thud": [1500.0, 0.34],
 	"bell": [1500.0, 0.11], "wings": [320.0, 0.12], "growl": [420.0, 0.11],
+	"clank": [2400.0, 0.15], "swish": [900.0, 0.09], "zip": [1300.0, 0.07],
 	"roar": [620.0, 0.24], "flame": [620.0, 0.17],
 }
 var _sounds := {}
@@ -45,6 +46,9 @@ func _init() -> void:
 		_sounds["rip%d" % n] = _pluck(n)
 	_sounds["plop"] = _plop(0.2)
 	_sounds["chime"] = _tones([392.0, 523.0, 659.0, 784.0, 1046.0], 0.14)
+	_sounds["clank"] = _clank(0.55)
+	_sounds["swish"] = _swish(0.26)
+	_sounds["zip"] = _zip(0.5)
 	for sound: String in SOFT:
 		_sounds[sound] = _soften(_sounds[sound], SOFT[sound][0], SOFT[sound][1])
 	var kept := Resource.new()
@@ -62,6 +66,41 @@ func _noise(length: float, brightness: float, volume: float) -> AudioStreamWAV:
 		last = lerpf(last, randf_range(-1.0, 1.0), brightness)
 		var t := float(i) / count
 		samples.append(last * volume * minf(t * 12.0, 1.0) * pow(1.0 - t, 2.0))
+	return _wav(samples)
+
+## Iron biting into stone: a dull knock with a short ring to it.
+func _clank(length: float) -> AudioStreamWAV:
+	var samples := PackedFloat32Array()
+	var last := 0.0
+	for i in int(length * RATE):
+		var t := float(i) / RATE
+		var ring := 0.0
+		for part: Array in [[523.0, 0.5, 9.0], [1247.0, 0.35, 13.0], [1903.0, 0.22, 18.0], [2710.0, 0.10, 26.0]]:
+			ring += sin(TAU * part[0] * t) * part[1] * exp(-part[2] * t)
+		last = lerpf(last, randf_range(-1.0, 1.0), 0.35)
+		samples.append((ring * 0.6 + last * exp(-45.0 * t) + sin(TAU * 150.0 * t) * exp(-28.0 * t) * 0.8) * minf(t * 900.0, 1.0) * (1.0 - t / length))
+	return _wav(samples)
+
+## Something whirled past your ear: it swells and is gone.
+func _swish(length: float) -> AudioStreamWAV:
+	var samples := PackedFloat32Array()
+	var last := 0.0
+	var count := int(length * RATE)
+	for i in count:
+		var t := float(i) / count
+		last = lerpf(last, randf_range(-1.0, 1.0), 0.05 + 0.16 * sin(t * PI))
+		samples.append(last * pow(sin(t * PI), 2.0))
+	return _wav(samples)
+
+## Rope running out through a hand.
+func _zip(length: float) -> AudioStreamWAV:
+	var samples := PackedFloat32Array()
+	var last := 0.0
+	var count := int(length * RATE)
+	for i in count:
+		var t := float(i) / count
+		last = lerpf(last, randf_range(-1.0, 1.0), 0.30)
+		samples.append(last * minf(t * 10.0, 1.0) * (1.0 - t) * (0.6 + 0.4 * sin(TAU * 70.0 * t * length)))
 	return _wav(samples)
 
 ## A handful of damp moss coming loose: a muffled rustle with a soft little

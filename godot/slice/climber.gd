@@ -28,6 +28,7 @@ var float_energy := 1.0
 var _capsule := CollisionShape3D.new()
 var _ball := CollisionShape3D.new()
 var _pull_to := Vector3.INF
+var _hung := Vector3.ZERO
 var _mantle_from := Vector3.ZERO
 var _mantle_to := Vector3.ZERO
 var _timer := 0.0
@@ -530,7 +531,9 @@ func _fly(delta: float) -> void:
 
 # ---------- the grappling hook ----------
 
-func pull(to: Vector3) -> void:
+## `hung`: where the hook holds.
+func pull(to: Vector3, hung: Vector3) -> void:
+	_hung = hung
 	let_go()
 	state = PULL
 	_pull_to = to
@@ -539,21 +542,32 @@ func pull(to: Vector3) -> void:
 func _pulled(delta: float) -> void:
 	_timer += delta
 	var gap := _pull_to - global_position
-	velocity = gap.normalized() * 30.0
+	# a tug, then faster and faster, and gently up to it
+	var want := minf(lerpf(7.0, 36.0, smoothstep(0.0, 0.5, _timer)), 6.0 + gap.length() * 6.0)
+	velocity = gap.normalized() * want
+	if _timer > 0.25 and Input.is_physical_key_pressed(KEY_SPACE):      # let go, and fly on
+		state = WALK
+		_pull_to = Vector3.INF
+		return
 	var before := global_position
 	move_and_slide()
 	# caught under a bulge: go up and over
-	if before.distance_to(global_position) < 0.2 and _timer > 0.1:
-		velocity = Vector3(0, 18, 0)
-		move_and_slide()
-	if gap.length() < 1.5 or _timer > 2.5:
+	var there := gap.length() < 0.45
+	if before.distance_to(global_position) < want * delta * 0.4 and _timer > 0.1:
+		if gap.length() < 1.9:
+			there = true                         # up against it already
+		else:
+			velocity = Vector3(0, 18, 0)
+			move_and_slide()
+	if there or _timer > 3.6:
 		state = WALK
 		_pull_to = Vector3.INF
 		velocity = Vector3(0, 5, 0)
 		if owned.has("climb1"):
 			# take hold of whatever you arrived at
-			for d in [-global_basis.z, global_basis.z, global_basis.x, -global_basis.x]:
-				var hit := _probe(global_position + Vector3(0, 0.9, 0), global_position + Vector3(0, 0.9, 0) + d * 1.2)
+			var into := (_hung - global_position - Vector3(0, 0.9, 0)).normalized() * 2.4      # where the hook is, first of all
+			for d: Vector3 in [into, -global_basis.z * 1.2, global_basis.z * 1.2, global_basis.x * 1.2, -global_basis.x * 1.2]:
+				var hit := _probe(global_position + Vector3(0, 0.9, 0), global_position + Vector3(0, 0.9, 0) + d)
 				if not hit.is_empty() and hit.normal.y < WALKABLE and _may_hold(hit.normal):
 					_grab(hit)
 					return

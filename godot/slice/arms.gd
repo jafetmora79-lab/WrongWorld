@@ -51,6 +51,7 @@ var _pour_length := 1.0
 var _heaves := 1
 var sack := Sack.new()
 var _swing := 0.0
+var busy_with: Node               # something that has both hands (slice/hook.gd), or null
 var _skin := ShaderMaterial.new()
 var _gloves := MeshInstance3D.new()
 
@@ -202,6 +203,8 @@ func update(delta: float, tool_node: Node3D, kind: String) -> void:
 				pose.spread = 0.0
 			else:            # nothing for it to do: down by your side
 				pose.at += Vector3(side * 0.08, -0.22, 0.12)
+		if busy_with != null:
+			busy_with.pose(pose, i, side)
 		_place("Left" if i == 0 else "Right", side, pose)
 	for g in _grabs:
 		g.age += delta
