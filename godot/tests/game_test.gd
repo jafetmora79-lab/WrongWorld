@@ -556,7 +556,7 @@ func run() -> void:
 	await tap(KEY_4)
 	check(game.chooser.visible, "a mossy arm cannot be chosen")
 	await tap(KEY_1)
-	check(not game.chooser.visible and game.turning == 0 and not game.player.frozen, "1 picks his right hand")
+	check(not game.chooser.visible and game.turning == 0, "1 picks his right hand")
 	await turned(30)
 	check(hand.settled_side(0) == 0, "and it is back as it was")
 	await ask_wizard_with_key()

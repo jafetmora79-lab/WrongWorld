@@ -28,7 +28,7 @@ const ABILITIES := [
 	{"id": "sprint", "name": "Sprint Potion", "price": 70, "needs": [], "icon": "potion_sprint", "text": "Hold Shift to run."},
 	{"id": "quick1", "name": "Quick Hands Potion", "price": 40, "needs": [], "icon": "potion_quick1", "text": "Hold to keep working. Hands and scrapers go 40% faster."},
 	{"id": "boots", "name": "Light Feet Potion", "price": 330, "needs": [], "icon": "potion_boots", "text": "Walk 30% faster."},
-	{"id": "climb1", "name": "Sticky Boots", "price": 180, "needs": [], "icon": "sticky1", "text": "Magic slime on the soles. Walk into his stone and you hang on, hands free to clean."},
+	{"id": "climb1", "name": "Sticky Boots", "price": 180, "needs": [], "icon": "sticky1", "text": "Walk into his stone and you stick to it, hands free to clean."},
 	{"id": "quick2", "name": "Quick Hands Potion II", "price": 1200, "needs": ["quick1"], "icon": "potion_quick2", "text": "Hands and scrapers are faster still."},
 	{"id": "sprint2", "name": "Sprint Potion II", "price": 2200, "needs": ["sprint"], "icon": "potion_sprint2", "text": "Run much faster."},
 	{"id": "climb2", "name": "Sticky Boots II", "price": 1650, "needs": ["climb1"], "icon": "sticky2", "text": "Fresh slime: climb 50% faster."},

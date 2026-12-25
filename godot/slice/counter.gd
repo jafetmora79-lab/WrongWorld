@@ -272,7 +272,7 @@ func _place() -> void:
 func speak(text: String) -> void:
 	_says.text = text.trim_prefix("Bodkin: ")
 	_said = maxf(4.0, 1.5 + text.length() * 0.055)
-	_says.custom_minimum_size.x = 330 if text.length() < 90 else 690      # long words lie flat, over his head and not across it
+	_says.custom_minimum_size.x = 330 if text.length() < 90 else 690      # long words go under the counter, clear of his face
 	_says.add_theme_font_size_override("font_size", 22 if text.length() < 90 else 20)
 	_bubble.reset_size()
 
@@ -531,6 +531,9 @@ func _process(delta: float) -> void:
 	_said -= delta
 	_bubble.visible = _said > 0.0 and _glide > 0.6
 	_bubble.modulate.a = clampf(_said * 2.0, 0.0, 1.0)
+	if _bubble.visible:
+		_bubble.reset_size()
+		_bubble.position.y = 24.0 if _says.text.length() < 90 or chosen != "" else size.y - _bubble.size.y - 28.0
 	_magic.text = Look.number(game.magic)
 	if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and _look_at() != _picture:
 		_lay_out()                               # helpers may go on earning while you look

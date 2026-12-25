@@ -218,6 +218,8 @@ func run() -> void:
 	check(absf(game.pieces.flown - flown - 40.0) <= 1.0 and game.pieces.flying() <= game.pieces.EACH, "forty of moss fly as forty (%d pieces)" % game.pieces.flying())
 	await wait(60)
 	check(game.pieces.flying() == 0, "and are gone in the bag")
+	var p: Node = game.player
+	check(p._may_hold(Vector3(0, -0.86, 0.5)) and not p._may_hold(Vector3.DOWN) or p.owned.has("spider"), "the boots hold sixty degrees past upright, but not a ceiling")
 	# ---- tenths ----
 	s._tenths = {"0.0": floori(game.hand.clean_share(0, 0) * 10.0)}
 	var poor: int = game.magic

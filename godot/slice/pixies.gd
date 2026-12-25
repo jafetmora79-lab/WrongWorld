@@ -104,9 +104,9 @@ func _armful(pixie: Dictionary) -> void:
 	if got.area > 0.0:
 		cleaned += game.units(got.area)
 		game.earn(game.units(got.worth))
-		var node: Node3D = pixie.node              # into its own arms
+		var arms: WeakRef = weakref(pixie.node)            # into its own arms, for as long as it is there
 		var last: Vector3 = pixie.target
-		game.fly_moss(game.units(got.worth), got, pixie.target, func() -> Vector3: return node.global_position if is_instance_valid(node) else last, 0.32)
+		game.fly_moss(game.units(got.worth), got, pixie.target, func() -> Vector3: return arms.get_ref().global_position if arms.get_ref() != null else last, 0.32)
 	if got.area >= size * 0.5 or got.tough > 0:
 		return
 	# clean: along to the moss beside it, or off to look for more
