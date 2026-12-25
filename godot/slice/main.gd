@@ -491,6 +491,8 @@ func interact() -> void:
 		surprise.pick_up()
 	elif near_wizard():
 		ask_wizard()
+	elif mossy.owners.at_hand() != "":
+		mossy.owners.talk()
 	elif mossy.at_pie():
 		mossy.eat()
 	elif at_cauldron() >= 0:
@@ -1800,6 +1802,8 @@ func _update_prompt() -> void:
 			hud.prompt("E", words.left(1).to_upper() + words.substr(1) if movable().size() == 1 and candidate >= 0 else "Choose a part for him to move")
 		else:
 			hud.prompt("E", "Speak to the wizard")
+	elif mossy.owners.at_hand() != "":
+		hud.prompt("E", "Talk to " + mossy.owners.title(mossy.owners.at_hand()))
 	elif mossy.at_pie():
 		hud.prompt("E", "Eat the plum pie")
 	elif at_cauldron() >= 0 and pourable(at_cauldron()) >= 1.0 and not cleaning.arms.pouring():

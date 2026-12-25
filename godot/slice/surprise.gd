@@ -570,14 +570,14 @@ func pick_up() -> void:
 	var spot: Dictionary = reach()
 	carried[spot.key] = true
 	var thing: Array = Trinkets.THINGS[game.guardian][spot.n]
-	game.reading.open(Trinkets.build(thing[0]), thing[1], thing[2], "Lost thing %d of %d. Bodkin knew Osric: show it to him." % [lost_count(), _spots.size()], "Put it in your pocket")
+	game.reading.open(Trinkets.build(thing[0]), thing[1], thing[2], "Lost thing %d of %d. Bodkin knew Osric: show it to him." % [lost_count(), _spots.size()], "Pocket it", "You found")
 	spot.node.queue_free()
 	spot.node = null
 	game.sfx.play("buy", 1.1)
 	game.save_game()
 
 func give_sponge(_from_: Vector3) -> void:
-	game.reading.open(MoonSponge.new(), "The moon sponge", "Nothing else washes off an ancient sign. Go up to a sign, press E, and scrub until all the ink is out.", "", "Take it")
+	game.reading.open(MoonSponge.new(), "The moon sponge", "Nothing else washes off an ancient sign. Go up to a sign, press E, and scrub until all the ink is out.", "", "Take it", "The wizard gives you")
 	game.sfx.play("chime", 0.8)
 
 ## You are at the counter: he takes what you carry, one thing at a time, and tells

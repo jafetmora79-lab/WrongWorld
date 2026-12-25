@@ -7,7 +7,7 @@ extends Node3D
 const Kit := preload("res://slice/kit.gd")
 const Growth := preload("res://slice/infestation.gd")
 const Presents := preload("res://slice/presents.gd")
-const Broom := preload("res://slice/broom.gd")
+const Owners := preload("res://slice/owners.gd")
 const Houses := preload("res://slice/houses.gd")
 const Quality := preload("res://slice/quality.gd")
 const WIDTH := 256
@@ -26,13 +26,12 @@ var homes := {}                   # key -> {home, plan, has, health, left, all, 
 var done: Array = []              # keys, in the order you finished them
 var broom := false                # yours
 var pie_day := -1.0               # seconds until the next pie, once there are any
+var owners := Owners.new()        # who comes out to thank you
 var pie := {}                     # {node, at}
 var last := ""                    # the house you were last at work on
 var _since := 99.0
 var _plans := {}                  # design -> the coat it could wear
 var _kept := {}                   # key -> moss left, from a save, until that house is clothed
-var _open_in := -1.0
-var _gift := []
 var _thank_in := -1.0
 var _clean_now := {}
 var _petals := CPUParticles3D.new()
@@ -56,10 +55,19 @@ func setup(owner_game: Node) -> void:
 		_plan(h)                                 # now, while everything loads: later it would be felt
 		_shine(one)
 	_build_petals()
+	add_child(owners)
+	owners.setup(game, self)
 	game.scenery.town.cottage.setup(game, self)
 
 func name_of(key: String) -> String:
-	return "Osric's cottage" if key == "cottage" else "The %ss' house" % NAMES[int(key) % NAMES.size()]
+	return "Osric's cottage" if key == "cottage" else "The %ss' house" % family(key)
+
+func family(key: String) -> String:
+	return NAMES[int(key) % NAMES.size()]
+
+## The cottage is yours.
+func home() -> bool:
+	return clean("cottage") and not "cottage" in owners.waiting
 
 func clean(key: String) -> bool:
 	return key in done
@@ -393,7 +401,6 @@ func _finish(one: Dictionary) -> void:
 	_since = 0.0
 	var h: Dictionary = one.home
 	game.golden.over([h.near], 0.55)
-	_gift = []
 	_thank_in = game.golden.FILL            # the glow first, and all the rest as it bursts
 	_clean_now = one
 	game.save_game()
@@ -410,26 +417,12 @@ func _thank(one: Dictionary) -> void:
 	for who: Node3D in game.scenery.town.folk:
 		if who.global_position.distance_to(h.at) < 30.0:
 			who.rejoice(randf_range(0.2, 1.4))
-	if one.key == "cottage":
-		game.sfx.play("buy", 0.8)
-		_gift = [Presents.key(), "Osric's cottage", "The last cleaner lived here. The town says it is yours now: his racks are on the walls, waiting for your own things.", "The door is open."]
-	else:
-		var n: int = _families() - 1
-		var gift := Presents.of(n)
-		var purse: int = game.surprise.worth(25.0)
-		game.magic += purse
-		game.sfx.play("buy", 1.1)
-		_gift = [Presents.build(n), gift.name, "\"%s\"\n%s" % [gift.says, "The %ss press it into your hands." % NAMES[int(one.key) % NAMES.size()]],
-			"+%d magic. %s" % [purse, "It is in your cottage." if clean("cottage") else "It wants a home of your own."]]
-		if _families() == PIES:
-			_gift[3] += " And there will be pie for you on somebody's doorstep every morning."
-			pie_day = 0.0
-	game.say("%s is clean!" % name_of(one.key), 4.0)
-	_open_in = 2.0
+	owners.expect(one.key)
+	game.say("%s is clean! Somebody is at the door for you." % name_of(one.key), 5.0)
 
-## Families you have helped.
+## Families whose thanks you have had.
 func _families() -> int:
-	return done.size() - int(clean("cottage"))
+	return done.filter(func(key: String) -> bool: return key != "cottage" and not key in owners.waiting).size()
 
 ## A light in the window, smoke from the chimney and a wreath on the door.
 func _homely(one: Dictionary) -> void:
@@ -495,15 +488,14 @@ func _bake() -> void:
 		return
 	var h: Dictionary = cosy[randi() % cosy.size()].home
 	var node := Node3D.new()
-	var kit := Kit.new(4)
+	var kit := Presents.Craft.new(4)
+	kit.use("wood")
 	for n in 3:                                  # on a stool by the door
 		var a := TAU * n / 3.0
 		kit.beam(Vector3(cos(a) * 0.17, 0, sin(a) * 0.17), Vector3(cos(a) * 0.11, 0.5, sin(a) * 0.11), 0.045, Houses.WOOD)
 	kit.turned([Vector2(0, 0.49), Vector2(0.21, 0.49), Vector2(0.21, 0.54), Vector2(0, 0.54)], 16, Transform3D(), Houses.PALE)
 	Presents.pie(kit, Vector3(0, 0.54, 0))
-	var mesh := MeshInstance3D.new()
-	mesh.mesh = kit.mesh(Kit.cloth())
-	node.add_child(mesh)
+	node.add_child(kit.node())
 	h.root.add_child(node)
 	node.position = Vector3(h.step.x + 1.0, 0, h.step.z + 0.95)
 	pie = {"node": node, "at": node.global_position}
@@ -537,19 +529,7 @@ func update(delta: float) -> void:
 		_thank_in -= delta
 		if _thank_in <= 0.0:
 			_thank(_clean_now)
-	if _open_in > 0.0:
-		_open_in -= delta
-		if _open_in <= 0.0:
-			if game.engaged() or game.turning >= 0 or game._ending != null:
-				_open_in = 0.4
-			else:
-				game.reading.open(_gift[0], _gift[1], _gift[2], _gift[3], "Thank them" if last != "cottage" else "Go in")
-				_gift = []
-				if not broom and done.size() >= homes.size():
-					broom = true
-					game.save_game()
-					_gift = [Broom.model(), "The Golden Broom", "Every house in the street is clean, and the whole town has put its savings together. It flies.", "Press B to get on and off. Look where you want to go. Space is up."]
-					_open_in = 0.6
+	owners.update(delta)
 	game.scenery.town.cottage.update(delta)
 	if pie_day >= 0.0 and pie.is_empty():
 		var hour: float = game.day.hour
@@ -589,13 +569,14 @@ func save_state() -> Dictionary:
 			if one.has[i] == 1:
 				bits[i >> 3] |= 1 << (i & 7)
 		part[one.key] = {"many": one.has.size(), "share": share(one.key), "bits": Marshalls.raw_to_base64(bits)}
-	return {"done": done, "part": part, "broom": broom, "pie": pie_day}
+	return {"done": done, "part": part, "broom": broom, "pie": pie_day, "thanks": owners.waiting}
 
 func load_state(data: Dictionary) -> void:
 	done = data.get("done", []).duplicate()
 	_kept = data.get("part", {}).duplicate()
 	broom = data.get("broom", false)
 	pie_day = float(data.get("pie", -1.0))
+	owners.load_state(data.get("thanks", []))
 	for one: Dictionary in homes.values():
 		if clean(one.key):
 			_homely(one)

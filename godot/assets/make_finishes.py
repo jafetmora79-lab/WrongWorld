@@ -41,3 +41,8 @@ swirl = noise(44, 60)
 save("crystal", 0.35 + 0.65 * np.abs(np.sin(swirl * 9)) ** 3, swirl, 0.6)
 cells = noise(6, 6)
 save("leather", 0.98 - 0.22 * np.clip(0.55 - cells, 0, 1) - 0.22 * noise(60, 60), np.minimum(cells, 0.6), 2.0)
+# plain weave: threads over and under each other
+y, x = np.mgrid[0:N, 0:N] * (np.pi * 16 / N)
+over = np.sign(np.sin(x) * np.sin(y))
+thread = np.where(over > 0, np.abs(np.sin(y)) ** 0.7 * (0.75 + 0.25 * np.abs(np.sin(x))), np.abs(np.sin(x)) ** 0.7 * (0.75 + 0.25 * np.abs(np.sin(y))))
+save("weave", 0.66 + 0.34 * thread - 0.10 * noise(5, 5), thread, 1.2)

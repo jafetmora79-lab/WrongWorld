@@ -77,6 +77,13 @@ func _draw() -> void:
 	for n: int in game.stands.spots.size():
 		_mark(game.stands.spots[n][0], Look.GOLD, "Bodkin's" if n == close else "")
 	_mark(game.scenery.wizard.global_position, Look.RUNE, "Wizard", 19.0)
+	for key: String in game.mossy.owners.waiting:      # a parcel with your name on it
+		var at := spot(game.mossy.homes[key].home.at)
+		var r := 4.0 if not named else 6.5
+		draw_rect(Rect2(at - Vector2(r + 1.5, r + 1.5), Vector2.ONE * (r + 1.5) * 2.0), Color(0.1, 0.05, 0.02, 0.8))
+		draw_rect(Rect2(at - Vector2(r, r), Vector2.ONE * r * 2.0), Color("ff7f9e"))
+		draw_rect(Rect2(at - Vector2(r * 0.25, r), Vector2(r * 0.5, r * 2.0)), Color("fff0b8"))
+		draw_rect(Rect2(at - Vector2(r, r * 0.25), Vector2(r * 2.0, r * 0.5)), Color("fff0b8"))
 	if game.guardian == 1:
 		_mark(Vector3(25, 0, -124), Color(0, 0, 0, 0), "Town")
 	for a: int in can_turn_now:

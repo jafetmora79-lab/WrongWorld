@@ -41,6 +41,17 @@ func close() -> void:
 		await process_frame
 		if game.reading.on:
 			game.reading.close()
+		elif game.speech.on:
+			game.speech.go_on()
+		elif not game.mossy.owners.waiting.is_empty() and game.mossy.owners.people.has(game.mossy.owners.waiting[0]):
+			visit(game.mossy.owners.waiting[0])
+			if n % 10 == 0:
+				game.interact()
+
+## You go and stand before whoever waits at that house.
+func visit(key: String) -> void:
+	var one: Node3D = game.mossy.owners.people[key]
+	game.player.global_position = one.stand_at + one.global_basis.z * 1.6 + Vector3(0, 0.1, 0)
 
 func run() -> void:
 	seed(3)
@@ -159,8 +170,38 @@ func run() -> void:
 	one.dirty = true
 	await wait(2)
 	check(mossy.clean("3") and game.golden.busy(), "at 96% it is clean, and lights up")
-	check(mossy._gift.is_empty(), "thanks wait for the burst")
+	check(mossy.owners.waiting.is_empty(), "thanks wait for the burst")
+	# ---- the owner ----
+	while mossy.owners.waiting.is_empty():
+		await process_frame
+	var owner_: Node3D = mossy.owners.people["3"]
+	purse = game.magic
+	check(owner_.visible and owner_._full > 0.0 and not game.reading.on, "%s comes out with a parcel; nothing pops up by itself" % mossy.owners.title("3"))
+	check(game.magic == purse and mossy._families() == 0, "and nothing is yours yet")
+	game.player.global_position = h.root.global_transform * Vector3(0, 0.1, h.deep * 0.5 + 12.0)
+	await wait(240)
+	var front: Vector3 = h.root.global_transform.affine_inverse() * owner_.global_position
+	check(front.z > h.deep * 0.5 + 1.2 and front.z < h.deep * 0.5 + 4.0 and absf(front.x) < h.wide * 0.5 + 1.5, "they stand before their house %s" % front.snapped(Vector3.ONE * 0.1))
+	check(mossy.owners.at_hand() == "", "too far to talk")
+	state = JSON.parse_string(JSON.stringify(mossy.save_state()))
+	mossy.load_state(state)
+	await wait(30)
+	check(mossy.owners.waiting == ["3"] and mossy.owners.people.has("3") and mossy.owners.people["3"]._full > 0.0, "they still wait after loading")
+	visit("3")
+	await wait(20)
+	check(mossy.owners.at_hand() == "3" and game.hud._prompt_text.text == "Talk to " + mossy.owners.title("3"), "E talks to them")
+	game.interact()
+	check(game.speech.on and game.speech.box._name.text == mossy.owners.title("3") and game.player.frozen, "in a box with their name on it")
+	await wait(30)
+	for n in 6:
+		game.speech.go_on() if game.speech.on else null
+	check(game.reading.on and game.reading._title.text == "A woven rug" and game.magic > purse, "then you get it")
+	check(mossy.owners.people["3"]._full == 0.0 and mossy.owners.waiting.is_empty(), "and their arms are empty")
+	await wait(30)
+	var card: Control = game.reading._panel
+	check(card.size.x < 560.0 and card.size.y < 230.0, "on a small card %s" % card.size)
 	await close()
+	check(not game.player.frozen, "and you can go on")
 	check(game.magic > purse, "the family thanks you with magic (%d)" % (game.magic - purse))
 	check(not game.golden.busy() and game.golden.get_child_count() == 0, "and the glow has gone")
 	check(one.nodes.is_empty() and one.smoking, "its chimney smokes")
@@ -188,6 +229,10 @@ func run() -> void:
 	check(not cottage.mine and cottage._bolt.collision_layer == 1, "the cottage is shut")
 	mossy.homes.cottage.left = 0.0
 	mossy.homes.cottage.dirty = true
+	while mossy.owners.waiting.is_empty():
+		await process_frame
+	await wait(3)
+	check(not cottage.mine and mossy.owners.title("cottage") == "Osric's neighbour", "until his neighbour gives you the key")
 	await close()
 	game.player.global_position = cottage.to_global(Vector3(0, 0.1, 5.5))
 	await wait(80)

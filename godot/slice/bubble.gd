@@ -96,7 +96,9 @@ func _process(delta: float) -> void:
 			continue
 		var pop := 1.0 + 0.10 * sin(minf(s.age / 0.22, 1.0) * PI)
 		s.box.scale = Vector2.ONE * size_ * pop
-		s.box.position = Vector2(clampf(spot.x - wide.x * 0.5, 12.0, screen.x - wide.x - 12.0), clampf(spot.y - wide.y - 12.0 * size_, 90.0, screen.y - wide.y - 150.0)).round()
+		var left := clampf(spot.x - wide.x * 0.5, 12.0, screen.x - wide.x - 12.0)
+		var top := 144.0 if left < 250.0 else 220.0 if left + wide.x > screen.x - 215.0 else 90.0      # clear of the boards in the corners
+		s.box.position = Vector2(left, clampf(spot.y - wide.y - 12.0 * size_, top, screen.y - wide.y - 150.0)).round()
 		s.tail.position = Vector2(clampf((spot.x - s.box.position.x) / size_, 20.0, s.box.size.x - 20.0), s.box.size.y)
 		s.box.modulate.a = minf(minf(s.age / 0.15, s.left / 0.25), 1.0) * clampf((FAR + 3.0 - far) / 2.0, 0.0, 1.0)
 	# two at once never lie over each other

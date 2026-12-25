@@ -1,6 +1,6 @@
 extends CanvasLayer
-## Talking with the wizard. When you speak to him you turn to him and he answers in
-## his own box, line by line. What he calls out while you work hangs in the same kind
+## Talking with the wizard, or whoever else has something to say to you. When you speak
+## to them you turn to them and they answer in a box with their name on it, line by line. What he calls out while you work hangs in the same kind
 ## of box under the job at the top of the screen (`near`, which the HUD holds).
 
 const Look := preload("res://slice/look.gd")
@@ -12,6 +12,7 @@ var near := Box.new(560.0)
 var box := Box.new(720.0, true)
 var _lines: Array = []
 var _then := Callable()
+var _who: Node3D = null           # you talk to them; nobody: the wizard
 var _shut := 1.0
 var _left := 0.0                  # seconds the words in `near` still hang there
 var _aside := false               # he asks which part, beside the choice itself
@@ -27,7 +28,9 @@ func setup(owner_game: Node) -> void:
 	root.add_child(box)
 
 ## He says these one after another; `then` comes when you have heard the last.
-func talk(lines: Array, then := Callable()) -> void:
+func talk(lines: Array, then := Callable(), who: Node3D = null, name_ := "The wizard") -> void:
+	_who = who
+	box.called(name_, who == null)
 	_lines = lines.duplicate()
 	_then = then
 	on = true
@@ -40,12 +43,13 @@ func _next() -> void:
 	var text: String = _lines.pop_front()
 	box._foot.visible = true
 	box.tell(text, _lines.is_empty() and not _then.is_valid())
-	game.scenery.wizard.talk(clampf(text.length() / 22.0, 1.5, 6.0))
+	(_who if _who != null else game.scenery.wizard).talk(clampf(text.length() / 22.0, 1.5, 6.0))
 	_settle()
 
 ## He asks something while you choose.
 func aside(text: String) -> void:
 	_aside = true
+	box.called("The wizard", true)
 	near.visible = false
 	box._foot.visible = false
 	box.tell(text)
@@ -102,7 +106,7 @@ func _process(delta: float) -> void:
 		_settle()
 	if on:                                   # you turn to him, as you would
 		var camera: Camera3D = game.player.camera
-		var to: Vector3 = game.scenery.wizard.global_position + Vector3(0, 1.45, 0) - camera.global_position
+		var to: Vector3 = (_who.at("Head") + Vector3(0, 0.02, 0) if is_instance_valid(_who) else game.scenery.wizard.global_position + Vector3(0, 1.45, 0)) - camera.global_position
 		var f := 1.0 - exp(-7.0 * delta)
 		game.player.rotation.y = lerp_angle(game.player.rotation.y, atan2(-to.x, -to.z), f)
 		camera.rotation.x = lerp_angle(camera.rotation.x, clampf(atan2(to.y, Vector2(to.x, to.z).length()), -1.0, 0.6), f)

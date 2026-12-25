@@ -406,7 +406,7 @@ func _sleep(delta: float) -> void:
 		game.say("Good morning!", 2.5)
 
 func update(delta: float) -> void:
-	mine = mossy.clean("cottage")
+	mine = mossy.home()
 	_sleep(delta)
 	var far: float = game.player.global_position.distance_to(global_position)
 	# the door knows you

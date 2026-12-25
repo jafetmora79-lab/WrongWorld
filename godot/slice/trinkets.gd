@@ -4,6 +4,7 @@ extends RefCounted
 ## of each part of each guardian. Each is about a third of a metre big.
 
 const Kit := preload("res://slice/kit.gd")
+const Craft := preload("res://slice/craft.gd")
 const WOOD := Color("8a5a34")
 const IRON := Color("5a5f66")
 const BRASS := Color("d0a040")
@@ -53,8 +54,13 @@ const PLACES := {
 ## And those that lie about in the valley, after the ones on him: where, in the open air.
 const VALLEY := {1: [Vector3(39.7, 0, -36.6), Vector3(69.3, 0, -97.7), Vector3(-26.7, 0, -128.5), Vector3(21.0, 0, -103.6), Vector3(25.8, 0, -167.4), Vector3(-125.8, 0, 42.7), Vector3(-72.6, 0, 182.9), Vector3(115.7, 0, 98.3)]}
 
+## What the rest of it is made of, where the colour alone does not say.
+const MADE_OF := {"mop": "cloth", "cup": "glaze", "boot": "leather", "hat": "cloth", "book": "leather", "flag": "cloth", "egg": "glaze", "medal": "cloth", "gnome": "glaze", "yoyo": "glaze", "umbrella": "cloth", "bear": "wool", "duck": "glaze", "spyglass": "glaze"}
+
 static func build(shape: String) -> Node3D:
-	var kit := Kit.new(shape.hash())
+	var kit := Craft.new(shape.hash())
+	kit.by_colour = {WOOD: "wood", IRON: "metal", BRASS: "metal", PAPER: "paper", Color("c9ccd2"): "metal", Color("b5743c"): "metal", Color("6e4322"): "metal", Color("ffe08a"): "glow", Color("ffb030"): "glow", Color("7a4028"): "leather"}
+	kit.otherwise = MADE_OF.get(shape, "paint")
 	match shape:
 		"bucket":
 			kit.turned([Vector2(0.0, 0.02), Vector2(0.10, 0.02), Vector2(0.10, 0.0), Vector2(0.15, 0.24), Vector2(0.135, 0.24), Vector2(0.095, 0.05), Vector2(0, 0.05)], 14, Transform3D(), WOOD)
@@ -83,7 +89,7 @@ static func build(shape: String) -> Node3D:
 			kit.quad(c, b, b + up, c + up, gold)
 			kit.quad(b, a, a + up, b + up, Color("a8542e"))
 			for p: Vector3 in [Vector3(-0.08, 0.05, 0.078), Vector3(0.02, 0.10, 0.048), Vector3(-0.12, 0.11, 0.09), Vector3(-0.06, 0.15, 0.0), Vector3(0.05, 0.15, 0.01), Vector3(0.08, 0.05, -0.03)]:
-				kit.ball(Vector3.ONE * 0.022, p, gold.darkened(0.3), 8)
+				kit.ball(Vector3(0.022, 0.003, 0.018) if p.y > 0.14 else Vector3(0.022, 0.022, 0.007), p, gold.darkened(0.42), 8)
 			for n in 3:
 				kit.ball(Vector3(0.03, 0.012, 0.03), Vector3(-0.12 + n * 0.05, 0.152, 0.03 - n * 0.02), Color("5f8a34"), 7)
 		"boot":
@@ -138,7 +144,7 @@ static func build(shape: String) -> Node3D:
 			for y in [[0.075, 0.105, RED], [0.125, 0.1115, BLUE], [0.175, 0.0945, Color("d8a030")]]:
 				for n in 10:
 					var a: float = n * TAU / 10.0 + y[0] * 9.0
-					kit.ball(Vector3.ONE * 0.013, Vector3(cos(a) * y[1], y[0], sin(a) * y[1]), y[2], 7)
+					kit.ball(Vector3.ONE * 0.012, Vector3(cos(a) * y[1], y[0], sin(a) * y[1]) * Vector3(0.95, 1, 0.95), y[2], 7)
 		"key":
 			kit.beam(Vector3(-0.05, 0.02, 0), Vector3(0.2, 0.02, 0), 0.024, BRASS)
 			for x in [0.13, 0.18]:
@@ -258,8 +264,4 @@ static func build(shape: String) -> Node3D:
 			for x in [-1.0, 1.0]:
 				kit.ball(Vector3(0.03, 0.055, 0.09), Vector3(x * 0.12, 0.09, -0.02), yellow.darkened(0.1), 10)
 				kit.ball(Vector3.ONE * 0.014, Vector3(x * 0.042, 0.245, 0.167), Color("15100e"), 8)
-	var out := Node3D.new()
-	var node := MeshInstance3D.new()
-	node.mesh = kit.mesh(Kit.cloth())
-	out.add_child(node)
-	return out
+	return kit.node()

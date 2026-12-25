@@ -86,6 +86,9 @@ var _chase := 0.0                    # a child after you: seconds left
 var _chased := 20.0                  # until the next time
 var _yawed := 0.0                    # how fast they are turning on the spot
 var _was_turned := 0.0
+var stand_at := Vector3.ZERO         # before their own door (slice/owners.gd)
+var _carry: BoneAttachment3D
+var _full := 0.0                     # how wide what they carry is, to either side; 0: nothing
 
 func be(n: int, holds := "", again := n / KINDS) -> void:
 	_n = n
@@ -111,6 +114,33 @@ func be(n: int, holds := "", again := n / KINDS) -> void:
 	pace = (2.6 if _child else 0.75 if look_.get("old", false) else gait.cycle) * (0.94 + 0.012 * (n % 11))
 	scale = Vector3.ONE * gait.get("tall", 1.0) * (1.0 - 0.025 * (again % 3))
 	Quality.plant(body, 0.0, 105.0)
+
+## In both arms, held out before them. Nothing: it is given away.
+func bring(thing: Node3D, half := 0.0) -> void:
+	if _carry == null:
+		_carry = grip("Chest")
+	for old in _carry.get_children():
+		old.queue_free()
+	_full = half if thing != null else 0.0
+	if thing != null:
+		var hold := Node3D.new()
+		hold.position = Vector3(0, -0.245, 0.315 + 0.12 * maxf(_look.get("girth", 1.0) - 1.0, 0.0))
+		hold.add_child(thing)
+		_carry.add_child(hold)
+
+func say_to_you(line: String) -> void:
+	_saying = maxf(_saying, game.bubble.tell(self, line))
+
+func talk(seconds: float) -> void:
+	_saying = seconds
+
+func hush() -> void:
+	game.bubble.hush(self)
+	_saying = 0.0
+
+func farewell(line: String) -> void:
+	say_to_you(line)
+	_wave = 2.0
 
 ## The bell: run for a door, or duck where they stand if it is too far.
 func flee(door: Vector3, after: float) -> void:
@@ -181,7 +211,7 @@ func rejoice(after: float) -> void:
 
 ## To bed when it is dark, and out again in the morning.
 func _keep_hours() -> void:
-	if game == null or game.get("day") == null or mood in ["cheer", "watch", "flee", "hide", "cower", "return"]:
+	if game == null or game.get("day") == null or mood in ["cheer", "watch", "flee", "hide", "cower", "return", "owner"]:
 		return
 	var dark: float = game.day.night
 	if mood == "abed":
@@ -228,7 +258,7 @@ func _process(delta: float) -> void:
 	_greeted -= delta
 	_wave = maxf(_wave - delta, 0.0)
 	_alone_in -= delta
-	var busy := mood in ["cheer", "flee", "hide", "cower", "return", "home", "abed"]
+	var busy := mood in ["cheer", "flee", "hide", "cower", "return", "home", "abed", "owner"]
 	var you: Vector3 = game.player.global_position - global_position if game != null and game.player != null else Vector3(0, 0, 99)
 	var gone := Vector2(you.x, you.z).length()
 	var near := gone < 5.0 and absf(you.y) < 3.0
@@ -243,11 +273,13 @@ func _process(delta: float) -> void:
 			return
 	elif mood == "play":
 		_play(delta, gone, absf(you.y))
+	elif mood == "owner" and _speed + global_position.distance_to(stand_at) > 0.3:
+		_run_to(stand_at, 1.25, delta)
 	if mood == "chat" or _with != null:
 		_converse(delta, off)
 	var spot := facing_spot
 	var greeting := near and not mood in ["play", "flee", "cower", "home", "return"] and (_wave > 0.0 or speaks() and mood != "chat" or mood == "walk" and _speed < 0.1 and _with == null)
-	greeting = greeting or _chase > 0.0 and _speed < 0.1
+	greeting = greeting or _chase > 0.0 and _speed < 0.1 or mood == "owner" and gone < 26.0
 	if _with != null:
 		spot = _with.at("Head")
 	elif greeting:
@@ -255,7 +287,7 @@ func _process(delta: float) -> void:
 	elif _awe > 0.3 or _glad > 0.0:
 		spot = _his_side()
 	var still := _speed < 0.1 and not mood in ["sit", "cower"]
-	if mood == "watch" or mood == "chat" or still and (greeting or _with != null or (_awe > 0.3 or _glad > 0.0) and not mood in ["sweep", "hoe"]):
+	if mood == "watch" or mood == "chat" or mood == "owner" and still or still and (greeting or _with != null or (_awe > 0.3 or _glad > 0.0) and not mood in ["sweep", "hoe"]):
 		_turn_to(spot, delta)
 	_yawed = lerpf(_yawed, absf(angle_difference(_was_turned, rotation.y)) / maxf(delta, 0.001), 1.0 - exp(-10.0 * delta))
 	_was_turned = rotation.y
@@ -609,6 +641,20 @@ func _pose(spot: Vector3, greeting: bool, delta: float) -> void:
 		want.ForeR = (want.ForeR as Vector3).lerp(Vector3(0, 0, -30 - sin(t * 11.0) * 24), f)
 		want.HandR = (want.HandR as Vector3).lerp(Vector3(0, -80, 0), f)
 		want.Head.z += 5.0 * f
+	if _full > 0.0:                              # both arms round it, and hardly able to wait
+		_wave = 0.0
+		var bob := maxf(sin(t * 7.0), 0.0) * smoothstep(0.1, 0.6, sin(t * 0.9)) if not speaks() else 0.0
+		up.y += bob * 0.045 * (1.0 - stride)
+		add({"Chest": Vector3(-4, 0, 0)})
+		var inward := lerpf(26.0, 4.0, smoothstep(0.05, 0.16, _full))
+		want.ArmR = Vector3(-26, 0, -6)
+		want.ForeR = Vector3(-66 - bob * 5.0, inward, 0)
+		want.HandR = Vector3(0, -60, 0)
+		want.ArmL = Vector3(-26, 0, 6)
+		want.ForeL = Vector3(-66 - bob * 5.0, -inward, 0)
+		want.HandL = Vector3(0, 60, 0)
+		smile = 1.0
+		brow = 0.5
 	if mood == "play":
 		add({"Spine": Vector3(8, 0, 0), "ForeR": Vector3(-50, 0, 0), "ForeL": Vector3(-50, 0, 0)})
 		speaking = 0.5

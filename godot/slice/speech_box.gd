@@ -1,10 +1,10 @@
 extends PanelContainer
-## The wizard's words, on his own parchment with his name on it.
+## Somebody's words, on parchment with their name on it.
 
 const Look := preload("res://slice/look.gd")
 const PACE := 60.0                # letters a second
 
-var _tag := PanelContainer.new()
+var _name := Look.words("The wizard", 21, Look.title(), Color("2f4f9e"))
 var _text := Look.words("", 23, Look.bold(), Look.PEN)
 var _foot := Look.row(8)
 var _next := Look.words("Go on", 17, Look.bold(), Look.PEN)
@@ -19,8 +19,7 @@ func _init(wide := 660.0, asks := false) -> void:
 	size_flags_horizontal = SIZE_SHRINK_CENTER
 	var rows := Look.column(6)
 	add_child(rows)
-	var name_ := Look.words("The wizard", 21, Look.title(), Color("2f4f9e"))
-	rows.add_child(name_)
+	rows.add_child(_name)
 	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_text.custom_minimum_size.x = wide - 60.0
 	rows.add_child(_text)
@@ -30,6 +29,10 @@ func _init(wide := 660.0, asks := false) -> void:
 	_foot.visible = asks
 	rows.add_child(_foot)
 	visible = false
+
+func called(name_: String, wizard: bool) -> void:
+	_name.text = name_
+	_name.add_theme_color_override("font_color", Color("2f4f9e") if wizard else Color("9a4a22"))
 
 ## His words without who says them, or the quotation marks.
 static func bare(text: String) -> String:
