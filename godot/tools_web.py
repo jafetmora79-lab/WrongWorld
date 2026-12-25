@@ -50,6 +50,7 @@ window.fetch = async (url, options) => {
 LOADER = r"""<style>
 #status { background: #120e14; }
 #status-splash.fullsize--true { object-fit: cover; }
+@media (max-aspect-ratio: 1/1) { #status-splash.fullsize--true { inset: auto; top: 0; left: -42.5vw; width: 185vw; max-width: none; height: 104vw; -webkit-mask-image: linear-gradient(#000 75%, #0000); mask-image: linear-gradient(#000 75%, #0000); } }
 #status-progress { appearance: none; -webkit-appearance: none; bottom: 15%; width: min(520px, 70%); height: 20px; border: 3px solid #e8b054; border-radius: 14px; background: #2a1c12; overflow: hidden; box-shadow: 0 0 0 3px #5c3616, 0 8px 24px #0009; }
 #status-progress::-webkit-progress-bar { background: #2a1c12; }
 #status-progress::-webkit-progress-value { background: linear-gradient(#c4ea5c, #5e9a26); border-radius: 0 9px 9px 0; transition: width .25s; }
