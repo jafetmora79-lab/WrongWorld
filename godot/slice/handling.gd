@@ -237,7 +237,7 @@ func update(delta: float) -> void:
 	_fly(delta)
 	if tool == null:
 		whirl.blow(delta, false, false, whirl.global_position, whirl.global_position + Vector3.FORWARD, pull, false)
-		jet.shoot(delta, false, false, Vector3.ZERO, Vector3.FORWARD, Vector3.UP, false)
+		jet.shoot(delta, false, false, Vector3.ZERO, Vector3.FORWARD, Vector3.UP, Vector3.ZERO, false)
 		return
 	var working := touching or stroke >= 0.0
 	work = move_toward(work, 1.0 if working else 0.0, delta * (9.0 if working else 4.5))
@@ -261,7 +261,9 @@ func update(delta: float) -> void:
 			want = _grind(want, delta)
 			tight = 26.0
 		"vacuum": want = _suck(want, delta)
-		"sprayer": want = _hose(want, delta)
+		"sprayer":
+			want = _hose(want, delta)
+			tight = lerpf(14.0, 40.0, work)      # the nozzle goes where you look, at once
 		"staff":
 			want = _cast()
 			tight = 40.0
@@ -271,7 +273,7 @@ func update(delta: float) -> void:
 	tool.transform = _carry(delta) * _place
 	var sucking := kind == "vacuum" and touching
 	whirl.blow(delta, sucking, fed > 0.0, mouth(), touch, pull, id == "vacuum")
-	jet.shoot(delta, kind == "sprayer" and touching, landed, mouth(), touch, face, id == "sprayer2")
+	jet.shoot(delta, kind == "sprayer" and touching, landed, mouth(), touch, face, global_position, id == "sprayer2")
 	touching = false
 
 ## The weight of it: it trails behind as you turn, swings as you walk, and comes
@@ -284,6 +286,8 @@ func _carry(delta: float) -> Transform3D:
 	if delta > 0.0 and turned.length() < 0.6:
 		_lag = (_lag - turned * 0.55).limit_length(0.16)
 	_lag = _lag.lerp(Vector2.ZERO, 1.0 - exp(-9.0 * delta))
+	if kind == "sprayer":
+		_lag *= 1.0 - work
 	var pace: float = clampf(Vector2(player.velocity.x, player.velocity.z).length() / 7.0, 0.0, 1.3) if player.is_on_floor() else 0.0
 	var t := _time * 9.0
 	var loose := 1.0 - work * 0.7
@@ -440,15 +444,18 @@ func _hose(rest: Transform3D, delta: float) -> Transform3D:
 	# the small one is pumped by hand; the great one runs by itself, kicks harder and is swung from the hips
 	var great := id == "sprayer2"
 	var pump := 0.0 if great else maxf(sin(_phase), 0.0) * work
-	var sweep := sin(_time * 2.2) * 0.03 if great else sin(_time * 3.4) * 0.02
 	tool.set_meta("slide", Vector3(0, 0, 0.09 * pump))    # the left hand works the pump
 	var out := rest
 	var kick := _jolt * _jolt * (1.5 if great else 1.0)
 	var push := (sin(_time * 63.0) + sin(_time * 47.0)) * (0.006 if great else 0.004)
-	out.origin += Vector3(-0.07 - sweep * 0.7, 0.06, 0.05 + 0.13 * kick + pump * 0.012) * work + Vector3(push, push, 0) * work
-	out.basis = rest.basis.orthonormalized().slerp(_point(out.origin, touch), work)
-	# the nose climbs as it opens, then sweeps slowly over the moss
-	out.basis = out.basis * Basis.from_euler(Vector3(0.30 * kick, sweep, sweep) * work)
+	out.origin += Vector3(-0.07, 0.06, 0.05 + 0.13 * kick + pump * 0.012) * work + Vector3(push, push, 0) * work
+	# the barrel itself, not the grip below it, is what points at the spot
+	var bore := tip_of() * Vector3(1, 1, 0)
+	var aimed := _point(out.origin + rest.basis * bore, touch)
+	for n in 2:
+		aimed = _point(out.origin + aimed * bore, touch)
+	out.basis = rest.basis.orthonormalized().slerp(aimed, work)
+	out.basis = out.basis * Basis(Vector3.RIGHT, 0.10 * kick * work)     # the nose jumps as it opens
 	return out
 
 func _cast() -> Transform3D:

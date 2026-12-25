@@ -1,6 +1,6 @@
 extends Node3D
-## The pressure sprayers' water: one hard, straight jet like a beam, bursting where
-## it hits. The great one is the same, but far thicker.
+## The pressure sprayers' water. The first throws a tight pencil jet; the great one a
+## flat fan, as wide as a door where it lands. It always lands exactly where you aim.
 
 const SPEED := 110.0              # metres a second, as it opens
 
@@ -41,19 +41,19 @@ func _ready() -> void:
 	var puff := QuadMesh.new()
 	puff.material = mat
 	_mist.mesh = puff
-	_mist.amount = 16
-	_mist.lifetime = 0.7
+	_mist.amount = 26
+	_mist.lifetime = 0.6
 	_mist.gravity = Vector3(0, 1.4, 0)
 	_mist.damping_min = 3.0
 	_mist.damping_max = 5.0
 	var fade := Gradient.new()
 	fade.offsets = [0.0, 0.2, 1.0]
-	fade.colors = [Color(0.92, 0.98, 1, 0.0), Color(0.92, 0.98, 1, 0.5), Color(0.92, 0.98, 1, 0.0)]
+	fade.colors = [Color(0.92, 0.98, 1, 0.0), Color(0.92, 0.98, 1, 0.45), Color(0.92, 0.98, 1, 0.0)]
 	_mist.color_ramp = fade
 	# and hard drops are thrown off it
 	var drop := CapsuleMesh.new()
-	drop.radius = 0.011
-	drop.height = 0.11
+	drop.radius = 0.006
+	drop.height = 0.045
 	drop.radial_segments = 5
 	drop.rings = 1
 	var wet := StandardMaterial3D.new()
@@ -70,8 +70,8 @@ func _ready() -> void:
 		p.emitting = false
 		p.local_coords = false
 		p.top_level = true
-		p.spread = 68.0
-		p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+		p.spread = 75.0
+		p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
 		p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(p)
 
@@ -101,7 +101,7 @@ static func _grid(sides: int, rings: int) -> ArrayMesh:
 				tool_.add_index(i)
 	return tool_.commit()
 
-func shoot(delta: float, on: bool, landed: bool, from: Vector3, to: Vector3, face: Vector3, great: bool) -> void:
+func shoot(delta: float, on: bool, landed: bool, from: Vector3, to: Vector3, face: Vector3, eye: Vector3, great: bool) -> void:
 	power = move_toward(power, 1.0 if on else 0.0, delta * (14.0 if on else 9.0))
 	visible = power > 0.01
 	if not visible:
@@ -114,37 +114,38 @@ func shoot(delta: float, on: bool, landed: bool, from: Vector3, to: Vector3, fac
 	reach = minf(reach + SPEED * delta, far)
 	var way := (to - from) / far if from != to else Vector3.FORWARD
 	global_transform = Transform3D(Basis.looking_at(way, Vector3.UP if absf(way.y) < 0.98 else Vector3.RIGHT), from)
-	var thick := 0.105 if great else 0.045
+	# the pencil keeps almost to a line; the fan opens sideways
+	var land := (Vector2(0.17, 0.02) if great else Vector2(0.017, 0.017)) * far + Vector2.ONE * 0.03
+	var open_ := land * reach / far
 	for node: MeshInstance3D in [_core, _halo]:
 		var mat: ShaderMaterial = node.material_override
-		mat.set_shader_parameter("near_", thick)
-		mat.set_shader_parameter("end_", thick * (1.0 + reach * (0.24 if great else 0.2)))
+		mat.set_shader_parameter("near_", 0.034 if great else 0.024)
+		mat.set_shader_parameter("end_", open_.max(Vector2.ONE * 0.026))
 		mat.set_shader_parameter("far", reach)
 		mat.set_shader_parameter("clock", _clock)
 		mat.set_shader_parameter("power", power)
-		mat.set_shader_parameter("rim", Vector3(0.10, 0.80, 1.0) if great else Vector3(0.22, 0.60, 1.0))
 	var hits := landed and on and reach >= far - 0.01
-	var size := (2.1 if great else 1.2) * clampf(0.6 + far * 0.05, 0.7, 1.8)
+	var size := (0.75 if great else 0.55) * clampf(0.6 + far * 0.06, 0.6, 2.4)
 	_crash.visible = hits
 	_mist.emitting = hits
 	_drops.emitting = hits
 	if not hits:
 		return
-	var at := to - way * minf(0.95, far * 0.3) + face * 0.3     # on top of the moss, not down in it
-	var open := (face * 0.6 - way).normalized()                 # the crown opens half toward you
-	_crash.global_transform = Transform3D(Basis.looking_at(-open, Vector3.UP if absf(open.y) < 0.98 else Vector3.RIGHT), at)
+	# flat on the stone, its long side along the fan, its middle under your crosshair
+	var side := global_basis.x.slide(face).normalized()
+	_crash.global_transform = Transform3D(Basis(side, face.cross(side).normalized(), face), to)
 	_crash.material_override.set_shader_parameter("size", size)
+	_crash.material_override.set_shader_parameter("end_", land)
 	_crash.material_override.set_shader_parameter("clock", _clock)
 	_crash.material_override.set_shader_parameter("power", power)
+	var at := to + (eye - to).normalized() * minf(0.8, far * 0.3)     # toward your eye, so still in the middle
 	for p: CPUParticles3D in [_mist, _drops]:
-		p.global_position = at
-		p.direction = (face - way * 0.4).normalized()
-		p.emission_sphere_radius = size * 0.3
-	_mist.scale_amount_min = size * 0.8
-	_mist.scale_amount_max = size * 1.3
-	_mist.initial_velocity_min = 1.5
-	_mist.initial_velocity_max = 4.0 * size
-	_drops.scale_amount_min = 0.7
-	_drops.scale_amount_max = 1.3 + size * 0.5
-	_drops.initial_velocity_min = 3.0
-	_drops.initial_velocity_max = 7.0 + size * 3.0
+		p.global_transform = Transform3D(_crash.global_basis, at)
+		p.direction = Vector3(0, 0, 1)
+		p.emission_box_extents = Vector3(land.x * 0.9, land.y * 0.9, 0.05)
+	_mist.scale_amount_min = size * 0.5
+	_mist.scale_amount_max = size * 1.1
+	_mist.initial_velocity_min = 0.5
+	_mist.initial_velocity_max = 2.2 * size
+	_drops.initial_velocity_min = 1.5
+	_drops.initial_velocity_max = 3.5 + size * 2.0

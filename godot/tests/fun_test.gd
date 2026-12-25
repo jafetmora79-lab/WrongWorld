@@ -238,10 +238,11 @@ func run() -> void:
 	check(not whirl.visible, "the wind drops when you let go")
 	var jet: Node3D = game.cleaning.handling.jet
 	for n in 10:
-		jet.shoot(0.03, true, true, from, far, Vector3.LEFT, false)
+		jet.shoot(0.03, true, true, from, far, Vector3.LEFT, from, false)
 	check(absf(jet.reach - from.distance_to(far)) < 0.01 and jet._crash.visible, "the jet reaches the stone and bursts there")
+	check(jet._crash.global_position.distance_to(far) < 0.01, "exactly where you aim")
 	for n in 10:
-		jet.shoot(0.03, false, false, from, far, Vector3.LEFT, false)
+		jet.shoot(0.03, false, false, from, far, Vector3.LEFT, from, false)
 	check(not jet.visible, "and stops when you let go")
 	var had: Dictionary = game.owned.duplicate()
 	game.owned.erase("spider")

@@ -1,35 +1,38 @@
 shader_type spatial;
-// Where the jet hits: a crown of white water thrown out flat over the stone.
+// Where the water lands: it sheets out flat over the stone and tears into fine spray.
 render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
 
 uniform float clock = 0.0;
 uniform float power = 0.0;
 uniform float size = 1.0;
+uniform vec2 end_ = vec2(0.15);      // half the width and height of the jet that lands
 
 varying float out_;
 
-float hash(float n) { return fract(sin(n * 91.7) * 43758.5453); }
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float noise(vec2 p, float around) {      // meets itself after `around` steps
+	vec2 i = floor(p), f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	float a = mod(i.x, around), b = mod(i.x + 1.0, around);
+	return mix(mix(hash(vec2(a, i.y)), hash(vec2(b, i.y)), f.x), mix(hash(vec2(a, i.y + 1.0)), hash(vec2(b, i.y + 1.0)), f.x), f.y);
+}
 
 void vertex() {
 	out_ = UV.y;
 	float a = UV.x * TAU;
-	float r = mix(0.08, 1.0, out_) * size * (0.7 + 0.3 * power);
-	float lift = (0.02 + 0.30 * out_ * out_) * size * (0.8 + 0.35 * sin(a * 5.0 + clock * 31.0));
-	VERTEX = vec3(cos(a) * r, sin(a) * r, lift);
-	// the same place on the screen, but nearer: thick moss does not swallow it, your tool still covers it
+	vec2 r = end_ * 0.8 * smoothstep(0.0, 0.25, out_) + vec2(out_ * size);
+	VERTEX = vec3(cos(a) * r.x, sin(a) * r.y, 0.06 + 0.16 * out_ * out_ * size);
 	vec3 seen = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	float away = length(seen);
-	POSITION = PROJECTION_MATRIX * vec4(seen * max(1.0 - 1.8 / away, 0.45), 1.0);
+	POSITION = PROJECTION_MATRIX * vec4(seen * max(1.0 - 1.8 / length(seen), 0.45), 1.0);
 }
 
 void fragment() {
-	float lanes = 26.0;
-	float lane = floor(UV.x * lanes);
-	float across = abs(fract(UV.x * lanes) - 0.5) * 2.0;
-	float run = fract(out_ * 0.8 - clock * (5.0 + 3.0 * hash(lane)) + hash(lane + 9.0));
-	float reach = 0.55 + 0.45 * hash(lane + floor(clock * 14.0));
-	float sheet = smoothstep(0.42, 0.05, out_ * (0.75 + 0.5 * hash(lane + floor(clock * 20.0))));
-	float jet = smoothstep(1.0 - out_ * 0.35, 0.25, across) * smoothstep(0.15, 0.6, run) * smoothstep(reach, reach - 0.35, out_);
-	ALBEDO = mix(vec3(0.62, 0.87, 1.0), vec3(1.0), max(sheet, jet * 0.8));
-	ALPHA = clamp(sheet * 0.75 + jet * 0.9, 0.0, 1.0) * power;
+	float rush = noise(vec2(UV.x * 46.0, out_ * 3.0 - clock * 13.0), 46.0);
+	float fine = noise(vec2(UV.x * 110.0, out_ * 5.0 - clock * 21.0), 110.0);
+	float edge = 0.45 + 0.55 * noise(vec2(UV.x * 17.0, clock * 9.0), 17.0);
+	float fade = smoothstep(edge, 0.0, out_);
+	float spray = smoothstep(0.35, 0.85, rush * 0.6 + fine * 0.5);
+	float pool = smoothstep(0.3, 0.0, out_);
+	ALBEDO = mix(vec3(0.78, 0.92, 1.0), vec3(1.0), max(spray, pool));
+	ALPHA = clamp(pool * 0.55 + spray * fade * 0.75, 0.0, 0.9) * power;
 }
