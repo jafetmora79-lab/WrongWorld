@@ -75,6 +75,7 @@ func run() -> void:
 	game.magic = dearest + 5
 	await wait(2)
 	game.open_shop()
+	check(not game.shop.visible, "there is no buying from far away")
 	check(game.buy(last) and is_equal_approx(keeper.share, 1.0), "the last thing he sells (%s) fills the jar" % last)
 	check("Bodkin" in game._message.text, "word reaches you: %s" % game._message.text.replace("\n", " "))
 	game.close_shop()

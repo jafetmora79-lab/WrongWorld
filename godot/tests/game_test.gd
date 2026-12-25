@@ -145,13 +145,19 @@ func place(at: Vector3, toward: Vector3) -> void:
 	face(toward)
 	game.player.camera.rotation = Vector3.ZERO
 
-## Press a button of the upgrade menu with the real mouse.
+## Go to Bodkin, have him bring something out, and buy it with the real mouse.
 func press(id: String) -> bool:
-	var button: Button = game.shop.buttons.get(id)
-	if button == null or button.disabled:
+	if not game.shop.visible:
+		place(game.keeper.to_global(Vector3(0.3, 0.1, 2.2)), game.bench)
+		await wait(5)
+		await tap(KEY_E)
+	var counter: Control = game.shop.counter
+	counter.open_group(Upgrades.group_of(id))
+	counter.pick(id)
+	await wait(3)
+	var button: Button = counter.buy
+	if button.disabled:
 		return false
-	game.shop.reveal(id)
-	await wait(2)
 	var at: Vector2 = root.get_final_transform() * button.get_global_rect().get_center()
 	var move := InputEventMouseMotion.new()
 	move.position = at
@@ -323,7 +329,7 @@ func run() -> void:
 
 	# ---- the workshop ----
 	await tap(KEY_TAB)
-	check(not game.shop.visible, "the menu is closed until the workshop has been found")
+	check(not game.shop.visible, "Tab sells you nothing")
 	game.magic = 2000
 	place(game.keeper.to_global(Vector3(0.3, 0.1, 2.2)), game.bench)
 	await wait(5)
@@ -331,32 +337,31 @@ func run() -> void:
 	check(game.shop.visible and game.shop.counter.active and game.player.frozen, "E at the bench speaks to Bodkin")
 	await tap(KEY_ESCAPE)
 	check(not game.shop.visible and not game.player.frozen, "Esc leaves him")
-	await tap(KEY_TAB)
-	check(game.shop.visible and not game.shop.counter.active, "Tab opens the quick list")
+	await tap(KEY_E)
 	await tap(KEY_2)
 	var last := 0
 	var rising := true
 	var honest := true
-	for id in game.shop.buttons:
+	var many: int = game.shop.counter.rows.size()
+	for id: String in game.shop.counter.rows:
 		var up := Upgrades.find(id)
 		rising = rising and up.price >= last
 		last = up.price
-		honest = honest and game.shop.buttons[id].disabled != (game.magic >= up.price and game.unlocked(up))
-	check(rising and game.shop.buttons.size() > 10, "the list runs from cheap to dear")
+		game.shop.counter.pick(id)
+		honest = honest and game.shop.counter.buy.disabled != (game.magic >= up.price and game.unlocked(up))
+	check(rising and many > 10, "the list runs from cheap to dear")
 	check(honest, "only what you can buy now is lit")
 	check(await press("sprint") and game.magic == 2000 - Upgrades.find("sprint").price, "clicking Sprint buys it")
 	check(await press("quick1"), "clicking Quick Hands buys it")
 	check(not game.can_buy("climb2") and not game.can_buy("levitation"), "later steps need the earlier ones")
-	await tap(KEY_3)
 	check(await press("cloth_bag") and game.capacity() == POUCH * 4.0, "a bigger bag holds four times as much")
-	await tap(KEY_1)
 	check(await press("gloves") and game.tool == 1, "gardening gloves are bought and worn")
-	await tap(KEY_TAB)
-	check(not game.shop.visible and not game.player.frozen, "Tab closes it")
+	await tap(KEY_ESCAPE)
+	check(not game.shop.visible and not game.player.frozen, "and you leave him")
 	place(game.start, game.start + Vector3(0, 0, -10))
 	await tap(KEY_TAB)
-	check(game.shop.visible, "and from then on it opens anywhere")
-	await tap(KEY_ESCAPE)
+	game.open_shop()
+	check(not game.shop.visible, "away from his counter there is no buying")
 
 	before = game.player.position
 	key(KEY_SHIFT, true)
@@ -398,10 +403,8 @@ func run() -> void:
 	key(KEY_W, false)
 	check(game.player.position.y < 2.0, "without gloves you cannot climb him (%.1f m)" % game.player.position.y)
 	game.magic = 2000
-	await tap(KEY_TAB)
-	await tap(KEY_2)
-	check(await press("climb1"), "climbing gloves are bought from the menu")
-	await tap(KEY_TAB)
+	check(await press("climb1"), "climbing gloves are bought from Bodkin")
+	await tap(KEY_ESCAPE)
 	place(from, toward_hand)
 	key(KEY_W, true)
 	var climbing := false
@@ -476,8 +479,6 @@ func run() -> void:
 	check(each, "every pixie upgrade makes them quicker (to %.0f moss a second)" % before_)
 	game.tool = 12
 	game.cleaning.show_tool()
-	await tap(KEY_TAB)
-	await tap(KEY_TAB)
 
 	# ---- the head waits for the end ----
 	var head_before: int = hand.parts.head.has.count(1)

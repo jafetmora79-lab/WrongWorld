@@ -180,7 +180,6 @@ var _goal_name := Look.words("", Look.WORD, Look.bold())
 var _goal_price := Look.words("", Look.SMALL, Look.bold())
 var _goal_meter := Look.Meter.new(110, 9)
 var _goal_where := Look.words("", Look.SMALL)
-var _goal_key := Look.key("Tab")
 var _prompt := PanelContainer.new()
 var _prompt_key := Look.key("E", 18)
 var _prompt_text := Look.words("", Look.WORD, Look.bold())
@@ -335,7 +334,6 @@ func _build_goal() -> void:
 	rows.alignment = BoxContainer.ALIGNMENT_CENTER
 	rows.add_child(_goal_name)
 	var foot := Look.row(8)
-	foot.add_child(_goal_key)
 	foot.add_child(_goal_where)
 	foot.add_child(_goal_meter)
 	foot.add_child(_goal_price)
@@ -455,9 +453,8 @@ func _show_goal(magic: int, goal: Dictionary) -> void:
 	var ready: bool = magic >= goal.price and shut == ""
 	Look.show_icon(_goal_icon, goal.icon)
 	_goal_name.text = goal.name
-	_goal_key.visible = ready and game.workshop_seen
 	_goal_where.visible = ready or shut != ""
-	_goal_where.text = shut if shut != "" else "Buy it now" if game.workshop_seen else "Buy it at Bodkin's"
+	_goal_where.text = shut if shut != "" else "Buy it at Bodkin's"
 	_goal_meter.visible = not ready and shut == ""
 	_goal_meter.value = float(magic) / goal.price
 	_goal_price.visible = not ready and shut == ""

@@ -12,7 +12,6 @@ Open `godot/` in Godot 4.7 and press play.
 | Mouse, left click | look, use your tool |
 | Walk into his stone | climb (once you have gloves). Space jumps off |
 | Shift | run (once bought) |
-| Tab | upgrades (after you have found the workshop) |
 | E | use the workshop bench, speak to the wizard |
 | Mouse wheel | switch between tools you own |
 | C | portable cauldron (once bought) |

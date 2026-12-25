@@ -270,8 +270,6 @@ func _finish_reach() -> void:
 		game.pieces.crumbs(16, got.points, game.bag_mouth, 0.5)
 		game.sfx.play("rip", 0.6)
 	_take(got, hit.position, game.player.camera.global_position - hit.position)
-	if got.area <= 0.0 and got.tough == 0:
-		game.surprise.poke(hit.position)
 	arms.filled(clampf(got.area / use.size, 0.35, 1.0) if got.area > 0.0 else 0.0)
 	if got.area > 0.0 and got.kind == 0:
 		game.sfx.play("rip", 1.0 if game.tool == 0 else 0.85)

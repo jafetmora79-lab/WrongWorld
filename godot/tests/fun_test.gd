@@ -111,10 +111,6 @@ func run() -> void:
 				s.kind = ""
 				check(is_equal_approx(wet, game.cleaning.bite().size * 2.0), "rain: every tool bites twice as hard")
 				s.kind = "rain"
-			"sneeze":
-				var had: float = game.hand.left[0][0] + game.hand.left[2][0]
-				await wait(170)
-				check(game.hand.left[0][0] + game.hand.left[2][0] < had, "sneeze: moss flies off")
 			"hen":
 				game.player.global_position = s._thing.global_position + Vector3(0.5, 0, 0)
 				await wait(3)
@@ -263,9 +259,6 @@ func run() -> void:
 	await wait(30)
 	check(game.magic > poor, "every tenth of a side pays (+%d)" % (game.magic - poor))
 	# ---- things nobody tells you ----
-	for i in s.TICKLES:
-		s.poke(s.where(spot))
-	check(s.eggs.has("tickle"), "he is ticklish")
 	for i in 10:
 		s.pester()
 	check(s.eggs.has("wizard"), "the wizard has his limits")
@@ -336,7 +329,7 @@ func run() -> void:
 	check(game.save_game(), "it is saved")
 	await open(true)
 	s = game.surprise
-	check(s.found.has(spot.key) and s.eggs.size() == 5 and s.pours >= s.DUCK_AFTER and s._duck != null, "what you found is still found")
+	check(s.found.has(spot.key) and s.eggs.size() == 4 and s.pours >= s.DUCK_AFTER and s._duck != null, "what you found is still found")
 	await open()
 	# a save from before any of this
 	check(game.surprise.found.is_empty(), "a new game starts with nothing found")

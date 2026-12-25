@@ -18,7 +18,7 @@ extends Node
 ## B  everything bought: Bodkin casts his spell (again, if he has already)
 ## O  the dragon and the waking, as if all of him were clean; afterwards the test
 ##    save is just as it was
-## X  the next surprise: golden moss, mossling, rain, sneeze, hen, star
+## X  the next surprise: golden moss, mossling, rain, hen, star
 ## Z  the next lost thing
 ## H  show or hide this list
 
@@ -211,7 +211,7 @@ func visit() -> void:
 	game.player.let_go()
 	game.player.position = game.keeper.to_global(Vector3(0.4, 0.1, 2.3))
 	game.player.rotation = Vector3(0, game.keeper.global_rotation.y, 0)
-	game.open_shop(true)
+	game.open_shop()
 
 func bodkin() -> void:
 	if game.spell != null or game.intro != null or game.turning >= 0 or game.shop.visible:

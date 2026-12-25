@@ -163,8 +163,7 @@ func run() -> void:
 	game.player.position = game.start
 	game.workshop_seen = true
 	await tap(KEY_TAB)
-	check(game.shop.visible and not counter.active and game.shop.buttons.size() > 5, "Tab is the quick list, anywhere")
-	await tap(KEY_TAB)
+	check(not game.shop.visible and not game.player.frozen, "away from him there is no shop, whatever you press")
 	# a full rack bought empty
 	for c in 5:
 		for up in Upgrades.list(c):

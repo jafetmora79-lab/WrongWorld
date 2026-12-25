@@ -1,6 +1,6 @@
 extends Node3D
 ## What breaks up the work. Every minute or two of cleaning something happens
-## right where you are: golden moss, a mossling, warm rain, a sneeze, a lost hen,
+## right where you are: golden moss, a mossling, warm rain, a lost hen,
 ## a falling star. All of it is good; miss it and nothing is lost.
 ## Also here: what Osric left in his crevices, a few things nobody tells you about,
 ## and the small reward for every tenth of a side.
@@ -15,10 +15,9 @@ const Look := preload("res://slice/look.gd")
 
 const FIRST := 55.0               # seconds of work before the first
 const EVERY := Vector2(80, 130)   # seconds of work between them
-const KINDS := ["golden", "mossling", "rain", "sneeze", "hen", "star"]
-const LASTS := {"golden": 40.0, "mossling": 45.0, "rain": 35.0, "sneeze": 5.0, "hen": 60.0, "star": 45.0}
+const KINDS := ["golden", "mossling", "rain", "hen", "star"]
+const LASTS := {"golden": 40.0, "mossling": 45.0, "rain": 35.0, "hen": 60.0, "star": 45.0}
 const TENTH := 0.08               # of the magic in a side, spread over its ten tenths
-const TICKLES := 7
 const DUCK_AFTER := 20            # pours
 const IDLE := 100.0
 
@@ -53,9 +52,6 @@ var _told := false                # you know there are things to look for
 var _sign := Label3D.new()        # over a mossling: what to do with it
 var _giving := 0.0                # until he can take the next thing you brought
 var _tenths := {}
-var _tickle := 0
-var _tickle_time := 0.0
-var _giggle := 0.0
 var _still := 0.0
 var _was := Transform3D()
 var _pester := 0
@@ -188,9 +184,6 @@ func begin(what: String) -> void:
 			_shower.emitting = true
 			game.say("Warm rain! The moss goes soft: every tool bites twice as hard.", 5.0)
 			game.sfx.play("wave", 0.7)
-		"sneeze":
-			game.say("He sniffs. His nose is twitching...", 2.6)
-			game.sfx.play("breath", 0.9)
 		"hen":
 			var hen := Hen.new()
 			hen.game = game
@@ -239,7 +232,7 @@ func _end() -> void:
 ## Stone or moss in front of you that you can see and get at: [place, normal].
 func _place(what: String) -> Array:
 	var camera: Camera3D = game.player.camera
-	if what in ["rain", "sneeze"]:
+	if what == "rain":
 		return [game.player.global_position, Vector3.UP]
 	if what == "hen":
 		for go in 14:
@@ -283,12 +276,6 @@ func _run(delta: float) -> void:
 				return
 		"rain":
 			_shower.global_position = game.player.global_position + Vector3(0, 12, 0)
-		"sneeze":
-			if time > 2.4 and _hits == 0:
-				_hits = 1
-				_sneeze()
-			var shake := 0.12 * maxf(1.0 - absf(time - 2.7) / 0.7, 0.0)
-			game.player.quiver(shake)
 		"hen":
 			var over: Vector3 = _thing.global_position + Vector3(0, 2.5, 0)
 			var hit: Dictionary = game.ray(over, over + Vector3(0, -8, 0))
@@ -332,19 +319,6 @@ func clear_round(where: Vector3, radius: float, facing: Vector3) -> void:
 	if out.area > 0.0:
 		game.earn(game.units(out.worth) * game.bonus("magic"))
 		game.fly_moss(game.units(out.worth), out, where)
-
-func _sneeze() -> void:
-	game.sfx.play("quake", 2.2, -4.0)
-	game.sfx.play("wave", 0.6)
-	game.say("ACHOO!  Loose moss flies everywhere.", 3.0)
-	got += 1
-	var eye: Vector3 = game.player.camera.global_position
-	for n in 9:                                  # wherever it was loosest
-		var a := n * TAU / 9.0
-		var hit: Dictionary = game.ray(eye, eye + Vector3(cos(a), randf_range(-0.7, 0.4), sin(a)) * 11.0)
-		if not hit.is_empty():
-			clear_round(hit.position, 1.8, hit.normal)
-	game.player.velocity.y = maxf(game.player.velocity.y, 3.0)
 
 # ---------- who turns up ----------
 
@@ -603,13 +577,6 @@ func egg(id: String, text: String, seconds := 6.0) -> bool:
 	return true
 
 func _oddities(delta: float) -> void:
-	_tickle_time -= delta
-	if _tickle_time <= 0.0:
-		_tickle = 0
-	if _giggle > 0.0:
-		_giggle -= delta
-		var shake := 0.05 * sin(clampf(_giggle, 0.0, 1.0) * PI * 0.5)
-		game.player.quiver(shake if _giggle > 0.0 else 0.0)
 	_pester_in -= delta
 	if _pester_in <= 0.0:
 		_pester = 0
@@ -627,22 +594,6 @@ func _oddities(delta: float) -> void:
 		var t := Time.get_ticks_msec() * 0.001
 		_duck.rotation = Vector3(sin(t * 1.7) * 0.1, t * 0.4, sin(t * 2.1) * 0.12)
 		_duck.position.y = _duck.get_meta("y") + sin(t * 2.3) * 0.03
-
-## Fingers on clean stone, again and again: anybody would laugh.
-func poke(where_: Vector3) -> void:
-	_tickle += 1
-	_tickle_time = 1.6
-	if _tickle < TICKLES:
-		return
-	_tickle = 0
-	_giggle = 1.6
-	game.sfx.play("growl", 1.7, 3.0)
-	game.sfx.play("breath", 1.5)
-	var place := ""
-	for part: Dictionary in game.hand.parts.values():
-		if part.box.grow(1.0).has_point(part.node.global_transform.affine_inverse() * where_):
-			place = game.hand.AREAS[part.area_index].name.to_lower()
-	egg("tickle", "The ground shakes. He is ticklish%s!" % (", right on his %s" % place if place != "" else ""), 4.0)
 
 ## The wizard has nothing new to say, and you ask anyway.
 func pester() -> String:

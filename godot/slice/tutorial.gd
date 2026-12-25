@@ -17,11 +17,11 @@ const STEPS := [
 	["bag", "Fill your bag", "What you pull goes into your bag.", [["Click", "pull"]]],
 	["pour", "Turn moss into magic", "Take it to a cauldron and pour it in.", [["E", "pour"]]],
 	["buy", "Buy your first upgrade", "", []],
-	["clean", "Clean his right hand", "Get the moss off him, and spend the magic on better tools.", [["Click", "pull"], ["Tab", "upgrades"]]],
+	["clean", "Clean his right hand", "Get the moss off him, and spend the magic on better tools at Bodkin's.", [["Click", "pull"]]],
 	["ask", "Ask the wizard", "You found a strange mark cut into the stone. The old wizard may know what it is.", [["E", "ask"]]],
 	["wash", "Wash the sign off", "Look at the sign and the sponge comes out by itself. Wipe all of it away.", [["Hold click", "wash"]]],
 	["turn", "Free his hand", "", []],
-	["end", "That is the work", "Clean every side of him and wash off every sign. Then the wizard can wake him.", [["M", "map"], ["H", "show what is left"], ["Tab", "upgrades"]]],
+	["end", "That is the work", "Clean every side of him and wash off every sign. Then the wizard can wake him.", [["M", "map"], ["H", "show what is left"]]],
 ]
 
 ## The arrow on the screen that shows where the job is.

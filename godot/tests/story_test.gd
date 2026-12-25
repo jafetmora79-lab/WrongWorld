@@ -201,7 +201,7 @@ func bodkin() -> void:
 	var had := {"owned": game.owned.duplicate(), "magic": game.magic, "tool": game.tool, "seen": game.workshop_seen, "at": game.player.position}
 	game.player.position = game.bench + Vector3(1.4, 0.1, 2.4)
 	game.open_shop()
-	check(game.shop.visible and game.shop._says.text.begins_with("Bodkin:") and keeper._talk > 0.0, "he greets you: %s" % game.shop._says.text)
+	check(game.shop.visible and game.shop.counter._says.text != "" and keeper._talk > 0.0, "he greets you: %s" % game.shop.counter._says.text)
 	var cheapest: Dictionary = game.shop._for_sale(0)[0]
 	game.magic = 9999999
 	check(game.buy(cheapest.id), "he sells %s" % cheapest.name)

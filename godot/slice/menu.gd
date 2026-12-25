@@ -204,7 +204,7 @@ func _pause_page() -> void:
 	keys.columns = 4
 	keys.add_theme_constant_override("h_separation", 12)
 	keys.add_theme_constant_override("v_separation", 7)
-	for pair: Array in [["W A S D", "walk"], ["Shift", "run"], ["Click", "clean"], ["Wheel", "change tool"], ["E", "use"], ["Tab", "upgrades"], ["M", "big map"], ["H", "show what is left"], ["R", "back to the start"]]:
+	for pair: Array in [["W A S D", "walk"], ["Shift", "run"], ["Click", "clean"], ["Wheel", "change tool"], ["E", "use, trade"], ["M", "big map"], ["H", "show what is left"], ["R", "back to the start"]]:
 		var cap := Look.key(pair[0], 14)
 		cap.size_flags_horizontal = Control.SIZE_SHRINK_END
 		keys.add_child(cap)

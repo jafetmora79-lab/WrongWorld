@@ -246,29 +246,24 @@ func visible_moss() -> Vector3:
 
 func buy_menu(id: String) -> void:
 	var up := Upgrades.find(id)
-	if not game.workshop_seen:
-		await go(game.keeper.to_global(Vector3(0.3, 0, 2.3)), 1.0)
-		await aim(game.bench + Vector3(0, 1.2, 0))
-		key(KEY_E, true)
-		await step(3)
-		key(KEY_E, false)
-	else:
-		key(KEY_TAB, true)
-		await step(3)
-		key(KEY_TAB, false)
+	await go(game.keeper.to_global(Vector3(0.3, 0, 2.3)), 1.0)
+	await aim(game.bench + Vector3(0, 1.2, 0))
+	key(KEY_E, true)
 	await step(3)
-	game.shop.show_category(Upgrades.group_of(id))
+	key(KEY_E, false)
+	await step(3)
 	if game.shop.counter.active:
 		game.shop.counter.open_group(Upgrades.group_of(id))
 		game.shop.counter.pick(id)
 	await step(40)  # reading the card
-	var button: Button = game.shop.counter.buy if game.shop.counter.active else game.shop.buttons.get(id)
+	var button: Button = game.shop.counter.buy if game.shop.counter.active else null
 	if button != null and not button.disabled:
 		button.pressed.emit()
 	await step(20)
-	key(KEY_TAB, true)
-	await step(3)
-	key(KEY_TAB, false)
+	if game.shop.visible:
+		key(KEY_ESCAPE, true)
+		await step(3)
+		key(KEY_ESCAPE, false)
 	await step(3)
 	if game.owned.has(id):
 		print("BOUGHT %-14s at %5.1f min   (%d magic left, %d%% restored)" % [id, minutes(), game.magic, int(game.hand.overall() * 100)])

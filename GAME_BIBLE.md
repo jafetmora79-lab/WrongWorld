@@ -75,7 +75,7 @@ An ancient stone golem about 150 m long, asleep on his back and partly sunk into
 
 ## Progression
 
-You begin able to walk, hop and pick one patch at a time into a 50 moss pouch. Running, fast picking, climbing and convenience are all bought. The workshop introduces the upgrade menu; after that it opens anywhere (Tab). Numbers live in `godot/slice/upgrades.gd`.
+You begin able to walk, hop and pick one patch at a time into a 50 moss pouch. Running, fast picking, climbing and convenience are all bought. Everything is bought from Bodkin at his counter, never from a menu. Numbers live in `godot/slice/upgrades.gd`.
 
 | Track | Steps |
 |---|---|
@@ -181,7 +181,7 @@ No prestige reset, no respawning moss, one currency.
   the last potion. The ring round the aim shows it. A rest or a walk lets it fade.
 - **Thunderclap:** every few seconds of work ends in a clap that clears a ring.
 - **Tenths:** every tenth of a side pays a little.
-- **Surprises** (`slice/surprise.gd`): golden moss, a mossling, warm rain, a sneeze,
+- **Surprises** (`slice/surprise.gd`): golden moss, a mossling, warm rain,
   a lost hen, a falling star, one every 80 to 130 seconds of work (sooner with
   clover). All good; missing one costs nothing.
 - **Loose moss** (`slice/pat.gd`, `pat.gdshader`): moss off the stone is ragged pads of tiny
@@ -210,7 +210,7 @@ No prestige reset, no respawning moss, one currency.
   side that comes up last, so the first is found after the first turn (`Trinkets.PLACES`). You see
   its shape under a coat of moss (`slice/relic.gd`): clean that off, press E to take it, and bring it
   to Bodkin, who pays about 75 seconds of work for it. Each one he has makes moss worth 2% more.
-- **Oddities:** he is ticklish, the wizard loses patience, there is a duck, Button
+- **Oddities:** the wizard loses patience, there is a duck, Button
   can be petted, and moss grows on whoever stands still.
 - **Less walking:** bigger bags, the wizard comes when a side is ready to turn,
   rune travel after the first part, and the last tenth of a side drops off by itself.
@@ -269,7 +269,7 @@ the moon sponge. Without the sponge a sign cannot be washed.
 - **Music:** one lullaby in four settings (title, day, night, raid), written for the game by `assets/make_music.py`, one piece flowing into the next: there is never a silence.
 
 ## Bodkin's counter (as built)
-E at the stand locks the view on his counter (`slice/counter.gd`). On his left are five kinds: **Items** he takes off the rack behind him (`slice/rack.gd`; what you buy leaves its place empty), **Abilities** are potions he sets down, **Bags** and **Pixies** (in jars) come up from under the counter, and **Runes** turn round the tool they are for. The chosen thing turns in the air while he rubs his hands and looks from it to you. Every ware is made in `slice/wares.gd`. Tab is still the quick list, anywhere.
+E at the stand locks the view on his counter (`slice/counter.gd`). On his left are five kinds: **Items** he takes off the rack behind him (`slice/rack.gd`; what you buy leaves its place empty), **Abilities** are potions he sets down, **Bags** and **Pixies** (in jars) come up from under the counter, and **Runes** turn round the tool they are for. The chosen thing turns in the air while he rubs his hands and looks from it to you. Every ware is made in `slice/wares.gd`. There is no other way to buy: he is the shop.
 
 ## Solid things
 What a building is made of also makes it solid: `Kit.block`, `round_block` and `hull`, gathered while it is drawn and made real by `Kit.harden`. `tests/solid_test.gd` walks and jumps into the stand, houses, ruins and rebuilt town from sixteen sides and fails if the eye ever comes inside anything.

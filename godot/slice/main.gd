@@ -406,7 +406,6 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_ESCAPE: menu.pause()
 			KEY_E: interact()
 			KEY_Q: grapple()
-			KEY_TAB: open_shop()
 			KEY_C: portable()
 			KEY_R: unstick()
 			KEY_T: tutorial.skip()
@@ -427,7 +426,7 @@ func near_wizard() -> bool:
 ## E: whatever is in front of you.
 func interact() -> void:
 	if near_bench():
-		open_shop(true)
+		open_shop()
 	elif surprise.reach() != null:
 		surprise.pick_up()
 	elif near_wizard():
@@ -521,7 +520,7 @@ func _process(delta: float) -> void:
 	var pressed := _clicked
 	_clicked = false
 	if pressed and near_bench():
-		open_shop(true)
+		open_shop()
 		pressed = false
 	elif pressed and near_wizard():
 		ask_wizard()
@@ -1084,23 +1083,18 @@ func switch_tool(step: int) -> void:
 		cleaning.show_tool()
 		say(TOOLS[n].name, 1.2)
 
-## Bodkin introduces the upgrades; after that a quick list of them opens anywhere.
-## `visit`: you are speaking to him, and he shows you each thing.
-func open_shop(visit := false) -> void:
-	if turning >= 0 or _ending != null or shop.visible or chooser.visible or reading.on:
+## Speak to Bodkin. Everything is bought from him, at his counter.
+func open_shop() -> void:
+	if not near_bench() or turning >= 0 or _ending != null or shop.visible or chooser.visible or reading.on:
 		return
-	if near_bench():
-		workshop_seen = true
-	if not workshop_seen:
-		say("Bodkin sells upgrades at his workshop. Go and see.", 3.0)
-		return
-	if near_bench() and spell_ready():
+	workshop_seen = true
+	if spell_ready():
 		begin_spell()
 		return
 	_clicked = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	player.frozen = true
-	shop.open(visit and near_bench())
+	shop.open()
 	keeper.welcome()
 
 func close_shop() -> void:
