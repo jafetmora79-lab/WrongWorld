@@ -8,10 +8,13 @@ const MIDDLE := Vector2(5, -32)      # world x, z at the centre of the map
 const SPAN := Vector2(200, 245)      # metres across and down
 const PIXELS := Vector2i(520, 637)
 const PAINT := 1 << 19               # the render layer only the map sees
-const EVERY := 0.4
+const EVERY := 0.6             # seconds at least between two looks at him
+const LATEST := 4.0            # and at most
 
 var game: Node
 var source: SubViewport
+var _seen := -1
+var _idle := 0.0
 var named := false                   # the big map writes names
 var can_turn_now: Array = []
 var _wait := 0.0
@@ -55,7 +58,13 @@ func _process(delta: float) -> void:
 	_wait -= delta
 	if _wait <= 0.0:
 		_wait = EVERY
-		source.render_target_update_mode = SubViewport.UPDATE_ONCE
+		_idle += EVERY
+		# drawing the whole of him again is dear: only when he looks different
+		var now: int = game.hand.changes
+		if now != _seen or game.turning >= 0 or _idle >= LATEST:
+			_seen = now
+			_idle = 0.0
+			source.render_target_update_mode = SubViewport.UPDATE_ONCE
 	queue_redraw()
 
 func _draw() -> void:

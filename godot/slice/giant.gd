@@ -41,6 +41,7 @@ var _nod := 0.0                  # a passing lift of the head
 var _sat := 0.0
 var _heave := 0.0                # his chest rising with an effort, in radians
 var _shrug := {"r": 0.0, "l": 0.0}   # a shoulder lifting the whole of its arm
+var changes := 0                 # counts every point laid bare
 var _clock := 0.0                # for trembling; it never leaps, even after a slow frame
 var _lean := 0.0                 # once awake: how far he bends forward over the town
 var _reach := {}                 # arm side -> {"to": where his hand goes, "much": 0..1, "twist": radians}
@@ -1135,6 +1136,8 @@ func workable(part: Dictionary, world: Vector3, normal: Vector3) -> bool:
 
 func _clear(part: Dictionary, i: int) -> void:
 	part.has[i] = 0
+	part.erase("packed")
+	changes += 1
 	part.pixels[i] = 0
 	part.dirty = true
 	var a: int = part.area_index
@@ -1308,7 +1311,10 @@ func centre(a: int) -> Vector3:
 func save_state() -> Dictionary:
 	var data := {"buried": "1", "cut": "3"}  # which rules this save was made under
 	for label in parts:
-		data[label] = Marshalls.raw_to_base64(parts[label].has.compress(FileAccess.COMPRESSION_DEFLATE))
+		var part: Dictionary = parts[label]
+		if not part.has("packed"):               # only what changed since the last save is packed again
+			part.packed = Marshalls.raw_to_base64(part.has.compress(FileAccess.COMPRESSION_DEFLATE))
+		data[label] = part.packed
 	return data
 
 ## All or nothing: a damaged save changes nothing.

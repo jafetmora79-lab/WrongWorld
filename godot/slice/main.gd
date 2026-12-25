@@ -13,6 +13,7 @@ const Pixies := preload("res://slice/pixies.gd")
 const Arms := preload("res://slice/arms.gd")
 const Shop := preload("res://slice/shop.gd")
 const Quake := preload("res://slice/quake.gd")
+const Pace := preload("res://slice/pace.gd")
 const Glide := preload("res://slice/glide.gd")
 const Features := preload("res://slice/features.gd")
 const Village := preload("res://slice/village.gd")
@@ -97,6 +98,11 @@ var turning := -1                 # which area is moving
 var turn_time := 0.0              # below 0 you are still on your way to watch
 var glide := Glide.new()
 var _thudded := false
+var _goal_key := []
+var _goal_now := {}
+var pace := Pace.new()
+var _mouse_here := false
+var _ask_time := -1.0            # how long the browser has kept us waiting for the mouse
 var _wizard_to := Vector3.INF
 var _woke_from := Transform3D()
 var autosave := true
@@ -222,6 +228,8 @@ func _ready() -> void:
 	day.setup(self)
 	add_child(quality)
 	quality.setup(self)
+	add_child(pace)
+	pace.setup(self)
 	add_child(fringe)
 	fringe.setup(self)
 	add_child(air)
@@ -269,6 +277,7 @@ func reload(into: bool) -> void:
 func apply_settings() -> void:
 	if quality.game != null:
 		quality.apply()
+		pace.apply()
 	player.hand_speed = float(Settings.value("mouse"))
 	player.camera.fov = float(Settings.value("view"))
 	if not OS.has_feature("web") and DisplayServer.get_name() != "headless":
@@ -280,6 +289,7 @@ func apply_settings() -> void:
 ## The menu caught the mouse for us: the next click already cleans.
 func took_mouse() -> void:
 	_tried_capture = true
+	_ask_time = 0.0
 	_clicked = false
 	_had_mouse = false
 
@@ -330,6 +340,7 @@ func units(area: float) -> float:
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouse:
 		_cursor = event.position
+		_mouse_here = true
 
 func _unhandled_input(event: InputEvent) -> void:
 	if spell != null:
@@ -338,11 +349,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event is InputEventMouseButton and event.pressed:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 			_tried_capture = true
+			_ask_time = maxf(_ask_time, 0.0)
 		return
 	if intro != null:
 		if event is InputEventMouseButton and event.pressed:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 			_tried_capture = true
+			_ask_time = maxf(_ask_time, 0.0)
 			intro.begin()
 		return
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_M and not shop.visible:
@@ -355,6 +368,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
 		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+			_ask_time = maxf(_ask_time, 0.0)
 			_clicked = _tried_capture
 			_tried_capture = true
 		else:
@@ -435,7 +449,23 @@ func travel(n: int) -> void:
 	player.velocity = Vector3.ZERO
 	sfx.play("chime", 1.4)
 
+## Some browsers will not hand over the mouse, or not at once. Then moving it looks
+## around all the same.
+func _watch_mouse(delta: float) -> void:
+	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or not _tried_capture:
+		_ask_time = -1.0
+		player.free_look = false
+	elif _ask_time >= 0.0:
+		_ask_time += delta
+		player.free_look = _ask_time > 0.8 and menu.page == "" and not shop.visible and not overview.visible
+		# the arrow stops at the edge of the window, but you can keep turning there
+		if player.free_look and not player.frozen and _mouse_here and _cursor.x >= 0:
+			var from_middle := _cursor / get_viewport().get_visible_rect().size * 2.0 - Vector2.ONE
+			var push := Vector2(signf(from_middle.x), signf(from_middle.y)) * Vector2(smoothstep(0.8, 1.0, absf(from_middle.x)), smoothstep(0.85, 1.0, absf(from_middle.y)))
+			player.turn_by(push * delta * Vector2(1.8, 0.9))
+
 func _process(delta: float) -> void:
+	_watch_mouse(delta)
 	if menu.at_title():
 		hud.visible = false
 		_cross.visible = false
@@ -499,7 +529,7 @@ func _process(delta: float) -> void:
 	_cross.visible = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	_update_hud()
 	tutorial.update(delta)
-	if autosave and _ending == null and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not shop.visible and _message_time <= 0.0:
+	if autosave and _ending == null and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not player.free_look and not shop.visible and _message_time <= 0.0:
 		_message.text = "Click to take control"
 	if player.position.y < -12.0:
 		unstick()
@@ -1635,6 +1665,13 @@ func objective() -> String:
 
 ## The upgrade worth aiming for next: the cheapest one open to you.
 func next_goal() -> Dictionary:
+	var key := [owned.hash(), guardian]
+	if key != _goal_key:                         # asked for many times a picture, changes a few times an hour
+		_goal_key = key
+		_goal_now = _next_goal()
+	return _goal_now
+
+func _next_goal() -> Dictionary:
 	var best := {}
 	for c in 4:
 		for row in Upgrades.list(c):
@@ -1688,5 +1725,7 @@ func _update_prompt() -> void:
 		hud.prompt("", "")
 
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_MOUSE_EXIT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		_mouse_here = false
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		save_game()

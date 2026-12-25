@@ -114,7 +114,15 @@ static func group_of(id: String) -> int:
 	var up := find(id)
 	return up.get("group", up.category)
 
+static var _found := {}          # looked up many times a second: worked out once
+
 static func find(id: String) -> Dictionary:
+	if not _found.has(id):
+		_found[id] = _find(id)
+		_found[id].make_read_only()
+	return _found[id]
+
+static func _find(id: String) -> Dictionary:
 	for c in 4:
 		var rows := list(c)
 		for i in rows.size():

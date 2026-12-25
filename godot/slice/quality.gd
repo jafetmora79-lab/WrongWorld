@@ -17,6 +17,7 @@ const MID := 55.0
 
 var game: Node
 var level := 2
+var drop := 0                    # levels taken off while the machine cannot keep up (pace.gd)
 var _wait := 0.0
 var _shown := {}                 # piece -> which set of shells is up
 
@@ -28,8 +29,8 @@ func setup(owner_game: Node) -> void:
 	apply()
 
 func apply() -> void:
-	level = clampi(int(Settings.value("graphics")), 0, 2)
-	var now := row()
+	level = clampi(int(Settings.value("graphics")) - drop, 0, 2)
+	var now: Dictionary = LEVELS[level]
 	for sun: DirectionalLight3D in game.scenery.find_children("*", "DirectionalLight3D", false, false):
 		sun.directional_shadow_mode = now.splits
 		sun.directional_shadow_max_distance = now.shadow
@@ -60,7 +61,7 @@ func _process(delta: float) -> void:
 		var want := "near" if off < near else "mid" if off < mid else "far"
 		if want != before:
 			_shown[part.name] = want
-			_raise(part, row()[want])
+			_raise(part, LEVELS[level][want])
 
 func _away(box: AABB, at: Vector3) -> float:
 	return at.distance_to(at.clamp(box.position, box.end))

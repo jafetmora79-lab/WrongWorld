@@ -89,7 +89,7 @@ func run() -> void:
 			s.begin(kind)
 			if s.kind != "":
 				break
-			await wait(1)
+			at = await face(Vector3(randf_range(40, 60), 4, randf_range(-20, -5)))      # nowhere for it here: stand elsewhere
 		check(s.kind == kind, "%s: it happens" % kind)
 		if s.kind == "":
 			continue
@@ -239,6 +239,10 @@ func run() -> void:
 	await wait(130)
 	check(game.finished[0][0] and game.turn_candidate() == 0, "his right hand is ready to turn")
 	var mage: Node3D = game.scenery.wizard
+	for go in 12:                                # he finishes what he was saying first
+		if mage.position.distance_to(game.scenery.wizard_home) > 0.2:
+			break
+		await wait(30)
 	check(mage.position.distance_to(game.scenery.wizard_home) > 0.2 and mage.going_to() != mage.position, "the wizard sets out on foot")
 	check(await _walks(mage), "and never blinks from place to place")
 	var watch: Vector3 = game.hand.watch_spot(0)

@@ -163,6 +163,7 @@ var _area_meter := Look.Meter.new(130, 9)
 var _seek_tip := Look.row(7)
 var _objective := Look.words("", Look.SMALL)
 var _told := 0.0
+var _was_full := false
 var _middle: Control
 var _watching := 0.0                     # 1 while he moves: the boards give way, only the words stay
 var _map_side := Control.new()
@@ -428,7 +429,9 @@ func _show_purse(magic: int, power: int) -> void:
 		if up.has("capacity") and game.owned.has(up.id) and up.id != "compression":
 			_bag.file = up.icon
 	_bag_text.text = "Full" if full else "%s / %s" % [Look.number(int(game.sack)), Look.number(holds)]
-	_bag_text.add_theme_color_override("font_color", Look.GOLD if full else Look.INK)
+	if full != _was_full:                        # telling it again would lay out the whole board again
+		_was_full = full
+		_bag_text.add_theme_color_override("font_color", Look.GOLD if full else Look.INK)
 	_bag_meter.value = _bag.share
 	_bag_meter.colour = Look.GOLD if full else Look.MOSS
 

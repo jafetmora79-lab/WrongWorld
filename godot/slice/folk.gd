@@ -32,6 +32,7 @@ var game: Node
 
 var _child := false
 var _step := 0.0
+var _owed := 0.0                    # time not yet shown
 var _speed := 0.0
 var _pause := 0.0
 var _wave := 0.0
@@ -113,7 +114,14 @@ func _process(delta: float) -> void:
 	var off := camera.global_position.distance_squared_to(global_position)
 	if off > 135.0 * 135.0:
 		return
-	delta = minf(delta, 0.1)
+	# those far off or behind you need not move at every picture
+	_owed += delta
+	if not mood in ["flee", "hide", "cower", "return"]:
+		var gap := 0.08 if not camera.is_position_in_frustum(global_position + Vector3.UP) else 0.03 if off > 30.0 * 30.0 else 0.0
+		if _owed < gap:
+			return
+	delta = minf(_owed, 0.12)
+	_owed = 0.0
 	_greeted -= delta
 	_wave = maxf(_wave - delta, 0.0)
 	var you: Vector3 = game.player.global_position - global_position if game != null and game.player != null else Vector3(0, 0, 99)

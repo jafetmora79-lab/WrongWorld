@@ -198,7 +198,10 @@ No prestige reset, no respawning moss, one currency.
 - The "partial roll" is a sit-up, not a roll.
 - The head has a quiet-tool bonus, not a noise meter.
 - Scale stays at 150 m; 250 to 350 m was not adopted.
-- Frame rate on real hardware is unmeasured.
+- Frame rate on real hardware is unmeasured here; Settings > Show frame rate tells it.
+- **Sixty a second** (`slice/pace.gd`): judges every 40 pictures and, when slow, draws the world less sharply, then with fewer shadows and shells; comes back when there is time to spare. Boards stay sharp. `Always smooth` turns it off.
+- **The mouse** (`slice/climber.gd`, `_watch_mouse` in `slice/main.gd`): slow pictures add movements up, so a big one is honest unless no hand could make it. If the browser refuses to lock the mouse, moving it (or resting it at the edge) looks around all the same.
+- The eyes glide between physics steps (`climber.gd _process`); nothing else may set the player camera's position.
 
 ## Opening and first steps
 

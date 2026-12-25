@@ -3,7 +3,7 @@ extends RefCounted
 ## game, so nothing here can touch your progress.
 
 static var file_name := "user://settings.json"
-const FIRST := {"music": 0.6, "sound": 0.8, "mouse": 1.0, "view": 75.0, "picture": 1.0, "nights": true, "wide": false, "slot": 1, "graphics": -1}
+const FIRST := {"music": 0.6, "sound": 0.8, "mouse": 1.0, "view": 75.0, "picture": 1.0, "nights": true, "wide": false, "slot": 1, "graphics": -1, "steady": true, "frames": false}
 
 static var now := {}
 
@@ -37,13 +37,12 @@ static func buses() -> void:
 			AudioServer.set_bus_name(AudioServer.bus_count - 1, bus)
 			AudioServer.set_bus_send(AudioServer.bus_count - 1, "Master")
 
-static func apply(tree: SceneTree) -> void:
+static func apply(_tree: SceneTree) -> void:
 	buses()
 	for pair: Array in [["Music", "music"], ["Sound", "sound"]]:
 		var bus := AudioServer.get_bus_index(pair[0])
 		AudioServer.set_bus_volume_db(bus, linear_to_db(maxf(float(value(pair[1])), 0.0001)))
 		AudioServer.set_bus_mute(bus, float(value(pair[1])) < 0.01)
-	tree.root.scaling_3d_scale = float(value("picture"))
 
 ## Where a game in one of the three slots is kept. The first is where it always was.
 static func path(base: String, slot: int) -> String:

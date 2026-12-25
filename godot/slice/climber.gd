@@ -38,6 +38,16 @@ var _faces := {}                  # of each piece of him, once asked for
 
 var boost := 1.0                  # from things found and rebuilt
 
+const FASTEST := 14000.0         # points a second: quicker than any hand
+var free_look := false           # look around without the mouse being caught
+var _moved_at := 0
+var _held := false
+var _held_at := 0
+var _eye := Vector3(0, 1.65, 0)  # where the eyes are, from the feet
+var _eye_from := _eye
+var _step_from := Vector3.ZERO
+var _step_to := Vector3.INF
+
 func _ready() -> void:
 	var capsule := CapsuleShape3D.new()
 	capsule.radius = 0.35
@@ -52,6 +62,7 @@ func _ready() -> void:
 	_ball.disabled = true
 	add_child(_ball)
 	camera.position.y = 1.65
+	process_priority = -10       # the eyes are in place before anyone aims by them
 	camera.fov = 75.0
 	camera.near = 0.08
 	camera.far = 900.0
@@ -60,16 +71,45 @@ func _ready() -> void:
 	floor_max_angle = acos(WALKABLE)
 	floor_snap_length = 0.6
 
+## The body moves sixty times a second, but a screen may show 75 or 144 pictures.
+## The eyes glide between two steps, or every walk would shudder.
+func _process(_delta: float) -> void:
+	var f := Engine.get_physics_interpolation_fraction()
+	var at := _eye_from.lerp(_eye, f)
+	if global_position.is_equal_approx(_step_to) and _step_from.distance_to(_step_to) < 1.5:
+		at += global_basis.inverse() * (_step_from.lerp(_step_to, f) - _step_to)
+	camera.position = at
+
+func _physics_process(delta: float) -> void:
+	_step_from = global_position
+	_eye_from = _eye
+	_step(delta)
+	_step_to = global_position
+
 func _unhandled_input(event: InputEvent) -> void:
 	# Captured mouse looks freely; without capture, drag with the right button.
 	if frozen:
 		return
-	# browsers report one huge false movement as they capture the mouse
-	if event is InputEventMouseMotion and event.relative.length() > 220.0:
+	if not event is InputEventMouseMotion:
 		return
-	if event is InputEventMouseMotion and (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or event.button_mask & MOUSE_BUTTON_MASK_RIGHT):
-		rotate_y(-event.relative.x * 0.0025 * hand_speed)
-		camera.rotation.x = clampf(camera.rotation.x - event.relative.y * 0.0025 * hand_speed, -1.45, 1.45)
+	# A browser reports one huge false movement as it captures the mouse, and now and
+	# then a leap no hand could make. How far a hand can move depends on the time since
+	# the last picture: in a slow one honest movements add up, and they all count.
+	var now := Time.get_ticks_msec()
+	var since := clampf((now - _moved_at) / 1000.0, 0.016, 0.25)
+	_moved_at = now
+	var held := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	if held != _held:
+		_held = held
+		_held_at = now
+	if event.relative.length() > (220.0 if now - _held_at < 600 else maxf(400.0, FASTEST * since)):
+		return
+	if held or free_look or event.button_mask & MOUSE_BUTTON_MASK_RIGHT:
+		turn_by(event.relative * 0.0025 * hand_speed)
+
+func turn_by(much: Vector2) -> void:
+	rotate_y(-much.x)
+	camera.rotation.x = clampf(camera.rotation.x - much.y, -1.45, 1.45)
 
 # ---------- what has been bought ----------
 
@@ -118,7 +158,7 @@ func inside_stone() -> bool:
 
 # ---------- states ----------
 
-func _physics_process(delta: float) -> void:
+func _step(delta: float) -> void:
 	if frozen:
 		velocity = Vector3.ZERO
 		return
@@ -194,7 +234,7 @@ func let_go(push := Vector3.ZERO) -> void:
 	if state == CLIMB or state == MANTLE:
 		_capsule.disabled = false
 		_ball.disabled = true
-		camera.position = Vector3(0, 1.65, 0)
+		_eye = Vector3(0, 1.65, 0)
 		velocity = push
 		_regrab = 0.35
 	state = WALK
@@ -282,7 +322,7 @@ func _climb(delta: float) -> void:
 				global_position += heave
 				break
 	# eyes a little further out than the body, so the stone does not fill the view
-	camera.position = camera.position.lerp(global_basis.inverse() * (normal * 0.55) + Vector3(0, 1.4, 0), clampf(8.0 * delta, 0.0, 1.0))
+	_eye = _eye.lerp(global_basis.inverse() * (normal * 0.55) + Vector3(0, 1.4, 0), clampf(8.0 * delta, 0.0, 1.0))
 
 	# the surface has become ground: stand up on it
 	if normal.y > 0.8:
@@ -314,7 +354,7 @@ func _mantle(delta: float) -> void:
 	# up first, then forward
 	global_position = Vector3(
 		lerpf(_mantle_from.x, _mantle_to.x, t * t), lerpf(_mantle_from.y, _mantle_to.y, sqrt(t)), lerpf(_mantle_from.z, _mantle_to.z, t * t))
-	camera.position = camera.position.lerp(Vector3(0, 1.65, 0), t)
+	_eye = _eye.lerp(Vector3(0, 1.65, 0), t)
 	if t >= 1.0:
 		let_go()
 		_regrab = 0.15
