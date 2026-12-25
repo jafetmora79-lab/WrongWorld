@@ -227,7 +227,7 @@ func _tell() -> void:
 				_show_keys([["Click", "pull"], ["E", "pour"]])
 		"clean":
 			at = _moss()
-			share = clampf(g.hand.clean_share(0, 0) / g.FIRST_TURN_CLEAN, 0.0, 1.0)
+			share = clampf(g.hand.clean_share(0, 0) / g.DONE_CLEAN, 0.0, 1.0)
 			if share > 0.4:
 				words = "Something glows purple under the moss. See what it is."
 		"ask":
@@ -237,22 +237,16 @@ func _tell() -> void:
 		"turn":
 			var chain: Dictionary = g.features.find("chain_r")
 			var clean: float = g.hand.clean_share(0, 0)
-			var cost: int = g.turn_cost(0)
-			share = minf(clean / g.FIRST_TURN_CLEAN, 1.0)
+			share = minf(clean / g.DONE_CLEAN, 1.0)
 			if not chain.is_empty() and not chain.done:
 				words = "Three signs hold his right hand. %d of 3 washed off." % g.features.washed_count(chain)
 				at = _sign(false)
 				share = g.features.washed_count(chain) / 3.0
 				_show_keys([["Hold click", "wash"]])
-			elif clean < g.FIRST_TURN_CLEAN:
-				words = "He cannot feel the wizard through this moss. %d%% cleaned, %d%% is enough." % [int(clean * 100.0), int(g.FIRST_TURN_CLEAN * 100.0)]
+			elif not g.finished[0][0]:
+				words = "Clean all of this side and the wizard can turn it over. %d%% done; the last scraps drop off by themselves." % int(clean * 100.0)
 				at = _moss()
 				_show_keys([["Click", "pull"]])
-			elif g.power < cost:
-				words = "The wizard needs %d power to reach him. You have %d. Feed the cauldrons." % [cost, g.power]
-				at = g.nearest_cauldron(g.player.position) + Vector3(0, 1.4, 0)
-				share = float(g.power) / cost
-				_show_keys([["E", "pour"]])
 			else:
 				words = "Go to the wizard and ask him to turn the hand over."
 				at = g.scenery.wizard.global_position + Vector3(0, 2.6, 0)

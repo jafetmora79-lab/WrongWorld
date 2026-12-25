@@ -22,6 +22,15 @@ const THINGS := {
 		["hat", "A squashed hat", "\"Day 13. They all think I was inside the hat. I have decided to let them.\""],
 		["book", "Osric's notebook", "\"Day 20. Slept on his chest. It goes up and down like a boat. He isn't wicked, you know. He is only tired.\""],
 		["letter", "A letter, never sent", "\"To whoever comes next: start with the hand, be gentle with the face. I have gone to see a mountain. O. P.\""],
+		# and out in the valley, for whoever goes and looks
+		["lantern", "A lantern, still warm", "\"Night 1. Slept behind a shop. The shopkeeper sings to his cat. He thinks nobody knows.\"", "I hear things at night, right behind this very shop."],
+		["whistle", "A tin whistle", "\"Day 14. Played for the horses by the hay cart. One of them walked out.\"", "Try the hay, at the east end of the square. Somebody used to sit there and play. Badly."],
+		["gnome", "A garden gnome", "\"Day 15. I did not take the gnome. The gnome came with me. He has a friend in every back garden.\"", "Look behind the houses on the north side of the street. Somebody is standing there who never moves."],
+		["yoyo", "A yo-yo", "\"Day 16. Lost it between the houses. It went down and it never came back up.\"", "The children lost something behind the south row of houses. It rolled."],
+		["umbrella", "A very brave umbrella", "\"Day 17. Stood at the end of the lane to say goodbye. Nobody came, but then nobody knew.\"", "Walk down the lane, past the last house, and look behind the tree."],
+		["spyglass", "A brass spyglass", "\"Day 18. Watched my own funeral from the west wood. Lovely sandwiches. I nearly went down for one.\"", "Something winks in the west wood when the sun is low. Go straight out from his hip, and look behind the trees."],
+		["bear", "A bear named Admiral", "\"Day 19. It is dark in the far wood, behind his feet. Admiral keeps watch. Admiral is not afraid.\"", "The far wood, away behind his feet. I would not go there alone. I would not go there at all."],
+		["crown", "A paper crown", "\"Day 21. The mushrooms in the east wood have made me their king. It is mostly paperwork.\"", "They say the mushrooms in the east wood once had a king."],
 	],
 	2: [
 		["flag", "A tattered little flag", "\"Claimed for Osric Pim! Day 1 of my quiet retirement on this nice, still hill.\""],
@@ -40,6 +49,9 @@ const PLACES := {
 	1: [["hand_r", 2906, 1], ["hand_l", 1736, 1], ["forearm_r", 1130, 1], ["forearm_l", 1814, 1], ["leg_r", 5028, 1], ["leg_l", 4316, 1], ["torso", 11910, 1], ["head", 14368, 0]],
 	2: [["leg_fr", 1606, 1], ["leg_fl", 784, 1], ["leg_br", 684, 1], ["leg_bl", 334, 1], ["shell_f", 3866, 0], ["shell_b", 8394, 0], ["head", 2934, 1]],
 }
+
+## And those that lie about in the valley, after the ones on him: where, in the open air.
+const VALLEY := {1: [Vector3(39.7, 0, -36.6), Vector3(69.3, 0, -97.7), Vector3(-26.7, 0, -128.5), Vector3(21.0, 0, -103.6), Vector3(25.8, 0, -167.4), Vector3(-125.8, 0, 42.7), Vector3(-72.6, 0, 182.9), Vector3(115.7, 0, 98.3)]}
 
 static func build(shape: String) -> Node3D:
 	var kit := Kit.new(shape.hash())
@@ -142,6 +154,101 @@ static func build(shape: String) -> Node3D:
 			for n in 5:
 				var a := n * TAU / 5.0 + PI * 0.5
 				kit.triangle(Vector3(cos(a) * 0.075, 0.10 + sin(a) * 0.075, 0.016), Vector3(cos(a + 2.2) * 0.03, 0.10 + sin(a + 2.2) * 0.03, 0.016), Vector3(cos(a - 2.2) * 0.03, 0.10 + sin(a - 2.2) * 0.03, 0.016), Color("fff0b0"))
+		"lantern":
+			kit.turned([Vector2(0, 0), Vector2(0.10, 0.0), Vector2(0.11, 0.02), Vector2(0.10, 0.05), Vector2(0, 0.05)], 14, Transform3D(), IRON)
+			kit.turned([Vector2(0.07, 0.05), Vector2(0.085, 0.13), Vector2(0.065, 0.21)], 14, Transform3D(), Color("ffe08a"))
+			kit.ball(Vector3(0.03, 0.06, 0.03), Vector3(0, 0.12, 0), Color("ffb030"), 10)
+			for n in 4:
+				var a := n * TAU / 4.0 + 0.4
+				kit.beam(Vector3(cos(a) * 0.095, 0.04, sin(a) * 0.095), Vector3(cos(a) * 0.075, 0.22, sin(a) * 0.075), 0.012, IRON)
+			kit.turned([Vector2(0.105, 0.21), Vector2(0.09, 0.235), Vector2(0.03, 0.28), Vector2(0.03, 0.30), Vector2(0, 0.305)], 14, Transform3D(), IRON)
+			kit.tube([Vector3(-0.09, 0.22, 0), Vector3(-0.10, 0.32, 0), Vector3(0, 0.40, 0), Vector3(0.10, 0.32, 0), Vector3(0.09, 0.22, 0)], [0.008, 0.008, 0.012, 0.008, 0.008], 6, BRASS)
+		"whistle":
+			kit.tube([Vector3(-0.2, 0.03, 0), Vector3(-0.1, 0.03, 0), Vector3(0.2, 0.03, 0)], [0.022, 0.026, 0.021], 12, Color("c9ccd2"))
+			kit.tube([Vector3(-0.205, 0.03, 0), Vector3(-0.13, 0.03, 0)], [0.018, 0.031], 12, RED)
+			for n in 6:
+				kit.ball(Vector3(0.009, 0.004, 0.009), Vector3(-0.05 + n * 0.04, 0.0535, 0), Color("2a2420"), 8)
+			kit.box(Vector3(0.022, 0.006, 0.02), Kit.put(Vector3(-0.105, 0.056, 0)), Color("2a2420"), true)
+			kit.tube([Vector3(0.18, 0.03, 0.02), Vector3(0.22, 0.02, 0.06), Vector3(0.18, 0.01, 0.10)], [0.005, 0.005, 0.005], 5, BLUE)
+		"gnome":
+			kit.turned([Vector2(0, 0), Vector2(0.09, 0.0), Vector2(0.10, 0.03), Vector2(0.075, 0.16), Vector2(0, 0.18)], 14, Transform3D(), BLUE)
+			kit.turned([Vector2(0.099, 0.055), Vector2(0.106, 0.065), Vector2(0.097, 0.08)], 14, Transform3D(), Color("5a3a24"))
+			kit.box(Vector3(0.035, 0.03, 0.012), Kit.put(Vector3(0, 0.067, 0.102)), BRASS, true)
+			for x in [-1.0, 1.0]:
+				kit.ball(Vector3(0.04, 0.025, 0.06), Vector3(x * 0.045, 0.018, 0.075), Color("4a3020"), 10)
+				kit.tube([Vector3(x * 0.075, 0.15, 0), Vector3(x * 0.12, 0.11, 0.03), Vector3(x * 0.07, 0.095, 0.085)], [0.028, 0.028, 0.024], 8, BLUE)
+				kit.ball(Vector3.ONE * 0.024, Vector3(x * 0.055, 0.095, 0.095), Color("e8b48c"), 9)
+				kit.ball(Vector3.ONE * 0.010, Vector3(x * 0.027, 0.225, 0.066), Color("1b1512"), 8)
+			kit.ball(Vector3(0.072, 0.07, 0.07), Vector3(0, 0.21, 0), Color("e8b48c"), 14)
+			kit.ball(Vector3(0.022, 0.020, 0.024), Vector3(0, 0.205, 0.075), Color("e0906a"), 9)
+			kit.ball(Vector3(0.065, 0.075, 0.04), Vector3(0, 0.155, 0.055), Color("f4efe2"), 12)
+			kit.turned([Vector2(0.082, 0.24), Vector2(0.084, 0.255), Vector2(0.05, 0.34), Vector2(0.018, 0.43), Vector2(0, 0.45)], 14, Transform3D(), RED)
+		"yoyo":
+			for z in [-1.0, 1.0]:
+				kit.turned([Vector2(0, 0.0), Vector2(0.04, 0.0), Vector2(0.115, 0.02), Vector2(0.12, 0.035), Vector2(0.10, 0.05), Vector2(0, 0.055)], 20, Kit.put(Vector3(0, 0.12, z * 0.008), Vector3(z * PI * 0.5, 0, 0)), RED)
+				kit.turned([Vector2(0.05, 0.053), Vector2(0.045, 0.06), Vector2(0, 0.06)], 16, Kit.put(Vector3(0, 0.12, z * 0.008), Vector3(z * PI * 0.5, 0, 0)), Color("ffd23c"))
+			kit.tube([Vector3(0.02, 0.23, 0), Vector3(0.05, 0.32, 0.02), Vector3(0.02, 0.40, 0), Vector3(0.05, 0.43, 0), Vector3(0.07, 0.40, 0), Vector3(0.03, 0.39, 0)], [0.006, 0.006, 0.006, 0.006, 0.006, 0.006], 5, PAPER)
+		"umbrella":
+			kit.beam(Vector3(0, 0.06, 0), Vector3(0, 0.44, 0), 0.014, WOOD)
+			kit.tube([Vector3(0, 0.08, 0), Vector3(0, 0.03, 0), Vector3(0.03, 0.0, 0), Vector3(0.06, 0.03, 0)], [0.012, 0.013, 0.013, 0.011], 7, WOOD)
+			for n in 8:
+				var a := n * TAU / 8.0
+				var b := (n + 1) * TAU / 8.0
+				var p := Vector3(cos(a) * 0.21, 0.27, sin(a) * 0.21)
+				var q := Vector3(cos(b) * 0.21, 0.27, sin(b) * 0.21)
+				var r := Vector3(cos(a) * 0.12, 0.38, sin(a) * 0.12)
+				var s := Vector3(cos(b) * 0.12, 0.38, sin(b) * 0.12)
+				var top := Vector3(0, 0.425, 0)
+				var tint: Color = Color("e8743c") if n % 2 == 0 else Color("f4dca0")
+				kit.quad(p, q, s, r, tint)
+				kit.quad(q, p, r, s, tint.darkened(0.25))
+				kit.triangle(r, s, top, tint)
+				kit.triangle(s, r, top, tint.darkened(0.25))
+				kit.ball(Vector3.ONE * 0.008, p, BRASS, 6)
+			kit.box(Vector3(0.05, 0.05, 0.006), Kit.put(Vector3(0.13, 0.355, 0.09), Vector3(-0.6, 0.95, 0.2)), BLUE, true)
+		"spyglass":
+			for part in [[Vector3(-0.2, 0.05, 0), Vector3(-0.04, 0.05, 0), 0.034, BRASS], [Vector3(-0.05, 0.05, 0), Vector3(0.09, 0.05, 0), 0.042, Color("7a4028")], [Vector3(0.08, 0.05, 0), Vector3(0.21, 0.05, 0), 0.051, BRASS]]:
+				kit.tube([part[0], part[1]], [part[2], part[2]], 14, part[3])
+				for end in 2:
+					var at: Vector3 = part[end]
+					kit.tube([at - Vector3(0.008, 0, 0), at + Vector3(0.008, 0, 0)], [part[2] + 0.006, part[2] + 0.006], 14, BRASS.lightened(0.15))
+			kit.ball(Vector3(0.008, 0.046, 0.046), Vector3(0.216, 0.05, 0), Color("bfe6ff"), 14)
+			kit.ball(Vector3(0.008, 0.028, 0.028), Vector3(-0.206, 0.05, 0), Color("2a3038"), 12)
+		"bear":
+			var fur := Color("a8713e")
+			kit.ball(Vector3(0.10, 0.11, 0.085), Vector3(0, 0.12, 0), fur, 16)
+			kit.ball(Vector3(0.062, 0.075, 0.03), Vector3(0, 0.12, 0.066), fur.lightened(0.25), 12)
+			kit.ball(Vector3(0.088, 0.082, 0.08), Vector3(0, 0.28, 0), fur, 16)
+			kit.ball(Vector3(0.042, 0.034, 0.035), Vector3(0, 0.262, 0.072), fur.lightened(0.3), 12)
+			kit.ball(Vector3(0.015, 0.011, 0.010), Vector3(0, 0.277, 0.105), Color("1b1512"), 9)
+			for x in [-1.0, 1.0]:
+				kit.ball(Vector3(0.032, 0.032, 0.018), Vector3(x * 0.065, 0.35, 0), fur, 10)
+				kit.ball(Vector3(0.018, 0.018, 0.010), Vector3(x * 0.065, 0.35, 0.014), fur.lightened(0.3), 9)
+				kit.ball(Vector3(0.035, 0.07, 0.035), Vector3(x * 0.115, 0.15, 0.03), fur, 11)
+				kit.ball(Vector3(0.042, 0.042, 0.075), Vector3(x * 0.075, 0.042, 0.075), fur, 11)
+				kit.ball(Vector3(0.026, 0.028, 0.006), Vector3(x * 0.075, 0.042, 0.148), fur.lightened(0.3), 9)
+			kit.ball(Vector3.ONE * 0.012, Vector3(-0.032, 0.30, 0.073), Color("1b1512"), 9)
+			kit.box(Vector3(0.05, 0.036, 0.006), Kit.put(Vector3(0.034, 0.302, 0.077), Vector3(0, 0.2, 0.1)), Color("2a2420"), true)
+			kit.beam(Vector3(0.05, 0.318, 0.074), Vector3(-0.06, 0.355, 0.045), 0.006, Color("2a2420"))
+			kit.turned([Vector2(0.066, 0.36), Vector2(0.075, 0.365), Vector2(0.05, 0.40), Vector2(0, 0.415)], 14, Transform3D(), BLUE, Vector2(1.15, 0.7))
+			kit.ball(Vector3(0.014, 0.014, 0.005), Vector3(0, 0.385, 0.052), BRASS, 8)
+		"crown":
+			for n in 9:
+				var a := n * TAU / 9.0
+				var b := (n + 1) * TAU / 9.0
+				var p := Vector3(cos(a), 0, sin(a))
+				var q := Vector3(cos(b), 0, sin(b))
+				var m := (p + q).normalized()
+				var gold := Color("f6cf4a") if n % 2 == 0 else Color("f0c238")
+				for flip in 2:
+					var r := 0.155 - flip * 0.004
+					var u := p if flip == 0 else q
+					var v := q if flip == 0 else p
+					var c := gold.darkened(0.25 * flip)
+					kit.quad(v * r, u * r, u * (r + 0.01) + Vector3(0, 0.12, 0), v * (r + 0.01) + Vector3(0, 0.12, 0), c)
+					kit.triangle(v * (r + 0.01) + Vector3(0, 0.12, 0), u * (r + 0.01) + Vector3(0, 0.12, 0), m * (r + 0.02) + Vector3(0, 0.23, 0), c)
+				kit.ball(Vector3.ONE * 0.016, m * 0.176 + Vector3(0, 0.232, 0), [RED, BLUE, Color("5f8a34")][n % 3], 8)
+				kit.ball(Vector3.ONE * 0.014, m * 0.158 + Vector3(0, 0.06, 0), [Color("5f8a34"), RED, BLUE][n % 3], 8)
 		"duck":
 			var yellow := Color("ffd23c")
 			kit.ball(Vector3(0.13, 0.095, 0.17), Vector3(0, 0.07, 0), yellow, 16)

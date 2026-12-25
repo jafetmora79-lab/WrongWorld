@@ -27,7 +27,7 @@ Short, hands-on incremental games where you start a job by hand and end up with 
 | The curse | An evil wizard filled him with cursed moss and he fell into a deep sleep. |
 | The problem | No one dares clean him after the last attempt. |
 | The plan | Clean him. The town wizard (the magician) provides cauldrons that turn moss into magic. |
-| The middle | With enough power, the wizard reaches him in his sleep and asks him to try as hard as he can to turn a limb. |
+| The middle | When a side is clean, the wizard reaches him in his sleep and asks him to try as hard as he can to turn a limb. |
 | The end | The last of the curse comes off, the magic wakes him, and the town has its guardian back. |
 
 ### Characters
@@ -37,13 +37,13 @@ Short, hands-on incremental games where you start a job by hand and end up with 
 - **Bodkin the hunchback** (`slice/keeper.gd`) keeps the workshop and sells the upgrades. He was handsome once. The magic you pay goes into the jar on his bench, which fills as you buy; when it is full he means to be beautiful again. **Still to come:** that spell (`bought_share()` reaches 1.0 and he says "It is full").
 - **The townsfolk** (`slice/folk.gd`): 14 different people who walk, talk, sweep, hoe, sit, play and wave. Everyone, wizard and Bodkin included, is one jointed body cut and dressed by `slice/figure.gd`.
 - **The evil wizard** (`Wizard.EVIL`): tall, gaunt and grey, red-eyed, with an iron crown, horns, a spiked collar and a torn cloak. Seen in the opening film, face first, with his gargoyles round him.
-- **The gargoyles** (`slice/gargoyle.gd`, `slice/raid.gd`) raid the town while the giant sleeps. A bell tolls, 2 to 6 fly in over the mountains, tear at roofs, chase people indoors and take a hen, for about a minute. You cannot stop them. The first comes about 3 minutes after the first steps, then every 4 to 8 minutes: the more of him is clean, the fewer come and the longer they stay away. Awake, he ends it for good. They never touch magic, power, moss or progress, and nothing about them is saved. Roofs get boarded up, later mended; the hen is replaced.
+- **The gargoyles** (`slice/gargoyle.gd`, `slice/raid.gd`) raid the town while the giant sleeps. A bell tolls, 2 to 6 fly in over the mountains, tear at roofs, chase people indoors and take a hen, for about a minute. You cannot stop them. The first comes about 3 minutes after the first steps, then every 4 to 8 minutes: the more of him is clean, the fewer come and the longer they stay away. Awake, he ends it for good. They never touch magic, moss or progress, and nothing about them is saved. Roofs get boarded up, later mended; the hen is replaced.
 - **Button** (`slice/cat.gd`): Bodkin's silver tabby.
 - **The dragon** (built): the evil wizard's last creature comes as the giant is woken, and he deals with it. See "The dragon and the waking".
 - **The town:** the reason it matters. Seen near his feet.
 
 ## The loop
-Pull moss → fill your bag → pour it into a cauldron with `E` → get **magic** and **power** → buy something → reach and clean more → ask the wizard to turn a part → fresh coat → repeat.
+Pull moss → fill your bag → pour it into a cauldron with `E` → get **magic** → buy something → reach and clean more → ask the wizard to turn a part → fresh coat → repeat.
 
 - **Magic** buys everything in the workshop.
 - **Power** is what the wizard uses. Tools never spend it, so shopping can never block the story.
@@ -56,7 +56,8 @@ An ancient stone golem about 150 m long, asleep on his back and partly sunk into
 - Nothing cuts: the view glides to where you watch (`slice/glide.gd`), the boards on screen give way, and shaking is smooth waves, never random. A slow frame holds the picture; it never leaps ahead.
 - His shoulders are one stone with his head, so his head only ever nods a little.
 - A part rolls about the middle of its joint, so the joint never comes apart. Feet stay as they lie. Stones, earth and dust fall from him while he moves.
-- The wizard asks him to turn a part. The first turn needs most of the side clean and costs power; **turning back is always free**.
+- The wizard asks him to turn a part. All of the side facing up has to be clean and its signs washed off; it costs nothing. A part that has turned before can turn again as often as you like. When there is a choice, he asks: a board shows the guardian as he lies, grey, with what can move in its own colours (`slice/chooser.gd`). Parts are named by the side that is up: "Left arm, face down".
+- **What you can see you can clean**, whichever side it belongs to. Only moss lying against the ground waits for the turn.
 - A side that is nearly clean sheds its last scraps by itself.
 
 ## Look and sound
@@ -79,7 +80,7 @@ You begin able to walk, hop and pick one patch at a time into a 50 moss pouch. R
 | Track | Steps |
 |---|---|
 | Items | bare hands, gardening gloves, hand scraper, wide scraper, stone brush, rotary brush, enchanted rotary brush, moss vacuum, cyclone vacuum, pressure sprayer, enchanted pressure sprayer, wind staff, ancient cleansing staff; on the mountain runed scraper, sun staff, star sprayer |
-| Abilities | potions: Sprint I/II, Quick Hands I/II, Light Feet, Climbing I/II/III, High Jump, Nimble Fingers, Spider, Gliding, Wind Runner, Floating, Rhythm I to III, Thunderclap I to IV, Clover I/II, and the mountain ones. The Grappling Hook hangs with the items. |
+| Abilities | potions: Sprint I/II, Quick Hands I/II, Light Feet, High Jump, Nimble Fingers, Gliding, Wind Runner, Floating, Rhythm I to III, Thunderclap I to IV, Clover I/II, and the mountain ones. Magic Sticky Boots I/II/III (climbing, hands free), Spider Laces (hang anywhere), Lizard Soles. The boots hold up to sixty degrees past upright and stay stuck rather than drop you. The Grappling Hook hangs with the items. |
 | Bags | pouch 50, cloth bag 200, leather 500, reinforced 1,200, enchanted 2,500, bottomless sack 6,000, compression 15,000, cauldron spice I to V, portable cauldron, magical connection |
 | Pixies | first pixie, two companions, courier, swarm, greater pixies, swarm of ten; mitts I to V (bigger handfuls), wings I to III (faster) |
 
@@ -177,7 +178,10 @@ No prestige reset, no respawning moss, one currency.
   elbow are worn round, down to a mossed boulder between them, so nothing juts out whichever
   way up they lie. The inside of the forearm used to be cut off with the torso; it belongs to
   the arm since save cut "3", and older saves are carried over (`moss_points2.json`).
-- **What Osric left** (`slice/trinkets.gd`): one thing in each part, 15 in all,
+- **The moss you see is the moss you get** (`slice/pieces.gd`): one flying piece for each unit that goes in the bag (bigger pieces for huge bites). Over bare stone nothing flies.
+- **Signs lie whole** (`slice/anchors.gd`): each was placed once by a script that checks all of its round lies on open stone.
+- **Loading** (`assets/make_loading.py`, `tools_web.py`): the valley, the title, a bar and tips; the same picture opens the Windows build; the sleeping face is the icon.
+- **What Osric left** (`slice/trinkets.gd`): one thing in each part (8 on the forest guardian, 7 on the mountain) and 8 more out in the valley round the first: behind the shop, in the town, down the lane, deep in the woods. A found thing opens in a window (`slice/reading.gd`) you close yourself; Bodkin takes it at his counter, says himself what he thinks, and hints at the next. 23 in all,
   telling what became of the last cleaner. It is wedged between his fingers or in a crease, on the
   side that comes up last, so the first is found after the first turn (`Trinkets.PLACES`). You see
   its shape under a coat of moss (`slice/relic.gd`): clean that off, press E to take it, and bring it
@@ -199,7 +203,7 @@ No prestige reset, no respawning moss, one currency.
 - The head has a quiet-tool bonus, not a noise meter.
 - Scale stays at 150 m; 250 to 350 m was not adopted.
 - Frame rate on real hardware is unmeasured here; Settings > Show frame rate tells it.
-- **Sixty a second** (`slice/pace.gd`): judges every 40 pictures and, when slow, draws the world less sharply, then with fewer shadows and shells; comes back when there is time to spare. Boards stay sharp. `Always smooth` turns it off.
+- **Sixty a second** (`slice/pace.gd`): judges every 40 pictures and, when slow, draws fewer shadows and shells first and only then a little less sharply (never under 72%); comes back when there is time to spare. Boards stay sharp. `Always smooth` turns it off.
 - **The mouse** (`slice/climber.gd`, `_watch_mouse` in `slice/main.gd`): slow pictures add movements up, so a big one is honest unless no hand could make it. If the browser refuses to lock the mouse, moving it (or resting it at the edge) looks around all the same.
 - The eyes glide between physics steps (`climber.gd _process`); nothing else may set the player camera's position.
 
@@ -219,7 +223,7 @@ the moon sponge. Without the sponge a sign cannot be washed.
 
 ## Screen and prices
 - `slice/look.gd` holds every font, colour and shape; `hud.gd` is the play screen, `shop.gd` the workshop. Change the look there, never in the screens.
-- The play screen is one system: one dark leather board, three sizes of words (`BIG`, `WORD`, `SMALL`; nothing smaller than 16), one size of tile. Gold means "this one" or "you can have it now". Parchment is only for what people say and what you find. What is no use now is hidden: power shows near the wizard or when a part can turn, what to do fades after nine seconds (H brings it back), the next upgrade waits until the first steps are over.
+- The play screen is one system: one dark leather board, three sizes of words (`BIG`, `WORD`, `SMALL`; nothing smaller than 16), one size of tile. Gold means "this one" or "you can have it now". Parchment is only for what people say and what you find. What is no use now is hidden: what to do fades after nine seconds (H brings it back), the next upgrade waits until the first steps are over.
 - Fonts: Fredoka (titles, buttons, the logo) and Nunito (everything else), under the Open Font License (`assets/fonts/`).
 - Prices live in `tools/balance.py` and are written into `upgrades.gd` with `--write`. A price never falls along the list, so every shop list runs from cheap to dear.
 - The cauldron is the Meshy model made ready by `assets/prep_cauldron.py`; the brew is made in `slice/brew.gd`.
@@ -238,7 +242,7 @@ the moon sponge. Without the sponge a sign cannot be washed.
 - **What you carry:** the top left shows the cauldron with your magic, and under it the very sack or backpack you own. Moss wells up in it in five steps from empty to full, and pushes up the flap of a backpack. Once moss turns to magic by itself there is no bag to show. No bottles or jars: moss goes in sacks and packs, magic in the cauldron.
 - **Pictures:** `assets/make_pictures.py` renders every item, the cauldron and the filling bags from the 3D models. The bare hands are the player's own (`assets/make_hands_picture.py`).
 - **Days:** a full day takes 15 minutes. The night is bright blue moonlight with a lamp of your own, town lamps, lit windows, fireflies and faintly glowing moss, never too dark to clean by. "Always day" turns nights off. He always wakes at sunrise.
-- **Music:** one lullaby in four settings (title, day, night, raid), written for the game by `assets/make_music.py`, with quiet stretches between pieces.
+- **Music:** one lullaby in four settings (title, day, night, raid), written for the game by `assets/make_music.py`, one piece flowing into the next: there is never a silence.
 
 ## Bodkin's counter (as built)
 E at the stand locks the view on his counter (`slice/counter.gd`). On his left are four kinds: **Items** he takes off the rack behind him (`slice/rack.gd`; what you buy leaves its place empty), **Abilities** are potions he sets down, **Bags** and **Pixies** (in jars) come up from under the counter. The chosen thing turns in the air while he rubs his hands and looks from it to you. Every ware is made in `slice/wares.gd`. Tab is still the quick list, anywhere.

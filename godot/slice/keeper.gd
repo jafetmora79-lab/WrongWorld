@@ -201,6 +201,14 @@ func bring(how: String, group: int, poor: bool) -> void:
 	var lines: Array = POOR if poor and randf() < 0.5 else SHOWS[group]
 	_say(lines[randi() % lines.size()], 2.4)
 
+## You have brought him something of Osric's: he is delighted, and says so himself.
+## Gives back how many seconds he goes on about it.
+func thank(words: String) -> float:
+	var long := maxf(6.2, 1.5 + words.length() * 0.055)
+	_joy = 1.4
+	_say(words, long)
+	return long
+
 ## Where you are looking from.
 func _eyes() -> Vector3:
 	var camera := get_viewport().get_camera_3d() if visiting else null

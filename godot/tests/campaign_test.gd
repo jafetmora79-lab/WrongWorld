@@ -60,7 +60,7 @@ func finish(a: int) -> void:
 			complete(f)
 
 func turn(a: int) -> void:
-	game.power = maxi(game.power, game.turn_cost(a))
+	check(game.can_move(a), "%s may be turned" % game.hand.AREAS[a].name)
 	game.turn(a)
 	await turned(20)
 
@@ -232,7 +232,7 @@ func run() -> void:
 	# a save from before this update keeps its progress
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("user://campaign_test.json"))
 	var land: Dictionary = data.lands["1"]
-	for key in ["tool", "owned", "workshop", "magic", "power", "sack"]:
+	for key in ["tool", "owned", "workshop", "magic", "sack"]:
 		land[key] = data[key]
 	land.version = 3
 	land.found = []

@@ -214,7 +214,7 @@ func work() -> void:
 		dry = dry + 1 if game.sack + game.magic - before < 0.5 else 0
 	mouse(false)
 	if OS.get_environment("WHY") != "" and frames < 18000:
-		print("PICKED %d, bag %d, total %d" % [picks, int(game.sack), game.power])
+		print("PICKED %d, bag %d, total %d" % [picks, int(game.sack), game.magic])
 	if picks < 3 or dry >= 6:
 		skipped[spot.id] = true
 
@@ -304,8 +304,8 @@ func run() -> void:
 		else:
 			await work()
 		if minutes() >= mark:
-			print("AT %4.1f min: %d magic earned, %d deposits, walking %d%% of the time" % [mark, game.power, deposits, 100 * travel_frames / maxi(frames, 1)])
+			print("AT %4.1f min: %d magic earned, %d deposits, walking %d%% of the time" % [mark, game.magic, deposits, 100 * travel_frames / maxi(frames, 1)])
 			mark += 5.0
 	print("climbing trips %d, highest tool %d" % [climbs, game.tool])
-	print("END %.1f min, %d of %d planned, %d magic earned, walking %d%%" % [minutes(), plan_at, PLAN.size(), game.power, 100 * travel_frames / maxi(frames, 1)])
+	print("END %.1f min, %d of %d planned, %d magic earned, walking %d%%" % [minutes(), plan_at, PLAN.size(), game.magic, 100 * travel_frames / maxi(frames, 1)])
 	quit()

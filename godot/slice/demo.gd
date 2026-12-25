@@ -8,7 +8,7 @@ extends Node
 ## Y  puts all the moss back on
 ## F  fills your bag, to pour it
 ##
-## G  +5,000 magic and power      U  own every upgrade sold here
+## G  +5,000 magic                U  own every upgrade sold here
 ## K  finish the moss on the area you are working on
 ## L  finish that area's secrets  J  wake him and go to the other guardian
 ## I  a new game from the opening film, in a save of its own; reload the page to
@@ -64,7 +64,7 @@ func _begin() -> void:
 			if row.get("land", 1) == 1 and not row.id in ["connection", "courier"]:
 				owned.append(row.id)
 	_write({"version": 4, "guardian": 1, "tool": 2, "owned": owned, "workshop": true, "sponge": true, "beautiful": false, "tutorial": -1,
-		"magic": 20000, "power": 20000, "sack": 0.0, "hour": game.day.MORNING, "lands": {"1": _untouched()}})
+		"magic": 20000, "sack": 0.0, "hour": game.day.MORNING, "lands": {"1": _untouched()}})
 
 ## How a guardian lies before anyone has touched him.
 func _untouched() -> Dictionary:
@@ -180,7 +180,6 @@ func fill_bag() -> void:
 
 func grant() -> void:
 	game.magic += 5000
-	game.power += 5000
 	game.say("+5000 magic", 1.5)
 
 func own_all() -> void:

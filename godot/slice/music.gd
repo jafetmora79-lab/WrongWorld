@@ -1,17 +1,15 @@
 extends Node
-## Plays the right piece for the moment and slides from one to the next. By day
-## and by night a piece plays once and then the valley has a while to itself.
+## Plays the right piece for the moment and slides from one to the next. There is
+## always music: as a piece nears its end the next one is already coming in.
 
 const PIECES := ["title", "day", "night", "raid", "spell", "dragon"]
 const SLIDE := 3.0               # seconds from one piece to the next
-const REST := Vector2(35.0, 70.0)
 
 var game: Node
 var piece := ""                  # what the moment asks for
-var playing := ""                # what is heard (empty while it rests)
+var playing := ""                # what is heard
 var _streams := {}
 var _voices: Array = []          # {player, loud, to, left}
-var _rest := 0.0
 var _turns := 0
 
 func setup(owner_game: Node) -> void:
@@ -43,13 +41,7 @@ func _process(delta: float) -> void:
 	var want := wanted()
 	if want != piece:
 		piece = want
-		_rest = 0.0
 		_start(want)
-	elif playing == "":
-		_rest -= delta
-		if _rest <= 0.0:
-			_turns += 1
-			_start("title" if want == "day" and _turns % 3 == 2 else want)   # now and then the full tune
 	for voice: Dictionary in _voices:
 		var player: AudioStreamPlayer = voice.player
 		if not player.playing:
@@ -58,9 +50,9 @@ func _process(delta: float) -> void:
 		player.volume_db = linear_to_db(maxf(sin(voice.loud * PI / 2.0), 0.0001))
 		voice.left -= delta
 		if voice.to > 0.0 and voice.left < SLIDE and piece in ["day", "night"]:
-			voice.to = 0.0
+			_turns += 1
 			playing = ""
-			_rest = randf_range(REST.x, REST.y)
+			_start("title" if piece == "day" and _turns % 3 == 2 else piece)   # now and then the full tune
 		if voice.loud <= 0.0 and voice.to <= 0.0:
 			player.stop()
 

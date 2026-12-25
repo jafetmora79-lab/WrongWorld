@@ -84,7 +84,13 @@ func _under_shell(at: Vector3) -> bool:
 
 ## Nothing can be worked while it is still hidden under the shell.
 func reachable(world: Vector3, normal: Vector3) -> bool:
-	return world.y > 0.2 and normal.y > -0.45 and not _under_shell(world - Vector3(0, _rise, 0))
+	return world.y > 0.2 and normal.y > -0.45 and in_sight(world)
+
+func in_sight(world: Vector3) -> bool:
+	return not _under_shell(world - Vector3(0, _rise, 0))
+
+func lies(a: int, side: int) -> String:
+	return "" if AREAS[a].turns == "" else ["drawn in", "stretched out"][side]
 
 # ---------- saves from before he had this shape ----------
 
@@ -220,6 +226,8 @@ func turn_requires(_a: int) -> Array:
 
 func turn_words(a: int) -> Array:
 	var what: String = "head" if a == HEAD else AREAS[a].name.to_lower()
+	if settled_side(a) == 1:
+		return ["Ask the wizard to let him draw in his %s" % what, "Wizard: \"Rest, old mountain. Draw in your %s...\"" % what, "He has drawn in his %s." % what]
 	return ["Ask the wizard to coax out his %s" % what, "Wizard: \"Stretch, old mountain. Show me your %s...\"" % what,
 		"His %s has come out. More of him to clean!" % what]
 

@@ -189,7 +189,12 @@ func music() -> void:
 	for voice: Dictionary in m._voices:
 		voice.left = 1.0
 	await wait(100)
-	check(m.playing == "" and m._rest > 10.0, "after a piece the valley is quiet for a while")
-	m._rest = 0.1
-	await wait(5)
-	check(m.playing != "", "and then it plays again")
+	check(m.playing != "" and m._voices.any(func(v): return v.to > 0.0 and v.left > 20.0), "as one piece ends the next is already playing")
+	var quiet := 0
+	for n in 60 * 5:                             # through the change there is never a silence
+		await process_frame
+		var loud := 0.0
+		for voice: Dictionary in m._voices:
+			loud += voice.loud
+		quiet += int(loud < 0.35)
+	check(quiet == 0, "with never a gap between them (%d pictures)" % quiet)

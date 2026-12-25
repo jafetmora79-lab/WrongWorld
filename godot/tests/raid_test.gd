@@ -47,7 +47,7 @@ func gargoyles() -> void:
 	var raid: Node3D = game.raid
 	var folk: Array = game.scenery.town.folk
 	var before: Array = folk.map(func(one): return one.mood)
-	var had := [game.magic, game.power, game.sack, game.hand.overall()]
+	var had := [game.magic, game.sack, game.hand.overall()]
 	var at: Vector3 = game.player.position
 	game.player.position = Vector3(52, 0.2, -84)
 	check(raid.strength() > 4, "while he is covered, %d come" % raid.strength())
@@ -65,7 +65,7 @@ func gargoyles() -> void:
 	check(raid.torn > 0 and raid._holes.size() == raid.torn, "%d roofs are torn" % raid.torn)
 	check(carried and raid.stolen.size() == 1 and not raid.stolen[0].visible, "one takes a hen")
 	check(not raid.active and raid.flock.is_empty(), "then they fly off")
-	check([game.magic, game.power, game.sack, game.hand.overall()] == had, "and nothing of yours is touched")
+	check([game.magic, game.sack, game.hand.overall()] == had, "and nothing of yours is touched")
 	await wait(20 * 50)
 	var after: Array = folk.map(func(one): return one.mood)
 	check(after == before and folk.all(func(one): return one.visible), "the people come out and go on with their day")

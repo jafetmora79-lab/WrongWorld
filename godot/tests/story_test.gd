@@ -138,7 +138,10 @@ func run() -> void:
 	check(not game.sponge_known and "Wizard" in game._message.text, "he thinks about it")
 	await press(KEY_E)
 	await press(KEY_E)
-	check(game.sponge_known and game.surprise._show != null, "and gives you his moon sponge")
+	check(game.sponge_known and game.reading.on, "and gives you his moon sponge, in a window")
+	await wait(30)
+	await press(KEY_E)
+	check(not game.reading.on and not game.player.frozen, "which E closes")
 	await step("wash")
 	for p: Dictionary in chain.points:
 		p.open = true
@@ -153,11 +156,9 @@ func run() -> void:
 			break
 		if part.has[i] and part.side[i] == 0:
 			game.hand.scrape(part.node.global_transform * part.vertices[i], 1.2, part.node.global_transform.basis * part.normals[i])
-	game.power = 0
-	await wait(30)
-	check("power" in game.tutorial._text.text, "it says what the wizard needs")
-	game.power = 5000
-	await wait(30)
+	check("Clean all" in game.tutorial._text.text, "it says all of this side has to be clean")
+	game.hand.shed(0, 0)
+	await wait(60)
 	check(game.tutorial.marker.at.distance_to(game.scenery.wizard.global_position) < 4.0, "then it points to the wizard")
 	game.player.position = game.scenery.wizard.global_position + Vector3(2, 0, 0)
 	await wait(3)

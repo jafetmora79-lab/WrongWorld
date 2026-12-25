@@ -43,12 +43,13 @@ const Air := preload("res://slice/air.gd")
 const Alive := preload("res://slice/alive.gd")
 const Day := preload("res://slice/day.gd")
 const Music := preload("res://slice/music.gd")
+const Chooser := preload("res://slice/chooser.gd")
+const Pieces := preload("res://slice/pieces.gd")
+const Reading := preload("res://slice/reading.gd")
 const SAVE := "user://dont_wake_him.json"
 
 const TOOLS := Upgrades.EQUIPMENT
-const FIRST_TURN_CLEAN := 0.7
 const DONE_CLEAN := 0.90          # past this the last scraps drop off
-const TURN_PRICE := 0.25          # of the moss on the side facing up
 const TURN_SECONDS := 7.0          # how long his words stay up
 const LAND_SHAKE := 1.1
 const RUNE_AFTER := 1            # restored areas before cauldrons can carry you
@@ -65,6 +66,9 @@ var sfx: Node
 var cleaning := Cleaning.new()
 var pixies := Pixies.new()
 var shop := Shop.new()
+var chooser := Chooser.new()      # which part shall he move?
+var pieces := Pieces.new()        # the moss you see flying to your bag
+var reading := Reading.new()      # a found thing, held up in a window until you close it
 var quake := Quake.new()
 var features := Features.new()
 var village := Village.new()
@@ -88,13 +92,13 @@ const SIGN_TALK := [
 
 var tool := 0
 var magic := 0
-var power := 0
 var sack := 0.0                   # moss carried, in units
 var piles: Array = []             # {at, count, node}
 var finished: Array = []          # per area: [side 0 done, side 1 done]
 var restored := 0                 # areas finished
 var awake := false
 var turning := -1                 # which area is moving
+var _turn_words := []
 var turn_time := 0.0              # below 0 you are still on your way to watch
 var glide := Glide.new()
 var _thudded := false
@@ -221,6 +225,10 @@ func _ready() -> void:
 	add_child(raid)
 	raid.setup(self)
 	raid.on = autosave
+	add_child(pieces)
+	pieces.setup(self)
+	add_child(reading)
+	reading.setup(self)
 	add_child(surprise)
 	surprise.setup(self)
 	surprise.on = autosave
@@ -358,12 +366,26 @@ func _unhandled_input(event: InputEvent) -> void:
 			_ask_time = maxf(_ask_time, 0.0)
 			intro.begin()
 		return
-	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_M and not shop.visible:
+	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_M and not shop.visible and not chooser.visible and not reading.on:
 		overview.toggle()
 		return
 	if shop.visible:
 		if event is InputEventKey and event.pressed and not event.echo:
 			shop.key(event.physical_keycode)
+		return
+	if chooser.visible:
+		if event is InputEventKey and event.pressed and not event.echo:
+			chooser.key(event.physical_keycode)
+		return
+	if reading.on:
+		if event is InputEventKey and event.pressed and not event.echo:
+			reading.key(event.physical_keycode)
+		elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+			if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+				_ask_time = maxf(_ask_time, 0.0)
+			_tried_capture = true
+			reading.close()
 		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
 		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
@@ -401,8 +423,7 @@ func near_wizard() -> bool:
 ## E: whatever is in front of you.
 func interact() -> void:
 	if near_bench():
-		if not surprise.hand_over():
-			open_shop(true)
+		open_shop(true)
 	elif surprise.reach() != null:
 		surprise.pick_up()
 	elif near_wizard():
@@ -457,7 +478,7 @@ func _watch_mouse(delta: float) -> void:
 		player.free_look = false
 	elif _ask_time >= 0.0:
 		_ask_time += delta
-		player.free_look = _ask_time > 0.8 and menu.page == "" and not shop.visible and not overview.visible
+		player.free_look = _ask_time > 0.8 and menu.page == "" and not shop.visible and not chooser.visible and not overview.visible
 		# the arrow stops at the edge of the window, but you can keep turning there
 		if player.free_look and not player.frozen and _mouse_here and _cursor.x >= 0:
 			var from_middle := _cursor / get_viewport().get_visible_rect().size * 2.0 - Vector2.ONE
@@ -475,7 +496,7 @@ func _process(delta: float) -> void:
 		return
 	# a browser frees the mouse on Esc and keeps the key to itself
 	var has_mouse := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
-	if _had_mouse and not has_mouse and not shop.visible and intro == null:
+	if _had_mouse and not has_mouse and not shop.visible and not chooser.visible and intro == null:
 		menu.pause()
 	_had_mouse = has_mouse
 	if intro != null:
@@ -496,8 +517,7 @@ func _process(delta: float) -> void:
 	var pressed := _clicked
 	_clicked = false
 	if pressed and near_bench():
-		if not surprise.hand_over():
-			open_shop(true)
+		open_shop(true)
 		pressed = false
 	elif pressed and near_wizard():
 		ask_wizard()
@@ -505,8 +525,8 @@ func _process(delta: float) -> void:
 	glide.update(minf(delta, 0.05))
 	_update_turn(delta)
 	_update_ending(delta)
-	var can_use := turning < 0 and _ending == null and not shop.visible and not near_bench() and not near_wizard() and not cleaning.arms.pouring()
-	cleaning.held.visible = turning < 0 and _ending == null and not shop.counter.showing()
+	var can_use := turning < 0 and _ending == null and not shop.visible and not chooser.visible and not reading.busy() and not near_bench() and not near_wizard() and not cleaning.arms.pouring()
+	cleaning.held.visible = turning < 0 and _ending == null and not shop.counter.showing() and not reading.on
 	cleaning.update(delta, pressed, down, can_use)
 	_update_piles()
 	pixies.update(delta)
@@ -529,7 +549,7 @@ func _process(delta: float) -> void:
 	_cross.visible = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	_update_hud()
 	tutorial.update(delta)
-	if autosave and _ending == null and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not player.free_look and not shop.visible and _message_time <= 0.0:
+	if autosave and _ending == null and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not player.free_look and not shop.visible and not chooser.visible and not reading.on and _message_time <= 0.0:
 		_message.text = "Click to take control"
 	if player.position.y < -12.0:
 		unstick()
@@ -636,7 +656,6 @@ func earn(amount: float) -> void:
 	_earned += amount
 	if _earned >= 1.0:
 		magic += int(_earned)
-		power += int(_earned)
 		_earned -= int(_earned)
 
 ## Moss that would go in if you pressed E here: your bag, and heaps by the pot.
@@ -719,7 +738,6 @@ func nearest_cauldron(at: Vector3) -> Vector3:
 func _gain(amount: int, loud := true) -> void:
 	amount = roundi(amount * bonus("magic"))
 	magic += amount
-	power += amount
 	if loud:
 		say("+%d magic" % amount, 1.5)
 		sfx.play("cauldron")
@@ -787,27 +805,24 @@ func _update_piles() -> void:
 # ---------- effects ----------
 
 func _build_effects() -> void:
-	for n in 6:
+	var bark: StandardMaterial3D = scenery._mat(Color("6b5a45"))
+	for n in 3:
 		var p := CPUParticles3D.new()
 		p.emitting = false
 		p.one_shot = true
 		p.explosiveness = 0.95
-		p.amount = 36
-		p.lifetime = 0.7
-		p.mesh = Pat.crumb(n)
+		p.amount = 7
+		p.lifetime = 0.55
+		p.mesh = scenery.ball(0.018)
+		p.material_override = bark
 		p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-		p.emission_sphere_radius = 0.45
+		p.emission_sphere_radius = 0.2
 		p.spread = 35.0
 		p.initial_velocity_min = 2.0
 		p.initial_velocity_max = 5.0
 		p.gravity = Vector3(0, -12, 0)
-		p.angle_max = 360.0
-		p.scale_amount_min = 0.3
-		p.scale_amount_max = 0.95
-		var ramp := Gradient.new()
-		ramp.set_color(0, Color(0.7, 0.75, 0.8))
-		ramp.set_color(1, Color(1.2, 1.05, 1.0))
-		p.color_initial_ramp = ramp
+		p.scale_amount_min = 0.5
+		p.scale_amount_max = 1.4
 		add_child(p)
 		_bits.append(p)
 	var light := StandardMaterial3D.new()
@@ -822,14 +837,20 @@ func _build_effects() -> void:
 		beam.visible = false
 		_beams.append(beam)
 
-## Torn scraps fly the way the tool pulled.
-func throw_bits(at: Vector3, toward: Vector3, got: Dictionary) -> void:
+## Where your bag is: moss goes in at your hip.
+func bag_mouth() -> Vector3:
+	return player.camera.global_transform * Vector3(0.30, -0.62, -0.42)
+
+## Shows `amount` of moss leaving the places it came off and flying to where it goes.
+func fly_moss(amount: float, got: Dictionary, at: Vector3, to := bag_mouth, quick := 0.46) -> void:
+	pieces.fly(amount, got.get("points", []), got.get("colours", []), at, to, quick)
+
+## The growth holds: chips of bark and crust, nothing that could go in a bag.
+func throw_chips(at: Vector3, toward: Vector3) -> void:
 	var p := _bits[_bit_next]
 	_bit_next = (_bit_next + 1) % _bits.size()
-	p.global_position = at + Vector3(0, 0.2, 0)
-	p.direction = (toward + Vector3.UP).normalized()
-	var purple: int = got.colours.count(true)
-	p.color = Color(1.3, 0.28, 7.0) if purple * 2 > got.colours.size() else Color.WHITE
+	p.global_position = at + toward * 0.1
+	p.direction = (toward + Vector3.UP * 0.5).normalized()
 	p.restart()
 	p.emitting = true
 
@@ -1016,7 +1037,7 @@ func switch_tool(step: int) -> void:
 ## Bodkin introduces the upgrades; after that a quick list of them opens anywhere.
 ## `visit`: you are speaking to him, and he shows you each thing.
 func open_shop(visit := false) -> void:
-	if turning >= 0 or _ending != null or shop.visible:
+	if turning >= 0 or _ending != null or shop.visible or chooser.visible or reading.on:
 		return
 	if near_bench():
 		workshop_seen = true
@@ -1056,23 +1077,25 @@ func current_area() -> int:
 			best = a
 	return best
 
-func turn_cost(a: int) -> int:
-	if hand.turns[a] > 0:
-		return 0
-	return roundi(units(hand.total[a][0]) * TURN_PRICE / 50.0) * 50
+## Can the wizard move this part now? Once the side facing up is clean, always; and a
+## part that has turned before may turn again as often as you like.
+func can_move(a: int) -> bool:
+	return hand.can_turn(a) and (finished[a][hand.settled_side(a)] or hand.turns[a] > 0) and waiting_for(a) == ""
 
-## Which area the wizard would turn now, or -1: the nearest one that is ready for it.
+## Every part he could move now.
+func movable() -> Array:
+	return range(hand.AREAS.size()).filter(func(a): return can_move(a))
+
+## The part that is waiting to be moved, or -1: the nearest one with a clean side up
+## and moss on the other.
 func turn_candidate() -> int:
 	var best := -1
 	var distance := INF
-	for a in hand.AREAS.size():
-		if not hand.can_turn(a) or done(a):
+	for a: int in movable():
+		if done(a) or not finished[a][hand.settled_side(a)]:
 			continue
-		var side: int = hand.settled_side(a)
-		var ready: bool = finished[a][side] or (hand.turns[a] > 0) or hand.clean_share(a, side) >= FIRST_TURN_CLEAN
-		ready = ready and waiting_for(a).is_empty()
 		var gap: float = player.position.distance_to(hand.centre(a))
-		if ready and gap < distance:
+		if gap < distance:
 			distance = gap
 			best = a
 	return best
@@ -1115,7 +1138,7 @@ func _place_wizard(delta: float) -> void:
 	var to: Vector3 = scenery.wizard_home
 	if not awake and not ready_to_wake():
 		var a := turn_candidate()
-		if a >= 0 and finished[a][hand.settled_side(a)] and hand.turns[a] == 0:
+		if a >= 0:
 			var spot: Vector3 = hand.watch_spot(a)
 			to = Vector3(spot.x, 0.0, spot.z)
 	if scenery.wizard.going_to().distance_to(to) > 1.0:
@@ -1148,10 +1171,9 @@ func ask_wizard() -> void:
 	if ready_to_wake():
 		wake()
 		return
-	var a := turn_candidate()
-	if a < 0:
+	if movable().is_empty():
 		for n in hand.AREAS.size():
-			if hand.can_turn(n) and not done(n) and hand.clean_share(n, hand.settled_side(n)) >= FIRST_TURN_CLEAN and waiting_for(n) != "":
+			if hand.can_turn(n) and finished[n][hand.settled_side(n)] and waiting_for(n) != "":
 				say("Wizard: Not yet. For his %s, %s." % [hand.AREAS[n].name.to_lower(), waiting_for(n)], 4.0)
 				return
 		var tired := surprise.pester()
@@ -1159,18 +1181,30 @@ func ask_wizard() -> void:
 			if tired != " ":
 				say(tired, 4.0)
 			return
-		say("Wizard: He cannot feel me through the curse. Clear %d%% of a part first." % roundi(FIRST_TURN_CLEAN * 100), 4.0)
+		say("Wizard: He cannot feel me through the moss. Clean one side of a part, all of it, and I can move it for you.", 5.0)
 		return
-	turn(a)
+	if movable().size() == 1 and hand.turns.max() == 0:      # the very first: nothing to choose
+		turn(movable()[0])
+		return
+	_clicked = false
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	player.frozen = true
+	say("Wizard: Which part shall I move?", 3.0)
+	chooser.open()
+
+## You have pointed at a part, or at none (-1).
+func chosen(a: int) -> void:
+	chooser.close()
+	player.frozen = false
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	took_mouse()
+	if a >= 0:
+		turn(a)
 
 func turn(a: int) -> void:
 	if turning >= 0 or not hand.can_turn(a):
 		return
-	var cost := turn_cost(a)
-	if power < cost:
-		say("Wizard: I need %d more power to reach his %s. Feed the cauldrons." % [cost - power, hand.AREAS[a].name.to_lower()], 3.5)
-		return
-	power -= cost
+	_turn_words = hand.turn_words(a)
 	turning = a
 	turn_time = 0.0
 	hand.turns[a] += 1
@@ -1183,7 +1217,7 @@ func turn(a: int) -> void:
 			piles.erase(pile)
 	var eye: Transform3D = player.camera.global_transform
 	_take_places(a)
-	say(hand.turn_words(a)[1], TURN_SECONDS)
+	say(_turn_words[1], TURN_SECONDS)
 	_thudded = false
 	player.frozen = true
 	# you are led to where it can be seen before he stirs
@@ -1262,7 +1296,7 @@ func _update_turn(delta: float) -> void:
 		turning = -1
 		hand.settle(a)
 		scenery.wizard.go_to(scenery.wizard_home)
-		say(hand.turn_words(a)[2], 4.0)
+		say(_turn_words[2], 4.0)
 		sfx.play("pull", 0.3)
 		save_game()
 
@@ -1281,14 +1315,13 @@ func _check_areas() -> void:
 			_restored(a)
 		else:
 			var why := waiting_for(a)
-			say("That side of his %s is clean. " % hand.AREAS[a].name.to_lower() + ("The wizard is on his way to move it." if why == "" else "To move it, %s." % why), 5.0)
+			say("%s: clean! " % hand.full_name(a) + ("The wizard is on his way to move it." if why == "" else "To move it, %s." % why), 5.0)
 			sfx.play("buy", 0.8)
 		save_game()
 
 func _restored(a: int) -> void:
 	var text := "%s restored!  +%d magic" % [hand.AREAS[a].name, RESTORE_BONUS]
 	magic += RESTORE_BONUS
-	power += RESTORE_BONUS
 	restored += 1
 	if restored == RUNE_AFTER:
 		text += "\nRune travel: stand at a cauldron and press a number to cross the valley."
@@ -1449,7 +1482,7 @@ func save_game() -> bool:
 	# mid-turn he counts as already turned
 	lands[str(guardian)] = {"turns": hand.turns, "finished": finished, "restored": restored, "awake": awake, "share": hand.overall(), "piles": lying,
 		"moss": hand.save_state(), "features": features.save_state(), "player": [player.position.x, player.position.y, player.position.z, player.rotation.y]}
-	var data := {"version": 4, "guardian": guardian, "tool": tool, "owned": owned.keys(), "workshop": workshop_seen, "sponge": sponge_known, "beautiful": beautiful, "tutorial": tutorial.step, "magic": magic, "power": power, "sack": sack, "surprise": surprise.save_state(), "hour": day.hour, "lands": lands}
+	var data := {"version": 4, "guardian": guardian, "tool": tool, "owned": owned.keys(), "workshop": workshop_seen, "sponge": sponge_known, "beautiful": beautiful, "tutorial": tutorial.step, "magic": magic, "sack": sack, "surprise": surprise.save_state(), "hour": day.hour, "lands": lands}
 	# write beside the old file first, and keep the old one as a backup
 	var file := FileAccess.open(save_path + ".tmp", FileAccess.WRITE)
 	if file == null or not file.store_string(JSON.stringify(data)):
@@ -1503,7 +1536,6 @@ func load_game() -> bool:
 
 func _restore_shared(data: Dictionary) -> void:
 	magic = int(data.magic)
-	power = int(data.power)
 	sack = data.sack
 	lands = data.get("lands", {})
 	surprise.load_state(data.get("surprise", {}))
@@ -1639,6 +1671,8 @@ func _build_hud() -> void:
 	shop.setup(self)
 	layer.add_child(overview)
 	overview.setup(self)
+	layer.add_child(chooser)
+	chooser.setup(self)
 
 func objective() -> String:
 	if awake:
@@ -1653,14 +1687,14 @@ func objective() -> String:
 		return "Ask the wizard about the strange mark"
 	var a := current_area()
 	var side: int = hand.settled_side(a)
-	var name_: String = hand.AREAS[a].name.to_lower()
+	var name_: String = hand.AREAS[a].name.to_lower() if hand.AREAS[a].turns != "sit" else hand.full_name(a).to_lower()
 	if a == hand.HEAD and not head_open():
 		return "Restore the rest of him first"
 	if finished[a][side] and hand.can_turn(a):
 		var why := waiting_for(a)
 		return hand.turn_words(a)[0] if why == "" else "To move his %s, %s" % [name_, why]
 	if not owned.has("climb1"):
-		return "Clean his %s, and save for the Climbing Potion" % name_
+		return "Clean his %s, and save for the Sticky Boots" % name_
 	return "Clean his %s" % name_
 
 ## The upgrade worth aiming for next: the cheapest one open to you.
@@ -1684,11 +1718,11 @@ func _next_goal() -> Dictionary:
 
 func _update_hud() -> void:
 	var a := current_area()
-	hud.update(maxi(magic - int(_owed), 0), maxi(power - int(_owed), 0), next_goal(), a, hand.clean_share(a, hand.settled_side(a)), objective())
+	hud.update(maxi(magic - int(_owed), 0), next_goal(), a, hand.clean_share(a, hand.settled_side(a)), objective())
 	_update_prompt()
 	_map.can_turn_now = range(hand.AREAS.size()).filter(func(n):
 		return hand.can_turn(n) and not done(n) and finished[n][hand.settled_side(n)])
-	hud.clear_for(shop.visible, overview.visible, _ending != null)
+	hud.clear_for(shop.visible or chooser.visible or reading.on, overview.visible, _ending != null)
 
 ## What E would do where you stand.
 func _update_prompt() -> void:
@@ -1698,9 +1732,11 @@ func _update_prompt() -> void:
 		var clean: float = f.points[cleaning.sign_here[1]].sign.washed / features.AncientSign.CLEAN
 		hud.prompt("Hold click", "Wash off the sign" if clean < 0.02 else "Wash off all of it  (%d%%)" % mini(int(clean * 100.0), 99))
 	elif near_bench() and not surprise.carried.is_empty():
-		hud.prompt("E", "Show Bodkin what you found")
+		hud.prompt("E", "Give Bodkin what you found")
 	elif surprise.reach() != null:
 		hud.prompt("E", "Pick up " + surprise.name_of(surprise.reach().key))
+	elif surprise.kind == "mossling" and surprise.at.distance_to(player.camera.global_position) < 14.0:
+		hud.prompt("Click", "Hit the mossling for its magic  (%d of 3)" % surprise._hits)
 	elif cleaning.mark_here:
 		hud.prompt("", "A strange mark. The wizard may know what it is.")
 	elif near_bench():
@@ -1712,9 +1748,9 @@ func _update_prompt() -> void:
 			hud.prompt("E", "Ask about the strange mark" if _lesson == 0 else "Go on")
 		elif ready_to_wake():
 			hud.prompt("E", "Wake him")
-		elif candidate >= 0:
-			var words: String = hand.turn_words(candidate)[0].trim_prefix("Ask the wizard to ")
-			hud.prompt("E", words.left(1).to_upper() + words.substr(1) + ("  (%s power)" % Look.number(turn_cost(candidate)) if turn_cost(candidate) > 0 else ""))
+		elif not movable().is_empty():
+			var words: String = hand.turn_words(candidate)[0].trim_prefix("Ask the wizard to ") if candidate >= 0 else ""
+			hud.prompt("E", words.left(1).to_upper() + words.substr(1) if movable().size() == 1 and candidate >= 0 else "Choose a part for him to move")
 		else:
 			hud.prompt("E", "Speak to the wizard")
 	elif at_cauldron() >= 0 and pourable(at_cauldron()) >= 1.0 and not cleaning.arms.pouring():

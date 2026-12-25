@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://h60hsio0ixem"
-path="res://.godot/imported/potion_stone_grip.png-c07811ebc33ddaf03968963088492453.ctex"
+uid="uid://cdsjuvbwp7g14"
+path="res://.godot/imported/sticky1.png-7abb861ee981999e541b791798b75da7.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/icons/potion_stone_grip.png"
-dest_files=["res://.godot/imported/potion_stone_grip.png-c07811ebc33ddaf03968963088492453.ctex"]
+source_file="res://assets/icons/sticky1.png"
+dest_files=["res://.godot/imported/sticky1.png-7abb861ee981999e541b791798b75da7.ctex"]
 
 [params]
 

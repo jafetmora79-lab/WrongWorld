@@ -51,14 +51,14 @@ func refresh() -> void:
 	var all: Vector2i = game.features.total_tally()
 	var quiet := "[color=#a9afa0]%s[/color]"
 	var lines := ["[font_size=32][b]%s[/b][/font_size]" % hand.title(),
-		"[color=#93e25c]%d%% restored[/color]    %d of %d secrets    %d of %d lost things    [color=#7fd8ea]%s power[/color]\n" % [int(hand.overall() * 100.0), all.x, all.y, game.surprise.lost_count(), game.surprise.lost_all(), Look.number(game.power)], "[table=4]"]
+		"[color=#93e25c]%d%% restored[/color]    %d of %d secrets    %d of %d lost things\n" % [int(hand.overall() * 100.0), all.x, all.y, game.surprise.lost_count(), game.surprise.lost_all()], "[table=4]"]
 	for heading in ["Area", "Restored", "Secrets", "Next"]:
 		lines.append("[cell]" + quiet % heading + "[/cell]")
 	for a in hand.AREAS.size():
 		var found: Vector2i = game.features.tally(a)
 		var share := int(hand.area_share(a) * 100.0)
 		var colour := "93e25c" if game.done(a) else "f7f0dd" if share > 0 else "a9afa0"
-		lines.append("[cell]%s[/cell][cell][color=#%s]%d%%[/color][/cell][cell]%d / %d[/cell][cell]%s[/cell]" % [hand.AREAS[a].name, colour, share, found.x, found.y, quiet % game.next_step(a)])
+		lines.append("[cell]%s[/cell][cell][color=#%s]%d%%[/color][/cell][cell]%d / %d[/cell][cell]%s[/cell]" % [hand.AREAS[a].name if game.done(a) else hand.full_name(a), colour, share, found.x, found.y, quiet % game.next_step(a)])
 	lines.append("[/table]")
 	lines.append("\n[font_size=22][b]The town[/b][/font_size]   " + quiet % ("%d of %d rebuilt" % [game.village.stage, game.village.STAGES.size()]))
 	for k in game.village.stage:

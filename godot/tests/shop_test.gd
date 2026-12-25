@@ -80,7 +80,8 @@ func run() -> void:
 		all += Upgrades.list(c).size()
 	check(counted == all and shown == all - 2, "every upgrade is under one heading, with a thing to show and a picture (%d)" % shown)
 	check(Upgrades.group_of("grapple") == 0 and Upgrades.find("grapple").category == 1, "the hook hangs with the tools")
-	check(Upgrades.goods(1).all(func(up): return Wares.POTIONS.has(up.id) and up.name.contains("Potion")), "every ability is a potion")
+	check(Upgrades.goods(1).all(func(up): return Wares.POTIONS.has(up.id) and up.name.contains("Potion") or Wares.BOOTS.has(up.id)) and Upgrades.find("climb1").name == "Sticky Boots", "every ability is a potion or a pair of sticky boots")
+	check(Upgrades.find("vacuum").icon == "cyclone" and Upgrades.find("cyclone").icon == "vacuum", "the better vacuum is the one with the crystal")
 	# ---- in front of him
 	game.magic = 1000
 	game.player.position = keeper.to_global(Vector3(0.4, 0.1, 2.3))

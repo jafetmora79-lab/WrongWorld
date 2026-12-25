@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bt6le21ka6w3g"
-path="res://.godot/imported/potion_climb1.png-31b80dfccfcfd9c810a644e2308c7aff.ctex"
+uid="uid://b51ctrw2fs4wj"
+path="res://.godot/imported/sticky3.png-f9a4bbf03deb293feaffae68dc46a0a6.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/icons/potion_climb1.png"
-dest_files=["res://.godot/imported/potion_climb1.png-31b80dfccfcfd9c810a644e2308c7aff.ctex"]
+source_file="res://assets/icons/sticky3.png"
+dest_files=["res://.godot/imported/sticky3.png-f9a4bbf03deb293feaffae68dc46a0a6.ctex"]
 
 [params]
 

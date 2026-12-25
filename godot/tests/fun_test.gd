@@ -143,7 +143,14 @@ func run() -> void:
 	s.on = false
 	# ---- what Osric left ----
 	s._spots = lost
-	check(s._spots.size() == 8, "one lost thing in each part of him (%d)" % s._spots.size())
+	check(s._spots.size() == 16 and s._spots.filter(func(t): return t.area < 0).size() == 8, "one lost thing in each part of him and eight out in the valley (%d)" % s._spots.size())
+	for lone: Dictionary in s._spots.filter(func(t): return t.area < 0):
+		var free := PhysicsShapeQueryParameters3D.new()
+		free.shape = SphereShape3D.new()
+		free.shape.radius = 0.45
+		free.transform.origin = lone.world + Vector3(0, 0.75, 0)
+		free.collision_mask = 3
+		check(root.get_world_3d().direct_space_state.intersect_shape(free, 1).is_empty(), "%s lies in the open at %s" % [s.name_of(lone.key), lone.world])
 	for land in Trinkets.THINGS:
 		for thing: Array in Trinkets.THINGS[land]:
 			var built := Trinkets.build(thing[0])
@@ -154,7 +161,7 @@ func run() -> void:
 	var rich: float = game.bonus("magic")
 	var money_: int = 0
 	var spot: Dictionary = s._spots[0]
-	check(spot.side == 1 and s._spots.filter(func(t): return t.side == 0).size() == 1, "none of them is on the side you clean first, but for his head")
+	check(spot.side == 1 and s._spots.filter(func(t): return t.side == 0 and t.area >= 0).size() == 1, "none of them is on the side you clean first, but for his head")
 	game.player.global_position = s.where(spot) + Vector3(0, 1, 0)
 	await wait(40)
 	check(spot.node == null, "while he lies on it there is nothing to see")
@@ -181,21 +188,36 @@ func run() -> void:
 	game.interact()
 	await wait(40)
 	check(s.carried.has(spot.key) and not s.found.has(spot.key) and game.magic == money_ and spot.node == null, "E puts it in your pocket, and pays nothing yet")
-	check(s._card.visible and s._title.text.contains("1 of 8") and is_equal_approx(game.bonus("magic"), rich), "its card tells whose it was: %s" % s._title.text)
+	check(game.reading.on and game.reading._foot.text.contains("1 of 16") and game.reading._stand.get_child_count() == 1 and is_equal_approx(game.bonus("magic"), rich), "a window shows it: %s" % game.reading._title.text)
+	check(game.player.frozen and not game.hud.visible, "and the game waits for you")
 	check(s.save_state().carried == [spot.key], "it is saved with you")
-	await wait(int(s.HOLD * 60))
-	check(s._show == null and not s._card.visible, "then it is put away")
+	await wait(400)
+	check(game.reading.on, "for as long as you like")
+	game.reading.key(KEY_E)
+	await wait(20)
+	check(not game.reading.on and not game.player.frozen, "E closes it")
 	check(game.hud._pocket.visible, "and a note says it is for Bodkin")
 	game.player.global_position = game.keeper.to_global(Vector3(0, 0, 2.2))
 	await wait(2)
 	check(game.near_bench(), "at the counter")
 	game.interact()
-	check(s.found.has(spot.key) and s.carried.is_empty() and game.magic > money_ and not game.shop.visible, "Bodkin takes it and pays (%d)" % (game.magic - money_))
+	await wait(100)
+	check(game.shop.counter.active and game.shop.counter.gift != null and game.shop.counter._bubble.visible and "Osric" in game.keeper.said, "it lies on his counter and he says himself: %s" % game.keeper.said)
+	check(s.found.has(spot.key) and s.carried.is_empty() and game.magic > money_, "Bodkin takes it and pays (%d)" % (game.magic - money_))
 	check(is_equal_approx(game.bonus("magic"), rich * 1.02), "and your moss is worth 2% more")
-	await wait(int(s.HOLD * 60) + 5)
+	await wait(60 * 7)
+	check(game.shop.counter.gift == null, "and he puts it away")
+	game.close_shop()
+	await wait(60)
 	game.player.frozen = false
 	game.hand.turns[0] = 0
 	game.hand.pose(0, 0.0)
+	# ---- what flies is what you get ----
+	var flown: float = game.pieces.flown
+	game.fly_moss(40.0, {"points": [Vector3.ZERO], "colours": [false]}, Vector3.ZERO)
+	check(absf(game.pieces.flown - flown - 40.0) <= 1.0 and game.pieces.flying() <= game.pieces.EACH, "forty of moss fly as forty (%d pieces)" % game.pieces.flying())
+	await wait(60)
+	check(game.pieces.flying() == 0, "and are gone in the bag")
 	# ---- tenths ----
 	s._tenths = {"0.0": floori(game.hand.clean_share(0, 0) * 10.0)}
 	var poor: int = game.magic

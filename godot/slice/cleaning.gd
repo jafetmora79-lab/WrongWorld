@@ -84,7 +84,7 @@ func wait_of(n: int) -> float:
 ## What one use of the tool in hand can lift, in square metres of soft moss.
 func bite(share := 1.0) -> Dictionary:
 	var size: float = spec().area * strength() * (1.0 + flow * flow_most()) * (2.0 if game.surprise.kind == "rain" else 1.0)
-	return {"left": size * share, "size": size, "tool": spec().kind}
+	return {"left": size * share, "size": size, "tool": spec().kind, "eye": game.player.camera.global_position}
 
 const CHARMS := {"charm1": 0.08, "charm2": 0.08, "charm3": 0.08, "charm4": 0.10, "charm5": 0.12}
 
@@ -120,7 +120,7 @@ func _clap(at: Vector3) -> void:
 	_clapping = true
 	var facing: Vector3 = (game.player.camera.global_position - at).normalized()
 	var size: float = game.hand.UNIT_AREA * rate(game.tool) * CLAP_WORK * (1.0 + flow * flow_most())
-	var got: Dictionary = game.scrape(at, best[1], facing, Callable(), {"left": size, "size": size, "tool": spec().kind})
+	var got: Dictionary = game.scrape(at, best[1], facing, Callable(), {"left": size, "size": size, "tool": spec().kind, "eye": game.player.camera.global_position})
 	_take(got, at, facing)
 	_clapping = false
 	var ring := TorusMesh.new()
@@ -347,21 +347,14 @@ func _vacuum() -> void:
 	_touch(hit)
 	if hit.is_empty():
 		return
-	var muzzle: Vector3 = handling.mouth()
-	stream.global_position = hit.position
-	stream.direction = (muzzle - hit.position).normalized()
-	var speed: float = hit.position.distance_to(muzzle) / stream.lifetime
-	stream.initial_velocity_min = speed
-	stream.initial_velocity_max = speed
-	stream.color = Color(0.45, 0.62, 0.1)
-	stream.emitting = true
 	if cooldown > 0.0:
 		return
 	cooldown = wait_time()
-	game.sfx.play("vacuum", 1.4 if game.tool == 7 else 1.1)
+	var empty: bool = handling.fed <= 0.0          # only air: a thinner, quieter note
+	game.sfx.play("vacuum", (1.4 if game.tool == 7 else 1.1) * (1.3 if empty else 1.0), -7.0 if empty else 0.0)
 	var far: float = game.player.camera.global_position.distance_to(hit.position)
 	var radius := clampf(far * tan(deg_to_rad(spec().angle)), spec().radius, 6.0)
-	_take(game.scrape(hit.position, radius, hit.normal, Callable(), bite()), hit.position, muzzle - hit.position)
+	_take(game.scrape(hit.position, radius, hit.normal, Callable(), bite()), hit.position, handling.mouth() - hit.position)
 
 func _spray() -> void:
 	var hit: Dictionary = game.look_at_point(spec().reach)
@@ -465,7 +458,7 @@ func _take(got: Dictionary, at: Vector3, toward: Vector3) -> void:
 			game.say("Hardened crust. Hands manage it slowly; a scraper bites it far better.", 5.0)
 	if got.area <= 0.0:
 		if got.tough > 0:
-			_throw(at, toward, got)
+			_chip(at, toward)
 		return
 	var worth: float = got.worth
 	# he sleeps sweeter under gentle hands: the head pays more to quiet tools
@@ -473,15 +466,23 @@ func _take(got: Dictionary, at: Vector3, toward: Vector3) -> void:
 		worth *= 1.25
 	game.lifted += game.units(got.area)
 	game.collect(game.units(worth))
-	_throw(at, toward, got)
+	_show_moss(game.units(worth), got, at)
 	if not _clapping:
 		_clap(at)
 
-## Scraps in puffs: a steady tool must not bury itself in leaves.
-func _throw(at: Vector3, toward: Vector3, got: Dictionary) -> void:
-	if spec().kind in ["grab", "staff"] or _bits_in <= 0.0:
-		_bits_in = 0.22
-		game.throw_bits(at, toward.normalized(), got)
+## It holds: a few chips, and nothing that looks like moss for your bag.
+func _chip(at: Vector3, toward: Vector3) -> void:
+	if spec().kind == "grab" or _bits_in <= 0.0:
+		_bits_in = 0.3
+		game.throw_chips(at, toward.normalized())
+
+## Just as much moss flies as goes into the bag. A handful is in your hand already.
+func _show_moss(amount: float, got: Dictionary, at: Vector3) -> void:
+	handling.fed = 0.25
+	if spec().kind == "grab" and not _clapping:
+		return
+	var suck: bool = spec().kind == "vacuum" and not _clapping
+	game.fly_moss(amount, got, at, handling.mouth if suck else game.bag_mouth, 0.36 if suck else 0.46)
 
 # ---------- what you see ----------
 
@@ -491,6 +492,11 @@ func model(n: int) -> Node3D:
 		var row: Dictionary = Upgrades.EQUIPMENT[n]
 		var out: Node3D = load("res://assets/items/%s.glb" % row.get("model", id)).instantiate()
 		Finish.dress(out)
+		if row.get("model", id) == "cyclone":     # its rope to the top, where your hand is
+			var body := out
+			body.transform = Handling.ROPE_UP
+			out = Node3D.new()
+			out.add_child(body)
 		if row.has("tint"):
 			# the crystal and the steel take the new light; the wood only darkens
 			for mesh: MeshInstance3D in out.find_children("*", "MeshInstance3D", true, false):
@@ -518,20 +524,18 @@ func show_tool() -> void:
 		held.remove_child(node)
 		node.queue_free()
 	_reaching = {}
-	# a vacuum draws moss in, a sprayer throws water
-	stream.mesh = Pat.crumb(1) if spec().kind == "vacuum" else Handling.droplet(0.014, 0.34)
-	stream.particle_flag_align_y = spec().kind == "sprayer"
-	stream.emission_sphere_radius = 0.6 if spec().kind == "vacuum" else 0.03
-	stream.angle_max = 360.0 if spec().kind == "vacuum" else 0.0
-	stream.spread = 3.0 if spec().kind == "vacuum" else 4.5
-	stream.material_override = null if spec().kind == "vacuum" else _wet
-	stream.scale_amount_min = 0.2 if spec().kind == "vacuum" else 0.5
-	stream.scale_amount_max = 0.55 if spec().kind == "vacuum" else 1.0
+	stream.mesh = Handling.droplet(0.014, 0.34)      # a sprayer throws water
+	stream.particle_flag_align_y = true
+	stream.emission_sphere_radius = 0.03
+	stream.spread = 4.5
+	stream.material_override = _wet
+	stream.scale_amount_min = 0.5
+	stream.scale_amount_max = 1.0
 	arms.reset()
 	arms.set_gloves(spec().id == "gloves")
 	if spec().kind != "grab":
 		held.add_child(model(game.tool))
-	handling.show_tool(held.get_child(1) if held.get_child_count() > 1 else null, spec().kind, spec().id)
+	handling.show_tool(held.get_child(1) if held.get_child_count() > 1 else null, spec().kind, spec().get("model", spec().id) if spec().kind == "vacuum" else spec().id)
 	_update_held(0.0)
 
 func _update_held(delta: float) -> void:

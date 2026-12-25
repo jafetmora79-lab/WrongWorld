@@ -15,6 +15,7 @@ extends Node3D
 
 const Growth := preload("res://slice/infestation.gd")
 const AncientSign := preload("res://slice/sign.gd")
+const Anchors := preload("res://slice/anchors.gd")
 
 const BINDING := ["heart", "chain"]   # a limb cannot turn while one of these holds
 const SEEPING := ["heart", "chain", "seal"]   # these glow up through the moss
@@ -45,8 +46,9 @@ func setup(owner_game: Node) -> void:
 		f.points = []
 		f.done = false
 		var part: Dictionary = game.hand.parts[f.part]
+		var known: Array = Anchors.AT[game.guardian].get(f.id, [])
 		for want: Vector3 in f.at:
-			var i := _anchor(f.part, want, f.get("side", 0))
+			var i: int = known[f.points.size()] if known.size() == f.at.size() else _anchor(f.part, want, f.get("side", 0))
 			if i < 0:
 				continue
 			_taken[[f.part, i]] = true
@@ -284,7 +286,6 @@ func _check_done(f: Dictionary, quiet := false) -> void:
 		return
 	var reward: int = f.get("reward", 0)
 	game.magic += reward
-	game.power += reward
 	game.sfx.play("chime", 0.8)
 	game.say("%s\n%s%s" % [f.name, f.text, "" if reward == 0 else "  +%d magic" % reward], 7.0)
 	if f.type == "joint":
@@ -342,7 +343,7 @@ func _uncover(f: Dictionary, k: int) -> void:
 	var got: Dictionary = game.scrape(spot(f, k), AncientSign.RADIUS * 1.25, out)
 	if got.area > 0.0:
 		game.collect(game.units(got.worth))
-		game.throw_bits(spot(f, k), out, got)
+		game.fly_moss(game.units(got.worth), got, spot(f, k))
 	game.sfx.play("chime", 0.6)
 	if not game.sponge_known:
 		game.say("A strange mark is cut into the stone. The old wizard may know what it is.", 6.0)
@@ -445,10 +446,10 @@ func load_state(data: Dictionary) -> void:
 			continue
 		for k in mini(f.points.size(), had.hits.size()):
 			f.points[k].hits = mini(int(had.hits[k]), 1)   # older saves counted blows
-			f.points[k].open = had.open[k]
+			f.points[k].open = had.open[k] and (f.points[k].hits > 0 or uncovered(f, k) >= EXPOSED * 0.9)      # some have been moved a little since
 			if f.points[k].hits > 0:             # nobody washes one off without it
 				game.sponge_known = true
-			if had.open[k] or f.type in SEEPING:
+			if f.points[k].open or f.type in SEEPING:
 				_show(f, f.points[k])
 		if had.done:
 			f.done = true

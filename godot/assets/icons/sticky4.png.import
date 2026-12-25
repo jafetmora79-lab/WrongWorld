@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://gx4xojql7hh8"
-path="res://.godot/imported/potion_spider.png-d10f0cff610267b69cb5ca0a0d643754.ctex"
+uid="uid://deabsoqlm45eq"
+path="res://.godot/imported/sticky4.png-5b63f182fed1e30ed76cd10653bc85be.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/icons/potion_spider.png"
-dest_files=["res://.godot/imported/potion_spider.png-d10f0cff610267b69cb5ca0a0d643754.ctex"]
+source_file="res://assets/icons/sticky4.png"
+dest_files=["res://.godot/imported/sticky4.png-5b63f182fed1e30ed76cd10653bc85be.ctex"]
 
 [params]
 

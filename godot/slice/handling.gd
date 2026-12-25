@@ -17,7 +17,7 @@ const REST := {
 	"scraper": [Vector3(0.30, -0.33, -0.50), Vector3(0.45, 0.42, 0.1)],
 	"brush": [Vector3(0.27, -0.31, -0.60), Vector3(0.45, 0.15, -0.12)],
 	"rotary": [Vector3(0.20, -0.32, -0.58), Vector3(0.5, 0.1, 0.0)],
-	"vacuum": [Vector3(0.32, -0.36, -0.66), Vector3(-0.12, 0.12, 0.0)],
+	"vacuum": [Vector3(0.20, -0.46, -0.72), Vector3(-0.10, 0.10, -0.42)],
 	"sprayer": [Vector3(0.28, -0.31, -0.52), Vector3(-0.12, 0.14, 0.0)],
 	"staff": [Vector3(0.44, -0.50, -0.90), Vector3(-0.12, 0.1, -0.06)],
 }
@@ -26,7 +26,11 @@ const PLANT := 0.2
 const LIFT := 0.76
 const LOOSE := 0.34
 const TIP := {"scraper": Vector3(0, -0.12, -0.54), "wide_scraper": Vector3(0, -0.095, -0.44), "runed_scraper": Vector3(0, -0.095, -0.44),
-	"vacuum": Vector3(0, -0.045, -0.32), "cyclone": Vector3(0.05, 0.0, -0.36), "sprayer": Vector3(0, 0.12, -0.33), "sprayer2": Vector3(0.066, 0.12, -0.33)}
+	"vacuum": Vector3(0, -0.045, -0.32), "cyclone": Vector3(0.0, 0.0, -0.36), "sprayer": Vector3(0, 0.12, -0.33), "sprayer2": Vector3(0.066, 0.12, -0.33)}
+## The rope handle hangs low on one side of its model. Rolled round the barrel, it comes up on top.
+const ROLL := -2.19
+const BARREL := Vector3(0.049, 0.001, 0)
+static var ROPE_UP := Transform3D(Basis(Vector3.BACK, ROLL), Vector3.ZERO) * Transform3D(Basis(), -BARREL)
 ## Parts that turn on their own: surface numbers, the axis, and which side of it is "in".
 const SPINNING := {"rotary": [[6], Vector3.UP], "rotary2": [[4, 7], Vector3.UP], "cyclone": [[6], Vector3.BACK], "wind_staff": [[7], Vector3.UP]}
 ## Spells: [share of the cast, place, turn]. The spell leaves at LOOSE.
@@ -55,6 +59,7 @@ var touch := Vector3.ZERO         # where it meets the stone, in the world
 var face := Vector3.UP            # which way the stone looks there
 var blade := Vector3.ZERO         # where along its strip the blade is, in the world
 var drag := Vector3.BACK          # and which way it is being pulled
+var fed := 0.0                    # moss is coming off: seconds since the last of it, counting down
 var got := 0.0                    # how much moss is on the blade, 0..1
 
 var _time := 0.0
@@ -220,6 +225,7 @@ func start() -> void:
 
 func update(delta: float) -> void:
 	_time += delta
+	fed = maxf(fed - delta, 0.0)
 	_fly(delta)
 	if tool == null:
 		return
@@ -467,6 +473,7 @@ func _cast() -> Transform3D:
 
 ## Scraps thrown off the way the bristles are moving.
 func _flecks(on: bool, way: Vector3) -> void:
+	on = on and fed > 0.0                        # over bare stone nothing flies
 	_spray.emitting = on
 	if on:
 		_spray.global_position = touch + face * 0.15

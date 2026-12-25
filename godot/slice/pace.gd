@@ -1,13 +1,13 @@
 extends CanvasLayer
 ## Keeps the game at sixty pictures a second. It watches how long each one really
-## takes, and when the machine cannot keep up it draws the valley a little less
-## sharply, then with fewer shadows and shells. Words and boards stay sharp, and
+## takes, and when the machine cannot keep up it draws fewer shadows and shells first,
+## and only then a little less sharply: a soft picture is what people notice. Words and boards stay sharp, and
 ## nothing of the game itself changes.
 
 const Settings := preload("res://slice/settings.gd")
 const Look := preload("res://slice/look.gd")
 ## Each step: how sharp, and how many levels below the chosen graphics.
-const STEPS := [[1.0, 0], [0.85, 0], [0.72, 0], [0.72, 1], [0.6, 1], [0.6, 2], [0.5, 2]]
+const STEPS := [[1.0, 0], [1.0, 1], [0.9, 1], [0.9, 2], [0.8, 2], [0.72, 2]]
 const SLOW := 18.4               # milliseconds: below 54 a second
 const COUNT := 40                # pictures looked at before judging
 const MOST := 3700000.0          # points on the largest picture worth drawing in full

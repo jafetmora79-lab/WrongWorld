@@ -108,7 +108,7 @@ func ask_wizard_with_key() -> void:
 func flat_save() -> Dictionary:
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("user://game_test.json"))
 	var land: Dictionary = data.lands["1"]
-	for key in ["tool", "owned", "workshop", "magic", "power", "sack"]:
+	for key in ["tool", "owned", "workshop", "magic", "sack"]:
 		land[key] = data[key]
 	land.version = 3
 	land.found = []
@@ -219,18 +219,14 @@ func run() -> void:
 	# the middle of the screen, in window pixels, which is what real mouse events carry
 	var centre: Vector2 = root.get_final_transform() * (root.get_visible_rect().size / 2.0)
 	var moss := 0.0
-	var turning_power := 0
 	for a in hand.AREAS.size():
 		moss += (hand.total[a][0] + hand.total[a][1]) * 4.0
-		if hand.can_turn(a):
-			turning_power += game.turn_cost(a)
 	var earnable := 0.0
 	for piece: Dictionary in hand.parts.values():
 		for i in piece.has.size():
 			if piece.has[i]:
 				earnable += piece.share[i] * 4.0 * [1.0, 1.6, 3.0, 4.0, 6.0][piece.kind[i]]
 	check(Upgrades.total_price() < earnable * 1.2, "everything costs %d and he holds %d, before the oven, two spices, the tenths and Osric's things add over a third: it can never soft-lock" % [Upgrades.total_price(), earnable])
-	check(turning_power < moss * 0.3, "all turns need %d power" % turning_power)
 	check(Upgrades.EQUIPMENT.size() >= 11, "%d pieces of equipment" % Upgrades.EQUIPMENT.size())
 	for c in 4:
 		for row in Upgrades.list(c):
@@ -323,7 +319,7 @@ func run() -> void:
 	check(limp < 0.02 and not bag.visible, "the sack is heaved empty and put away")
 	await wait(150)
 	check(not game.cleaning.arms.pouring() and game._owed == 0.0, "the pour ends and the counter has caught up")
-	check(game.magic >= 25 and game.power == game.magic and game.sack == 0.0, "the cauldron turns the pouch into magic (%d)" % game.magic)
+	check(game.magic >= 25 and game.sack == 0.0, "the cauldron turns the pouch into magic (%d)" % game.magic)
 
 	# ---- the workshop ----
 	await tap(KEY_TAB)
@@ -535,19 +531,40 @@ func run() -> void:
 		p.open = true
 		p.hits = 1
 	game.features._check_done(chain)
-	game.power = 0
+	check(not game.can_move(0), "with moss still on it the hand may not be turned")
 	for pile in game.piles:
 		pile.node.queue_free()
 	game.piles.clear()
 	await ask_wizard_with_key()
-	check(game.turning < 0, "too little power: he does not move")
-	game.power = 5000
+	check(game.turning < 0, "not cleaned: he does not move")
+	hand.shed(0, 0)
+	await wait(40)
 	var kept := moss_count()
-	var cost: int = game.turn_cost(0)
+	var rich: int = game.magic
 	await ask_wizard_with_key()
-	check(game.turning == 0 and game.power >= 5000 - cost and game.power < 5200 - cost, "the wizard starts the turn and takes %d power" % cost)
+	check(game.turning == 0 and game.magic >= rich and not game.chooser.visible, "all of it clean: the wizard turns it, for nothing")
 	await turned(30)
 	check(game.turning < 0 and hand.settled_side(0) == 1, "the hand has turned over")
+	check(hand.full_name(0) == "Right hand, palm down" and hand.full_name(2) == "Right arm, face up" and hand.full_name(6) == "Chest", "parts are named by the side that is up: %s" % hand.full_name(0))
+	# back again for a spot you missed: he asks which part, and shows him
+	await ask_wizard_with_key()
+	check(game.chooser.visible and game.player.frozen and game.turning < 0, "now he asks which part to move")
+	await wait(30)
+	check(game.chooser._lit.has(0) and not game.chooser._lit.has(3) and not game.chooser.rows[0].disabled and game.chooser.rows[3].disabled, "what can move is in its own colours, the rest is grey stone")
+	check(game.chooser._under(game.chooser._camera.unproject_position(hand.centre(0)) / Vector2(game.chooser._view.size) * game.chooser.size) == 0, "you can point at the hand itself")
+	check(game.chooser._under(game.chooser._camera.unproject_position(hand.centre(5)) / Vector2(game.chooser._view.size) * game.chooser.size) == -1, "but not at a leg that is not ready")
+	await tap(KEY_4)
+	check(game.chooser.visible, "a mossy arm cannot be chosen")
+	await tap(KEY_1)
+	check(not game.chooser.visible and game.turning == 0 and not game.player.frozen, "1 picks his right hand")
+	await turned(30)
+	check(hand.settled_side(0) == 0, "and it is back as it was")
+	await ask_wizard_with_key()
+	await wait(30)
+	await tap(KEY_ESCAPE)
+	check(not game.chooser.visible and game.turning < 0, "or you can leave him be")
+	game.turn(0)
+	await turned(30)
 	check(moss_count() == kept, "no moss was gained or lost by turning")
 	target = await find_target(4.5)
 	check(target != Vector3.INF, "the fresh side can be reached")
@@ -571,7 +588,6 @@ func run() -> void:
 		var was: Transform3D = moving.node.global_transform
 		var chest: Transform3D = hand.parts.torso.node.global_transform
 		var count := all_moss()
-		game.power = 10000
 		game.turn(a)
 		await turned(30)
 		var now: Transform3D = moving.node.global_transform
@@ -608,7 +624,7 @@ func run() -> void:
 	var shares := []
 	for a in hand.AREAS.size():
 		shares.append(hand.area_share(a))
-	var had := [game.tool, game.magic, game.power, hand.turns.duplicate()]
+	var had := [game.tool, game.magic, hand.turns.duplicate()]
 	var bought: Array = game.owned.keys()
 	game.free()
 	await wait(3)
@@ -617,7 +633,7 @@ func run() -> void:
 	check(game.load_game(), "the save loads")
 	hand = game.hand
 	check(range(8).all(func(a): return absf(hand.area_share(a) - shares[a]) < 0.001), "cleaning in every area survives loading")
-	check([game.tool, game.magic, game.power, hand.turns] == had, "tool, money and poses survive loading")
+	check([game.tool, game.magic, hand.turns] == had, "tool, money and poses survive loading")
 	check(bought.all(func(id): return game.owned.has(id)) and game.workshop_seen, "every purchase survives loading (%d)" % bought.size())
 
 	# a save from before the joints were recut
@@ -704,7 +720,6 @@ func run() -> void:
 			check(game.head_open(), "with everything else restored, the head opens")
 		for side in (2 if hand.can_turn(a) else 1):
 			if side == 1:
-				game.power = 100000
 				game.turn(a)
 				await turned(30)
 			clean(a, side, game.DONE_CLEAN)

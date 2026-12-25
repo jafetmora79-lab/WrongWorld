@@ -8,7 +8,7 @@ const FULL := [0, 1, 2, 3, 4, 5, 6, 7]
 const SOME := [0, 2, 4, 6, 7]
 const FEW := [0, 3, 7]
 const LEVELS := [
-	{"near": SOME, "mid": FEW, "far": FEW, "shadow": 38.0, "splits": DirectionalLight3D.SHADOW_ORTHOGONAL, "map": 1024, "msaa": Viewport.MSAA_DISABLED, "plants": 0.6, "fronds": 0},
+	{"near": SOME, "mid": FEW, "far": FEW, "shadow": 38.0, "splits": DirectionalLight3D.SHADOW_ORTHOGONAL, "map": 1024, "msaa": Viewport.MSAA_2X, "plants": 0.6, "fronds": 0},
 	{"near": FULL, "mid": SOME, "far": FEW, "shadow": 70.0, "splits": DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, "map": 2048, "msaa": Viewport.MSAA_2X, "plants": 0.85, "fronds": 1},
 	{"near": FULL, "mid": SOME, "far": FEW, "shadow": 105.0, "splits": DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS, "map": 4096, "msaa": Viewport.MSAA_4X, "plants": 1.0, "fronds": 2},
 ]

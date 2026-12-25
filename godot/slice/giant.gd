@@ -133,14 +133,32 @@ func _plan(label: String) -> Dictionary:
 func turn_requires(a: int) -> Array:
 	return [0, 1, 2, 3] if AREAS[a].turns == "sit" else []
 
+## How a part lies: his hands show their palms or their backs, his limbs lie face up or
+## face down, and his body shows chest or back.
+func lies(a: int, side: int) -> String:
+	var label: String = AREAS[a].turns
+	if label == "" or label == "sit":
+		return ""
+	return ["palm up", "palm down"][side] if label.begins_with("hand") else ["face up", "face down"][side]
+
+## The name of a part and the side of it you can work on now.
+func full_name(a: int) -> String:
+	if AREAS[a].turns == "sit":
+		return ["Chest", "Back"][settled_side(a)]
+	var how := lies(a, settled_side(a))
+	return AREAS[a].name if how == "" or not can_turn(a) else "%s, %s" % [AREAS[a].name, how]
+
 ## What the wizard offers, says, and what you are told afterwards.
 func turn_words(a: int) -> Array:
 	if AREAS[a].turns == "sit":
+		if settled_side(a) == 1:
+			return ["Ask the wizard to lay him down", "Wizard: \"Lie back again, old friend. Rest...\"", "He lies down again."]
 		return ["Ask the wizard to sit him up", "Wizard: \"Rise a little, old friend, and let us reach your back...\"",
 			"He sits, fast asleep. His whole back is yours to clean!"]
 	var what: String = AREAS[a].name.to_lower()
-	return ["Ask the wizard to turn his %s" % what, "Wizard: \"Old friend, hear me in your dream. Turn your %s...\"" % what,
-		"His %s has turned. A fresh side to clean!" % what]
+	var now := lies(a, 1 - settled_side(a))
+	return ["Ask the wizard to turn his %s %s" % [what, now], "Wizard: \"Old friend, hear me in your dream. Turn your %s...\"" % what,
+		"His %s lies %s now." % [what, now] + ("" if clean_share(a, 1 - settled_side(a)) >= 0.995 else " There is moss to clean!")]
 
 ## Where to stand to watch an area move.
 func watch_spot(a: int) -> Vector3:
@@ -1063,6 +1081,8 @@ func rekind(label: String) -> void:
 func scrape(centre: Vector3, radius: float, facing: Vector3, allowed := Callable(), inside := Callable(), bite := {}) -> Dictionary:
 	var result := {"area": 0.0, "worth": 0.0, "points": [], "colours": [], "tough": 0, "kind": 0, "head": 0.0}
 	var reached: Array = []  # [distance, part, vertex]
+	var eye: Vector3 = bite.get("eye", Vector3.INF)      # what you can see from there counts, whichever way it faces
+	var many := 0
 	for part in parts.values():
 		if allowed.is_valid() and not allowed.call(part.area_index):
 			continue
@@ -1071,6 +1091,7 @@ func scrape(centre: Vector3, radius: float, facing: Vector3, allowed := Callable
 		if not part.box.grow(radius).has_point(here):
 			continue
 		var turn: Vector3 = space.basis.inverse() * facing
+		var seen: Vector3 = space.affine_inverse() * eye if eye != Vector3.INF else Vector3.ZERO
 		var low := Vector3i(((here - Vector3.ONE * radius) / BUCKET).floor())
 		var high := Vector3i(((here + Vector3.ONE * radius) / BUCKET).floor())
 		for x in range(low.x, high.x + 1):
@@ -1081,7 +1102,7 @@ func scrape(centre: Vector3, radius: float, facing: Vector3, allowed := Callable
 							continue
 						var v: Vector3 = part.vertices[i]
 						var gap := v.distance_to(here)
-						if gap > radius or part.normals[i].dot(turn) < 0.1:
+						if gap > radius or (part.normals[i].dot(turn) < 0.1 and (eye == Vector3.INF or part.normals[i].dot((seen - v).normalized()) < 0.12)):
 							continue
 						var world: Vector3 = space * v
 						if not workable(part, world, space.basis * part.normals[i]) or (inside.is_valid() and not inside.call(world)):
@@ -1118,9 +1139,14 @@ func scrape(centre: Vector3, radius: float, facing: Vector3, allowed := Callable
 		result.kind = maxi(result.kind, k)
 		if part.area_index == HEAD:
 			result.head += part.share[i]
-		if result.points.size() < 12 and i % 5 == 0:
-			result.points.append(part.node.global_transform * part.vertices[i])
-			result.colours.append(part.coat[i].y > 0.5)
+		many += 1                                    # a fair sample of where it came from
+		var slot: int = result.points.size() if result.points.size() < 24 else randi() % many
+		if slot < 24:
+			if slot == result.points.size():
+				result.points.append(Vector3.ZERO)
+				result.colours.append(false)
+			result.points[slot] = part.node.global_transform * part.vertices[i]
+			result.colours[slot] = part.coat[i].y > 0.5
 	if result.area > 0.0 and bite.get("tool", "") == "sprayer":      # only water makes him wet
 		splash(centre)
 	return result
@@ -1129,10 +1155,17 @@ func scrape(centre: Vector3, radius: float, facing: Vector3, allowed := Callable
 func reachable(world: Vector3, normal: Vector3) -> bool:
 	return world.y > 0.2 and normal.y > -0.45
 
-## What can be seen can be cleaned: a thumb held off the ground is worked from
-## below too, without waiting for the hand to turn, and so is his chin when he sits.
-func workable(part: Dictionary, world: Vector3, normal: Vector3) -> bool:
-	return reachable(world, normal) or (world.y > 0.9 and (part.name.begins_with("hand") or (part.name == "head" and _sat > 0.0)))
+## What can be seen can be cleaned, whichever side it belongs to: undersides held off
+## the ground, and the last of a flank down to where it meets the earth. Only what
+## lies on the ground has to wait until he turns.
+const LIFTED := 0.6
+const FOOT := -0.4                # the coat is thick: roots just under the ground still show above it
+func workable(_part: Dictionary, world: Vector3, normal: Vector3) -> bool:
+	return in_sight(world) and (world.y > LIFTED or (world.y > FOOT and normal.y > -0.55))
+
+## Not shut away under something (the turtle has a shell to hide things).
+func in_sight(_world: Vector3) -> bool:
+	return true
 
 func _clear(part: Dictionary, i: int) -> void:
 	part.has[i] = 0

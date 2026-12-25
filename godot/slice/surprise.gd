@@ -48,12 +48,10 @@ var _light := OmniLight3D.new()
 var _spots: Array = []            # {key, part, i, area, node}: one thing in a crevice of each area
 var _look := 0.0
 var _look_for := 0.0
+var _met_one := false             # and what a mossling is
 var _told := false                # you know there are things to look for
-var _show: Node3D                 # the thing you have just found, held up
-var _show_time := 0.0
-var _card := PanelContainer.new()
-var _title := Look.words("", 27, Look.title(), Look.PEN)
-var _text := Look.words("", 20, Look.bold(), Look.FAINT)
+var _sign := Label3D.new()        # over a mossling: what to do with it
+var _giving := 0.0                # until he can take the next thing you brought
 var _tenths := {}
 var _tickle := 0
 var _tickle_time := 0.0
@@ -94,7 +92,16 @@ func setup(owner_game: Node) -> void:
 	_light.visible = false
 	add_child(_light)
 	_hide_things()
-	_build_card()
+	_sign.font = Look.heavy()
+	_sign.font_size = 64
+	_sign.outline_size = 22
+	_sign.modulate = Look.GOLD
+	_sign.outline_modulate = Look.DARK
+	_sign.pixel_size = 0.0045
+	_sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_sign.no_depth_test = true
+	_sign.visible = false
+	add_child(_sign)
 
 func _dots(p: CPUParticles3D, amount: int, life: float, size: float, mat: Material) -> void:
 	p.emitting = false
@@ -105,25 +112,6 @@ func _dots(p: CPUParticles3D, amount: int, life: float, size: float, mat: Materi
 	p.material_override = mat
 	add_child(p)
 
-func _build_card() -> void:
-	var layer := CanvasLayer.new()
-	add_child(layer)
-	_card.theme = Look.theme()
-	_card.add_theme_stylebox_override("panel", Look.plate("parchment", 26))
-	_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_card.visible = false
-	var column := Look.column(4)
-	_card.add_child(column)
-	column.add_child(_title)
-	column.add_child(_text)
-	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_text.custom_minimum_size = Vector2(620, 0)
-	layer.add_child(_card)
-	_card.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	_card.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_card.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_card.offset_bottom = -170
-
 # ---------- every frame ----------
 
 func quiet() -> bool:
@@ -131,7 +119,7 @@ func quiet() -> bool:
 
 func update(delta: float) -> void:
 	_find(delta)
-	_show_found(delta)
+	_give(delta)
 	_oddities(delta)
 	_look -= delta
 	if _look <= 0.0:
@@ -165,7 +153,6 @@ func worth(seconds: float) -> int:
 func pay(amount: int, where: Vector3) -> void:
 	got += 1
 	game.magic += amount
-	game.power += amount
 	_pop.global_position = where
 	_pop.restart()
 	_pop.emitting = true
@@ -194,7 +181,8 @@ func begin(what: String) -> void:
 			game.sfx.play("chime", 1.6)
 		"mossling":
 			_thing = _mossling()
-			game.say("A mossling! Bop it.", 4.0)
+			game.say("A mossling! That is a clump of moss the magic has brought to life.\nHit it 3 times with your tool and all its magic is yours." if not _met_one else "A mossling! Hit it 3 times and its magic is yours.", 7.0)
+			_met_one = true
 			game.sfx.play("plop", 1.7)
 		"rain":
 			_shower.emitting = true
@@ -243,6 +231,7 @@ func _end() -> void:
 	_light.visible = false
 	_sparks.emitting = false
 	_shower.emitting = false
+	_sign.visible = false
 	if _thing != null:
 		_thing.queue_free()
 		_thing = null
@@ -328,7 +317,7 @@ func _run(delta: float) -> void:
 				return
 	if kind != "" and time >= LASTS[kind]:
 		if kind == "mossling":
-			game.say("The mossling waves and is gone. There will be others.", 3.0)
+			game.say("The mossling runs off with its magic. There will be others.", 3.0)
 		_end()
 
 ## Your tool has just been at that spot.
@@ -342,7 +331,7 @@ func clear_round(where: Vector3, radius: float, facing: Vector3) -> void:
 	var out: Dictionary = game.scrape(where, radius, facing)
 	if out.area > 0.0:
 		game.earn(game.units(out.worth) * game.bonus("magic"))
-		game.throw_bits(where, facing, out)
+		game.fly_moss(game.units(out.worth), out, where)
 
 func _sneeze() -> void:
 	game.sfx.play("quake", 2.2, -4.0)
@@ -402,15 +391,18 @@ func _mossling_hops(delta: float) -> void:
 	_thing.global_basis = Basis(Vector3.UP, atan2(to.x, to.z)) * Basis(Vector3.BACK, sin(time * 9.0) * 0.12)
 	var squash := 1.0 + sin(time * 11.0) * 0.06
 	_thing.scale = Vector3(1.25 / squash, 1.25 * squash, 1.25 / squash) * minf(time * 5.0, 1.0)
+	_sign.visible = true
+	_sign.global_position = spot + Vector3(0, 1.35 + sin(time * 4.0) * 0.05, 0)
+	_sign.text = "Hit me!  %d" % (3 - _hits)
 	if _air >= 1.0 and touched(1.3):
 		_hits += 1
 		if _hits >= 3:
 			pay(worth(36.0), at + Vector3(0, 0.4, 0))
-			game.say("Pop!  +%d magic" % worth(36.0), 2.5)
+			game.say("Pop! It was full of magic.  +%d" % worth(36.0), 2.5)
 			_end()
 			return
 		game.sfx.play("plop", 1.4 + _hits * 0.25)
-		game.say(["Boing!", "Hee hee!"][_hits - 1], 1.0)
+		game.say(["Boing! Two more.", "Hee hee! One more."][_hits - 1], 1.4)
 		_hop = 0.0
 	if _hop <= 0.0:
 		_hop = randf_range(3.2, 4.8)
@@ -425,11 +417,23 @@ func _mossling_hops(delta: float) -> void:
 
 func _hide_things() -> void:
 	var things: Array = Trinkets.THINGS[game.guardian]
-	for a in mini(things.size(), game.hand.AREAS.size()):
-		var place: Array = Trinkets.PLACES[game.guardian][a]
-		_spots.append({"key": "%d:%d" % [game.guardian, a], "part": place[0], "i": place[1], "side": place[2], "area": a, "node": null})
+	for a in things.size():
+		var key := "%d:%d" % [game.guardian, a]
+		if a < game.hand.AREAS.size():
+			var place: Array = Trinkets.PLACES[game.guardian][a]
+			_spots.append({"key": key, "n": a, "part": place[0], "i": place[1], "side": place[2], "area": a, "node": null})
+		else:                                    # out in the valley
+			var at_: Vector3 = Trinkets.VALLEY[game.guardian][a - game.hand.AREAS.size()]
+			at_.y = game.scenery.thicket.ground(at_.x, at_.z)
+			_spots.append({"key": key, "n": a, "part": "", "i": a * 71, "side": 0, "area": -1, "world": at_, "node": null})
+
+## Can it be got at now: a crevice has to be turned up, the valley is always open.
+func _open(spot: Dictionary) -> bool:
+	return spot.area < 0 or game.hand.settled_side(spot.area) == spot.side and game.area_open(spot.area)
 
 func where(spot: Dictionary) -> Vector3:
+	if spot.area < 0:
+		return spot.world
 	var part: Dictionary = game.hand.parts[spot.part]
 	return part.node.global_transform * part.vertices[spot.i]
 
@@ -448,7 +452,7 @@ func _find(delta: float) -> void:
 	if _look_for <= 0.0:
 		_look_for = 0.5
 		for spot: Dictionary in _spots:
-			var there: bool = not found.has(spot.key) and not carried.has(spot.key) and game.hand.settled_side(spot.area) == spot.side and game.area_open(spot.area)
+			var there: bool = not found.has(spot.key) and not carried.has(spot.key) and _open(spot)
 			var near: bool = there and where(spot).distance_to(eye) < 45.0
 			if near and spot.node == null:
 				_wedge(spot)
@@ -461,29 +465,37 @@ func _find(delta: float) -> void:
 			continue
 		if not _told and node.middle_().distance_to(eye) < 6.5:
 			_told = true
-			game.say("Something is stuck in there, under the moss.", 4.0)
-		if game.cleaning.worked_at.distance_to(node.middle_()) < 1.0 + game.TOOLS[game.tool].get("radius", 1.2) * 0.3 and game.area_open(spot.area):
+			game.say("Something is stuck there, under the moss. Clean it off.", 4.0)
+		if game.cleaning.worked_at.distance_to(node.middle_()) < 1.0 + game.TOOLS[game.tool].get("radius", 1.2) * 0.3 and _open(spot):
 			var many: int = node.strip(game.cleaning.worked_at)
 			game.cleaning.worked_at = Vector3.INF
 			game.collect(0.4 * many)
-			game.throw_bits(node.middle_(), Vector3.UP, {"colours": []})
+			game.fly_moss(0.4 * many, {}, node.middle_())
 			game.sfx.play("rip", 1.15, -4.0)
 			if node.bare():
 				game.sfx.play("chime", 1.5)
 				game.say("It is %s!" % name_of(spot.key), 3.0)
 
 func _wedge(spot: Dictionary) -> void:
+	var shape_: String = Trinkets.THINGS[game.guardian][spot.n][0]
+	if spot.area < 0:
+		var lone := Relic.new()
+		add_child(lone)
+		lone.global_position = spot.world + Vector3(0, 0.12, 0)
+		lone.setup(shape_, spot.i, game.scenery.ball(0.018), game.scenery._mat(Color("ffcc3a"), 0.3, 1.1))
+		spot.node = lone
+		return
 	var part: Dictionary = game.hand.parts[spot.part]
 	var node := Relic.new()
 	part.node.add_child(node)
 	var out: Vector3 = (part.node.global_transform.basis * part.normals[spot.i]).normalized()
 	node.global_transform = Transform3D(Basis(), where(spot) + out * (0.12 + part.coat[spot.i].x * 0.9) + Vector3(0, 0.15, 0))      # upright, however he lies
-	node.setup(Trinkets.THINGS[game.guardian][spot.area][0], spot.i, game.scenery.ball(0.018), game.scenery._mat(Color("ffcc3a"), 0.3, 1.1))
+	node.setup(shape_, spot.i, game.scenery.ball(0.018), game.scenery._mat(Color("ffcc3a"), 0.3, 1.1))
 	spot.node = node
 
 ## The clean lost thing you could pick up from where you stand, or null.
 func reach() -> Variant:
-	if game.turning >= 0 or _show != null:
+	if game.turning >= 0 or game.reading.busy():
 		return null
 	var eye: Vector3 = game.player.camera.global_position
 	for spot: Dictionary in _spots:
@@ -496,49 +508,52 @@ func reach() -> Variant:
 func pick_up() -> void:
 	var spot: Dictionary = reach()
 	carried[spot.key] = true
-	var thing: Array = Trinkets.THINGS[game.guardian][spot.area]
-	present(Trinkets.build(thing[0]), spot.node.global_position, "%s      %d of %d" % [thing[1], lost_count(), _spots.size()],
-		"%s\nTake it to Bodkin. He knew Osric." % thing[2])
+	var thing: Array = Trinkets.THINGS[game.guardian][spot.n]
+	game.reading.open(Trinkets.build(thing[0]), thing[1], thing[2], "Lost thing %d of %d. Bodkin knew Osric: show it to him." % [lost_count(), _spots.size()], "Put it in your pocket")
 	spot.node.queue_free()
 	spot.node = null
 	game.sfx.play("buy", 1.1)
 	game.save_game()
 
-## Holds something up in front of you with a card that tells what it is.
-func present(node: Node3D, from: Vector3, title: String, text: String) -> void:
-	if _show != null:
-		_show.queue_free()
-	_show = node
-	add_child(node)
-	_show_time = 0.0
-	_from = from
-	_title.text = title
-	_text.text = text
-
-func give_sponge(from: Vector3) -> void:
-	var both := Node3D.new()
-	both.add_child(MoonSponge.new())
-	both.get_child(0).scale = Vector3.ONE * 1.05
-	present(both, from, "The moon sponge", "Nothing else washes off an ancient sign. Look at a sign and the sponge comes out by itself. Hold the button and wipe all of it away.")
+func give_sponge(_from_: Vector3) -> void:
+	game.reading.open(MoonSponge.new(), "The moon sponge", "Nothing else washes off an ancient sign. Look at a sign and the sponge comes out by itself. Hold the button and wipe all of it away.", "", "Take it")
 	game.sfx.play("chime", 0.8)
 
-## Bodkin takes one of the things you carry, and pays for it. False if you have none.
+## You are at the counter: he takes what you carry, one thing at a time, and tells
+## you himself what he thinks of it. False if you have none.
 func hand_over() -> bool:
-	if carried.is_empty() or game.shop.visible or game.turning >= 0 or game._ending != null:
+	if carried.is_empty() or not game.shop.counter.active or game.turning >= 0 or game._ending != null:
 		return false
-	if _show != null and _show_time < 0.8:       # one at a time
-		return true
 	var key: String = carried.keys()[0]
 	var bits := key.split(":")
 	carried.erase(key)
 	found[key] = true
 	var amount := worth(75.0)
-	var given := Trinkets.build(Trinkets.THINGS[int(bits[0])][int(bits[1])][0])
-	present(given, game.player.camera.global_transform * Vector3(0.2, -0.5, -0.6), "Bodkin takes %s" % name_of(key),
-		"\"%s\"\n+%d magic, and from now on everything you pour is worth 2%% more." % [BODKIN[(found.size() - 1) % BODKIN.size()], amount])
-	pay(amount, game.player.camera.global_transform * Vector3(0, 0, -1.6))
+	var words: String = BODKIN[(found.size() - 1) % BODKIN.size()] + " Take %d magic for it. And from now on your moss is worth 2%% more." % amount
+	if lost_count() == lost_all() and carried.is_empty():
+		amount = worth(500.0)
+		words = "That is the last of it. Every single thing he lost! You looked where nobody looks. Take %d magic, and my hat off to you. If I ever take it off." % amount
+	else:
+		var hint := _hint()
+		if hint != "":
+			words += " " + hint
+	game.shop.counter.receive(Trinkets.build(Trinkets.THINGS[int(bits[0])][int(bits[1])][0]))
+	_giving = game.keeper.thank(words)
+	pay(amount, game.keeper.to_global(Vector3(0.5, 1.5, 0.42)))
 	game.save_game()
 	return true
+
+## Where he has heard there is another, when you have not been there yet.
+func _hint() -> String:
+	for spot: Dictionary in _spots:
+		if spot.area < 0 and not found.has(spot.key) and not carried.has(spot.key):
+			return Trinkets.THINGS[game.guardian][spot.n][3]
+	return ""
+
+func _give(delta: float) -> void:
+	_giving -= delta
+	if _giving <= 0.0 and not carried.is_empty() and game.shop.counter.active and game.shop.counter.ready_():
+		hand_over()
 
 func lost_count() -> int:
 	return (found.keys() + carried.keys()).filter(func(k: String): return k.begins_with("%d:" % game.guardian)).size()
@@ -550,26 +565,8 @@ func lost_all() -> int:
 func bonus(what: String) -> float:
 	return 1.0 + 0.02 * found.size() if what == "magic" else 1.0
 
-const HOLD := 7.5
-const BODKIN := ["Osric's! He borrowed money from me to buy this. Here, you have earned it.", "Ha! I sold him this one myself. I will take it back, gladly.", "Poor old Osric. This goes on the good shelf.",
+const BODKIN := ["Osric's! He borrowed money from me to buy this. Well, you have earned it.", "Ha! I sold him this one myself. I will take it back, gladly.", "Poor old Osric. This goes on the good shelf.",
 	"Another one? He never could keep hold of anything.", "I would know those tooth marks anywhere.", "He told me he had lost this at sea.", "Bless him. Nobody else would carry this up a giant.", "The collection grows. So does your purse."]
-
-func _show_found(delta: float) -> void:
-	if _show == null:
-		_card.visible = false
-		return
-	_show_time += delta
-	var camera: Camera3D = game.player.camera
-	var there: Vector3 = camera.global_transform * Vector3(0.0, 0.10, -1.25)
-	var t := smoothstep(0.0, 0.7, _show_time)
-	_show.global_position = _from.lerp(there, t) + Vector3(0, sin(t * PI) * 0.4, 0)
-	_show.global_basis = camera.global_basis * Basis.from_euler(Vector3(0.35, _show_time * 1.3, 0))
-	_show.scale = Vector3.ONE * lerpf(1.6, 0.85, t) * (1.0 - smoothstep(HOLD - 0.4, HOLD, _show_time))
-	_card.visible = _show_time > 0.5 and game.hud.visible and not game.shop.visible
-	_card.modulate.a = smoothstep(0.5, 0.9, _show_time) * (1.0 - smoothstep(HOLD - 0.4, HOLD, _show_time))
-	if _show_time >= HOLD:
-		_show.queue_free()
-		_show = null
 
 # ---------- a tenth at a time ----------
 
@@ -589,7 +586,6 @@ func _count_tenths() -> void:
 			var amount := maxi(roundi(game.units(game.hand.total[a][side]) * TENTH * 0.15 * (now - _tenths[key])), 5)
 			_tenths[key] = now
 			game.magic += amount
-			game.power += amount
 			if game._message_time <= 0.0:
 				game.say("%s: %d%% clean  +%d magic" % [game.hand.AREAS[a].name, now * 10, amount], 2.2)
 			game.sfx.play("chime", 0.9 + 0.07 * now, -5.0)

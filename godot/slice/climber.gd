@@ -202,19 +202,21 @@ func _walk(delta: float) -> void:
 		elif gliding:
 			velocity.y = maxf(velocity.y, -3.0)
 	# walking into stone that is too steep to walk on: take hold of it
-	if owned.has("climb1") and _regrab <= 0.0 and input.y > 0.5:
+	if owned.has("climb1") and _regrab <= 0.0 and input.length() > 0.5:
 		var toward := Vector3(move.x, 0, move.z).normalized()
-		for height_ in [1.75, 1.0, 0.45]:
+		var far := 0.95 if is_on_floor() else 1.25     # in the air the boots reach for him
+		for height_ in [1.75, 1.35, 0.95, 0.45, 0.15]:
 			var from: Vector3 = global_position + Vector3(0, height_, 0)
-			var hit := _probe(from, from + toward * 0.85)
-			if not hit.is_empty() and hit.normal.y < WALKABLE and _may_hold(hit.normal):
-				_grab(hit)
-				return
+			for lean: float in [0.0, 0.5]:       # straight ahead, then a little up under a bulge
+				var hit := _probe(from, from + (toward + Vector3(0, lean, 0)).normalized() * far)
+				if not hit.is_empty() and hit.normal.y < WALKABLE and _may_hold(hit.normal) and hit.normal.dot(toward) < -0.1:
+					_grab(hit)
+					return
 	move_and_slide()
 
 func _may_hold(n: Vector3) -> bool:
-	# the gloves manage the rounded underside of a limb; a true overhang needs spider gloves
-	return n.y > -0.55 or owned.has("spider")
+	# the boots hold on under a bulge, up to sixty degrees past upright; the laces hold anywhere
+	return n.y > -0.87 or owned.has("spider")
 
 func _probe(from: Vector3, to: Vector3) -> Dictionary:
 	var query := PhysicsRayQueryParameters3D.create(from, to, STONE)
@@ -288,6 +290,9 @@ func _climb(delta: float) -> void:
 		if round_.is_empty():
 			round_ = _probe(aim - normal * 0.9, centre - normal * 1.2)
 		if round_.is_empty() or not _may_hold(round_.normal):
+			round_ = _feel(centre)               # nothing there: stay stuck to what is under you
+			aim = centre
+		if round_.is_empty():
 			let_go(move * 2.0)
 			return
 		normal = round_.normal
@@ -341,6 +346,15 @@ func _climb(delta: float) -> void:
 	# feet back on the ground
 	if input.y < -0.5 and global_position.y < 0.3:
 		let_go()
+
+## The nearest stone round the body that can be held, or nothing.
+func _feel(centre: Vector3) -> Dictionary:
+	var best := {}
+	for way: Vector3 in [-normal, -normal + Vector3.UP * 0.6, -normal + Vector3.DOWN * 0.6, -normal + global_basis.x * 0.6, -normal - global_basis.x * 0.6, Vector3.DOWN]:
+		var hit := _probe(centre, centre + way.normalized() * 1.5)
+		if not hit.is_empty() and _may_hold(hit.normal) and (best.is_empty() or hit.position.distance_to(centre) < best.position.distance_to(centre)):
+			best = hit
+	return best
 
 func _start_mantle(to: Vector3) -> void:
 	state = MANTLE

@@ -24,10 +24,9 @@ const POTIONS := {
 	"sprint": ["tall", Color("ffb52e"), 1], "sprint2": ["tall", Color("ff7a1f"), 2],
 	"quick1": ["flask", Color("4fd0ff"), 1], "quick2": ["flask", Color("3a7bff"), 2],
 	"boots": ["round", Color("fff07a"), 1], "legs": ["twin", Color("ff5a4f"), 1],
-	"climb1": ["square", Color("8fd35a"), 1], "climb2": ["square", Color("4fb84a"), 2], "climb3": ["square", Color("1f9a5f"), 3],
-	"dexterity": ["gem", Color("ff8fd0"), 1], "spider": ["round", Color("8b4be0"), 1],
+	"dexterity": ["gem", Color("ff8fd0"), 1],
 	"cloak": ["twin", Color("a7f0e0"), 1], "wind_boots": ["gem", Color("6ff0c8"), 2], "levitation": ["round", Color("c79bff"), 2],
-	"stone_grip": ["square", Color("c9a56a"), 3], "keen_eye": ["round", Color("ffd84a"), 2], "stride": ["tall", Color("7fe0ff"), 3],
+	"keen_eye": ["round", Color("ffd84a"), 2], "stride": ["tall", Color("7fe0ff"), 3],
 	"deep_hands": ["flask", Color("e0443a"), 3], "charm1": ["gem", Color("a8d84a"), 1], "charm2": ["gem", Color("9ab6c8"), 2], "charm3": ["gem", Color("f0f4ff"), 3],
 	"flow1": ["twin", Color("ffc84a"), 1], "flow2": ["twin", Color("ffa62e"), 2], "flow3": ["twin", Color("ff7f2e"), 3],
 	"burst1": ["flask", Color("fff36b"), 1], "burst2": ["flask", Color("ffe02e"), 2], "burst3": ["flask", Color("ffc400"), 3], "burst4": ["flask", Color("fffbd0"), 4],
@@ -35,6 +34,9 @@ const POTIONS := {
 	"dexterity2": ["gem", Color("ff5fc0"), 2], "deep_hands2": ["flask", Color("b8203a"), 4], "charm4": ["gem", Color("b9a8ff"), 4], "charm5": ["gem", Color("ffe9a0"), 5],
 	"spice1": ["square", Color("ff8a4a"), 1], "spice2": ["square", Color("ff6a3a"), 2], "spice3": ["square", Color("f04a3a"), 3], "spice4": ["square", Color("d8305a"), 4], "spice5": ["square", Color("b83ad0"), 5],
 }
+## Sticky boots: leather, the slime under the soles, and how many buckles.
+const BOOTS := {"climb1": [Color("8a5a34"), Color("7fe04a"), 1], "climb2": [Color("4f6b45"), Color("4fe0b0"), 2], "climb3": [Color("3f4f78"), Color("58c8ff"), 3],
+	"spider": [Color("4a3560"), Color("c07bff"), 0], "stone_grip": [Color("7a6a58"), Color("ffc24a"), 4]}
 ## Pixies: how many in the jar, their light, and how big they are.
 const JARS := {
 	"pixie1": [1, Color("8fe8ff"), 1.0], "pixies": [2, Color("8fe8ff"), 0.82], "courier": [1, Color("ffc36b"), 1.0], "bright": [2, Color("fff2a0"), 0.82],
@@ -50,6 +52,8 @@ static func make(id: String, game: Node) -> Node3D:
 		return potion(id)
 	if JARS.has(id):
 		return jar(id)
+	if BOOTS.has(id):
+		return boots(id)
 	var up := Upgrades.find(id)
 	var out := Node3D.new()
 	var inside: Node3D
@@ -159,6 +163,60 @@ static func potion(id: String) -> Node3D:
 	kit.ball(Vector3(0.012, 0.012, 0.004), hang + Vector3(0.0385, -0.095, 0.040), colour, 10)
 	_part(body, kit, Kit.cloth())
 	out.set_meta("size", Vector3(0.33, tall + 0.05, 0.33))
+	return out
+
+## A pair of stout boots with magic slime under the soles: it oozes out all round,
+## and hangs down in drops.
+static func boots(id: String) -> Node3D:
+	var what: Array = BOOTS[id]
+	var hide_: Color = (what[0] as Color).lightened(0.18)
+	var goo := StandardMaterial3D.new()
+	goo.albedo_color = (what[1] as Color).darkened(0.25)
+	goo.emission_enabled = true
+	goo.emission = what[1]
+	goo.emission_energy_multiplier = 0.45
+	goo.roughness = 0.12
+	goo.rim_enabled = true
+	goo.rim = 0.8
+	var out := Node3D.new()
+	for x: float in [-1.0, 1.0]:
+		var boot := Node3D.new()
+		boot.position = Vector3(x * 0.115, -0.21, 0.03 if x > 0 else -0.03)
+		boot.rotation.y = x * 0.16
+		out.add_child(boot)
+		var kit := Kit.new(3)
+		kit.ball(Vector3(0.085, 0.075, 0.115), Vector3(0, 0.085, 0.085), hide_, 18)                 # the toe
+		kit.ball(Vector3(0.076, 0.080, 0.090), Vector3(0, 0.090, -0.035), hide_, 16)                # the heel
+		kit.turned([Vector2(0.070, 0.10), Vector2(0.071, 0.17), Vector2(0.083, 0.27), Vector2(0.090, 0.33), Vector2(0.080, 0.33), Vector2(0.066, 0.22), Vector2(0, 0.20)], 18, Kit.put(Vector3(0, 0, -0.035)), hide_, Vector2(1.0, 1.08))
+		kit.turned([Vector2(0.084, 0.295), Vector2(0.102, 0.305), Vector2(0.104, 0.35), Vector2(0.092, 0.362), Vector2(0.080, 0.35)], 18, Kit.put(Vector3(0, 0, -0.035)), hide_.lightened(0.28), Vector2(1.0, 1.08))
+		kit.ball(Vector3(0.093, 0.022, 0.120), Vector3(0, 0.032, 0.080), Color("2e221a"), 18)       # the sole
+		kit.ball(Vector3(0.082, 0.026, 0.090), Vector3(0, 0.030, -0.045), Color("2e221a"), 16)
+		for n in what[2]:                        # one more buckle with every better pair
+			var y: float = 0.135 + n * 0.048
+			kit.turned([Vector2(0.074 + n * 0.004, y - 0.011), Vector2(0.082 + n * 0.004, y), Vector2(0.074 + n * 0.004, y + 0.011)], 18, Kit.put(Vector3(0, 0, -0.035)), Color("3a281c"), Vector2(1.0, 1.08))
+			kit.box(Vector3(0.036, 0.030, 0.010), Kit.put(Vector3(0, y, 0.056 + n * 0.005)), BRASS, true)
+		if what[2] == 0:                         # laces that crawl up by themselves
+			for n in 5:
+				var y := 0.13 + n * 0.036
+				var z := 0.058 + n * 0.004
+				kit.beam(Vector3(-0.04, y, z - 0.012), Vector3(0.04, y + 0.028, z), 0.008, what[1])
+				kit.beam(Vector3(0.04, y, z - 0.012), Vector3(-0.04, y + 0.028, z), 0.008, what[1])
+			for s: float in [-1.0, 1.0]:
+				kit.tube([Vector3(0, 0.32, 0.075), Vector3(s * 0.05, 0.34, 0.10), Vector3(s * 0.06, 0.29, 0.115), Vector3(s * 0.02, 0.30, 0.09)], [0.005, 0.006, 0.006, 0.005], 6, what[1])
+		_part(boot, kit, Kit.cloth())
+		kit = Kit.new(5)
+		kit.ball(Vector3(0.104, 0.020, 0.130), Vector3(0, 0.012, 0.078), Color.WHITE, 18)
+		kit.ball(Vector3(0.094, 0.020, 0.102), Vector3(0, 0.012, -0.045), Color.WHITE, 16)
+		for n in 11:
+			var a := n * TAU / 11.0 + x
+			var edge := Vector3(sin(a) * 0.096, 0.012, cos(a) * 0.17 + 0.02)
+			kit.ball(Vector3(0.022, 0.017 + 0.012 * absf(sin(n * 2.3)), 0.022), edge, Color.WHITE, 9)
+			if n % 3 == 0:                       # a drop on its string
+				var low := 0.045 + 0.02 * sin(n * 1.7)
+				kit.tube([edge, edge + Vector3(0, -low, 0)], [0.009, 0.005], 6, Color.WHITE)
+				kit.ball(Vector3(0.012, 0.015, 0.012), edge + Vector3(0, -low - 0.008, 0), Color.WHITE, 9)
+		_part(boot, kit, goo)
+	out.set_meta("size", Vector3(0.44, 0.48, 0.40))
 	return out
 
 ## Pixies in a glass jar with a brass lid. They flutter about; they are not unhappy.

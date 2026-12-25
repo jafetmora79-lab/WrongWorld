@@ -28,10 +28,12 @@ const GRIPS := {
 	"brush": [[Vector3(0, 0.075, 0.03), Vector3(-0.1, -0.1, -1), Vector3(0, -1, 0), 0.4]],
 	"rotary": [[Vector3(0, 0.08, 0.03), Vector3(-0.2, -0.1, -1), Vector3(0, -1, 0), 0.55],
 		[Vector3(-0.15, -0.06, 0.02), Vector3(0.1, 0.0, -1), Vector3(1, 0, 0), 0.35]],
-	"vacuum": [[Vector3(0.0, 0.19, 0.04), Vector3(-0.5, 0, -0.85), Vector3(0, -1, 0), 0.9],
+	# by the iron handle on top; the other hand steadies the barrel
+	"vacuum": [[Vector3(0.03, 0.235, 0.06), Vector3(-0.75, -0.1, -0.65), Vector3(-0.1, -1, 0), 0.9],
 		[Vector3(-0.15, -0.06, -0.12), Vector3(0.45, 0, -0.9), Vector3(0.8, 0.6, 0), 0.3]],
-	"cyclone": [[Vector3(0.235, 0.05, 0.06), Vector3(-0.15, 0.55, -0.8), Vector3(-1, -0.1, 0), 0.45],
-		[Vector3(-0.17, -0.12, -0.08), Vector3(0.35, 0.2, -0.9), Vector3(0.75, 0.6, 0), 0.4]],
+	# by its rope
+	"cyclone": [[Vector3(0.03, 0.325, 0.0), Vector3(-0.75, -0.1, -0.65), Vector3(-0.1, -1, 0), 0.9],
+		[Vector3(-0.15, -0.07, -0.10), Vector3(0.45, 0, -0.9), Vector3(0.8, 0.6, 0), 0.35]],
 	"sprayer": [[Vector3(0.02, -0.08, 0.1), Vector3(0, 0.1, -1), Vector3(-1, 0, 0), 0.85],
 		[Vector3(-0.02, -0.03, -0.18), Vector3(0.5, 0, -0.85), Vector3(0.3, 1, 0), 0.6]],
 	"staff": [[Vector3(0.03, -0.1, 0), Vector3(-0.15, 0.0, -1), Vector3(-1, 0, 0), 0.95]],

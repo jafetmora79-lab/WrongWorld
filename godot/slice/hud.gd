@@ -2,7 +2,6 @@ extends Control
 ## What you see while you play. The middle stays clear, each place has one job,
 ## and what is no use to you now is not there:
 ##   top left       magic, and the bag you really carry with the moss heaping up in it;
-##                  power only while you can spend it
 ##   top middle     the part you are on; what to do there shows for a while, and on H
 ##   top right      the map in its dial: the green ring is how much of him is
 ##                  clean, and the sun or moon on the rim is the time
@@ -149,8 +148,6 @@ var _bag := Bag.new()
 var _bag_row := Look.row(12)
 var _bag_text := Look.words("", Look.WORD, Look.bold())
 var _bag_meter := Look.Meter.new(128, 9)
-var _power := Look.words("0", Look.WORD, Look.bold(), Look.RUNE)
-var _power_row := Look.row(12)
 var _gain := Look.words("", 22, Look.heavy(), Look.MOSS)
 var _gain_age := 9.0
 var _gain_sum := 0
@@ -240,12 +237,6 @@ func _build_purse() -> void:
 	words.add_child(_bag_meter)
 	_holds(_bag_row, _bag, words)
 	rows.add_child(_bag_row)
-	var amount := Look.row(7)
-	amount.add_child(_power)
-	amount.add_child(Look.words("power", Look.SMALL, null, Look.QUIET))
-	_holds(_power_row, Look.Sign.new("power", 26), amount)
-	_power_row.get_child(0).custom_minimum_size = Vector2(52, 28)
-	rows.add_child(_power_row)
 	_left.add_child(game.tutorial)
 	var pocket := Look.plate("board", 8)
 	pocket.content_margin_left = 16
@@ -375,10 +366,10 @@ func prompt(key: String, text: String) -> void:
 	_prompt_text.text = text
 	_prompt_text.add_theme_font_size_override("font_size", Look.WORD if text.length() < 60 else Look.SMALL)
 
-func update(magic: int, power: int, goal: Dictionary, area: int, share: float, objective: String) -> void:
+func update(magic: int, goal: Dictionary, area: int, share: float, objective: String) -> void:
 	_give_way()
-	_show_purse(magic, power)
-	_area.text = game.hand.AREAS[area].name
+	_show_purse(magic)
+	_area.text = game.hand.full_name(area)
 	_area_share.text = "%d%%" % int(share * 100.0)
 	_area_meter.value = share
 	if objective != _objective.text or game.seeking() or not game.workshop_seen:
@@ -398,7 +389,7 @@ func _give_way() -> void:
 		board.modulate.a = 1.0 - _watching
 	_middle.offset_top = 500.0 if film else EDGE # his words go under the picture
 
-func _show_purse(magic: int, power: int) -> void:
+func _show_purse(magic: int) -> void:
 	# what just came in floats up beside the counter
 	if _last_magic >= 0 and magic > _last_magic:
 		_gain_sum = (_gain_sum if _gain_age < 0.8 else 0) + magic - _last_magic
@@ -413,9 +404,6 @@ func _show_purse(magic: int, power: int) -> void:
 	_shown_magic = float(magic) if _shown_magic < 0.0 or magic < _shown_magic else move_toward(_shown_magic, magic, maxf((magic - _shown_magic) * 0.2, 1.0))
 	_magic.text = Look.number(int(_shown_magic))
 	_unit.visible = game.tutorial.active()            # until you know it by its cauldron
-	_power.text = Look.number(power)
-	var area: int = game.current_area()
-	_power_row.visible = game.near_wizard() or game.finished[area][game.hand.settled_side(area)] and game.hand.can_turn(area) or game.tutorial.id() == "turn"
 	_magic_row.pivot_offset = Vector2(0, _magic_row.size.y / 2.0)
 	_magic_row.scale = Vector2.ONE * (1.0 + game._pop * 0.1)
 	var endless: bool = game.owned.has("connection")      # moss turns to magic by itself: no bag
@@ -489,5 +477,5 @@ func clear_for(menu: bool, map_open: bool, ending: bool) -> void:
 	if _pocket.visible:
 		_pocket_text.text = "For Bodkin: %s" % (game.surprise.name_of(lost[0]) if lost.size() == 1 else "%d of Osric's things" % lost.size())
 	game.tutorial.visible = not ending and not map_open and game.tutorial.active()
-	if ending or map_open or game.surprise._card.visible:      # one thing to read at a time
+	if ending or map_open or game.reading.on:      # one thing to read at a time
 		_prompt.visible = false

@@ -16,8 +16,8 @@ const GLIDE := 0.75
 const HOW := ["rack", "set", "under", "under"]        # by group
 const LONG := {"rack": 1.35, "set": 0.95, "under": 1.55}
 const BEHIND := Vector3(-0.28, 1.45, -0.90)          # over the gap between him and the counter: the way up and down
-const PICTURES := ["wide_scraper", "potion_quick1", "backpack", "pixie"]
-const ABOUT := ["Tools for your hands", "A potion for every ability", "Carry more moss", "Little helpers, in jars"]
+const PICTURES := ["wide_scraper", "sticky1", "backpack", "pixie"]
+const ABOUT := ["Tools for your hands", "Potions and magic boots", "Carry more moss", "Little helpers, in jars"]
 
 var game: Node
 var shop: Control
@@ -35,6 +35,9 @@ var _time := 0.0                  # since it was picked
 var _start := Vector3.ZERO
 var _going: Array = []            # what he is putting back: {node, from, to, time, big}
 var _lamp := OmniLight3D.new()
+var gift: Node3D                  # what you have just put on his counter
+var _gift_time := 0.0
+const KEEPS := 6.0                # he turns it over in the light that long
 var _says := Look.words("", 22, Look.bold())
 var _bubble := PanelContainer.new()
 var _said := 0.0
@@ -133,7 +136,7 @@ func setup(owner_game: Node, owner_shop: Control) -> void:
 	_bubble.add_theme_stylebox_override("panel", Look.plate("parchment", 18))
 	_bubble.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(_bubble)
-	_bubble.position = Vector2(40, 30)
+	_bubble.position = Vector2(40, 24)
 	_says.add_theme_color_override("font_color", Look.PEN)
 	_says.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_says.custom_minimum_size.x = 330
@@ -212,6 +215,7 @@ func close(now := false) -> void:
 		return
 	active = false
 	visible = false
+	_drop_gift()
 	_put_back()
 	game.keeper.visiting = false
 	game.keeper.act = "wait"
@@ -224,6 +228,40 @@ func close(now := false) -> void:
 		game.rack.away.clear()
 		game.rack.sync()
 
+## He is in front of you and nothing else is on the counter.
+func ready_() -> bool:
+	return _glide >= 1.0 and ware == null and gift == null and _going.is_empty()
+
+func receive(thing: Node3D) -> void:
+	_drop_gift()
+	gift = Node3D.new()
+	var box := Wares.bounds(thing)
+	thing.position -= box.get_center()
+	gift.add_child(thing)
+	gift.scale = Vector3.ONE * 0.52 / maxf(box.size.length(), 0.01)
+	game.keeper.add_child(gift)
+	_gift_time = 0.0
+	_show_gift(0.0)
+
+func _drop_gift() -> void:
+	if gift != null:
+		gift.queue_free()
+		gift = null
+
+## From your hands to the counter, a slow turn in the light, and into his coat.
+func _show_gift(delta: float) -> void:
+	if gift == null:
+		return
+	_gift_time += delta
+	var come := smoothstep(0.0, 0.9, _gift_time)
+	var go := smoothstep(KEEPS - 0.8, KEEPS, _gift_time)
+	var stage := STAGE + Vector3(0, sin(_gift_time * 1.6) * 0.012, 0)
+	gift.position = (EYE + Vector3(-0.1, -0.75, 0.0)).lerp(stage, come).lerp(Vector3(-0.35, 1.25, -0.55), go) + Vector3(0, sin(come * PI) * 0.15, 0)
+	gift.rotation = Vector3(0.25, _gift_time * 1.1, 0)
+	game.keeper.ware = gift.global_position
+	if _gift_time >= KEEPS:
+		_drop_gift()
+
 func _place() -> void:
 	var there: Transform3D = game.keeper.global_transform * Transform3D(Basis(), EYE).looking_at(LOOK_AT)
 	var here: Transform3D = game.player.camera.global_transform
@@ -233,7 +271,9 @@ func _place() -> void:
 
 func speak(text: String) -> void:
 	_says.text = text.trim_prefix("Bodkin: ")
-	_said = 4.0
+	_said = maxf(4.0, 1.5 + text.length() * 0.055)
+	_says.custom_minimum_size.x = 330 if text.length() < 90 else 690      # long words lie flat, over his head and not across it
+	_says.add_theme_font_size_override("font_size", 22 if text.length() < 90 else 20)
 	_bubble.reset_size()
 
 func key(code: int) -> void:
@@ -377,6 +417,7 @@ func _moss(n: float) -> String:
 
 func pick(id: String) -> void:
 	if id != chosen:
+		_drop_gift()
 		_put_back()
 		chosen = id
 		var how: String = HOW[group]
@@ -486,6 +527,7 @@ func _process(delta: float) -> void:
 	if ware != null:
 		_move(delta)
 		game.keeper.ware = ware.global_position
+	_show_gift(delta)
 	_said -= delta
 	_bubble.visible = _said > 0.0 and _glide > 0.6
 	_bubble.modulate.a = clampf(_said * 2.0, 0.0, 1.0)
