@@ -36,13 +36,13 @@ func run():
 	while Time.get_ticks_msec() < end:
 		var a = rng.randf() * TAU; var out = Vector3(cos(a), 0, sin(a))
 		var goal = part.node.global_transform * part.vertices[rng.randi() % part.vertices.size()]
-		pl.let_go(); pl._safe = Vector3.INF; pl.velocity = Vector3.ZERO
+		pl.let_go(); pl._trail.clear(); pl.velocity = Vector3.ZERO
 		pl.position = Vector3(goal.x, 0.1, goal.z) + out * rng.randf_range(3.0, 9.0)
 		pl.rotation.y = atan2(out.x, out.z)
 		await ph(2)
 		if pl.inside_stone() or pl.position.y > 1.0: continue
 		tries += 1
-		var was = pl.position; var still = 0; var eyein = 0
+		var was = pl.position; var still = 0; var eyein = 0; var within = 0
 		key(KEY_W, true)
 		var jump = rng.randf() < 0.3
 		for f in 420:
@@ -50,7 +50,9 @@ func run():
 			if f % 90 == 46: key(KEY_SPACE, false)
 			if f % 60 == 0 and pl.state == 1: pl.rotation.y = atan2(pl.normal.x, pl.normal.z) + rng.randf_range(-0.9, 0.9)
 			await physics_frame
-			if behind(): eyein += 1
+			if f > 30 and f % 5 == 0:              # half a second of it is no passing glimpse
+				within = within + 1 if behind() or pl.inside_stone() or pl.hollow(pl.camera.global_position) else 0
+				eyein = maxi(eyein, within)
 			if f % 20 == 19:
 				still = still + 1 if pl.position.distance_to(was) < 0.12 else 0
 				was = pl.position

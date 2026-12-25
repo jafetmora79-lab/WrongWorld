@@ -10,6 +10,8 @@ const GRAVITY := 21.0
 const WALKABLE := 0.68          # normal.y above this is ground, below it is a wall
 const HOLD := 0.5               # ball centre to stone
 const STONE := 2                # physics layer of the giant
+const WAYS := [Vector3(0.03, 1, 0.05), Vector3(0.04, -1, 0.03), Vector3(1, 0.05, 0.04), Vector3(-1, 0.04, -0.05), Vector3(0.05, 0.03, 1), Vector3(-0.04, 0.05, -1),
+	Vector3(0.57, 0.6, 0.55), Vector3(-0.57, 0.6, 0.55), Vector3(0.57, 0.6, -0.55), Vector3(-0.57, 0.6, -0.55), Vector3(0.57, -0.6, 0.55), Vector3(-0.57, -0.6, 0.55), Vector3(0.57, -0.6, -0.55), Vector3(-0.57, -0.6, -0.55)]
 const EYE_ROOM := 0.2           # the eyes stay this far off his stone
 
 enum {WALK, CLIMB, MANTLE, PULL}
@@ -32,9 +34,7 @@ var _regrab := 0.0
 var _stall := 0.0
 var _last := Vector3.ZERO
 
-var _safe := Vector3.INF          # where you last stood in the open
 var _look_in := 0.0
-var _stuck := 0
 var _trail: Array[Vector3] = []   # places he has just come through freely
 var _held_up := 0.0               # seconds he has wanted to move and has not
 var _at := Vector3.INF
@@ -93,9 +93,23 @@ func _physics_process(delta: float) -> void:
 	_eye_from = _eye
 	_step(delta)
 	if not frozen:
+		_stay_out()
 		_get_out(delta)
 		_clear_eye(delta)
 	_step_to = global_position
+
+## No step ever passes through his stone, however he takes it.
+func _stay_out() -> void:
+	var up := Vector3(0, 0.9, 0)
+	if global_position.distance_squared_to(_step_from) < 0.000001 or global_position.distance_to(_step_from) > 3.0:
+		return
+	var ask := PhysicsRayQueryParameters3D.create(_step_from + up, global_position + up, STONE)
+	ask.hit_back_faces = true
+	if get_world_3d().direct_space_state.intersect_ray(ask).is_empty():
+		return
+	global_position = _step_from
+	if state == MANTLE:
+		let_go()
 
 ## The eyes never go through stone: whatever stands between them and the body holds
 ## them back on his side of it.
@@ -127,7 +141,7 @@ func fits(feet: Vector3) -> bool:
 	ask.transform = Transform3D(Basis(), feet + Vector3(0, 0.95, 0))
 	ask.collision_mask = collision_mask
 	ask.exclude = [get_rid()]
-	return get_world_3d().direct_space_state.intersect_shape(ask, 1).is_empty()
+	return get_world_3d().direct_space_state.intersect_shape(ask, 1).is_empty() and not hollow(feet + Vector3(0, 0.9, 0))
 
 ## Shut in on every side, so that no key leads anywhere.
 func wedged() -> bool:
@@ -189,7 +203,7 @@ func _free() -> void:
 		if back.distance_to(global_position) > 1.5 and fits(back + Vector3(0, 0.1, 0)):
 			global_position = back + Vector3(0, 0.1, 0)
 			return
-	for far: float in [2.0, 3.5, 5.0, 8.0, 12.0]:     # nowhere he came from: the nearest open ground
+	for far: float in [2.0, 3.5, 5.0, 8.0, 12.0, 18.0, 27.0, 40.0]:     # nowhere he came from: the nearest open ground
 		for n in 12:
 			var to := Vector3(global_position.x + cos(n * TAU / 12.0) * far, 0.15, global_position.z + sin(n * TAU / 12.0) * far)
 			if fits(to) and _probe(to + Vector3(0, 0.9, 0), to + Vector3(0, 6.0, 0)).is_empty():
@@ -247,24 +261,30 @@ func wish() -> Vector2:
 		float(Input.is_physical_key_pressed(KEY_W)) - float(Input.is_physical_key_pressed(KEY_S))
 	).limit_length(1.0)
 
-## Looking straight up from inside him, the first stone you meet is seen from behind.
 func inside_stone() -> bool:
-	var eye := global_position + Vector3(0, 0.9, 0)
-	var ask := PhysicsRayQueryParameters3D.create(eye, eye + Vector3(0, 60, 0), STONE)
-	ask.hit_back_faces = true
-	var hit := get_world_3d().direct_space_state.intersect_ray(ask)
-	if hit.is_empty() or hit.get("face_index", -1) < 0:
-		return false
-	var body: CollisionObject3D = hit.collider       # the hit's own normal is always turned to face you
-	var shape: Shape3D = body.shape_owner_get_shape(body.shape_find_owner(hit.shape), 0)
-	if not shape is ConcavePolygonShape3D:
-		return false
-	if not _faces.has(shape):
-		_faces[shape] = (shape as ConcavePolygonShape3D).get_faces()
-	var faces: PackedVector3Array = _faces[shape]
-	var k: int = hit.face_index * 3
-	var way := (faces[k + 2] - faces[k]).cross(faces[k + 1] - faces[k])
-	return (body.global_basis * way).normalized().y > 0.05
+	return hollow(global_position + Vector3(0, 0.9, 0))
+
+## Is this spot in the hollow of him? From in there, nearly every way you look you
+## meet his stone from behind.
+func hollow(from: Vector3) -> bool:
+	var behind := 0
+	for way: Vector3 in WAYS:
+		var ask := PhysicsRayQueryParameters3D.create(from, from + way * 40.0, STONE)
+		ask.hit_back_faces = true
+		var hit := get_world_3d().direct_space_state.intersect_ray(ask)
+		if hit.is_empty() or hit.get("face_index", -1) < 0:
+			continue
+		var body: CollisionObject3D = hit.collider       # the hit's own normal is always turned to face you
+		var shape: Shape3D = body.shape_owner_get_shape(body.shape_find_owner(hit.shape), 0)
+		if not shape is ConcavePolygonShape3D:
+			continue
+		if not _faces.has(shape):
+			_faces[shape] = (shape as ConcavePolygonShape3D).get_faces()
+		var faces: PackedVector3Array = _faces[shape]
+		var k: int = hit.face_index * 3
+		var out := body.global_basis * (faces[k + 2] - faces[k]).cross(faces[k + 1] - faces[k])
+		behind += int(out.dot(way) > 0.0)
+	return behind >= 9
 
 # ---------- states ----------
 
@@ -275,16 +295,9 @@ func _step(delta: float) -> void:
 	_regrab -= delta
 	_look_in -= delta
 	if _look_in <= 0.0:
-		_look_in = 0.35
-		_stuck = _stuck + 1 if inside_stone() else 0
-		if _stuck > 1:                           # not a corner of stone he brushed past: really in there
-			_stuck = 0
-			let_go()
-			velocity = Vector3.ZERO
-			if _safe != Vector3.INF:
-				global_position = _safe
-		elif _stuck == 0 and is_on_floor():
-			_safe = global_position + Vector3(0, 0.1, 0)
+		_look_in = 0.15
+		if inside_stone():
+			_free()
 	match state:
 		WALK: _walk(delta)
 		CLIMB: _climb(delta)
