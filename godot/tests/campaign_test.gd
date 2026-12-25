@@ -42,13 +42,14 @@ func complete(f: Dictionary) -> void:
 	game.features._check_done(f)
 
 func wash(f: Dictionary, k: int) -> void:
-	var part: Dictionary = game.hand.parts[f.part]
 	for n in 500:
 		if f.points[k].hits > 0:
 			return
 		var s: Node3D = f.points[k].sign
 		var way: Vector3 = (s._right * cos(n * 0.11) + s._down * sin(n * 0.11)) * fmod(n * 0.013, 1.15)
-		game.features.wash(part.node.global_transform * (s.centre + way), 1.0 / 60.0)
+		s.wipe(s.centre + way, 0.06)
+		if s.washed >= s.CLEAN:
+			game.features.wash_off(f, f.points[k])
 
 ## Take the moss off one side of an area and let the game notice.
 func finish(a: int) -> void:
@@ -119,19 +120,44 @@ func run() -> void:
 	game.cleaning.update(0.2, false, false, true)
 	check(game.cleaning.sign_here.is_empty() and game.cleaning.mark_here, "without the sponge it is only a strange mark")
 	game.sponge_known = true
-	game.cleaning.update(0.2, true, true, true)
-	check(not game.cleaning.sign_here.is_empty(), "looking at a sign brings out the sponge")
-	var side: Vector3 = game.player.camera.global_basis.x
-	var over: Vector3 = game.player.camera.global_basis.y
-	for n in 400:
-		var angle := n * 0.11
-		game.player.camera.look_at(at + (side * cos(angle) + over * sin(angle)) * fmod(n * 0.013, 1.15))
-		game.cleaning.update(1.0 / 60.0, false, true, true)
+	game.cleaning.update(0.2, false, false, true)
+	check(not game.cleaning.sign_here.is_empty(), "with it, you can step up to the sign")
+	game.player.frozen = false
+	game.interact()
+	check(game.scrub.on and game.player.frozen, "E begins the scrubbing")
+	await wait(50)
+	check(root.get_camera_3d() == game.scrub._eye, "right up close")
+	var carved: Node3D = chain.points[0].sign
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	Input.parse_input_event(click)
+	await wait(60)
+	check(carved.washed < 0.1, "holding still does next to nothing (%d%%)" % (carved.washed * 100))
+	for n in 900:
+		var over: Vector3 = carved.centre + carved._right * sin(n * 0.25) * 1.2 + carved._down * (-1.2 + 2.5 * fmod(n * 0.006, 1.0))
+		game.scrub.point = game.scrub._eye.unproject_position(palm.node.global_transform * over)
+		await wait(1)
 		if n == 20:
-			check(chain.points[0].hits == 0 and chain.points[0].sign.washed > 0.02, "it washes off bit by bit (%d%%)" % (chain.points[0].sign.washed * 100))
+			check(chain.points[0].hits == 0 and carved.washed > 0.02, "it comes off as you rub (%d%%)" % (carved.washed * 100))
+		if n == 40:                              # step back half way: nothing is lost
+			var had: float = carved.washed
+			game.scrub.leave(true)
+			check(not game.scrub.on and not game.player.frozen and root.get_camera_3d() == game.player.camera, "you can step back")
+			game.scrub.open(chain, 0)
+			await wait(50)
+			check(carved.washed >= had - 0.02, "and go on where you were")
 		if chain.points[0].hits > 0:
-			print("       washed off in %.1f seconds" % (n / 60.0))
+			print("       scrubbed clean in %.1f seconds" % (n / 60.0))
 			break
+	click = click.duplicate()
+	click.pressed = false
+	Input.parse_input_event(click)
+	check(game.scrub._won >= 0.0, "then clear water runs over it")
+	await create_timer(2.0).timeout
+	await wait(200)
+	check(not game.scrub.on and not game.player.frozen and game.cleaning.arms.get_parent() == game.player.camera, "and you are back on your feet")
+	check(carved.washed == 1.0 and carved._ink.count(0.0) == carved._ink.size() and carved._foam.count(0.0) == carved._foam.size(), "no ink, no foam and no glow stay behind")
 	check(chain.points[0].hits == 1, "wiping the whole sign breaks it")
 	game.player.frozen = false
 	game.player.position = game.start

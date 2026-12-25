@@ -10,6 +10,7 @@ const GRAVITY := 21.0
 const WALKABLE := 0.68          # normal.y above this is ground, below it is a wall
 const HOLD := 0.5               # ball centre to stone
 const STONE := 2                # physics layer of the giant
+const EYE_ROOM := 0.2           # the eyes stay this far off his stone
 
 enum {WALK, CLIMB, MANTLE, PULL}
 
@@ -34,6 +35,13 @@ var _last := Vector3.ZERO
 var _safe := Vector3.INF          # where you last stood in the open
 var _look_in := 0.0
 var _stuck := 0
+var _trail: Array[Vector3] = []   # places he has just come through freely
+var _held_up := 0.0               # seconds he has wanted to move and has not
+var _at := Vector3.INF
+var _tried := {}                  # the ways he has tried from here in vain
+var _asked := 0.0                 # metres he should have come, and how far he did
+var _came := 0.0
+var _pen := Vector3.INF
 var _faces := {}                  # of each piece of him, once asked for
 
 var boost := 1.0                  # from things found and rebuilt
@@ -84,7 +92,109 @@ func _physics_process(delta: float) -> void:
 	_step_from = global_position
 	_eye_from = _eye
 	_step(delta)
+	if not frozen:
+		_get_out(delta)
+		_clear_eye(delta)
 	_step_to = global_position
+
+## The eyes never go through stone: whatever stands between them and the body holds
+## them back on his side of it.
+func _clear_eye(delta: float) -> void:
+	if state == WALK:
+		_eye = _eye.lerp(Vector3(0, 1.65, 0), clampf(10.0 * delta, 0.0, 1.0))
+	var centre := global_position + Vector3(0, 0.9, 0)
+	var way := global_basis * _eye + global_position - centre
+	var far := way.length()
+	if far < 0.05:
+		return
+	way /= far
+	var ask := PhysicsRayQueryParameters3D.create(centre, centre + way * (far + EYE_ROOM), STONE)
+	ask.hit_back_faces = true
+	var hit := get_world_3d().direct_space_state.intersect_ray(ask)
+	if not hit.is_empty():
+		far = maxf(centre.distance_to(hit.position) - EYE_ROOM, 0.0)
+		_eye = global_basis.inverse() * (centre + way * far - global_position)
+
+# ---------- never stuck ----------
+
+## Is there room to stand here?
+func fits(feet: Vector3) -> bool:
+	var body := CapsuleShape3D.new()              # a little slimmer: touching is not being stuck
+	body.radius = 0.28
+	body.height = 1.45
+	var ask := PhysicsShapeQueryParameters3D.new()
+	ask.shape = body
+	ask.transform = Transform3D(Basis(), feet + Vector3(0, 0.95, 0))
+	ask.collision_mask = collision_mask
+	ask.exclude = [get_rid()]
+	return get_world_3d().direct_space_state.intersect_shape(ask, 1).is_empty()
+
+## Shut in on every side, so that no key leads anywhere.
+func wedged() -> bool:
+	if state == WALK and not fits(global_position + Vector3(0, 0.12, 0)):
+		return true
+	for n in 8:
+		var way := Vector3(cos(n * TAU / 8.0), 0, sin(n * TAU / 8.0)) * 0.5
+		if state == CLIMB:
+			var side := normal.cross(Vector3.UP if absf(normal.y) < 0.9 else Vector3.RIGHT).normalized()
+			way = (side * cos(n * TAU / 8.0) + normal.cross(side) * sin(n * TAU / 8.0)) * 0.5
+		if not test_move(global_transform.translated(Vector3(0, 0.05, 0)), way):
+			return false
+	return true
+
+## He wants to move and cannot: back to where he last moved freely.
+func _get_out(delta: float) -> void:
+	if state != WALK and state != CLIMB:
+		_held_up = 0.0
+		_pen = Vector3.INF
+		return
+	# a pocket he can shuffle about in but never leave: three ways tried, and nothing gained
+	var want := wish()
+	if _pen == Vector3.INF or global_position.distance_to(_pen) > 0.9 or _asked > 0.5 and _came > _asked * 0.3:
+		_pen = global_position
+		_tried.clear()
+		_asked = 0.0
+		_came = 0.0
+	if want.length() > 0.5:
+		_asked += (climb_speed() if state == CLIMB else walk_speed()) * delta
+		_came += global_position.distance_to(_step_from)
+		var way := want.angle() + (0.0 if state == CLIMB else -rotation.y)
+		var which := posmod(roundi(way / (PI / 2.0)), 4)
+		_tried[which] = _tried.get(which, 0.0) + delta
+		if _tried.values().filter(func(t: float) -> bool: return t > 0.3).size() >= 3:
+			_pen = Vector3.INF
+			_free()
+			return
+	if _at == Vector3.INF or global_position.distance_to(_at) > 0.12:
+		_at = global_position
+		_held_up = 0.0
+		if (_trail.is_empty() or _trail[-1].distance_to(_at) > 1.2) and fits(_at + Vector3(0, 0.1, 0)):
+			_trail.append(_at)
+			if _trail.size() > 16:
+				_trail.pop_front()
+		return
+	if wish().length() > 0.5 or Input.is_physical_key_pressed(KEY_SPACE):
+		_held_up += delta
+	if _held_up < 0.8:
+		return
+	_held_up = 0.0
+	if wedged():
+		_free()
+
+func _free() -> void:
+	let_go()
+	velocity = Vector3.ZERO
+	while not _trail.is_empty():
+		var back: Vector3 = _trail.pop_back()
+		if back.distance_to(global_position) > 1.5 and fits(back + Vector3(0, 0.1, 0)):
+			global_position = back + Vector3(0, 0.1, 0)
+			return
+	for far: float in [2.0, 3.5, 5.0, 8.0, 12.0]:     # nowhere he came from: the nearest open ground
+		for n in 12:
+			var to := Vector3(global_position.x + cos(n * TAU / 12.0) * far, 0.15, global_position.z + sin(n * TAU / 12.0) * far)
+			if fits(to) and _probe(to + Vector3(0, 0.9, 0), to + Vector3(0, 6.0, 0)).is_empty():
+				global_position = to
+				return
 
 func _unhandled_input(event: InputEvent) -> void:
 	# Captured mouse looks freely; without capture, drag with the right button.
@@ -332,7 +442,7 @@ func _climb(delta: float) -> void:
 	# the surface has become ground: stand up on it
 	if normal.y > 0.8:
 		var floor_ := _probe(centre, centre + Vector3.DOWN * 1.4)
-		if not floor_.is_empty() and floor_.normal.y > WALKABLE:
+		if not floor_.is_empty() and floor_.normal.y > WALKABLE and fits(floor_.position + Vector3(0, 0.12, 0)):
 			_start_mantle(floor_.position)
 			return
 	# a ledge above: pull yourself over it
@@ -340,7 +450,7 @@ func _climb(delta: float) -> void:
 		var over := centre + Vector3(0, 1.5, 0) - Vector3(normal.x, 0, normal.z).normalized() * 0.8
 		var ledge := _probe(over, over + Vector3.DOWN * 1.6)
 		if not ledge.is_empty() and ledge.normal.y > WALKABLE and ledge.position.y > centre.y - 0.2 \
-				and _probe(centre, over).is_empty():
+				and _probe(centre, over).is_empty() and fits(ledge.position + Vector3(0, 0.12, 0)):
 			_start_mantle(ledge.position)
 			return
 	# feet back on the ground

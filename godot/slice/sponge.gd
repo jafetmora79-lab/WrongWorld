@@ -3,7 +3,8 @@ extends Node3D
 
 var _suds := CPUParticles3D.new()
 
-func _ready() -> void:
+## Whole from the start: the window that shows it measures it before it stands anywhere.
+func _init() -> void:
 	var body := MeshInstance3D.new()
 	body.mesh = _loaf()
 	var mat := StandardMaterial3D.new()
@@ -55,7 +56,7 @@ func _ready() -> void:
 ## Froth where the sponge meets the stone.
 func suds(on: bool, at := Vector3.ZERO, out := Vector3.UP) -> void:
 	_suds.emitting = on
-	if on:
+	if on and _suds.is_inside_tree():
 		_suds.global_position = at + out * 0.1
 		_suds.direction = out
 

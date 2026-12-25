@@ -151,7 +151,9 @@ No prestige reset, no respawning moss, one currency.
   keeper's signs (finds), root signs (hearts), binding signs (chains), joint,
   flame, breathing and face signs, and the evil wizard's seals. All are carved in
   his stone (`slice/sign.gd`, pictures from `assets/make_signs.py`). Clear the moss
-  and wash them off with the moon sponge, which comes out by itself. The curse's
+  and scrub them clean with the moon sponge: E steps right up to the sign and the sponge
+  follows the mouse (`slice/scrub.gd`). Rubbing makes lather, root signs and seals creep back where there is
+  none, and a rinse shows the bare carving, which stays dark for good. The curse's
   own signs glow through the moss. Binding and root signs hold a limb until clean.
 - **Look of the land:** storybook, and nothing flat-shaded. Trees (`slice/trees.gd`) are six
   kinds (spruce, oak, birch, poplar, apple, blossom), each in three finenesses by distance.
@@ -298,3 +300,11 @@ What a building is made of also makes it solid: `Kit.block`, `round_block` and `
 - **Air** (`slice/air.gd`): mist at dawn, shafts of light, pollen.
 - **Signs of life** (`slice/alive.gd`, `slice/bird.gd`): his chest rises while nobody stands on it, the fingers of a mostly clean hand curl in a dream while you are far off, and up to nine birds come to bare stone and leave when you come near.
 - **Never change the import settings of `assets/giant` or `assets/turtle`.** A save names each clean point by its number, and other settings renumber them. `tests/fun_test.gd` watches this.
+
+## The wizard's box, and never being stuck
+
+- Everything the wizard says stands on his own parchment (`slice/speech.gd`, `slice/speech_box.gd`). Speaking to him
+  is line by line with E; what he calls out hangs under the job at the top of the screen.
+- You only stand up where there is room (`climber.gd`, `fits`), the eyes never pass through his stone, and whoever is
+  shut in, or tries three ways in vain, is put back where they last moved freely. `tests/trap_test.gd` climbs all
+  over one piece of him to prove it.

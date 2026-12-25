@@ -6,6 +6,7 @@ extends CanvasLayer
 ## always did. Space skips it. Nothing you own is touched and the fires go out.
 
 const Look := preload("res://slice/look.gd")
+const Box := preload("res://slice/speech_box.gd")
 const Dragon := preload("res://slice/dragon.gd")
 const LENGTH := 50.0
 const CUTS := [0.0, 4.0, 8.0, 12.5, 16.0, 20.0, 25.0, 29.0, 33.0, 37.0, 42.0, 44.5]
@@ -43,6 +44,7 @@ var _last := Vector3.ZERO
 var _black := ColorRect.new()
 var _white := ColorRect.new()
 var _line := Look.words("", 27, Look.bold())
+var _words := Box.new(700.0)      # the wizard's own box
 var _skip := Look.row(8)
 var _shake := 0.0
 
@@ -137,6 +139,7 @@ func _build_screen() -> void:
 	_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_line.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	root.add_child(_line)
+	root.add_child(_words)
 	_line.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	_line.offset_top = -92
 	_line.offset_bottom = 0
@@ -492,10 +495,21 @@ func _film(t: float) -> void:
 
 func _write(t: float) -> void:
 	_line.text = ""
+	var wise := []
 	for row: Array in LINES:
 		if t >= row[0] and t < row[1]:
-			_line.text = row[2]
-			_line.modulate.a = minf(minf((t - row[0]) / 0.4, (row[1] - t) / 0.4), 1.0)
+			if row[2].begins_with("Wizard:"):
+				wise = row
+			else:
+				_line.text = row[2]
+				_line.modulate.a = minf(minf((t - row[0]) / 0.4, (row[1] - t) / 0.4), 1.0)
+	if wise.is_empty():
+		_words.visible = false
+	else:
+		if not _words.visible or _words.words() != Box.bare(wise[2]):
+			_words.tell(wise[2])
+		_words.modulate.a = minf(minf((t - wise[0]) / 0.3, (wise[1] - t) / 0.3), 1.0)
+		_words.position = Vector2((_words.get_viewport_rect().size.x - _words.size.x) / 2.0, _words.get_viewport_rect().size.y - _words.size.y - 12.0)
 	_line.add_theme_font_size_override("font_size", 46 if t > 26.0 and t < 29.0 else 27)
 	# one swell of light as the blow lands, never a flicker
 	_white.color.a = 0.55 * smoothstep(HIT - 0.12, HIT, t) * (1.0 - smoothstep(HIT, HIT + 0.9, t))

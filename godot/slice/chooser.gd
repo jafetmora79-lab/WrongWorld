@@ -178,6 +178,8 @@ func what(a: int) -> String:
 		return "Turn it %s" % to if to.contains("palm") or to.contains("face") else "Stretch it out" if words.contains("coax") else "Draw it in"
 	if game.waiting_for(a) != "" and game.finished[a][hand.settled_side(a)]:
 		var why: String = game.waiting_for(a).replace("me about", "about")
+		if why.begins_with("wash off"):
+			why = "scrub its signs clean first"
 		return why.left(1).to_upper() + why.substr(1)
 	return "%d%% clean. Finish this side first" % int(hand.clean_share(a, hand.settled_side(a)) * 100.0)
 

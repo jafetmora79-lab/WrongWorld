@@ -47,6 +47,8 @@ const Chooser := preload("res://slice/chooser.gd")
 const Sheets := preload("res://slice/sheets.gd")
 const Pieces := preload("res://slice/pieces.gd")
 const Reading := preload("res://slice/reading.gd")
+const Scrub := preload("res://slice/scrub.gd")
+const Speech := preload("res://slice/speech.gd")
 const SAVE := "user://dont_wake_him.json"
 
 const TOOLS := Upgrades.EQUIPMENT
@@ -71,6 +73,8 @@ var chooser := Chooser.new()      # which part shall he move?
 var sheets := Sheets.new()        # and the torn sheets of it
 var pieces := Pieces.new()        # the moss you see flying to your bag
 var reading := Reading.new()      # a found thing, held up in a window until you close it
+var scrub := Scrub.new()          # right up to an ancient sign with the sponge
+var speech := Speech.new()        # the wizard's own box
 var quake := Quake.new()
 var features := Features.new()
 var village := Village.new()
@@ -84,7 +88,6 @@ var _shake_left := 0.0
 var owned := {"hands": true, "pouch": true}
 var workshop_seen := false
 var sponge_known := false        # the wizard has given you his moon sponge
-var _lesson := 0                 # how far he has got with telling you about the signs
 ## What he says when you come to him about the first mark, one line for each E.
 const SIGN_TALK := [
 	"Wizard: A mark, cut into his stone? Let me think. I have only ever read of them...",
@@ -233,6 +236,10 @@ func _ready() -> void:
 	sheets.setup(self)
 	add_child(reading)
 	reading.setup(self)
+	add_child(scrub)
+	scrub.setup(self)
+	add_child(speech)
+	speech.setup(self)
 	add_child(surprise)
 	surprise.setup(self)
 	surprise.on = autosave
@@ -339,8 +346,11 @@ func add_cauldron(at: Vector3) -> void:
 	scenery.pots[-1].landed.connect(_landed)
 
 func say(text: String, seconds := 3.0) -> void:
-	if text.begins_with("Wizard:") and turning < 0:
-		scenery.wizard.talk(minf(seconds, 5.0))
+	if text.begins_with("Wizard:"):              # his words have their own box
+		if turning < 0:
+			scenery.wizard.talk(minf(seconds, 5.0))
+		speech.call_out(text, seconds)
+		return
 	_message.text = text
 	_message_time = seconds
 
@@ -370,7 +380,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_ask_time = maxf(_ask_time, 0.0)
 			intro.begin()
 		return
-	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_M and not shop.visible and not chooser.visible and not reading.on:
+	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_M and not engaged():
 		overview.toggle()
 		return
 	if shop.visible:
@@ -380,6 +390,20 @@ func _unhandled_input(event: InputEvent) -> void:
 	if chooser.visible:
 		if event is InputEventKey and event.pressed and not event.echo:
 			chooser.key(event.physical_keycode)
+		return
+	if scrub.on:
+		if event is InputEventMouseMotion:
+			scrub.moved(event)
+		elif event is InputEventKey and event.pressed and not event.echo:
+			scrub.key(event.physical_keycode)
+		elif event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		return
+	if speech.on:
+		if event is InputEventKey and event.pressed and not event.echo:
+			speech.key(event.physical_keycode)
+		elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+			speech.go_on()
 		return
 	if reading.on:
 		if event is InputEventKey and event.pressed and not event.echo:
@@ -423,9 +447,15 @@ func near_bench() -> bool:
 func near_wizard() -> bool:
 	return player.global_position.distance_to(scenery.wizard.global_position) < 4.0
 
+## Something has your whole attention: a counter, a window, a sign, the wizard.
+func engaged() -> bool:
+	return shop.visible or chooser.visible or reading.on or scrub.on or speech.on
+
 ## E: whatever is in front of you.
 func interact() -> void:
-	if near_bench():
+	if not cleaning.sign_here.is_empty() and turning < 0 and _ending == null:
+		scrub.open(cleaning.sign_here[0], cleaning.sign_here[1])
+	elif near_bench():
 		open_shop()
 	elif surprise.reach() != null:
 		surprise.pick_up()
@@ -522,15 +552,16 @@ func _process(delta: float) -> void:
 	if pressed and near_bench():
 		open_shop()
 		pressed = false
-	elif pressed and near_wizard():
+	elif pressed and near_wizard() and not speech.busy():
 		ask_wizard()
 		pressed = false
 	glide.update(minf(delta, 0.05))
 	_update_turn(delta)
 	_update_ending(delta)
-	var can_use := turning < 0 and _ending == null and not shop.visible and not chooser.visible and not reading.busy() and not near_bench() and not near_wizard() and not cleaning.arms.pouring()
-	cleaning.held.visible = turning < 0 and _ending == null and not shop.counter.showing() and not reading.on
+	var can_use := turning < 0 and _ending == null and not engaged() and not reading.busy() and not speech.busy() and not near_bench() and not near_wizard() and not cleaning.arms.pouring()
+	cleaning.held.visible = turning < 0 and _ending == null and not shop.counter.showing() and not reading.on and not scrub.on and not speech.on
 	cleaning.update(delta, pressed, down, can_use)
+	scrub.update(delta)
 	_update_piles()
 	pixies.update(delta)
 	_update_pour(delta)
@@ -549,10 +580,10 @@ func _process(delta: float) -> void:
 	_ring.much = cleaning.flow
 	_ring.visible = _cross.visible and cleaning.flow > 0.03
 	_ring.queue_redraw()
-	_cross.visible = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	_cross.visible = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not scrub.on and not speech.on
 	_update_hud()
 	tutorial.update(delta)
-	if autosave and _ending == null and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not player.free_look and not shop.visible and not chooser.visible and not reading.on and _message_time <= 0.0:
+	if autosave and _ending == null and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not player.free_look and not engaged() and _message_time <= 0.0:
 		_message.text = "Click to take control"
 	if player.position.y < -12.0:
 		unstick()
@@ -1085,7 +1116,7 @@ func switch_tool(step: int) -> void:
 
 ## Speak to Bodkin. Everything is bought from him, at his counter.
 func open_shop() -> void:
-	if not near_bench() or turning >= 0 or _ending != null or shop.visible or chooser.visible or reading.on:
+	if not near_bench() or turning >= 0 or _ending != null or engaged():
 		return
 	workshop_seen = true
 	if spell_ready():
@@ -1153,7 +1184,7 @@ func waiting_for(a: int) -> String:
 			return "restore his %s first" % hand.AREAS[other].name.to_lower()
 	var held: Dictionary = features.binding(a, hand.settled_side(a))
 	if not held.is_empty() and not sponge_known:
-		return "ask me about the strange mark first" if features.any_open() else "clear more of its moss, something still holds it"
+		return "ask me about the strange mark" if features.any_open() else "clear more of its moss first"
 	return "" if held.is_empty() else "wash off %s" % (held.name.left(1).to_lower() + held.name.substr(1))
 
 ## One short line for the map.
@@ -1198,19 +1229,16 @@ func sign_puzzle() -> bool:
 	return not sponge_known and features.any_open() and not ready_to_wake()
 
 func ask_wizard() -> void:
-	if turning >= 0:
+	if turning >= 0 or engaged() or speech.busy():
 		return
 	if awake:
 		travel_to(2 if guardian == 1 else 1)
 		return
 	if sign_puzzle():
-		say(SIGN_TALK[_lesson], 9.0)
-		_lesson += 1
-		if _lesson >= SIGN_TALK.size():
-			_lesson = 0
+		speech.talk(SIGN_TALK, func() -> void:
 			sponge_known = true
 			surprise.give_sponge(scenery.wizard.hand_at(1))
-			save_game()
+			save_game())
 		return
 	if ready_to_wake():
 		wake()
@@ -1218,14 +1246,14 @@ func ask_wizard() -> void:
 	if movable().is_empty():
 		for n in hand.AREAS.size():
 			if hand.can_turn(n) and finished[n][hand.settled_side(n)] and waiting_for(n) != "":
-				say("Wizard: Not yet. For his %s, %s." % [hand.AREAS[n].name.to_lower(), waiting_for(n)], 4.0)
+				speech.talk(["Not yet. For his %s, %s." % [hand.AREAS[n].name.to_lower(), waiting_for(n)]])
 				return
 		var tired := surprise.pester()
 		if tired != "":
 			if tired != " ":
-				say(tired, 4.0)
+				speech.talk([tired])
 			return
-		say("Wizard: He cannot feel me through the moss. Clean one side of a part, all of it, and I can move it for you.", 5.0)
+		speech.talk(["He cannot feel me through the moss. Clean one side of a part, all of it, and I can move it for you."])
 		return
 	if movable().size() == 1 and hand.turns.max() == 0:      # the very first: nothing to choose
 		turn(movable()[0])
@@ -1233,8 +1261,8 @@ func ask_wizard() -> void:
 	_clicked = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	player.frozen = true
-	say("Wizard: Which part shall I move?", 3.0)
 	chooser.open()
+	speech.aside("Which part of him shall I move?")
 
 ## You have pointed at a part, or at none (-1).
 func chosen(a: int) -> void:
@@ -1788,7 +1816,7 @@ func _update_hud() -> void:
 	_update_prompt()
 	_map.can_turn_now = range(hand.AREAS.size()).filter(func(n):
 		return hand.can_turn(n) and not done(n) and finished[n][hand.settled_side(n)])
-	hud.clear_for(shop.visible or chooser.visible or reading.on, overview.visible, _ending != null)
+	hud.clear_for(engaged(), overview.visible, _ending != null)
 
 ## What E would do where you stand.
 func _update_prompt() -> void:
@@ -1796,7 +1824,7 @@ func _update_prompt() -> void:
 	if not cleaning.sign_here.is_empty():
 		var f: Dictionary = cleaning.sign_here[0]
 		var clean: float = f.points[cleaning.sign_here[1]].sign.washed / features.AncientSign.CLEAN
-		hud.prompt("Hold click", "Wash off the sign" if clean < 0.02 else "Wash off all of it  (%d%%)" % mini(int(clean * 100.0), 99))
+		hud.prompt("E", "Scrub the sign clean" if clean < 0.02 else "Go on scrubbing  (%d%% clean)" % mini(int(clean * 100.0), 99))
 	elif near_bench() and not surprise.carried.is_empty():
 		hud.prompt("E", "Give Bodkin what you found")
 	elif surprise.reach() != null:
@@ -1811,7 +1839,7 @@ func _update_prompt() -> void:
 		hud.prompt("E", "Travel to the Mountain Guardian" if guardian == 1 else "Return to the valley")
 	elif near_wizard() and turning < 0:
 		if sign_puzzle():
-			hud.prompt("E", "Ask about the strange mark" if _lesson == 0 else "Go on")
+			hud.prompt("E", "Ask about the strange mark")
 		elif ready_to_wake():
 			hud.prompt("E", "Wake him")
 		elif not movable().is_empty():

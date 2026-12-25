@@ -26,12 +26,8 @@ var _rip_in := 0.0
 var _clicked := false
 var _reaching := {}               # a hand on its way: {"left": seconds, "hit": ray hit}
 var _crust_told := false
-var sponge := Sponge.new()       # comes out by itself for an ancient sign
+var sponge := Sponge.new()       # for ancient signs; slice/scrub.gd holds it
 var sign_here := []              # the sign you are looking at, as features.sign_at gives it
-var _sponge_up := 0.0            # 0 the tool, 1 the sponge
-var _washing := false
-var _wash_far := 1.0
-var _scrub_in := 0.0
 var flow := 0.0                  # 0..1: how long you have kept at it without a pause
 var mark_here := false           # you look at a sign and have no idea what it is
 var worked_at := Vector3.INF     # where moss or stone was last touched, for whoever asks
@@ -163,8 +159,8 @@ func update(delta: float, pressed: bool, down: bool, can_use: bool) -> void:
 	_rip_in -= delta
 	_clicked = _clicked or pressed
 	_keep_time(delta)
-	_wash(delta, down or pressed, can_use)
-	if not can_use or not sign_here.is_empty():
+	_notice(can_use)
+	if not can_use:
 		_clicked = false
 		_stroke = {}
 		_casting = -1.0
@@ -197,28 +193,16 @@ func update(delta: float, pressed: bool, down: bool, can_use: bool) -> void:
 	_update_waves(delta)
 	_update_held(delta)
 
-## An ancient sign in front of you: the tool goes down and the sponge comes up.
-func _wash(delta: float, on: bool, can_use: bool) -> void:
+## Is there an ancient sign in front of you? E steps up to it (slice/scrub.gd).
+func _notice(can_use: bool) -> void:
 	sign_here = []
-	_washing = false
-	var hit := {}
-	if can_use and game.features.any_near(game.player.global_position):
-		hit = game.look_at_point(game.features.REACH)
+	if (can_use or game.near_wizard() and not game.engaged()) and game.features.any_near(game.player.global_position):
+		var hit: Dictionary = game.look_at_point(game.features.REACH)
 		if not hit.is_empty():
 			sign_here = game.features.sign_at(hit.position)
 	mark_here = not sign_here.is_empty() and not game.sponge_known
 	if mark_here:                                # without the sponge there is nothing to do about it
 		sign_here = []
-	_sponge_up = move_toward(_sponge_up, 0.0 if sign_here.is_empty() else 1.0, delta * 5.0)
-	if on and not sign_here.is_empty() and _sponge_up > 0.6:
-		_washing = true
-		_wash_far = game.player.camera.global_position.distance_to(hit.position)
-		_scrub_in -= delta
-		if _scrub_in <= 0.0:
-			_scrub_in = 0.17
-			game.sfx.play("scrub", randf_range(0.85, 1.15))
-		game.features.wash(hit.position, delta)
-	sponge.suds(_washing, hit.get("position", Vector3.ZERO), hit.get("normal", Vector3.UP))
 
 ## Tells the hands where the tool meets the stone.
 func _touch(hit: Dictionary) -> void:
@@ -617,17 +601,9 @@ func show_tool() -> void:
 
 func _update_held(delta: float) -> void:
 	var kind: String = spec().kind
-	arms.visible = held.visible
-	var away := smoothstep(0.0, 0.5, _sponge_up)
-	held.position.y = -0.7 if arms.pouring() else -0.7 * away    # the tool goes down while the hands do something else
-	sponge.visible = held.visible and _sponge_up > 0.45 and not arms.pouring()
-	if sponge.visible:
-		var rise := smoothstep(0.45, 1.0, _sponge_up)
-		var turn := Time.get_ticks_msec() * 0.001 * 9.0
-		var rub := 1.0 if _washing else 0.0
-		sponge.position = Vector3(0.12 + cos(turn) * 0.08 * rub, -0.17 + sin(turn) * 0.055 * rub - 0.6 * (1.0 - rise), -0.62 - 0.14 * rub * clampf(_wash_far - 1.0, 0.0, 1.0))
-		sponge.rotation = Vector3(0.12, 0.1 + cos(turn) * 0.1 * rub, 0.1 + sin(turn) * 0.12 * rub)
-		arms.update(delta, sponge, "sponge")
+	if game.scrub.on:                            # the hands are busy with the sponge
 		return
+	arms.visible = held.visible
+	held.position.y = -0.7 if arms.pouring() else 0.0    # the tool goes down while the hands do something else
 	handling.update(delta)
 	arms.update(delta, handling.tool, handling.grip if handling.tool != null else kind)

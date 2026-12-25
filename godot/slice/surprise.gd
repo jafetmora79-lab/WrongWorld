@@ -469,7 +469,7 @@ func _wedge(spot: Dictionary) -> void:
 
 ## The clean lost thing you could pick up from where you stand, or null.
 func reach() -> Variant:
-	if game.turning >= 0 or game.reading.busy():
+	if game.turning >= 0 or game.reading.busy() or game.scrub.on or game.speech.on:
 		return null
 	var eye: Vector3 = game.player.camera.global_position
 	for spot: Dictionary in _spots:
@@ -490,7 +490,7 @@ func pick_up() -> void:
 	game.save_game()
 
 func give_sponge(_from_: Vector3) -> void:
-	game.reading.open(MoonSponge.new(), "The moon sponge", "Nothing else washes off an ancient sign. Look at a sign and the sponge comes out by itself. Hold the button and wipe all of it away.", "", "Take it")
+	game.reading.open(MoonSponge.new(), "The moon sponge", "Nothing else washes off an ancient sign. Go up to a sign, press E, and scrub until all the ink is out.", "", "Take it")
 	game.sfx.play("chime", 0.8)
 
 ## You are at the counter: he takes what you carry, one thing at a time, and tells

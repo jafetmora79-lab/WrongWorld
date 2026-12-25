@@ -4,7 +4,9 @@ extends MeshInstance3D
 
 const RADIUS := 1.3               # metres from the middle to the outer ring
 const CELLS := 40
-const SPONGE := 0.72              # how wide the sponge wipes
+const SPONGE := 0.72              # how wide a sponge wipes, if nobody says
+const HOLD := 3.5                 # seconds the lather lasts
+const CREEP := 0.25               # how fast the curse fills in again beside its ink
 const CLEAN := 0.82               # washed this far, the rest lets go by itself
 
 var centre := Vector3.ZERO        # in the part's own space
@@ -12,6 +14,7 @@ var washed := 0.0                 # share of it that is clean, 0..1
 var _right := Vector3.RIGHT
 var _down := Vector3.BACK
 var _ink := PackedFloat32Array()
+var _foam := PackedFloat32Array()
 var _image: Image
 var _texture: ImageTexture
 var _mat := ShaderMaterial.new()
@@ -35,10 +38,11 @@ func _init(part: Dictionary, i: int, picture: String, ink: Color, veil := false)
 		return
 	_ink.resize(CELLS * CELLS)
 	_ink.fill(1.0)
+	_foam.resize(CELLS * CELLS)
 	for n in _ink.size():
 		_inside += int(_within(n))
-	_image = Image.create_empty(CELLS, CELLS, false, Image.FORMAT_R8)
-	_image.fill(Color.WHITE)
+	_image = Image.create_empty(CELLS, CELLS, false, Image.FORMAT_RG8)
+	_image.fill(Color(1, 0, 0))
 	_texture = ImageTexture.create_from_image(_image)
 	_mat.set_shader_parameter("wash", _texture)
 
@@ -81,35 +85,72 @@ func rise(free: bool) -> void:
 func fade(strength: float) -> void:
 	_mat.set_shader_parameter("strength", clampf(strength, 0.0, 1.0))
 
-## Wipes the ink around a spot (in the part's space) for this long. Returns how
+## Wipes the ink around a spot (in the part's space) and leaves lather. Returns how
 ## much came off.
-func wipe(at: Vector3, amount: float) -> float:
+func wipe(at: Vector3, amount: float, wide := SPONGE) -> float:
 	var spot := (_flat(at) / (RADIUS * 2.0) + Vector2(0.5, 0.5)) * CELLS
-	var reach := SPONGE / (RADIUS * 2.0) * CELLS
+	var reach := wide / (RADIUS * 2.0) * CELLS
 	var off := 0.0
 	for y in range(maxi(int(spot.y - reach), 0), mini(ceili(spot.y + reach), CELLS)):
 		for x in range(maxi(int(spot.x - reach), 0), mini(ceili(spot.x + reach), CELLS)):
 			var gap := Vector2(x + 0.5, y + 0.5).distance_to(spot) / reach
 			var n := y * CELLS + x
-			if gap >= 1.0 or _ink[n] <= 0.0:
+			if gap >= 1.0:
 				continue
-			var take := minf(_ink[n], amount * minf((1.0 - gap) * 2.5, 1.0))
+			var much := amount * minf((1.0 - gap) * 2.5, 1.0)
+			var take := minf(_ink[n], much)
+			_foam[n] = minf(_foam[n] + much * 1.6, 1.0)
 			_ink[n] -= take
-			_image.set_pixel(x, y, Color(_ink[n], 0, 0))
+			_image.set_pixel(x, y, Color(_ink[n], _foam[n], 0))
 			if _within(n):
 				off += take
-	if off > 0.0:
-		_texture.update(_image)
-		washed += off / _inside
+	_texture.update(_image)
+	washed += off / _inside
 	return off
 
-## Nothing left but the old carving. `shine` is what a kindly sign keeps.
-func finish(shine: float, quiet := false) -> void:
+## Time goes by: the lather sinks, and the curse creeps in where there is none.
+func settle(delta: float, creeping: bool) -> void:
+	var was := _ink.duplicate()
+	var left := 0.0
+	for n in _ink.size():
+		_foam[n] = maxf(_foam[n] - delta / HOLD, 0.0)
+		if not _within(n):
+			continue
+		if creeping and was[n] < 1.0 and _foam[n] < 0.25 and maxf(maxf(was[n - 1], was[n + 1]), maxf(was[n - CELLS], was[n + CELLS])) > 0.55:
+			_ink[n] = minf(_ink[n] + delta * CREEP, 1.0)
+		left += _ink[n]
+	washed = 1.0 - left / _inside
+	_push()
+
+## The lather is gone, whatever ink is left stays.
+func dry() -> void:
+	_foam.fill(0.0)
+	_push()
+
+func _push() -> void:
+	var bytes := PackedByteArray()
+	bytes.resize(_ink.size() * 2)
+	for n in _ink.size():
+		bytes[n * 2] = int(_ink[n] * 255.0)
+		bytes[n * 2 + 1] = int(_foam[n] * 255.0)
+	_image = Image.create_from_data(CELLS, CELLS, false, Image.FORMAT_RG8, bytes)
+	_texture.update(_image)
+
+## Clear water runs down over it and takes the lather along.
+func rinse() -> void:
+	_foam.fill(1.0)
+	_push()
+	var tween := create_tween()
+	tween.tween_method(func(f: float) -> void: _mat.set_shader_parameter("rinse", f), 0.0, 1.25, 1.0).set_delay(0.25)
+	tween.tween_callback(func() -> void:
+		dry()
+		_mat.set_shader_parameter("rinse", 0.0))
+
+## Nothing left but the old carving, dark for good.
+func finish(quiet := false) -> void:
 	washed = 1.0
 	_ink.fill(0.0)
-	_image.fill(Color.BLACK)
-	_texture.update(_image)
-	_mat.set_shader_parameter("after", shine)
+	_push()
 	if quiet or not is_inside_tree():
 		return
 	var tween := create_tween()

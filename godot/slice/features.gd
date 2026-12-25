@@ -1,7 +1,7 @@
 extends Node3D
 ## Everything in a region beyond cleaning it. Each feature is a row of data: one
 ## or more ancient signs cut into his stone, buried in the growth. Clear the moss
-## off a sign, then wash it out with the moon sponge. The stirrings, his first
+## off a sign, then scrub it clean with the moon sponge (slice/scrub.gd). The stirrings, his first
 ## movements as you work, live here too.
 ##
 ## find    a keeper's sign: something was left there, with a lasting perk
@@ -26,9 +26,6 @@ const REACH := 7.0                    # how far off a sign can be washed
 const COLOURS := {"find": Color("38c8ff"), "heart": Color("ff1f3a"), "chain": Color("a63dff"), "joint": Color("54e05a"),
 	"lantern": Color("ffb52e"), "vent": Color("8fd8ff"), "seal": Color("ff2ea6"), "face": Color("ffc27a")}
 const PICTURES := {"find": "find", "heart": "root", "joint": "joint", "lantern": "flame", "vent": "wind", "seal": "seal", "face": "face"}
-## How fast the ink comes out. The curse's own marks hold on.
-const WASH := {"heart": 1.5, "seal": 1.5, "chain": 3.2}
-const EASY := 3.6
 
 var game: Node
 var list: Array = []             # the features, with their points and progress
@@ -219,20 +216,11 @@ func sign_at(at: Vector3) -> Array:
 				best = [f, k]
 	return best
 
-## The sponge on a sign for this many seconds. True if there was a sign there.
-func wash(at: Vector3, seconds: float) -> bool:
-	var found := sign_at(at)
-	if found.is_empty():
-		return false
-	var f: Dictionary = found[0]
-	var p: Dictionary = f.points[found[1]]
-	var node: Node3D = game.hand.parts[f.part].node
-	game.hand.splash(at)
-	p.sign.wipe(node.global_transform.affine_inverse() * at, seconds * WASH.get(f.type, EASY))
-	if p.sign.washed >= AncientSign.CLEAN:
+## The last of the ink is out (slice/scrub.gd does the rubbing).
+func wash_off(f: Dictionary, p: Dictionary) -> void:
+	if p.hits < 1:
 		p.hits = 1
 		_break(f, p)
-	return true
 
 ## The sign lets go of him: its light goes up and out.
 func _break(f: Dictionary, p: Dictionary) -> void:
@@ -240,7 +228,7 @@ func _break(f: Dictionary, p: Dictionary) -> void:
 	var space: Transform3D = part.node.global_transform
 	var out: Vector3 = (space.basis * part.normals[p.i]).normalized()
 	_show(f, p)
-	p.sign.finish(_shine(f))
+	p.sign.finish()
 	var sparks := CPUParticles3D.new()
 	var speck := BoxMesh.new()
 	speck.size = Vector3(0.03, 0.12, 0.03)
@@ -306,10 +294,6 @@ func _wither(f: Dictionary) -> void:
 
 # ---------- what you see ----------
 
-## The curse's marks go dark for good; the old kindly ones keep a little light.
-func _shine(f: Dictionary) -> float:
-	return 0.0 if f.type in SEEPING else 0.45
-
 ## The sign itself lies on the stone long before anyone finds it: `bury` puts it
 ## there, under the coat, so that it comes to light as the moss comes off.
 func _show(f: Dictionary, p: Dictionary, bury := false) -> void:
@@ -331,7 +315,7 @@ func _show(f: Dictionary, p: Dictionary, bury := false) -> void:
 		return
 	p.sign.rise(p.open)
 	if (f.done or p.hits > 0) and p.sign.washed < 1.0:
-		p.sign.finish(_shine(f), true)
+		p.sign.finish(true)
 
 ## The last of the moss drops off a sign as it comes to light.
 func _uncover(f: Dictionary, k: int) -> void:
@@ -350,7 +334,7 @@ func _uncover(f: Dictionary, k: int) -> void:
 	elif f.points.size() > 1:
 		game.say("%s: a sign uncovered.  %d of %d washed off." % [title(f), washed_count(f), f.points.size()], 4.0)
 	else:
-		game.say("%s uncovered. Wash it off." % title(f), 4.0)
+		game.say("%s uncovered. Scrub it clean." % title(f), 4.0)
 
 # ---------- every frame ----------
 

@@ -277,6 +277,7 @@ func _build_task() -> void:
 	message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	message.custom_minimum_size = Vector2(620, 0)
+	middle.add_child(game.speech.near)
 	middle.add_child(message)
 	_corner(middle, PRESET_CENTER_TOP)
 	_middle = middle
@@ -435,16 +436,15 @@ func _show_map() -> void:
 func _show_tools() -> void:
 	var mine: Array = range(Upgrades.EQUIPMENT.size()).filter(func(n): return game.owned.has(Upgrades.EQUIPMENT[n].id))
 	var here := maxi(mine.find(game.tool), 0)
-	var washing: bool = not game.cleaning.sign_here.is_empty()
 	var first := clampi(here - 2, 0, maxi(mine.size() - 5, 0))      # the tools stay put; the light moves
 	for n in 5:
 		var k := first + n
-		_slots[n].frame.visible = k == here if washing else k < mine.size()
+		_slots[n].frame.visible = k < mine.size()
 		if _slots[n].frame.visible:
-			Look.show_icon(_slots[n].icon, "sponge" if washing else Upgrades.find(Upgrades.EQUIPMENT[mine[k]].id).icon)
+			Look.show_icon(_slots[n].icon, Upgrades.find(Upgrades.EQUIPMENT[mine[k]].id).icon)
 			Look.light(_slots[n].frame, k == here)
 			_slots[n].icon.modulate.a = 1.0 if k == here else 0.75
-	_tool_name.text = "Moon sponge" if washing else Upgrades.EQUIPMENT[game.tool].name
+	_tool_name.text = Upgrades.EQUIPMENT[game.tool].name
 
 func _show_goal(magic: int, goal: Dictionary) -> void:
 	if goal.is_empty():
