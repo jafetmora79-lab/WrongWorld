@@ -5,6 +5,7 @@ render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
 uniform float clock = 0.0;
 uniform float power = 0.0;
 uniform float size = 1.0;
+uniform float star = 0.0;
 uniform vec2 end_ = vec2(0.15);      // half the width and height of the jet that lands
 
 varying float out_;
@@ -34,5 +35,6 @@ void fragment() {
 	float spray = smoothstep(0.35, 0.85, rush * 0.6 + fine * 0.5);
 	float pool = smoothstep(0.3, 0.0, out_);
 	ALBEDO = mix(vec3(0.78, 0.92, 1.0), vec3(1.0), max(spray, pool));
+	ALBEDO = mix(ALBEDO, vec3(0.93, 0.76, 1.0), star * 0.6 * (1.0 - pool));
 	ALPHA = clamp(pool * 0.55 + spray * fade * 0.75, 0.0, 0.9) * power;
 }

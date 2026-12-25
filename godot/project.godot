@@ -24,6 +24,26 @@ window/stretch/aspect="expand"
 
 [shader_globals]
 
+stir_at={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+
+stir_to={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+
+stir_how={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+
+stir_side={
+"type": "vec4",
+"value": Vector4(1, 0, 0, 1)
+}
+
 night={
 "type": "float",
 "value": 0.0

@@ -12,6 +12,9 @@ extends Node3D
 
 const Pat := preload("res://slice/pat.gd")
 const Whirl := preload("res://slice/whirl.gd")
+const Stir := preload("res://slice/stir.gd")
+const Spell := preload("res://slice/spell.gd")
+const Sheets := preload("res://slice/sheets.gd")
 const Jet := preload("res://slice/jet.gd")
 const Arms := preload("res://slice/arms.gd")
 
@@ -28,7 +31,7 @@ const PLANT := 0.2
 const LIFT := 0.76
 const LOOSE := 0.34
 const TIP := {"scraper": Vector3(0, -0.12, -0.54), "wide_scraper": Vector3(0, -0.095, -0.44), "runed_scraper": Vector3(0, -0.095, -0.44),
-	"vacuum": Vector3(0, -0.045, -0.32), "cyclone": Vector3(0.0, 0.0, -0.36), "sprayer": Vector3(0, 0.12, -0.33), "sprayer2": Vector3(0.066, 0.12, -0.33)}
+	"vacuum": Vector3(0, -0.045, -0.32), "cyclone": Vector3(0.0, 0.0, -0.36), "sprayer": Vector3(0, 0.12, -0.33), "sprayer2": Vector3(0.066, 0.12, -0.33), "star_sprayer": Vector3(0.066, 0.12, -0.33)}
 ## The rope handle hangs low on one side of its model. Rolled round the barrel, it comes up on top.
 const ROLL := -2.19
 const BARREL := Vector3(0.049, 0.001, 0)
@@ -63,6 +66,14 @@ var blade := Vector3.ZERO         # where along its strip the blade is, in the w
 var drag := Vector3.BACK          # and which way it is being pulled
 var fed := 0.0                    # moss is coming off: seconds since the last of it, counting down
 var whirl := Whirl.new()          # the wind in front of a vacuum
+var stir := Stir.new()            # what all this does to the moss still growing there
+var spell := Spell.new()          # the field of a staff
+var stream := Whirl.new()         # and the stream it draws the moss down
+var drawing := 0.0                # seconds that stream has left
+var cast_at := Vector3.ZERO
+var cast_face := Vector3.UP
+var flash := 0.0                  # moss has arrived: a burst of light at the tip or the nozzle
+var _arrived := 0.0
 var jet := Jet.new()              # the water of a sprayer
 var landed := false               # it meets something there
 var pull := 2.0                   # how wide it pulls
@@ -93,6 +104,8 @@ func setup(owner_game: Node) -> void:
 	add_child(_light)
 	add_child(whirl)
 	add_child(jet)
+	add_child(stream)
+	add_child(spell)
 	var halo := QuadMesh.new()
 	halo.size = Vector2(0.62, 0.62)
 	_glow = MeshInstance3D.new()
@@ -145,6 +158,10 @@ func show_tool(node: Node3D, kind_: String, id_: String) -> void:
 	_spray.emitting = false
 	_light.light_energy = 0.0
 	_glow.visible = false
+	drawing = 0.0
+	flash = 0.0
+	spell.drop()
+	_dress_wind()
 	if tool == null:
 		return
 	_place = _rest()
@@ -159,6 +176,19 @@ func show_tool(node: Node3D, kind_: String, id_: String) -> void:
 			tool.add_child(curl)
 			_curls.append(curl)
 	_dress_spray()
+
+## Each wind has its own look: a plain draught, a crystal tornado, a staff's own light.
+func _dress_wind() -> void:
+	var storm := id == "vacuum"                      # the crystal one is the Cyclone
+	whirl.twist = 19.0 if storm else 8.0
+	whirl.strands = 8.0 if storm else 5.0
+	whirl.outer = Color(0.80, 0.98, 1.0) if storm else Color(0.95, 1.0, 0.94)
+	whirl.inner = Color(0.45, 0.95, 1.0) if storm else whirl.outer
+	stream.twist = {"wind_staff": 8.0, "sun_staff": 16.0}.get(id, 13.0)
+	stream.strands = 6.0
+	stream.lip = 0.03
+	stream.outer = {"wind_staff": Color(0.85, 0.97, 1.0), "sun_staff": Color(1.0, 0.80, 0.30)}.get(id, Color(0.45, 1.0, 0.62))
+	stream.inner = {"wind_staff": Color(0.95, 1.0, 1.0), "sun_staff": Color(1.0, 0.95, 0.65)}.get(id, Color(0.80, 1.0, 0.85))
 
 func _dress_spray() -> void:
 	var wet := kind == "sprayer"
@@ -236,7 +266,11 @@ func update(delta: float) -> void:
 	fed = maxf(fed - delta, 0.0)
 	_fly(delta)
 	if tool == null:
-		whirl.blow(delta, false, false, whirl.global_position, whirl.global_position + Vector3.FORWARD, pull, false)
+		whirl.blow(delta, false, false, whirl.global_position, whirl.global_position + Vector3.FORWARD, pull)
+		stream.blow(delta, false, false, stream.global_position, stream.global_position + Vector3.FORWARD, pull)
+		spell.update(delta)
+		_stir_it()
+		stir.update(delta)
 		jet.shoot(delta, false, false, Vector3.ZERO, Vector3.FORWARD, Vector3.UP, Vector3.ZERO, false)
 		return
 	var working := touching or stroke >= 0.0
@@ -271,10 +305,59 @@ func update(delta: float) -> void:
 	_place.origin = _place.origin.lerp(want.origin, ease_)
 	_place.basis = _place.basis.orthonormalized().slerp(want.basis.orthonormalized(), ease_)
 	tool.transform = _carry(delta) * _place
+	# what has come in since the last frame
+	var came: float = game.sheets.arrived - _arrived
+	_arrived = game.sheets.arrived
+	flash = minf(move_toward(flash, 0.0, delta * 4.0) + came * (0.16 if kind == "staff" else 0.45), 1.0)
+	var full: float = clampf((game.sheets.flying() * 2.0 + game.pieces.flying()) / 60.0, 0.0, 1.0)
+	whirl.busy = lerpf(whirl.busy, full if id == "vacuum" else full * 0.35, 1.0 - exp(-5.0 * delta))
+	stream.busy = lerpf(stream.busy, full, 1.0 - exp(-5.0 * delta))
+	drawing = maxf(drawing - delta, 0.0)
+	stream.blow(delta, kind == "staff" and drawing > 0.0, true, mouth(), cast_at, pull)
+	spell.update(delta)
+	_stir_it()
+	stir.update(delta)
+	if id == "vacuum":                               # the crystal swallows with a flash
+		_glow.position = tool.transform * tip_of()
+		_glow.visible = flash > 0.03
+		_glow.scale = Vector3.ONE * (0.5 + flash * 1.1)
+		_glow.material_override.albedo_color = Color(0.45, 1.0, 0.9, flash * 0.75)
 	var sucking := kind == "vacuum" and touching
-	whirl.blow(delta, sucking, fed > 0.0, mouth(), touch, pull, id == "vacuum")
-	jet.shoot(delta, kind == "sprayer" and touching, landed, mouth(), touch, face, global_position, id == "sprayer2")
+	whirl.blow(delta, sucking, fed > 0.0, mouth(), touch, pull)
+	jet.shoot(delta, kind == "sprayer" and touching, landed, mouth(), touch, face, global_position, id != "sprayer", id == "star_sprayer")
 	touching = false
+
+## The moss round your tool answers it before any comes off.
+func _stir_it() -> void:
+	var from: Vector3 = mouth()
+	match kind:
+		"scraper":
+			if stroke >= PLANT and stroke < LIFT:
+				stir.work(blade, 2.4 if grip == "wide" else 1.4, global_position, 0.0, Vector4(0.015, 0.20, 0.10, 0))
+		"brush", "rotary":
+			if touching:
+				var big: float = {"brush": 1.8, "rotary": 2.3}.get(id, 3.0)
+				stir.work(touch, big, from, 0.0, Vector4(0.05, 0.05, 0.12, 0.0 if kind == "brush" else 0.22))
+		"vacuum":
+			if touching and landed:
+				if id == "vacuum":
+					stir.work(touch, pull * 1.25, from, 0.75, Vector4(0.07, 0.30, 0, 0.55))
+				else:
+					stir.work(touch, pull * 1.1, from, 0.60, Vector4(0.05, 0.14, 0, 0))
+		"sprayer":
+			if touching and landed:
+				var side: Vector3 = jet.global_basis.x
+				if id == "sprayer":
+					stir.work(touch, 1.7, from, 0.0, Vector4(0.08, 0.40, 0.28, 0))
+				else:
+					var star := id == "star_sprayer"
+					stir.work(touch, 2.3 if star else 1.9, from, 0.0, Vector4(0.10, 0.60 if star else 0.48, 0.30, 0), side, 1.8)
+		"staff":
+			if stroke >= 0.0 and stroke < LOOSE and cast_at != Vector3.ZERO:
+				var f := stroke / LOOSE
+				var high: float = {"wind_staff": 0.22, "sun_staff": 0.55}.get(id, 0.65)
+				stir.work(cast_at, pull * 1.35, from, 0.25 * f, Vector4(0.03 + 0.05 * f, high * f, 0, 0.15 * f))
+				spell.gather(id, cast_at, cast_face, cast_at - global_position, pull * 1.3, f)
 
 ## The weight of it: it trails behind as you turn, swings as you walk, and comes
 ## up from your belt when you change tools.
@@ -442,7 +525,7 @@ func _suck(rest: Transform3D, delta: float) -> Transform3D:
 func _hose(rest: Transform3D, delta: float) -> Transform3D:
 	_phase += delta * 5.2
 	# the small one is pumped by hand; the great one runs by itself, kicks harder and is swung from the hips
-	var great := id == "sprayer2"
+	var great := id != "sprayer"
 	var pump := 0.0 if great else maxf(sin(_phase), 0.0) * work
 	tool.set_meta("slide", Vector3(0, 0, 0.09 * pump))    # the left hand works the pump
 	var out := rest
@@ -478,6 +561,7 @@ func _cast() -> Transform3D:
 	var at: Vector3 = tool.transform * tip_of()
 	_light.position = at
 	_light.light_color = colour
+	light = maxf(light, flash * 1.5)
 	_light.light_energy = 0.25 + light * 3.0
 	_glow.position = at
 	_glow.visible = light > 0.02

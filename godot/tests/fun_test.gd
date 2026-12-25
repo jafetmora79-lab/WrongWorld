@@ -223,7 +223,7 @@ func run() -> void:
 	var from := Vector3(0, 2, 0)
 	var far := Vector3(6, 3, 0)
 	for n in 30:
-		whirl.blow(0.03, true, true, from, far, 2.0, false)
+		whirl.blow(0.03, true, true, from, far, 2.0)
 	check(whirl.power == 1.0 and whirl.ride(far, 0.0).distance_to(far) < 0.4, "moss starts into the wind where it grew")
 	check(whirl.ride(far, 1.0).distance_to(from) < 0.4, "and ends in the barrel")
 	var round_ := 0.0
@@ -234,7 +234,7 @@ func run() -> void:
 		was_at = now
 	check(round_ > TAU, "going round more than once on the way (%.1f turns)" % (round_ / TAU))
 	for n in 60:
-		whirl.blow(0.03, false, false, from, far, 2.0, false)
+		whirl.blow(0.03, false, false, from, far, 2.0)
 	check(not whirl.visible, "the wind drops when you let go")
 	var jet: Node3D = game.cleaning.handling.jet
 	for n in 10:

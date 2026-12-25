@@ -11,6 +11,8 @@ uniform sampler2D mask : filter_nearest, repeat_disable;
 uniform vec3 eye;
 uniform float reach = 9.0;
 
+#include "res://slice/stir.gdshaderinc"
+
 varying vec3 tint;
 varying float brown;
 varying float curse;
@@ -35,6 +37,11 @@ void vertex() {
 	float stand = smoothstep(0.35 + own * 0.3, 0.95, amount) * near;
 	VERTEX *= stand;
 	VERTEX.x += sin(TIME * 1.3 + local.x + local.z * 0.7) * 0.012 * UV.y;
+	if (stir_at.w > 0.0 && stand > 0.01) {
+		mat3 turned = mat3(MODEL_MATRIX);
+		vec3 moved = stir((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz, normalize(turned[1]), 0.6 + 0.4 * UV.y);
+		VERTEX += inverse(turned) * moved;
+	}
 	// the coat's colours, as shell.gdshader mixes them near its outer edge
 	float patch_ = noise(local * 0.8);
 	vec3 green = mix(vec3(0.030, 0.075, 0.012), vec3(0.20, 0.29, 0.035), clamp(patch_ * 1.2 + 0.12, 0.0, 1.0));

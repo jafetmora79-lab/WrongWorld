@@ -10,6 +10,7 @@ uniform float far = 8.0;
 uniform float clock = 0.0;
 uniform float power = 0.0;
 uniform float halo = 0.0;
+uniform float star = 0.0;         // starlight in the water
 
 varying float along;
 varying float lane;
@@ -45,6 +46,11 @@ void fragment() {
 	float body = smoothstep(0.0, 0.75, square);
 	float dense = mix(1.0, 0.62, smoothstep(0.0, 0.9, along));      // it thins as it opens
 	ALBEDO = mix(vec3(0.70, 0.88, 0.98), vec3(1.0), clamp(threads + (1.0 - along) * 0.35, 0.0, 1.0));
+	if (star > 0.5) {
+		vec3 night_ = 0.5 + 0.5 * cos(6.283 * (vec3(0.80, 0.55, 0.95) + along * 0.6 - clock * 0.7 + lane * 0.2));
+		ALBEDO = mix(ALBEDO, mix(night_, vec3(0.93, 0.78, 1.0), 0.55), 0.6);
+		ALBEDO += vec3(1.0, 0.95, 0.8) * step(0.93, hash(floor(vec2(lane * 9.0, meters * 3.0 - clock * 40.0))));
+	}
 	float core = body * dense * mix(0.55, 1.0, threads);
 	float air = square * square * 0.16;
 	ALPHA = mix(core, air, halo) * smoothstep(1.0, 0.9, along) * smoothstep(0.0, 0.3, power);

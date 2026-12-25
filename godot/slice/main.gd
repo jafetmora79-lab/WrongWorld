@@ -44,6 +44,7 @@ const Alive := preload("res://slice/alive.gd")
 const Day := preload("res://slice/day.gd")
 const Music := preload("res://slice/music.gd")
 const Chooser := preload("res://slice/chooser.gd")
+const Sheets := preload("res://slice/sheets.gd")
 const Pieces := preload("res://slice/pieces.gd")
 const Reading := preload("res://slice/reading.gd")
 const SAVE := "user://dont_wake_him.json"
@@ -67,6 +68,7 @@ var cleaning := Cleaning.new()
 var pixies := Pixies.new()
 var shop := Shop.new()
 var chooser := Chooser.new()      # which part shall he move?
+var sheets := Sheets.new()        # and the torn sheets of it
 var pieces := Pieces.new()        # the moss you see flying to your bag
 var reading := Reading.new()      # a found thing, held up in a window until you close it
 var quake := Quake.new()
@@ -227,6 +229,8 @@ func _ready() -> void:
 	raid.on = autosave
 	add_child(pieces)
 	pieces.setup(self)
+	add_child(sheets)
+	sheets.setup(self)
 	add_child(reading)
 	reading.setup(self)
 	add_child(surprise)

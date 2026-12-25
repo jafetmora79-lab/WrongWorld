@@ -3,7 +3,7 @@ extends MultiMeshInstance3D
 ## into your bag. A very big bite flies in bigger pieces, never in more moss than there is.
 
 const Pat := preload("res://slice/pat.gd")
-const MOST := 220                 # in the air at once
+const MOST := 300                 # in the air at once
 const EACH := 26                  # from one bite
 const SIZE := 1.15
 
@@ -21,7 +21,7 @@ func setup(owner_game: Node) -> void:
 	multimesh.mesh = Pat.crumb(1)
 	multimesh.instance_count = MOST
 	multimesh.visible_instance_count = 0
-	material_override = Pat.stuff(Color(0, 0, 0, 0), 0.75)     # a little bright, so you can follow them in the shade
+	material_override = Pat.stuff(Color(0, 0, 0, 0), 0.4)     # a little bright, so you can follow them in the shade
 	custom_aabb = AABB(Vector3.ONE * -400.0, Vector3.ONE * 800.0)
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
@@ -40,13 +40,24 @@ func fly(amount: float, from: Array, purple: Array, at: Vector3, to: Callable, q
 		var k := randi() % from.size() if not from.is_empty() else -1
 		var start: Vector3 = from[k] if k >= 0 else at + Vector3(randf_range(-0.2, 0.2), randf_range(0.0, 0.3), randf_range(-0.2, 0.2))
 		_list.append({"wind": wind, "from": start, "to": to, "age": -randf() * 0.12, "life": quick * randf_range(0.85, 1.25), "size": SIZE * pow(whole / many, 1.0 / 3.0) * randf_range(0.8, 1.2),
-			"colour": Color(1.0, 0.24, 6.0) if k >= 0 and k < purple.size() and purple[k] else Color(1.1, 1.15, 1.0).lerp(Color(1.7, 1.5, 1.2), randf()),
+			"colour": Color(1.0, 0.24, 6.0) if k >= 0 and k < purple.size() and purple[k] else Color(0.85, 0.95, 0.85).lerp(Color(1.25, 1.15, 1.0), randf()),
 			"turn": Vector3(randf() * TAU, randf() * TAU, randf() * TAU), "bow": Vector3(randf_range(-0.35, 0.35), randf_range(0.1, 0.7), randf_range(-0.35, 0.35)) if blast == Vector3.ZERO else _thrown(start - at, blast)})
 
 ## Knocked off by water: away from where it hit, and out from the stone, before it comes to you.
 func _thrown(off: Vector3, blast: Vector3) -> Vector3:
 	var flat := off.slide(blast) + Vector3(randf_range(-0.4, 0.4), randf_range(-0.4, 0.4), randf_range(-0.4, 0.4))
 	return flat.normalized() * randf_range(0.8, 2.4) + blast * randf_range(1.0, 2.8)
+
+## Loose crumbs that trail after a torn sheet: bits of the moss it carries, not more of it.
+func crumbs(many: int, from: Array, to: Callable, quick: float, wind: Node3D = null, blast := Vector3.ZERO) -> void:
+	many = mini(many, MOST - _list.size() - EACH)
+	if from.is_empty():
+		return
+	for n in many:
+		var start: Vector3 = from[randi() % from.size()] + Vector3(randf_range(-0.3, 0.3), randf_range(-0.3, 0.3), randf_range(-0.3, 0.3))
+		_list.append({"wind": wind, "from": start, "to": to, "age": -randf() * 0.3, "life": quick * randf_range(0.9, 1.4), "size": SIZE * randf_range(0.16, 0.34),
+			"colour": Color(0.95, 0.95, 0.8), "turn": Vector3(randf() * TAU, randf() * TAU, randf() * TAU),
+			"bow": _thrown(Vector3.ZERO, blast) * 0.8 if blast != Vector3.ZERO else Vector3.UP * 0.3})
 
 func flying() -> int:
 	return _list.size()

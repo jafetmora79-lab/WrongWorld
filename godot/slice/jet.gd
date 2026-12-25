@@ -11,6 +11,7 @@ var _core: MeshInstance3D
 var _halo: MeshInstance3D
 var _crash: MeshInstance3D
 var _mist := CPUParticles3D.new()
+var _wet := StandardMaterial3D.new()
 var _drops := CPUParticles3D.new()
 
 func _ready() -> void:
@@ -56,11 +57,10 @@ func _ready() -> void:
 	drop.height = 0.045
 	drop.radial_segments = 5
 	drop.rings = 1
-	var wet := StandardMaterial3D.new()
-	wet.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	wet.albedo_color = Color(0.74, 0.92, 1.0, 0.75)
-	wet.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	drop.material = wet
+	_wet.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_wet.albedo_color = Color(0.74, 0.92, 1.0, 0.75)
+	_wet.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	drop.material = _wet
 	_drops.mesh = drop
 	_drops.amount = 90
 	_drops.lifetime = 0.42
@@ -101,7 +101,7 @@ static func _grid(sides: int, rings: int) -> ArrayMesh:
 				tool_.add_index(i)
 	return tool_.commit()
 
-func shoot(delta: float, on: bool, landed: bool, from: Vector3, to: Vector3, face: Vector3, eye: Vector3, great: bool) -> void:
+func shoot(delta: float, on: bool, landed: bool, from: Vector3, to: Vector3, face: Vector3, eye: Vector3, great: bool, star := false) -> void:
 	power = move_toward(power, 1.0 if on else 0.0, delta * (14.0 if on else 9.0))
 	visible = power > 0.01
 	if not visible:
@@ -115,7 +115,7 @@ func shoot(delta: float, on: bool, landed: bool, from: Vector3, to: Vector3, fac
 	var way := (to - from) / far if from != to else Vector3.FORWARD
 	global_transform = Transform3D(Basis.looking_at(way, Vector3.UP if absf(way.y) < 0.98 else Vector3.RIGHT), from)
 	# the pencil keeps almost to a line; the fan opens sideways
-	var land := (Vector2(0.17, 0.02) if great else Vector2(0.017, 0.017)) * far + Vector2.ONE * 0.03
+	var land := (Vector2(0.24, 0.03) if star else Vector2(0.17, 0.02) if great else Vector2(0.017, 0.017)) * far + Vector2.ONE * 0.03
 	var open_ := land * reach / far
 	for node: MeshInstance3D in [_core, _halo]:
 		var mat: ShaderMaterial = node.material_override
@@ -124,8 +124,9 @@ func shoot(delta: float, on: bool, landed: bool, from: Vector3, to: Vector3, fac
 		mat.set_shader_parameter("far", reach)
 		mat.set_shader_parameter("clock", _clock)
 		mat.set_shader_parameter("power", power)
+		mat.set_shader_parameter("star", 1.0 if star else 0.0)
 	var hits := landed and on and reach >= far - 0.01
-	var size := (0.75 if great else 0.55) * clampf(0.6 + far * 0.06, 0.6, 2.4)
+	var size := (1.05 if star else 0.75 if great else 0.55) * clampf(0.6 + far * 0.06, 0.6, 2.4)
 	_crash.visible = hits
 	_mist.emitting = hits
 	_drops.emitting = hits
@@ -138,6 +139,8 @@ func shoot(delta: float, on: bool, landed: bool, from: Vector3, to: Vector3, fac
 	_crash.material_override.set_shader_parameter("end_", land)
 	_crash.material_override.set_shader_parameter("clock", _clock)
 	_crash.material_override.set_shader_parameter("power", power)
+	_crash.material_override.set_shader_parameter("star", 1.0 if star else 0.0)
+	_wet.albedo_color = Color(0.95, 0.80, 1.0, 0.95) if star else Color(0.74, 0.92, 1.0, 0.75)
 	var at := to + (eye - to).normalized() * minf(0.8, far * 0.3)     # toward your eye, so still in the middle
 	for p: CPUParticles3D in [_mist, _drops]:
 		p.global_transform = Transform3D(_crash.global_basis, at)

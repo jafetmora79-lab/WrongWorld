@@ -1079,7 +1079,7 @@ func rekind(label: String) -> void:
 ## every call of the same use. Nearest comes off first and tough growth costs
 ## more. Without a bite everything in reach comes off.
 func scrape(centre: Vector3, radius: float, facing: Vector3, allowed := Callable(), inside := Callable(), bite := {}) -> Dictionary:
-	var result := {"area": 0.0, "worth": 0.0, "points": [], "colours": [], "tough": 0, "kind": 0, "head": 0.0}
+	var result := {"area": 0.0, "worth": 0.0, "points": [], "normals": [], "colours": [], "tough": 0, "kind": 0, "head": 0.0}
 	var reached: Array = []  # [distance, part, vertex]
 	var eye: Vector3 = bite.get("eye", Vector3.INF)      # what you can see from there counts, whichever way it faces
 	var many := 0
@@ -1144,8 +1144,10 @@ func scrape(centre: Vector3, radius: float, facing: Vector3, allowed := Callable
 		if slot < 24:
 			if slot == result.points.size():
 				result.points.append(Vector3.ZERO)
+				result.normals.append(Vector3.UP)
 				result.colours.append(false)
 			result.points[slot] = part.node.global_transform * part.vertices[i]
+			result.normals[slot] = (part.node.global_transform.basis * part.normals[i]).normalized()
 			result.colours[slot] = part.coat[i].y > 0.5
 	if result.area > 0.0 and bite.get("tool", "") == "sprayer":      # only water makes him wet
 		splash(centre)

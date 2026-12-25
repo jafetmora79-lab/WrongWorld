@@ -17,6 +17,8 @@ uniform vec3 lift = vec3(0.0);
 uniform float finger_from = 0.0;
 uniform float finger_to = 1.0;
 
+#include "res://slice/stir.gdshaderinc"
+
 varying vec3 local;
 varying vec3 local_normal;
 varying float amount;
@@ -82,6 +84,11 @@ void vertex() {
 	thick = mix(thick, 0.55 * noise(VERTEX * 2.2) + 0.15, corrupt);
 	thick = mix(thick, 0.75 * lump, curse_root);
 	VERTEX += NORMAL * (0.025 + layer * thick) * smoothstep(0.35, 1.0, amount);
+	if (stir_at.w > 0.0 && amount > 0.02) {
+		mat3 turned = mat3(MODEL_MATRIX);
+		vec3 moved = stir((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz, normalize(turned * NORMAL), layer * mix(1.0, 0.25, crust));
+		VERTEX += inverse(turned) * moved * smoothstep(0.35, 1.0, amount);
+	}
 	if (curl > 0.0) {
 		float out_ = dot(VERTEX, fingers);
 		float tip = smoothstep(finger_from, finger_to, out_);

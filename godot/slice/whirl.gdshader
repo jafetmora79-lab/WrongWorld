@@ -12,6 +12,7 @@ uniform float strands = 5.0;
 uniform float power = 0.0;
 uniform float shell = 1.0;
 uniform vec3 colour = vec3(0.9, 1.0, 0.95);
+uniform float busy = 0.0;         // how full of moss it is
 
 varying float along;
 varying float round_;
@@ -38,6 +39,8 @@ void fragment() {
 	float line = smoothstep(thick + edge, thick - edge, across) * stroke;
 	float haze = 0.05 * in_ + 0.12 * smoothstep(0.75, 1.0, in_);
 	float ends = smoothstep(1.0, 0.82, along);
-	ALBEDO = colour;
-	ALPHA = clamp(line * mix(0.38, 0.8, in_) + haze, 0.0, 1.0) * ends * power;
+	// crumbs and green dust go round in it
+	float dust = busy * smoothstep(0.35, 0.8, stroke) * (0.35 + 0.65 * fract(lane * 0.618 + 0.3));
+	ALBEDO = mix(colour, vec3(0.42, 0.60, 0.10), clamp(dust, 0.0, 0.8));
+	ALPHA = clamp(line * mix(0.38, 0.8, in_) + haze * (1.0 + busy * 2.0), 0.0, 1.0) * ends * power;
 }

@@ -7,6 +7,7 @@ const Finish := preload("res://slice/finish.gd")
 const Upgrades := preload("res://slice/upgrades.gd")
 const Arms := preload("res://slice/arms.gd")
 const Sponge := preload("res://slice/sponge.gd")
+const Sheets := preload("res://slice/sheets.gd")
 const Handling := preload("res://slice/handling.gd")
 
 var game: Node
@@ -19,6 +20,7 @@ var cooldown := 0.0
 var _spin := 0.0                  # where the rotary head is in its circle
 var _stroke := {}                 # a scraper stroke in progress
 var _waves: Array = []
+var _rip_in := 0.0
 var _clicked := false
 var _reaching := {}               # a hand on its way: {"left": seconds, "hit": ray hit}
 var _crust_told := false
@@ -130,6 +132,7 @@ func rate(n: int) -> float:
 func update(delta: float, pressed: bool, down: bool, can_use: bool) -> void:
 	cooldown -= delta
 	_bits_in -= delta
+	_rip_in -= delta
 	_clicked = _clicked or pressed
 	_keep_time(delta)
 	_wash(delta, down or pressed, can_use)
@@ -209,6 +212,8 @@ func _grab() -> void:
 	_reaching = {"left": arms.grab(hit.position, hit.normal, wait_time()), "hit": hit}
 
 func _update_reach(delta: float, can_use: bool) -> void:
+	if not _reaching.is_empty():                     # it gives under your fingers
+		handling.stir.work(_reaching.hit.position, 1.1, game.player.camera.global_position, 0.16, Vector4(0.02, 0.05, 0, 0))
 	if _reaching.is_empty():
 		return
 	_reaching.left -= delta
@@ -319,7 +324,7 @@ func _rotary() -> void:
 	var side: Vector3 = hit.normal.cross(Vector3.UP if absf(hit.normal.y) < 0.9 else Vector3.RIGHT).normalized()
 	var other: Vector3 = hit.normal.cross(side)
 	var reach: float = spec().radius
-	var got := {"area": 0.0, "worth": 0.0, "colours": [], "tough": 0, "kind": 0, "head": 0.0}
+	var got := {"area": 0.0, "worth": 0.0, "points": [], "normals": [], "colours": [], "tough": 0, "kind": 0, "head": 0.0}
 	var use := bite()
 	for k in 2:  # the two sides of the disc
 		var at: Vector3 = hit.position + (side * cos(_spin + k * PI) + other * sin(_spin + k * PI)) * reach * 0.55
@@ -361,7 +366,15 @@ func _wave() -> void:
 		return
 	cooldown = wait_time()
 	handling.start()
+	_aim_cast()
 	_casting = wait_time() * Handling.LOOSE
+
+## Where the spell will take hold; it follows your aim until you let go.
+func _aim_cast() -> void:
+	var hit: Dictionary = game.look_at_point(spec().reach)
+	handling.cast_at = hit.position if not hit.is_empty() else Vector3.ZERO
+	handling.cast_face = hit.normal if not hit.is_empty() else Vector3.UP
+	handling.pull = clampf(sqrt(bite().size / PI) * 1.2, 2.5, spec().radius)     # as wide as it will clean
 
 func _update_cast(delta: float) -> void:
 	if spec().kind != "staff" or handling.stroke < 0.0:
@@ -371,6 +384,7 @@ func _update_cast(delta: float) -> void:
 		handling.stroke = -1.0
 	if _casting >= 0.0:
 		_casting -= delta
+		_aim_cast()
 		if _casting < 0.0:
 			_let_go()
 
@@ -380,7 +394,7 @@ func _let_go() -> void:
 	var aim: Vector3 = game.aim_direction()
 	var side := aim.cross(Vector3.UP).normalized()
 	var from: Vector3 = game.player.camera.global_position
-	var got := {"area": 0.0, "worth": 0.0, "colours": [], "tough": 0, "kind": 0, "head": 0.0}
+	var got := {"area": 0.0, "worth": 0.0, "points": [], "normals": [], "colours": [], "tough": 0, "kind": 0, "head": 0.0}
 	var use := bite()
 	var last := Vector3.ZERO
 	for s in int(spec().reach / radius) + 1:
@@ -396,13 +410,7 @@ func _let_go() -> void:
 				_add(got, part)
 				last = hit.position
 	_take(got, last, aim)
-	var ring := TorusMesh.new()
-	ring.inner_radius = 0.85
-	ring.outer_radius = 1.0
-	var colour := Color("ffe9a8") if spec().id == "ancient_staff" else Color("cfeeff")
-	var node: MeshInstance3D = game.scenery.part(ring, game.scenery._mat(colour, 0.2, 1.6), from + aim * 2.0, self)
-	node.basis = Basis(Quaternion(Vector3.UP, aim))
-	_waves.append({"node": node, "age": 0.0, "dir": aim, "reach": spec().reach, "radius": radius})
+	handling.spell.let_go()
 	game.sfx.play("wave", 1.0 if spec().id == "wind_staff" else 0.65)
 
 func _update_waves(delta: float) -> void:
@@ -424,6 +432,8 @@ func _add(got: Dictionary, part: Dictionary) -> void:
 	got.tough += part.tough
 	got.head += part.head
 	got.kind = maxi(got.kind, part.kind)
+	got.points.append_array(part.points)
+	got.normals.append_array(part.normals)
 	got.colours.append_array(part.colours)
 
 func _take(got: Dictionary, at: Vector3, toward: Vector3) -> void:
@@ -456,14 +466,56 @@ func _chip(at: Vector3, toward: Vector3) -> void:
 		_bits_in = 0.3
 		game.throw_chips(at, toward.normalized())
 
-## Just as much moss flies as goes into the bag. A handful is in your hand already.
+## Just as much moss flies as goes into the bag: part of it in torn sheets as big as what
+## came off, the rest in tufts. A handful is in your hand already.
 func _show_moss(amount: float, got: Dictionary, at: Vector3) -> void:
 	handling.fed = 0.25
-	if spec().kind == "grab" and not _clapping:
+	var kind: String = spec().kind
+	if kind == "grab" and not _clapping:
 		return
-	var suck: bool = spec().kind == "vacuum" and not _clapping
-	var wash: bool = spec().kind == "sprayer" and not _clapping
-	game.fly_moss(amount, got, at, handling.mouth if suck else game.bag_mouth, 0.62 if suck else 0.8 if wash else 0.46, handling.whirl if suck else null, handling.face if wash else Vector3.ZERO)
+	if _clapping or kind not in ["vacuum", "sprayer", "staff"]:
+		game.fly_moss(amount, got, at)
+		return
+	var id: String = spec().id
+	var how := Sheets.BLAST
+	var many := 1
+	var wind: Node3D = null
+	var to: Callable = game.bag_mouth
+	var way: Vector3 = at - game.player.camera.global_position
+	var force := 1.0
+	var quick := 0.85
+	var blast := Vector3.ZERO
+	match kind:
+		"vacuum":
+			how = Sheets.SPIRAL if id == "cyclone" else Sheets.SUCK
+			many = 2 if id == "cyclone" else 1
+			wind = handling.whirl
+			to = handling.mouth
+			quick = 0.8 if id == "cyclone" else 0.55
+		"sprayer":
+			many = 1 if id == "sprayer" else 2
+			force = {"sprayer": 0.9, "sprayer2": 1.1}.get(id, 1.5)
+			blast = handling.face
+		"staff":
+			how = Sheets.GUST if id == "wind_staff" else Sheets.RISE
+			many = {"wind_staff": 14, "ancient_staff": 8}.get(id, 11)
+			wind = handling.stream
+			to = handling.mouth
+			quick = 1.2
+			handling.drawing = 1.5
+			if handling.cast_at == Vector3.ZERO:     # you let go at the very edge of it
+				handling.cast_at = at
+			# until the stream is up, what rides it needs to know where it runs
+			wind.blow(0.0, true, true, handling.mouth(), handling.cast_at, handling.pull)
+	var torn: int = game.sheets.tear(how, many, got, at, way, to, wind, force)
+	var carried := amount * 0.6 if torn > 0 else 0.0
+	game.pieces.flown += carried
+	game.fly_moss(amount - carried, got, at, to, quick, wind, blast)
+	if torn > 0:
+		game.pieces.crumbs(18 if kind == "staff" else 3 + many * 2, got.points, to, quick, wind, blast)
+		if _rip_in <= 0.0:                           # you hear it come away
+			_rip_in = 0.28
+			game.sfx.play("rip", randf_range(0.75, 0.95) if kind == "staff" else randf_range(1.05, 1.3), 0.0 if kind == "staff" else -9.0)
 
 # ---------- what you see ----------
 
