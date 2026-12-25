@@ -26,6 +26,7 @@ const FINE_HELLO := ["\"Yes, it is really me. Take your time.\"", "\"Good day! Y
 ## Said as he brings something out, one list for each kind of ware.
 const SHOWS := [["\"Feel the weight of that. Go on.\"", "\"Off the wall, just for you.\"", "\"Ooh, this one. This one bites.\""], ["\"One sip. It only burns a little.\"", "\"Brewed it myself. Mind the fumes.\"", "\"Drink it quickly. Do not smell it.\""],
 	["\"I keep the good ones under here.\"", "\"Room in that for a whole hillside.\"", "\"Stitched it by candlelight, I did.\""], ["\"Shh. Don't tap the glass.\"", "\"They asked to come, you know. Nearly.\"", "\"Look at them go! Lovely.\""]]
+const BOOTS := ["\"Try them on. Mind where you put your feet.\"", "\"Made from slugs. Happy slugs.\"", "\"Best not wear them to bed. I did, once.\""]
 const POOR := ["\"Ah. A little light in the purse, are we?\"", "\"Look all you like. Looking is free.\"", "\"More moss, my friend. More moss.\""]
 const NEAR_FULL := "\"Look at that jar. Nearly. Nearly!\""
 const FULL := "\"It is full. It is FULL! Soon, my friend. Very soon.\""
@@ -194,11 +195,11 @@ func sold(up: Dictionary) -> void:
 	_motes.restart()
 
 ## He is told to bring something out: "rack", "under" or "set".
-func bring(how: String, group: int, poor: bool) -> void:
+func bring(how: String, group: int, poor: bool, boots := false) -> void:
 	act = how
 	act_time = 0.0
 	_joy = 0.0
-	var lines: Array = POOR if poor and randf() < 0.5 else SHOWS[group]
+	var lines: Array = POOR if poor and randf() < 0.5 else BOOTS if boots else SHOWS[group]
 	_say(lines[randi() % lines.size()], 2.4)
 
 ## You have brought him something of Osric's: he is delighted, and says so himself.

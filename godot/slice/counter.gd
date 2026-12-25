@@ -433,7 +433,7 @@ func pick(id: String) -> void:
 					_going.erase(thing)
 			game.rack.away[id] = true
 			game.rack.sync()
-		game.keeper.bring(how, group, not game.can_buy(id))
+		game.keeper.bring(how, group, not game.can_buy(id), Wares.BOOTS.has(id))
 		game.sfx.play("wave", 1.7, -6.0)
 		_move(0.0)
 	for other: String in rows:
