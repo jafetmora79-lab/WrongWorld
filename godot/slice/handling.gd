@@ -187,6 +187,7 @@ func _dress_wind() -> void:
 	stream.twist = {"wind_staff": 8.0, "sun_staff": 16.0}.get(id, 13.0)
 	stream.strands = 6.0
 	stream.lip = 0.03
+	stream.open_end = true
 	stream.outer = {"wind_staff": Color(0.85, 0.97, 1.0), "sun_staff": Color(1.0, 0.80, 0.30)}.get(id, Color(0.45, 1.0, 0.62))
 	stream.inner = {"wind_staff": Color(0.95, 1.0, 1.0), "sun_staff": Color(1.0, 0.95, 0.65)}.get(id, Color(0.80, 1.0, 0.85))
 

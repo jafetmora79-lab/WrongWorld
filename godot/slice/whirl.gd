@@ -9,6 +9,7 @@ var power := 0.0                  # 0 still, 1 pulling moss
 var far := 6.0
 var wide := 2.0
 var lip := 0.1
+var open_end := false             # a staff has no barrel for it to run on into
 var twist := 13.0                 # how far round it winds, in radians
 var strands := 5.0
 var outer := Color(0.95, 1.0, 0.94)
@@ -74,6 +75,7 @@ func blow(delta: float, on: bool, rich: bool, from: Vector3, to: Vector3, size: 
 		mat.set_shader_parameter("strands", maxf(strands - k * 2.0, 2.0))
 		mat.set_shader_parameter("twist", twist)
 		mat.set_shader_parameter("busy", busy)
+		mat.set_shader_parameter("open_end", 1.0 if open_end else 0.0)
 		var c := inner if k == 1 else outer
 		mat.set_shader_parameter("colour", Vector3(c.r, c.g, c.b))
 

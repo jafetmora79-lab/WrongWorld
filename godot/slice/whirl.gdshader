@@ -12,6 +12,7 @@ uniform float strands = 5.0;
 uniform float power = 0.0;
 uniform float shell = 1.0;
 uniform vec3 colour = vec3(0.9, 1.0, 0.95);
+uniform float open_end = 0.0;     // no barrel to run on into: it ends at the tip
 uniform float busy = 0.0;         // how full of moss it is
 
 varying float along;
@@ -26,6 +27,9 @@ void vertex() {
 }
 
 void fragment() {
+	if (open_end > 0.5 && along < 0.0) {
+		discard;
+	}
 	float in_ = 1.0 - along;
 	float turn = (round_ - twist * in_ * in_ - clock * 2.4) / TAU * strands;
 	float n = floor(turn);
