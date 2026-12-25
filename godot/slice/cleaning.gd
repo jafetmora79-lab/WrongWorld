@@ -15,8 +15,6 @@ var arms := Arms.new()
 var handling := Handling.new()   # how the tool moves
 var _bits_in := 0.0               # until the next puff of scraps
 var _casting := -1.0             # seconds until a staff lets go, or -1
-var stream := CPUParticles3D.new()
-var _wet: StandardMaterial3D
 var cooldown := 0.0
 var _spin := 0.0                  # where the rotary head is in its circle
 var _stroke := {}                 # a scraper stroke in progress
@@ -51,18 +49,6 @@ func setup(owner_game: Node) -> void:
 	arms.setup(game)
 	game.player.camera.add_child(sponge)
 	sponge.visible = false
-	stream.emitting = false
-	stream.amount = 110
-	stream.lifetime = 0.4
-	stream.local_coords = false
-	stream.mesh = game.scenery.ball(0.08)
-	_wet = game.scenery._mat(Color.WHITE, 0.3, 0.4)
-	_wet.vertex_color_use_as_albedo = true
-	stream.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	stream.emission_sphere_radius = 0.15
-	stream.spread = 5.0
-	stream.gravity = Vector3.ZERO
-	add_child(stream)
 
 func spec() -> Dictionary:
 	return Upgrades.EQUIPMENT[game.tool]
@@ -146,7 +132,6 @@ func update(delta: float, pressed: bool, down: bool, can_use: bool) -> void:
 	_bits_in -= delta
 	_clicked = _clicked or pressed
 	_keep_time(delta)
-	stream.emitting = false
 	_wash(delta, down or pressed, can_use)
 	if not can_use or not sign_here.is_empty():
 		_clicked = false
@@ -207,6 +192,7 @@ func _wash(delta: float, on: bool, can_use: bool) -> void:
 ## Tells the hands where the tool meets the stone.
 func _touch(hit: Dictionary) -> void:
 	handling.touching = true
+	handling.landed = not hit.is_empty()
 	handling.touch = hit.position if not hit.is_empty() else game.player.camera.global_position + game.aim_direction() * minf(spec().reach, 12.0)
 	handling.face = hit.normal if not hit.is_empty() else Vector3.UP
 
@@ -354,21 +340,15 @@ func _vacuum() -> void:
 	game.sfx.play("vacuum", (1.4 if game.tool == 7 else 1.1) * (1.3 if empty else 1.0), -7.0 if empty else 0.0)
 	var far: float = game.player.camera.global_position.distance_to(hit.position)
 	var radius := clampf(far * tan(deg_to_rad(spec().angle)), spec().radius, 6.0)
+	handling.pull = radius * 0.75
 	_take(game.scrape(hit.position, radius, hit.normal, Callable(), bite()), hit.position, handling.mouth() - hit.position)
 
 func _spray() -> void:
 	var hit: Dictionary = game.look_at_point(spec().reach)
 	var camera: Camera3D = game.player.camera
-	var at: Vector3 = hit.position if not hit.is_empty() else camera.global_position + game.aim_direction() * spec().reach
 	_touch(hit)
-	var muzzle: Vector3 = handling.mouth()
-	stream.global_position = muzzle
-	stream.direction = (at - muzzle).normalized()
-	var speed: float = at.distance_to(muzzle) / stream.lifetime
-	stream.initial_velocity_min = speed
-	stream.initial_velocity_max = speed
-	stream.color = Color(0.75, 0.93, 1.0) if game.tool == 9 else Color(0.6, 0.85, 1.0)
-	stream.emitting = true
+	if hit.is_empty():                             # into the open air, as far as it goes
+		handling.touch = camera.global_position + game.aim_direction() * spec().reach
 	if cooldown > 0.0 or hit.is_empty():
 		return
 	cooldown = wait_time()
@@ -482,7 +462,8 @@ func _show_moss(amount: float, got: Dictionary, at: Vector3) -> void:
 	if spec().kind == "grab" and not _clapping:
 		return
 	var suck: bool = spec().kind == "vacuum" and not _clapping
-	game.fly_moss(amount, got, at, handling.mouth if suck else game.bag_mouth, 0.36 if suck else 0.46)
+	var wash: bool = spec().kind == "sprayer" and not _clapping
+	game.fly_moss(amount, got, at, handling.mouth if suck else game.bag_mouth, 0.62 if suck else 0.8 if wash else 0.46, handling.whirl if suck else null, handling.face if wash else Vector3.ZERO)
 
 # ---------- what you see ----------
 
@@ -524,13 +505,6 @@ func show_tool() -> void:
 		held.remove_child(node)
 		node.queue_free()
 	_reaching = {}
-	stream.mesh = Handling.droplet(0.014, 0.34)      # a sprayer throws water
-	stream.particle_flag_align_y = true
-	stream.emission_sphere_radius = 0.03
-	stream.spread = 4.5
-	stream.material_override = _wet
-	stream.scale_amount_min = 0.5
-	stream.scale_amount_max = 1.0
 	arms.reset()
 	arms.set_gloves(spec().id == "gloves")
 	if spec().kind != "grab":

@@ -218,6 +218,31 @@ func run() -> void:
 	check(absf(game.pieces.flown - flown - 40.0) <= 1.0 and game.pieces.flying() <= game.pieces.EACH, "forty of moss fly as forty (%d pieces)" % game.pieces.flying())
 	await wait(60)
 	check(game.pieces.flying() == 0, "and are gone in the bag")
+	# ---- the vacuum's wind, the sprayer's beam ----
+	var whirl: Node3D = game.cleaning.handling.whirl
+	var from := Vector3(0, 2, 0)
+	var far := Vector3(6, 3, 0)
+	for n in 30:
+		whirl.blow(0.03, true, true, from, far, 2.0, false)
+	check(whirl.power == 1.0 and whirl.ride(far, 0.0).distance_to(far) < 0.4, "moss starts into the wind where it grew")
+	check(whirl.ride(far, 1.0).distance_to(from) < 0.4, "and ends in the barrel")
+	var round_ := 0.0
+	var was_at: Vector3 = whirl.global_transform.affine_inverse() * whirl.ride(far + Vector3(0, 1, 0), 0.0)
+	for n in range(1, 41):
+		var now: Vector3 = whirl.global_transform.affine_inverse() * whirl.ride(far + Vector3(0, 1, 0), n / 40.0)
+		round_ += absf(wrapf(atan2(now.y, now.x) - atan2(was_at.y, was_at.x), -PI, PI))
+		was_at = now
+	check(round_ > TAU, "going round more than once on the way (%.1f turns)" % (round_ / TAU))
+	for n in 60:
+		whirl.blow(0.03, false, false, from, far, 2.0, false)
+	check(not whirl.visible, "the wind drops when you let go")
+	var jet: Node3D = game.cleaning.handling.jet
+	for n in 10:
+		jet.shoot(0.03, true, true, from, far, Vector3.LEFT, false)
+	check(absf(jet.reach - from.distance_to(far)) < 0.01 and jet._crash.visible, "the jet reaches the stone and bursts there")
+	for n in 10:
+		jet.shoot(0.03, false, false, from, far, Vector3.LEFT, false)
+	check(not jet.visible, "and stops when you let go")
 	var had: Dictionary = game.owned.duplicate()
 	game.owned.erase("spider")
 	var steep: bool = game.player._may_hold(Vector3(0, -0.86, 0.5))

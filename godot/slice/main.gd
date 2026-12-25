@@ -842,8 +842,8 @@ func bag_mouth() -> Vector3:
 	return player.camera.global_transform * Vector3(0.30, -0.62, -0.42)
 
 ## Shows `amount` of moss leaving the places it came off and flying to where it goes.
-func fly_moss(amount: float, got: Dictionary, at: Vector3, to := bag_mouth, quick := 0.46) -> void:
-	pieces.fly(amount, got.get("points", []), got.get("colours", []), at, to, quick)
+func fly_moss(amount: float, got: Dictionary, at: Vector3, to := bag_mouth, quick := 0.46, wind: Node3D = null, blast := Vector3.ZERO) -> void:
+	pieces.fly(amount, got.get("points", []), got.get("colours", []), at, to, quick, wind, blast)
 
 ## The growth holds: chips of bark and crust, nothing that could go in a bag.
 func throw_chips(at: Vector3, toward: Vector3) -> void:

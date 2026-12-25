@@ -179,6 +179,8 @@ No prestige reset, no respawning moss, one currency.
   way up they lie. The inside of the forearm used to be cut off with the torso; it belongs to
   the arm since save cut "3", and older saves are carried over (`moss_points2.json`).
 - **The moss you see is the moss you get** (`slice/pieces.gd`): one flying piece for each unit that goes in the bag (bigger pieces for huge bites). Over bare stone nothing flies.
+- **Vacuums pull a whirlwind** (`slice/whirl.gd`): it runs from the moss into the barrel, and the moss rides round it on the way in. Over bare stone it is only a thin draught.
+- **Sprayers are beams** (`slice/jet.gd`): one hard jet with a burst where it hits; moss is knocked outward before it comes to you. The great one is the same, far thicker.
 - **Signs lie whole** (`slice/anchors.gd`): each was placed once by a script that checks all of its round lies on open stone.
 - **Loading** (`assets/make_loading.py`, `tools_web.py`): the valley, the title, a bar and tips; the same picture opens the Windows build; the sleeping face is the icon.
 - **What Osric left** (`slice/trinkets.gd`): one thing in each part (8 on the forest guardian, 7 on the mountain) and 8 more out in the valley round the first: behind the shop, in the town, down the lane, deep in the woods. A found thing opens in a window (`slice/reading.gd`) you close yourself; Bodkin takes it at his counter, says himself what he thinks, and hints at the next. 23 in all,

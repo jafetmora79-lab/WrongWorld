@@ -11,6 +11,8 @@ extends Node3D
 ##   staffs    drawn back and loosed; every staff has its own spell
 
 const Pat := preload("res://slice/pat.gd")
+const Whirl := preload("res://slice/whirl.gd")
+const Jet := preload("res://slice/jet.gd")
 const Arms := preload("res://slice/arms.gd")
 
 const REST := {
@@ -60,6 +62,10 @@ var face := Vector3.UP            # which way the stone looks there
 var blade := Vector3.ZERO         # where along its strip the blade is, in the world
 var drag := Vector3.BACK          # and which way it is being pulled
 var fed := 0.0                    # moss is coming off: seconds since the last of it, counting down
+var whirl := Whirl.new()          # the wind in front of a vacuum
+var jet := Jet.new()              # the water of a sprayer
+var landed := false               # it meets something there
+var pull := 2.0                   # how wide it pulls
 var got := 0.0                    # how much moss is on the blade, 0..1
 
 var _time := 0.0
@@ -85,6 +91,8 @@ func setup(owner_game: Node) -> void:
 	_light.omni_range = 5.0
 	_light.light_energy = 0.0
 	add_child(_light)
+	add_child(whirl)
+	add_child(jet)
 	var halo := QuadMesh.new()
 	halo.size = Vector2(0.62, 0.62)
 	_glow = MeshInstance3D.new()
@@ -228,6 +236,8 @@ func update(delta: float) -> void:
 	fed = maxf(fed - delta, 0.0)
 	_fly(delta)
 	if tool == null:
+		whirl.blow(delta, false, false, whirl.global_position, whirl.global_position + Vector3.FORWARD, pull, false)
+		jet.shoot(delta, false, false, Vector3.ZERO, Vector3.FORWARD, Vector3.UP, false)
 		return
 	var working := touching or stroke >= 0.0
 	work = move_toward(work, 1.0 if working else 0.0, delta * (9.0 if working else 4.5))
@@ -259,6 +269,9 @@ func update(delta: float) -> void:
 	_place.origin = _place.origin.lerp(want.origin, ease_)
 	_place.basis = _place.basis.orthonormalized().slerp(want.basis.orthonormalized(), ease_)
 	tool.transform = _carry(delta) * _place
+	var sucking := kind == "vacuum" and touching
+	whirl.blow(delta, sucking, fed > 0.0, mouth(), touch, pull, id == "vacuum")
+	jet.shoot(delta, kind == "sprayer" and touching, landed, mouth(), touch, face, id == "sprayer2")
 	touching = false
 
 ## The weight of it: it trails behind as you turn, swings as you walk, and comes
@@ -427,19 +440,15 @@ func _hose(rest: Transform3D, delta: float) -> Transform3D:
 	# the small one is pumped by hand; the great one runs by itself, kicks harder and is swung from the hips
 	var great := id == "sprayer2"
 	var pump := 0.0 if great else maxf(sin(_phase), 0.0) * work
-	var sweep := sin(_time * 2.2) * 0.13 if great else sin(_time * 3.4) * 0.05
+	var sweep := sin(_time * 2.2) * 0.03 if great else sin(_time * 3.4) * 0.02
 	tool.set_meta("slide", Vector3(0, 0, 0.09 * pump))    # the left hand works the pump
 	var out := rest
 	var kick := _jolt * _jolt * (1.5 if great else 1.0)
-	var push := sin(_time * 63.0) * 0.003 + sin(_time * 47.0) * 0.003
+	var push := (sin(_time * 63.0) + sin(_time * 47.0)) * (0.006 if great else 0.004)
 	out.origin += Vector3(-0.07 - sweep * 0.7, 0.06, 0.05 + 0.13 * kick + pump * 0.012) * work + Vector3(push, push, 0) * work
 	out.basis = rest.basis.orthonormalized().slerp(_point(out.origin, touch), work)
 	# the nose climbs as it opens, then sweeps slowly over the moss
 	out.basis = out.basis * Basis.from_euler(Vector3(0.30 * kick, sweep, sweep) * work)
-	if touching:
-		_spray.global_position = touch + face * 0.2
-		_spray.direction = face
-		_spray.emitting = true
 	return out
 
 func _cast() -> Transform3D:
