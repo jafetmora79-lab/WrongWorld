@@ -8,6 +8,7 @@ const Houses := preload("res://slice/houses.gd")
 const Folk := preload("res://slice/folk.gd")
 const Trees := preload("res://slice/trees.gd")
 const Hen := preload("res://slice/hen.gd")
+const Cottage := preload("res://slice/cottage.gd")
 
 const SQUARE := Vector3(81, 0, -72)
 const STREET := [Vector3(62, 0, -64), Vector3(61, 0, -80), Vector3(53, 0, -98), Vector3(34, 0, -111), Vector3(8, 0, -118), Vector3(-22, 0, -117),
@@ -22,6 +23,7 @@ var lane := Curve3D.new()
 var branch := Curve3D.new()
 var paths: Array = []                # [curve, half width, cobbled]
 var homes: Array = []                # {at, turn, wide, deep}: where the houses stand
+var cottage := Cottage.new()         # and the empty one by the road, the last of them
 var trees: Array = []                # where the town's own trees stand
 var hens: Array = []
 var folk: Array = []
@@ -42,6 +44,7 @@ func setup(owner_scenery: Node3D, start: Vector3) -> void:
 	branch = _curve([Vector3(61.5, 0, -70), Vector3(71, 0, -72.5), SQUARE + Vector3(0, 0, -3.4), Vector3(97, 0, -70), Vector3(113, 0, -76)])
 	paths = [[street, 2.5, 0.0], [lane, 1.9, 0.0], [branch, 2.2, 0.0],
 		[_curve([Vector3(6, 0, -118), Vector3(3, 0, -102), Vector3(0.5, 0, -87)]), 1.1, 0.0],
+		[_curve([Cottage.AT + Vector3(12.5, 0, 1.5), Cottage.AT + Vector3(8.5, 0, 0.4), Cottage.AT + Vector3(5.0, 0, 0)]), 0.8, 0.0],
 		[_curve([Vector3(61, 0, -61), Vector3(48, 0, -57), Vector3(38, 0, -51)]), 1.2, 0.0]]
 
 func _curve(spots: Array) -> Curve3D:
@@ -123,7 +126,7 @@ func _place_homes() -> void:
 		var far := Kit.new(k + 11)
 		far.plain = true
 		Houses.home(far, null, wide, deep, 2 if k in [1, 4, 6] else 1, k)
-		models.append({"wide": wide, "deep": deep, "far": far.mesh(Kit.material(1.0)), "house": kit.mesh(Kit.material(1.0)), "ivy": leafy.mesh(Kit.leaves()), "smoke": smoke, "roof": kit.get_meta("roof"), "door": kit.get_meta("door"), "front": kit.get_meta("front"), "blocks": kit.blocks})
+		models.append({"wide": wide, "deep": deep, "far": far.mesh(Kit.material(1.0)), "house": kit.mesh(Kit.material(1.0)), "ivy": leafy.mesh(Kit.leaves()), "smoke": smoke, "roof": kit.get_meta("roof"), "door": kit.get_meta("door"), "front": kit.get_meta("front"), "blocks": kit.blocks, "climb": _climbing(kit.get_meta("roof"), wide, deep), "look": k})
 	var next := 0
 	for path: Array in [[street, 40.0, 205.0, 2.5], [lane, 7.0, 47.0, 1.9]]:
 		for side in [1.0, -1.0]:
@@ -141,6 +144,9 @@ func _place_homes() -> void:
 					along += model.wide + rng.randf_range(2.6, 5.0)
 				else:
 					along += 1.5
+	add_child(cottage)
+	cottage.build()
+	homes.append(cottage.home())
 
 func _free(at: Vector3, turn: float, wide: float, deep: float) -> bool:
 	if at.z > -88.0 or at.distance_to(SQUARE) < 24.0 or at.x < -72.0:
@@ -176,10 +182,26 @@ func _home(model: Dictionary, at: Vector3, turn: float, n: int) -> void:
 		else:
 			node.visibility_range_end = 62.0
 		root.add_child(node)
-	Kit.harden(root, model.blocks)
-	homes.append({"at": at, "turn": turn, "wide": model.wide, "deep": model.deep, "root": root, "roof": model.roof, "front": model.front, "door": root.transform * Vector3(model.door, 0, model.deep * 0.5 + 0.7)})
+	Kit.harden(root, model.blocks).set_meta("home", str(n))
+	var climb := Kit.harden(root, [[model.climb, Transform3D()]])      # and what sticky boots hold on to
+	climb.collision_layer = 256                 # HOUSE in slice/climber.gd
+	climb.set_meta("home", str(n))
+	homes.append({"key": str(n), "look": model.look, "mesh": model.house, "near": root.get_child(0), "far": root.get_child(3), "smoke": model.smoke, "smokes": n % 3 == 0, "step": Vector3(model.door, 0.45, model.deep * 0.5), "at": at, "turn": turn, "wide": model.wide, "deep": model.deep, "root": root, "roof": model.roof, "front": model.front, "door": root.transform * Vector3(model.door, 0, model.deep * 0.5 + 0.7)})
 	if n % 3 == 0:
 		smoke(root, model.smoke)
+
+## The whole of a house as one shape, its walls leaning out to the eaves, so that
+## you can climb past them and on to the roof.
+func _climbing(roof: Array, wide: float, deep: float) -> ConvexPolygonShape3D:
+	var corners := PackedVector3Array()
+	for x: float in [-1.0, 1.0]:
+		for z: float in [-1.0, 1.0]:
+			corners.append(Vector3(x * (wide * 0.5 + 0.15), 0, z * (deep * 0.5 + 0.15)))
+			corners.append(Vector3(x * (wide * 0.5 + 0.75), roof[0] - 0.55, z * (roof[1] * 0.5 + 0.6)))
+		corners.append(Vector3(x * (wide * 0.5 + 0.75), roof[0] + roof[2] + 0.1, 0))
+	var form := ConvexPolygonShape3D.new()
+	form.points = corners
+	return form
 
 func smoke(root: Node3D, at: Vector3) -> void:
 	var puffs := CPUParticles3D.new()
@@ -237,7 +259,7 @@ func _furnish() -> void:
 			var at := Vector3(bed + (k - 4) * 0.16, 0.0, d + _front(h, bed + (k - 4) * 0.16) + 0.24 + 0.09 * (k % 2))
 			leafy.fern(at, 0.17, 4, Color(0.18, 0.33, 0.08))
 			leafy.ball(Vector3(0.045, 0.035, 0.045), at + Vector3(0, 0.20 + 0.04 * (k % 3), 0), Houses.BLOOMS[(n + k) % Houses.BLOOMS.size()], 6)
-		if n % 3 == 1:
+		if n % 3 == 1 and h.key != "cottage":
 			var x := -w * 0.55 if n % 2 == 0 else w * 0.5
 			Houses.seat(kit, Kit.put(Vector3(x, 0, d + 0.75 + _front(h, x))))
 		# a garden behind, if the ground there is free

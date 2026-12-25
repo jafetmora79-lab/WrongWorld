@@ -33,6 +33,9 @@ const Keeper := preload("res://slice/keeper.gd")
 const Surprise := preload("res://slice/surprise.gd")
 const Rack := preload("res://slice/rack.gd")
 const Stands := preload("res://slice/stands.gd")
+const Mossy := preload("res://slice/mossy.gd")
+const Golden := preload("res://slice/golden.gd")
+const Broom := preload("res://slice/broom.gd")
 const Rescue := preload("res://slice/rescue.gd")
 const Beauty := preload("res://slice/beauty.gd")
 const Houses := preload("res://slice/houses.gd")
@@ -54,7 +57,7 @@ const Speech := preload("res://slice/speech.gd")
 const SAVE := "user://dont_wake_him.json"
 
 const TOOLS := Upgrades.EQUIPMENT
-const DONE_CLEAN := 0.90          # past this the last scraps drop off
+const DONE_CLEAN := 0.96          # past this the last scraps drop off
 const TURN_SECONDS := 7.0          # how long his words stay up
 const LAND_SHAKE := 1.1
 const RUNE_AFTER := 1            # restored areas before cauldrons can carry you
@@ -131,6 +134,9 @@ var _tried_capture := false
 var _cursor := Vector2(-1, -1)
 var keeper := Keeper.new()
 var stands := Stands.new()
+var mossy := Mossy.new()          # the houses
+var golden := Golden.new()        # what is clean at last lights up
+var broom := Broom.new()
 var beautiful := false            # Bodkin has cast his spell
 var spell: Beauty                 # while he is casting it
 var raid := Raid.new()
@@ -228,6 +234,9 @@ func _ready() -> void:
 	add_child(cleaning)
 	cleaning.setup(self)
 	rack.setup(self)
+	add_child(golden)
+	golden.setup(self)
+	broom.setup(self)
 	add_child(quake)
 	add_child(glide)
 	add_child(features)
@@ -253,6 +262,8 @@ func _ready() -> void:
 	bubble.setup(self)
 	add_child(surprise)
 	surprise.setup(self)
+	add_child(mossy)
+	mossy.setup(self)
 	surprise.on = autosave
 	add_child(day)
 	day.setup(self)
@@ -446,6 +457,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_T: tutorial.skip()
 			KEY_H: seek()
 			KEY_F: surprise.make_rain()
+			KEY_B: broom.toggle()
 			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9:
 				travel(event.physical_keycode - KEY_1)
 			KEY_F5:
@@ -475,8 +487,12 @@ func interact() -> void:
 		surprise.pick_up()
 	elif near_wizard():
 		ask_wizard()
+	elif mossy.at_pie():
+		mossy.eat()
 	elif at_cauldron() >= 0:
 		pour()
+	elif scenery.town.cottage.use():
+		pass
 	else:
 		_clicked = true
 
@@ -572,7 +588,7 @@ func _process(delta: float) -> void:
 	glide.update(minf(delta, 0.05))
 	_update_turn(delta)
 	_update_ending(delta)
-	var can_use := turning < 0 and _ending == null and not engaged() and not reading.busy() and not speech.busy() and not near_bench() and not near_wizard() and not cleaning.arms.pouring()
+	var can_use: bool = turning < 0 and _ending == null and not engaged() and not reading.busy() and not speech.busy() and not near_bench() and not near_wizard() and not cleaning.arms.pouring() and not scenery.town.cottage.inside()
 	cleaning.held.visible = turning < 0 and _ending == null and not shop.counter.showing() and not reading.on and not scrub.on and not speech.on
 	cleaning.update(delta, pressed, down, can_use)
 	scrub.update(delta)
@@ -582,6 +598,9 @@ func _process(delta: float) -> void:
 	features.update(delta)
 	stands.update(delta)
 	raid.update(delta)
+	mossy.update(delta)
+	golden.update(delta)
+	broom.update(delta)
 	surprise.update(delta)
 	_place_wizard(delta)
 	day.update(delta)
@@ -623,7 +642,7 @@ func aim_direction() -> Vector3:
 ## What the line of sight touches: stone or ground, never anything behind it.
 func look_at_point(reach: float) -> Dictionary:
 	var from: Vector3 = player.camera.global_position
-	return ray(from, from + aim_direction() * reach)
+	return mossy.refine(ray(from, from + aim_direction() * reach), from)
 
 ## The first thing between two points. Cast in short pieces: a single long ray
 ## can pass straight through his stone.
@@ -633,6 +652,7 @@ func ray(from: Vector3, to: Vector3) -> Dictionary:
 	for i in pieces:
 		var query := PhysicsRayQueryParameters3D.create(from.lerp(to, float(i) / pieces), from.lerp(to, float(i + 1) / pieces))
 		query.exclude = [player.get_rid()]
+		query.collision_mask = ~256              # what sticky boots hold on to is not there to be hit
 		var hit := space.intersect_ray(query)
 		if not hit.is_empty():
 			return hit
@@ -640,7 +660,9 @@ func ray(from: Vector3, to: Vector3) -> Dictionary:
 
 ## Removes moss, respecting the one rule: his head waits for the end.
 func scrape(at: Vector3, radius: float, facing: Vector3, inside := Callable(), bite := {}) -> Dictionary:
-	return hand.scrape(at, radius, facing, _allowed, inside, bite)
+	var got: Dictionary = hand.scrape(at, radius, facing, _allowed, inside, bite)
+	mossy.scrape(at, radius, facing, inside, bite, got)
+	return got
 
 func _allowed(a: int) -> bool:
 	if a != hand.HEAD or head_open():
@@ -1329,6 +1351,7 @@ func _restored(a: int) -> void:
 	var text := "%s restored!  +%d magic" % [hand.AREAS[a].name, RESTORE_BONUS]
 	magic += RESTORE_BONUS
 	restored += 1
+	golden.over(hand.AREAS[a].parts.map(func(label): return hand.parts[label].node.get_child(0)), 1.5)
 	if restored == RUNE_AFTER:
 		text += "\nRune travel: stand at a cauldron and press a number to cross the valley."
 	if head_open() and not done(hand.HEAD):
@@ -1491,7 +1514,7 @@ func save_game() -> bool:
 	# mid-turn he counts as already turned
 	lands[str(guardian)] = {"turns": hand.turns, "finished": finished, "restored": restored, "awake": awake, "share": hand.overall(), "piles": lying,
 		"moss": hand.save_state(), "features": features.save_state(), "player": [player.position.x, player.position.y, player.position.z, player.rotation.y]}
-	var data := {"version": 4, "guardian": guardian, "tool": tool, "owned": owned.keys(), "workshop": workshop_seen, "sponge": sponge_known, "beautiful": beautiful, "tutorial": tutorial.step, "magic": magic, "sack": sack, "surprise": surprise.save_state(), "cake": raid.thanks, "hour": day.hour, "lands": lands}
+	var data := {"version": 4, "guardian": guardian, "tool": tool, "owned": owned.keys(), "workshop": workshop_seen, "sponge": sponge_known, "beautiful": beautiful, "tutorial": tutorial.step, "magic": magic, "sack": sack, "surprise": surprise.save_state(), "cake": raid.thanks, "houses": mossy.save_state(), "hour": day.hour, "lands": lands}
 	# write beside the old file first, and keep the old one as a backup
 	var file := FileAccess.open(save_path + ".tmp", FileAccess.WRITE)
 	if file == null or not file.store_string(JSON.stringify(data)):
@@ -1548,7 +1571,8 @@ func _restore_shared(data: Dictionary) -> void:
 	sack = data.sack
 	lands = data.get("lands", {})
 	surprise.load_state(data.get("surprise", {}))
-	raid.thanks = clampf(float(data.get("cake", 0.0)), 0.0, raid.THANKS.y)
+	mossy.load_state(data.get("houses", {}))
+	raid.thanks = clampf(float(data.get("cake", 0.0)), 0.0, raid.THANKS.y + mossy.PIE)
 	day.hour = clampf(float(data.get("hour", day.MORNING)), 0.0, 1.0)
 	if int(data.version) >= 3:
 		for id in data.owned:
@@ -1776,10 +1800,15 @@ func _update_prompt() -> void:
 			hud.prompt("E", words.left(1).to_upper() + words.substr(1) if movable().size() == 1 and candidate >= 0 else "Choose a part for him to move")
 		else:
 			hud.prompt("E", "Speak to the wizard")
+	elif mossy.at_pie():
+		hud.prompt("E", "Eat the plum pie")
 	elif at_cauldron() >= 0 and pourable(at_cauldron()) >= 1.0 and not cleaning.arms.pouring():
 		hud.prompt("E", "Pour in your moss  (%s)" % Look.number(int(pourable(at_cauldron()))))
 	elif town_score() >= RUNE_AFTER and at_cauldron() >= 0:
 		hud.prompt("1-9", "Travel to:  1 right hand   2 left hand   3 right arm   4 left arm   5 right leg   6 left leg   7, 8 head   9 feet")
+	elif not scenery.town.cottage.prompt().is_empty():
+		var here: Array = scenery.town.cottage.prompt()
+		hud.prompt(here[0], here[1])
 	else:
 		hud.prompt("", "")
 

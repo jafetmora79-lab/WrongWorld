@@ -6,6 +6,7 @@ render_mode diffuse_lambert_wrap;
 global uniform float night;
 uniform float growth = 1.0;
 uniform float grain = 1.0;
+uniform float lit = 1.0;          // how brightly the windows shine
 uniform float own = 0.0;          // 1: the grain runs with the thing, not the world
 
 varying vec3 world;
@@ -42,5 +43,5 @@ void fragment() {
 	SPECULAR = 0.2;
 	// a little light round the edge, so people stand out from what is behind them
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0) * own;
-	EMISSION = colour * rim * 0.5 + pow(COLOR.rgb, vec3(2.2)) * (1.0 - COLOR.a) * mix(1.1, 2.1, night);
+	EMISSION = colour * rim * 0.5 + pow(COLOR.rgb, vec3(2.2)) * (1.0 - COLOR.a) * mix(1.1, 2.1, night) * lit;
 }

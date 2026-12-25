@@ -211,7 +211,7 @@ No prestige reset, no respawning moss, one currency.
 - **Torn sheets** (`slice/sheets.gd`): from the vacuum up, moss comes away in pieces of the coat, starting exactly where it was cleaned at that moment. Water peels them back and blows them off; the vacuum stretches and swallows them; the Cyclone spins them in a tornado that thickens and flashes; the wind staff rolls them home on a gust; the Ancient and Sun staffs lift them whole and draw them down a stream into the tip (`slice/spell.gd` is the field round them). At most 48 at once, 18 on slow computers.
 - Sheets and tufts together always show what was cleaned; loose crumbs are only dust. Speeds and prices do not depend on any of this. `tests/touch_test.gd` checks it for every tool.
 - **Signs lie whole** (`slice/anchors.gd`): each was placed once by a script that checks all of its round lies on open stone.
-- **Loading** (`assets/make_loading.py`, `tools_web.py`): the valley, the title, a bar and tips; the same picture opens the Windows build; the sleeping face is the icon.
+- **Loading** (`assets/make_loading.py`, `tools_web.py`): the valley, the title, a bar and tips; the same picture opens the Windows build; the icon (`assets/make_icon.py`) is his own face from the game, half dug out of the moss.
 - **What Osric left** (`slice/trinkets.gd`): one thing in each part (8 on the forest guardian, 7 on the mountain) and 8 more out in the valley round the first: behind the shop, in the town, down the lane, deep in the woods. A found thing opens in a window (`slice/reading.gd`) you close yourself; Bodkin takes it at his counter, says himself what he thinks, and hints at the next. 23 in all,
   telling what became of the last cleaner. It is wedged between his fingers or in a crease, on the
   side that comes up last, so the first is found after the first turn (`Trinkets.PLACES`). You see
@@ -265,6 +265,12 @@ the moon sponge. Without the sponge a sign cannot be washed.
 - **The square** (`slice/village.gd`): six ruins until the town's six stages rebuild them as a bakery, well, smithy, market, windmill and hall. New work is clean of moss; that is how you see it is new.
 - **People** (`slice/folk.gd`): fourteen kinds. They walk, stop to look at him, talk in pairs and wave when you come near.
 - **The valley** (`slice/thicket.gd`): bushes, ferns, brambles, saplings, tall grass, mossy rocks and low rises. Only low plants grow against him, so he can always be seen and reached.
+- **Mossy houses** (`slice/mossy.gd`): the moss has got to every house in the street, a few more square metres on some than on others. It is his moss: same tools, same hardness, same magic. **Nobody ever says so**: no hint, goal or map mark. Once you begin on a house the board shows how it is coming on; the last 4% comes off by itself, as on him.
+  A coat is worked out once per design by looking at it from above and four sides, and grown differently on every house. Sticky boots hold on houses too (layer `HOUSE`, which nothing aimed can hit), so roofs can be reached.
+- **Thanks:** each family gives a pouch of magic and a present (`slice/presents.gd`), its windows light up, its chimney smokes and a wreath hangs on the door. From the third on there is a plum pie on a doorstep every morning (25% more magic for two minutes). For the whole street, the **Golden Broom** (`slice/broom.gd`, B): fly where you look.
+- **Osric's cottage** (`slice/cottage.gd`) stands empty by the road. Clean it and it is yours: tools bought from Bodkin hang on the racks (E takes one down), potions, boots, bags, spices and pixie jars stand on the shelves, presents find their places, and at night you can sleep until morning.
+- **Clean at last** (`slice/golden.gd`): when a whole piece of a guardian (both sides) or a house is done, gold runs over it for a second, bursts into shards and the curse goes up in dark wisps.
+- Still to come: a child with a broom who helps after six houses.
 - **Making it:** everything is built in code from small painted pieces (`slice/kit.gd`, `slice/houses.gd`). Far houses use a plain copy.
 - **Tools** (`slice/handling.gd`): each has a motion of its own. A stroke or a spell takes exactly as long as before, so the balance is unchanged; a scraper cuts only on the way home, and a staff looses a third of the way in.
 

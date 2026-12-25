@@ -169,7 +169,8 @@ func update(delta: float, pressed: bool, down: bool, can_use: bool) -> void:
 		var kind: String = spec().kind
 		# bare hands must click every patch until you have quick hands
 		var use: bool = _clicked or (down and (kind != "grab" or game.owned.has("quick1")))
-		if use and game.bag_room() <= 0.0:
+		# (a full bag is no reason to spare a gargoyle)
+		if use and game.bag_room() <= 0.0 and not (game.raid.active and kind in game.raid.SCARY and game.raid.aimed(spec().reach, 4.0 if kind == "staff" else 1.7) != null):
 			if _clicked or cooldown <= 0.0:
 				game.say("Your bag is full. Pour it into a cauldron.", 1.5)
 				cooldown = maxf(cooldown, 0.5)

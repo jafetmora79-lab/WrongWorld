@@ -10,11 +10,12 @@ const GRAVITY := 21.0
 const WALKABLE := 0.68          # normal.y above this is ground, below it is a wall
 const HOLD := 0.5               # ball centre to stone
 const STONE := 2                # physics layer of the giant
+const HOUSE := 256              # and of what you climb on a house: you, and nothing that is aimed
 const WAYS := [Vector3(0.03, 1, 0.05), Vector3(0.04, -1, 0.03), Vector3(1, 0.05, 0.04), Vector3(-1, 0.04, -0.05), Vector3(0.05, 0.03, 1), Vector3(-0.04, 0.05, -1),
 	Vector3(0.57, 0.6, 0.55), Vector3(-0.57, 0.6, 0.55), Vector3(0.57, 0.6, -0.55), Vector3(-0.57, 0.6, -0.55), Vector3(0.57, -0.6, 0.55), Vector3(-0.57, -0.6, 0.55), Vector3(0.57, -0.6, -0.55), Vector3(-0.57, -0.6, -0.55)]
 const EYE_ROOM := 0.2           # the eyes stay this far off his stone
 
-enum {WALK, CLIMB, MANTLE, PULL}
+enum {WALK, CLIMB, MANTLE, PULL, FLY}
 
 var camera := Camera3D.new()
 var owned: Dictionary = {}      # shared with the game: id -> true
@@ -75,7 +76,7 @@ func _ready() -> void:
 	camera.near = 0.08
 	camera.far = 900.0
 	add_child(camera)
-	collision_mask = 1 | STONE
+	collision_mask = 1 | STONE | HOUSE
 	floor_max_angle = acos(WALKABLE)
 	floor_snap_length = 0.6
 
@@ -303,6 +304,7 @@ func _step(delta: float) -> void:
 		CLIMB: _climb(delta)
 		MANTLE: _mantle(delta)
 		PULL: _pulled(delta)
+		FLY: _fly(delta)
 
 func _walk(delta: float) -> void:
 	var input := wish()
@@ -342,7 +344,7 @@ func _may_hold(n: Vector3) -> bool:
 	return n.y > -0.87 or owned.has("spider")
 
 func _probe(from: Vector3, to: Vector3) -> Dictionary:
-	var query := PhysicsRayQueryParameters3D.create(from, to, STONE)
+	var query := PhysicsRayQueryParameters3D.create(from, to, STONE | HOUSE)
 	query.hit_back_faces = false
 	return get_world_3d().direct_space_state.intersect_ray(query)
 
@@ -495,6 +497,36 @@ func _mantle(delta: float) -> void:
 	if t >= 1.0:
 		let_go()
 		_regrab = 0.15
+
+# ---------- the golden broom ----------
+
+const FLIES := 13.0
+const EDGE := Rect2(-125, -185, 250, 310)      # how far out over the valley, and
+const CEILING := 85.0                          # how high
+
+func flying() -> bool:
+	return state == FLY
+
+func fly() -> void:
+	let_go()
+	state = FLY
+	velocity = Vector3(0, 5.0, 0)
+
+## Where you look, that is where it goes.
+func _fly(delta: float) -> void:
+	var input := wish()
+	var way := camera.global_basis * Vector3(input.x, 0, -input.y)
+	way.y += float(Input.is_physical_key_pressed(KEY_SPACE))
+	var want := way.limit_length(1.0) * FLIES * boost * (1.8 if Input.is_physical_key_pressed(KEY_SHIFT) else 1.0)
+	var here := global_position
+	if here.y > CEILING:
+		want.y = minf(want.y, 0.0)
+	if here.x < EDGE.position.x and want.x < 0.0 or here.x > EDGE.end.x and want.x > 0.0:
+		want.x = 0.0
+	if here.z < EDGE.position.y and want.z < 0.0 or here.z > EDGE.end.y and want.z > 0.0:
+		want.z = 0.0
+	velocity = velocity.lerp(want, 1.0 - exp(-3.2 * delta))
+	move_and_slide()
 
 # ---------- the grappling hook ----------
 

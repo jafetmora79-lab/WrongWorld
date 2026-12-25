@@ -6,6 +6,7 @@ render_mode cull_back, diffuse_lambert_wrap, specular_disabled;
 global uniform float night;
 uniform sampler2D mask : filter_nearest, repeat_disable;
 uniform float layer = 0.0;
+uniform float piled = 1.0;    // how thick it lies: thinner on a house than on him
 uniform float grown = 1.0;   // below 1 only while the curse is spreading, in the opening film
 
 // a hand dreaming: how far its fingertips lift, and which way they lie
@@ -83,7 +84,7 @@ void vertex() {
 	thick = mix(thick, 0.34 + step(0.5, noise(VERTEX * 0.9)) * 0.14, crust);
 	thick = mix(thick, 0.55 * noise(VERTEX * 2.2) + 0.15, corrupt);
 	thick = mix(thick, 0.75 * lump, curse_root);
-	VERTEX += NORMAL * (0.025 + layer * thick) * smoothstep(0.35, 1.0, amount);
+	VERTEX += NORMAL * (0.025 + layer * thick * piled) * smoothstep(0.35, 1.0, amount);
 	if (stir_at.w > 0.0 && amount > 0.02) {
 		mat3 turned = mat3(MODEL_MATRIX);
 		vec3 moved = stir((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz, normalize(turned * NORMAL), layer * mix(1.0, 0.25, crust));

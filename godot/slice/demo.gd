@@ -15,16 +15,17 @@ extends Node
 ##    be back in the ordinary test save
 ## R  the gargoyles come now     N  three hours later
 ## V  goes to Bodkin's counter and speaks to him
-## B  everything bought: Bodkin casts his spell (again, if he has already)
+## -  everything bought: Bodkin casts his spell (again, if he has already)
 ## O  the dragon and the waking, as if all of him were clean; afterwards the test
 ##    save is just as it was
 ## X  the next surprise: golden moss, mossling, rain, hen, star
 ## Z  the next lost thing
+## =  the next house clean, Osric's cottage first; from the sixth on, all the rest (B: the broom)
 ## H  show or hide this list
 
 const Upgrades := preload("res://slice/upgrades.gd")
 
-const HELP := "TEST BUILD (its own save): everything is yours but the runes\nMouse wheel  change tool     T  quick potions on / off\nP  pixies, one upgrade at a time\n0  fill your bag, then E at a cauldron     Y  all the moss back\nG  +5000 magic     U  all upgrades\nK  finish this area's moss     L  its secrets\nJ  skip to the other guardian     H  hide this\nX  a surprise, each in turn     Z  go to a lost thing\nR  gargoyle raid now     F  your rain potion     N  later in the day\nV  visit Bodkin's shop\nB  Bodkin's spell     O  the dragon\nI  new game with the opening (your save is kept)"
+const HELP := "TEST BUILD (its own save): everything is yours but the runes\nMouse wheel  change tool     T  quick potions on / off\nP  pixies, one upgrade at a time\n0  fill your bag, then E at a cauldron     Y  all the moss back\nG  +5000 magic     U  all upgrades\nK  finish this area's moss     L  its secrets\nJ  skip to the other guardian     H  hide this\nX  a surprise, each in turn     Z  go to a lost thing\nR  gargoyle raid now     F  your rain potion     N  later in the day\nV  visit Bodkin's shop\n-  Bodkin's spell     O  the dragon\n=  a clean house (6 times: all, and the broom)\nI  new game with the opening (your save is kept)"
 
 var game: Node
 var _label := Label.new()
@@ -101,12 +102,37 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_X: next_surprise()
 		KEY_Z: next_lost()
 		KEY_N: game.day.hour = fposmod(game.day.hour + 0.125, 1.0)
-		KEY_B: bodkin()
+		KEY_MINUS: bodkin()
+		KEY_EQUAL: next_house()
 		KEY_O: dragon()
 		KEY_V: visit()
 		KEY_H: _label.visible = not _label.visible
 
 const PIXIE_STEPS := ["pixie1", "mitts1", "wings1", "pixies", "mitts2", "bright", "swarm", "mitts3", "greater"]
+
+## The next house clean, the cottage first: you see it finish.
+func next_house() -> void:
+	var left: Array = game.mossy.homes.keys().filter(func(k): return not game.mossy.clean(k))
+	if left.is_empty() or game.engaged() or game.mossy._thank_in > 0.0:
+		return
+	if "cottage" in left:
+		left = ["cottage"]
+	if game.mossy.done.size() >= 5:              # and the others go along with it
+		for key: String in left.slice(1):
+			game.mossy.done.append(key)
+			game.mossy._homely(game.mossy.homes[key])
+			for node: Node3D in game.mossy.homes[key].get("nodes", []):
+				node.queue_free()
+	var one: Dictionary = game.mossy.homes[left[0]]
+	var h: Dictionary = one.home
+	if not one.has("coat"):
+		game.mossy._clothe(one)
+	var spot: Vector3 = h.root.global_transform * Vector3(0, 0.1, h.deep * 0.5 + 7.0)
+	game.player.let_go()
+	game.player.global_position = spot
+	game.player.rotation.y = h.turn
+	one.left = 0.0
+	one.dirty = true
 
 func pixie_step() -> void:
 	if _step < 0:

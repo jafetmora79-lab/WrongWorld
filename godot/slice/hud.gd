@@ -398,6 +398,13 @@ func update(magic: int, goal: Dictionary, area: int, share: float, objective: St
 	_objective.text = objective
 	_objective.visible = _told > 0.0
 	_seek_tip.visible = share > 0.6 and share < 1.0 and not game.seeking()      # only once it gets hard to find
+	if game.mossy.working():                     # you have begun on a house: how it is coming on
+		var there: float = game.mossy.share(game.mossy.last)
+		_area.text = game.mossy.name_of(game.mossy.last)
+		_area_share.text = "%d%%" % int(there * 100.0)
+		_area_meter.value = there
+		_objective.visible = false
+		_seek_tip.visible = false
 	_show_map()
 	_show_tools()
 	_show_goal(magic, goal)
