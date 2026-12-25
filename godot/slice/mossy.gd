@@ -53,6 +53,7 @@ func setup(owner_game: Node) -> void:
 			h.near.material_override = paint
 			h.far.material_override = from_afar
 		homes[h.key] = one
+		_plan(h)                                 # now, while everything loads: later it would be felt
 		_shine(one)
 	_build_petals()
 	game.scenery.town.cottage.setup(game, self)
