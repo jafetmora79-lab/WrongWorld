@@ -25,6 +25,8 @@ var homes: Array = []                # {at, turn, wide, deep}: where the houses 
 var trees: Array = []                # where the town's own trees stand
 var hens: Array = []
 var folk: Array = []
+var playground := Vector3.INF         # where the children run: nothing is planted there
+var _worn := {}                      # how many there are of each already
 var lamps: Array = []
 
 var _map: Image
@@ -237,7 +239,7 @@ func _furnish() -> void:
 			leafy.ball(Vector3(0.045, 0.035, 0.045), at + Vector3(0, 0.20 + 0.04 * (k % 3), 0), Houses.BLOOMS[(n + k) % Houses.BLOOMS.size()], 6)
 		if n % 3 == 1:
 			var x := -w * 0.55 if n % 2 == 0 else w * 0.5
-			Houses.seat(kit, Kit.put(Vector3(x, 0, d + 0.75 + _front(h, x) * 0.8)))
+			Houses.seat(kit, Kit.put(Vector3(x, 0, d + 0.75 + _front(h, x))))
 		# a garden behind, if the ground there is free
 		var back := inside * Vector3(0, 0, -d - 4.5)
 		if worn(back.x, back.z) < 0.02 and not built(back, 2.6):
@@ -350,12 +352,13 @@ func _chores() -> void:
 		var w: float = h.wide * 0.5
 		var d: float = h.deep * 0.5
 		var one: Node3D = null
+		var on := -w * 0.55 if n % 2 == 0 else w * 0.5
 		if n % 6 == 1:                           # on the bench by the door
-			one = _person(sitters[(n / 6) % 4], inside * Vector3(-w * 0.55 if n % 2 == 0 else w * 0.5, 0, d + 0.75))
+			one = _person(sitters[(n / 6) % 4], inside * Vector3(on, 0, d + 0.78 + _front(h, on)))
 			one.mood = "sit"
 			one.facing_spot = Vector3(0, 30, 0)
 		elif n % 6 == 3:                         # sweeping the step
-			one = _person([4, 7, 13, 11][(n / 6) % 4], inside * Vector3(w * 0.3, 0, d + 1.3), "broom")
+			one = _person([4, 7, 13, 11][(n / 6) % 4], inside * Vector3(w * 0.3, 0, d + 1.3 + _front(h, w * 0.3)), "broom")
 			one.mood = "sweep"
 		elif n % 6 == 4:                         # hoeing between the rows, where there is a garden
 			var back := inside * Vector3(0, 0, -d - 4.5)
@@ -380,6 +383,7 @@ func _chores() -> void:
 		for side: float in [1.0, -1.0]:
 			var middle := here + out * side * 6.5
 			if worn(middle.x, middle.z) < 0.05 and not built(middle, 3.2):
+				playground = middle
 				for k in 2:
 					var one := _person(Folk.CHILDREN[k], middle)
 					one.mood = "play"
@@ -390,7 +394,9 @@ func _chores() -> void:
 func _person(n: int, at: Vector3, holds := "") -> Node3D:
 	var one := Folk.new()
 	one.game = scenery.get_parent()
-	one.be(n, holds)
+	var k: int = n % Folk.KINDS
+	one.be(n, holds, _worn.get(k, 0))
+	_worn[k] = _worn.get(k, 0) + 1
 	one.position = at
 	add_child(one)
 	folk.append(one)

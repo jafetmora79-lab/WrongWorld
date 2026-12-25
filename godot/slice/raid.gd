@@ -23,6 +23,7 @@ const AFTER := [
 var game: Node
 var on := true
 var active := false
+var since := 1000.0               # seconds since they left
 var flock: Array = []
 var count := 0                    # raids so far
 var torn := 0                     # roofs, this time
@@ -67,6 +68,7 @@ func pause() -> float:
 	return lerpf(250.0, 480.0, game.hand.overall())
 
 func update(delta: float) -> void:
+	since = 0.0 if active else since + delta
 	_mend(delta)
 	if active:
 		_run(delta)

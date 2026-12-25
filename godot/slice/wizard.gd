@@ -54,6 +54,7 @@ var _light := OmniLight3D.new()
 func _ready() -> void:
 	_body.build(look, "wizard%d" % hash(str(look)))
 	_body.scale = size
+	_body.gait = {"sway": 0.9, "bounce": 0.9, "lean": 3.0, "swing": 0.8, "toes": 9.0, "wide": 0.0, "cycle": 1.2}
 	add_child(_body)
 	_build_light()
 
@@ -273,7 +274,7 @@ func _pose(delta: float) -> void:
 	_body.speaking = 0.0
 	var quick := 7.0
 	if _walking > 0.0:
-		_body.walk(_step, _walking)
+		_body.walk(_step, _walking, (TAU / 4.4 if _way.is_empty() else TAU / 3.0) / size.y)
 	if _spell >= 0.0:
 		quick = 9.0
 		_pose_spell(t)
@@ -294,16 +295,20 @@ func _pose(delta: float) -> void:
 		want.ForeL.x += sin(t * 9.0 + 0.9) * 5.0
 		want.Beard.x += absf(beat) * 6.0
 		_body.speaking = 1.0
+		_body.smile = 0.3 if look.get("model", "") == "good_wizard" else -0.4
+		_body.brow = 0.35 + beat * 0.45
+		_body.worry = 0.4 * sin(t * 0.8)
 	elif _wave > 0.0:
 		for bone: String in WAVE:
 			want[bone] = WAVE[bone]
 		want.ForeR.z -= sin(t * 11.0) * 22.0
+		_body.smile = 1.0
+		_body.brow = 0.6
 	elif _walking < 0.1:                        # one hand strokes the beard now and then
 		var f := smoothstep(0.55, 0.8, sin(t * 0.37))
 		_body.add({"ArmR": Vector3(-34, 0, 4), "ForeR": Vector3(-88 + sin(t * 2.4) * 9.0, 40, 0), "ArmL": Vector3(-14, 0, -12), "ForeL": Vector3(-60, -56, 0)}, f)
 	if _spell < 0.0 and watch != Vector3.INF and (_met or _talk > 0.0) and _walking < 0.5:
 		_body.look(watch + Vector3(0, 1.6, 0), 0.8)
-	_body.lift(Vector3(0, absf(cos(_step)) * 0.02 * _walking, 0))
 	_body.settle(delta, quick)
 
 ## Gather it in at the heart, throw it up to the sky, hold it shaking while the
@@ -327,6 +332,9 @@ func _pose_spell(t: float) -> void:
 	want.Beard.x += 10.0 * raise + sin(t * 7.0) * 5.0 * raise
 	want.Hat.x += sin(t * 5.0) * 8.0 * raise
 	_body.speaking = 0.8 * raise
+	_body.brow = 0.9 * raise - 0.5 * gather
+	_body.worry = -0.7 * gather
+	_body.smile = lay
 
 func _shine(delta: float) -> void:
 	var on := _spell >= 0.0

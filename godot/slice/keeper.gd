@@ -396,10 +396,11 @@ func _pose(delta: float, near: bool) -> void:
 	var moving := _goal.distance_to(_place) > 0.03
 	var up := Vector3(0, 0.0 if beautiful else -0.045, 0)
 	if moving:
-		_body.walk(_step, 0.7)
+		_body.walk(_step, 0.85, TAU / 6.5 / _body.scale.y)
 	if moving and not beautiful:                 # one leg does less than the other
 		up.y -= maxf(sin(_step), 0.0) * 0.05
 		want.Hips.z += sin(_step) * 6.0
+	_body.smile = 0.3 if beautiful else 0.1
 	if not beautiful:
 		_body.add(STOOP)
 	var rubbing := false
@@ -414,6 +415,8 @@ func _pose(delta: float, near: bool) -> void:
 		want.ArmL = Vector3(-72, 0, 4)
 		want.ForeL = Vector3(-62, -16 - clap * 22, 0)
 		want.Head.z += sin(t * 9.0) * 8.0
+		_body.smile = 1.0
+		_body.brow = 0.8
 	elif visiting and act != "wait":
 		_serve(t)
 		up.y -= _duck()
@@ -425,10 +428,15 @@ func _pose(delta: float, near: bool) -> void:
 		want.ArmL = Vector3(-52 + sin(t * 2.2) * 5.0, 0, 6)
 		want.ForeL = Vector3(-66, -42, 0)
 		want.Head += Vector3(beat * 4.0, 0, sin(t * 1.9) * 6.0)
+		_body.brow = 0.3 + beat * 0.6
+		_body.smile = 0.5
+		_body.worry = 0.5 * sin(t * 1.1)
 	elif _wave > 0.0:
 		want.ArmR = Vector3(-60, 0, -76)
 		want.ForeR = Vector3(0, 0, -55 - sin(t * 11.0) * 24.0)
 		want.HandR = Vector3(0, -80, 0)
+		_body.smile = 1.0
+		_body.brow = 0.7
 	elif _task == 1 and not moving:              # the hand mirror. a tilt, a smile, a sigh
 		gazing = true
 		var sigh := smoothstep(0.3, 0.9, sin(t * 0.9)) * (-0.8 if beautiful else 1.0)     # these days the chin goes up
@@ -439,6 +447,9 @@ func _pose(delta: float, near: bool) -> void:
 		want.ForeL = Vector3(-104 + sin(t * 3.0) * 5.0, -26, 0)      # smooths down a hair
 		want.Head += Vector3(12 + sigh * 6.0, -14 + sin(t * 1.3) * 12.0, sin(t * 0.8) * 9.0)
 		want.Chest.x += sigh * 5.0
+		_body.worry = 0.0 if beautiful else maxf(sigh, 0.0)
+		_body.smile = 0.9 if beautiful else 0.5 - maxf(sigh, 0.0) * 1.3
+		_body.brow = 0.7 if beautiful else 0.2
 	elif not moving:                             # rubs a bottle bright
 		rubbing = true
 		want.ArmL = Vector3(-60, 0, 2)
@@ -446,6 +457,7 @@ func _pose(delta: float, near: bool) -> void:
 		want.ArmR = Vector3(-60 + sin(t * 8.0) * 4.0, 0, -2)
 		want.ForeR = Vector3(-54 + cos(t * 8.0) * 6.0, 42 + sin(t * 8.0) * 7.0, 0)
 		want.Head += Vector3(16, 6, 0)
+		_body.worry = -0.35                       # nothing but the work
 	_bottle.visible = rubbing
 	_mirror.visible = gazing
 	if visiting and act != "wait" and _joy <= 0.0:

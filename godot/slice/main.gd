@@ -26,6 +26,7 @@ const Intro := preload("res://slice/intro.gd")
 const Town := preload("res://slice/town.gd")
 const Thicket := preload("res://slice/thicket.gd")
 const Folk := preload("res://slice/folk.gd")
+const Bubble := preload("res://slice/bubble.gd")
 const Kit := preload("res://slice/kit.gd")
 const Raid := preload("res://slice/raid.gd")
 const Keeper := preload("res://slice/keeper.gd")
@@ -138,6 +139,7 @@ var _call_in := 1.0              # until the wizard next thinks where he is want
 var _bits: Array[CPUParticles3D] = []
 var _bit_next := 0
 var _beams: Array = []           # columns of light over what is left, for a few seconds after H
+var bubble := Bubble.new()        # what the townsfolk say
 var _villagers: Array = []
 var _save_in := 20.0
 var quality := Quality.new()
@@ -200,6 +202,8 @@ func _ready() -> void:
 		pot.landed.connect(_landed)
 	add_child(hand)
 	var keep := [[start, 3.5], [bench, 3.0], [places.wizard, 2.5]]
+	if scenery.town.playground != Vector3.INF:
+		keep.append([scenery.town.playground, 3.6])
 	for a in hand.AREAS.size():
 		keep.append([hand.watch_spot(a), 3.0])
 	scenery.thicket.setup(scenery, scenery.town, hand, keep)
@@ -240,6 +244,8 @@ func _ready() -> void:
 	scrub.setup(self)
 	add_child(speech)
 	speech.setup(self)
+	add_child(bubble)
+	bubble.setup(self)
 	add_child(surprise)
 	surprise.setup(self)
 	surprise.on = autosave
@@ -1413,6 +1419,8 @@ func _restored(a: int) -> void:
 		scenery.wizard.go_to(scenery.wizard_home)
 	say(text, 8.0)
 	sfx.play("chime")
+	for one: Node3D in _villagers + scenery.town.folk:
+		one.rejoice(randf_range(0.2, 1.6))
 	_add_villagers(3)
 	grow_village()
 
@@ -1423,7 +1431,7 @@ func _add_villagers(amount: int) -> void:
 		var at := Vector3(30.0 + (n % 7) * 2.2 + sin(n * 7.3) * 0.7, 0, -62.0 + (n / 7) * 2.3 + cos(n * 4.1) * 0.8)
 		var one := Folk.new()
 		one.game = self
-		one.be(n + 3)
+		one.be(n + 3, "", 1 + (n + 3) / Folk.KINDS)
 		one.position = at
 		one.rotation.y = atan2(-at.x, -at.z)
 		one.mood = "cheer" if awake else "watch"

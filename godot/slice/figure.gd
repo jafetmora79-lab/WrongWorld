@@ -18,7 +18,15 @@ const LINEN := Color("e4d9c0")
 const LEATHER := Color("6e4a2e")
 const BOOT := Color("4a3323")
 
+const QUICK := {"Lids": 0.0, "Mouth": 0.0, "Beard": 0.55, "Hat": 0.6, "Head": 0.85, "HandR": 0.9, "HandL": 0.9}      # how fast each follows; the rest 1
+const LOOSE := {"Beard": 0.35, "Hat": 0.40, "HandR": 0.55, "HandL": 0.55, "ForeR": 0.68, "ForeL": 0.68, "Head": 0.75}      # how far it swings past: less is more
+const LEGS := ["ThighR", "ShinR", "FootR", "ThighL", "ShinL", "FootL"]
+const CYCLE := 1.28               # metres to two steps, for someone of ordinary height
+const DOWN := 0.60                # the share of a step a foot is on the ground
+
 static var _ids := {}
+static var _springs: Array = []  # [bone, its number, which of the kinds below]
+static var _kinds: Array = []    # [speed, looseness]
 static var _short := false        # cutting a tunic: the hem goes with the legs
 static var _made := {}            # one mesh per look
 ## The people and creatures sculpted in Blender (assets/people/). False shows the ones made in code.
@@ -36,6 +44,26 @@ var _key := ""
 var _now := {}
 var _blink := 2.0
 var _time := 0.0
+
+## The face: each -1 to 1, 0 as it was painted. Set after rest(), like a pose.
+var brow := 0.0
+var worry := 0.0
+var smile := 0.0
+var tired := 0.0                  # 0 awake, 1 eyes shut
+## How this one goes about: `sway` side to side, `bounce`, `lean` forward in degrees, `swing` of the arms, `toes` turned out.
+var gait := {"sway": 1.0, "bounce": 1.0, "lean": 0.0, "swing": 1.0, "toes": 6.0, "wide": 0.0, "cycle": CYCLE}
+
+var _pace := {}                   # bone -> how fast it is turning, for the springs
+var _paint: ShaderMaterial
+var _face := [0.0, 0.0, 0.0, 0.0]
+var _going := [0.0, 0.0, CYCLE]   # where in the step, how much of one, how long they are
+var _planted := 1.0               # 1 the feet stand on the ground, 0 a pose has the legs
+var _raised := Vector3.ZERO
+var _lifted := Vector3.ZERO
+var _legs := {}                   # how long they are
+var _syllable := 0.0
+var _syllable_in := 0.0
+var _open := 0.0
 
 ## `look` describes them; `key` names the look, so it is only ever built once.
 func build(look: Dictionary, key: String) -> void:
@@ -65,6 +93,7 @@ func build(look: Dictionary, key: String) -> void:
 	for bone: Array in BONES:
 		want[bone[0]] = Vector3.ZERO
 		_now[bone[0]] = Vector3.ZERO
+		_pace[bone[0]] = Vector3.ZERO
 
 ## Puts on the body there is for this look: the sculpted one, if there is one and
 ## it is wanted, or the one made here. The bones are the same; the joints move a little.
@@ -78,9 +107,19 @@ func wear() -> void:
 		var rest_: Vector3 = _sculpt(name_).rests[bone[0]] if fresh else bone[2] - from
 		skeleton.set_bone_rest(n, Transform3D(Basis(), rest_))
 		skeleton.set_bone_pose_position(n, rest_ - (Vector3(0, 0.030, -0.006) if bone[0] == "Head" and not fresh else Vector3.ZERO))
+	for side: String in ["R", "L"]:
+		_legs[side] = [skeleton.get_bone_rest(_ids["Shin" + side]).origin.length(), skeleton.get_bone_rest(_ids["Foot" + side]).origin.length()]
+	if body.mesh != null:
+		body.set_surface_override_material(0, null)
+	_paint = null
 	if fresh:
 		body.mesh = _cast[name_].mesh
 		body.skin = _cast[name_].skin
+		_paint = _cast[name_].paint.duplicate()
+		_paint.set_shader_parameter("dye", _look.get("dye", 0.0))
+		_paint.set_shader_parameter("cloth", _look.get("cloth", Vector2(0.0, 0.1)))
+		_paint.set_shader_parameter("shade", _look.get("shade", 1.0))
+		body.set_surface_override_material(0, _paint)
 		var holds: String = _look.get("holds", "")
 		if holds != "" and holds != _look.get("carries", ""):
 			if not _made.has(holds):
@@ -115,7 +154,9 @@ static func _sculpt(name_: String) -> Dictionary:
 		mat.shader = load("res://shaders/person.gdshader")
 		mat.set_shader_parameter("paint", load("res://assets/folk/%s.png" % name_))
 		node.mesh.surface_set_material(0, mat)
-		_cast[name_] = {"mesh": node.mesh, "skin": node.skin, "rests": rests}
+		if bones.find_bone("Lids") >= 0:             # people; the creatures have faces of their own
+			mat.set_shader_parameter("mouth", (bones.get_bone_rest(bones.find_bone("Mouth")).origin - bones.get_bone_rest(bones.find_bone("Lids")).origin).y)
+		_cast[name_] = {"paint": mat, "mesh": node.mesh, "skin": node.skin, "rests": rests}
 		scene.free()
 	return _cast[name_]
 
@@ -124,43 +165,66 @@ func at(bone: String) -> Vector3:
 
 # ---------- posing ----------
 
-## Start a frame: everything back to rest, breathing.
+## Start a frame: everything back to rest, breathing, the weight now on one leg and now on the other.
 func rest(delta: float) -> void:
 	_time += delta
 	for bone: String in want:
 		want[bone] = Vector3.ZERO
+	brow = 0.0
+	worry = 0.0
+	smile = 0.0
+	tired = 0.0
+	_raised = Vector3.ZERO
+	_lifted = Vector3.ZERO
+	_going[1] = 0.0
 	var breath := sin(_time * 1.7)
-	want.Chest.x = breath * 0.9
-	want.ArmR = Vector3(breath * 0.8, 0, -6.0)
-	want.ArmL = Vector3(breath * 0.8, 0, 6.0)
+	want.Chest.x = breath * 1.3
+	want.ArmR = Vector3(breath * 1.2, 0, -6.0 - breath * 0.8)
+	want.ArmL = Vector3(breath * 1.2, 0, 6.0 + breath * 0.8)
 	want.ForeR.x = -14.0
 	want.ForeL.x = -14.0
-	want.Hips.z = sin(_time * 0.6) * 1.2
-	want.Chest.z = -sin(_time * 0.6) * 1.2
-	want.Head = Vector3(sin(_time * 0.43) * 1.5, sin(_time * 0.31) * 5.0, sin(_time * 0.37) * 1.5)
+	var on := smoothstep(-0.35, 0.35, sin(_time * 0.31 + sin(_time * 0.17) * 1.3)) * 2.0 - 1.0      # stands on the left, then on the right
+	want.Hips.z = on * 2.6
+	want.Hips.y = on * 3.0
+	want.Spine.z = -on * 1.6
+	want.Chest.z = -on * 1.9
+	want.Chest.y = -on * 2.2
+	want.Head = Vector3(sin(_time * 0.43) * 1.5, sin(_time * 0.31) * 5.0, on * 1.2 + sin(_time * 0.37) * 1.2)
 	want.Beard.x = breath * 0.8 + 1.0
+	_raised.x = on * 0.016
+	_raised.y = -0.006
 
 func add(pose: Dictionary, much := 1.0) -> void:
 	for bone: String in pose:
 		want[bone] += (pose[bone] as Vector3) * much
 
-## `step` runs on with the ground covered; `stride` is 0 standing, 1 at a walk.
-func walk(step: float, stride: float) -> void:
+## `step` runs on with the ground covered, TAU to two steps; `stride` is 0 standing, 1 at a walk, more
+## at a run; `cycle` is how far two steps go. The feet do the rest themselves (_stand).
+func walk(step: float, stride: float, cycle := CYCLE) -> void:
+	_going = [step, stride, cycle]
+	var much := minf(stride, 1.0)
+	var run := smoothstep(1.35, 2.2, cycle)
 	var s := sin(step)
 	var c := cos(step)
+	want.Hips.z *= 1.0 - much
+	want.Spine.z *= 1.0 - much
+	want.Chest.y *= 1.0 - much
+	want.Chest.z *= 1.0 - much
 	for side in [-1.0, 1.0]:
 		var name_ := "R" if side < 0.0 else "L"
-		var f: float = s * side
-		want["Thigh" + name_] += Vector3(-f * 27.0, 0, 0) * stride
-		want["Shin" + name_] += Vector3(maxf(c * side, 0.0) * 46.0 + 4.0, 0, 0) * stride
-		want["Foot" + name_] += Vector3(-maxf(f, 0.0) * 14.0 + maxf(-f, 0.0) * 18.0, 0, 0) * stride
-		want["Arm" + name_] += Vector3(f * 24.0, 0, 0) * stride
-		want["Fore" + name_] += Vector3(-10.0 - maxf(-f, 0.0) * 14.0, 0, 0) * stride
-	want.Hips += Vector3(3.0, s * 5.0, c * 2.0) * stride
-	want.Chest += Vector3(1.0, -s * 9.0, -c * 2.0) * stride
-	want.Head += Vector3(-2.0, s * 3.0, 0) * stride
-	want.Beard.x += absf(s) * 5.0 * stride
-	want.Hat.x += absf(c) * 6.0 * stride
+		var f: float = s * side * gait.swing
+		want["Arm" + name_] += Vector3(f * lerpf(26.0, 40.0, run) - 3.0, 0, 0) * much
+		want["Fore" + name_] += Vector3(-6.0 - maxf(-f, 0.0) * 18.0 - 58.0 * run, 0, 0) * much
+		want["Hand" + name_] += Vector3(-sin(step - 0.7) * side * 9.0, 0, 0) * much      # comes after
+	# the hip drops on the side of the leg in the air, and the shoulders go the other way
+	want.Hips += Vector3(2.0 + 5.0 * run, s * 7.0, -c * 3.4 * gait.sway) * much
+	want.Spine += Vector3(gait.lean * 0.5 + 4.0 * run, -s * 3.0, c * 1.8 * gait.sway) * much
+	want.Chest += Vector3(1.0 + gait.lean * 0.5 + 5.0 * run + absf(s) * 1.5, -s * 9.0, c * 2.6 * gait.sway) * much
+	want.Head += Vector3(-2.0 - gait.lean * 0.7 - 7.0 * run - absf(c) * 1.6, s * 4.5, -c * 1.2 * gait.sway) * much
+	want.Beard.x += absf(s) * 7.0 * much
+	want.Hat.x += absf(c) * 6.0 * much
+	_raised.x = lerpf(_raised.x, -c * 0.018 * gait.sway, much)
+	_raised.y += (-0.034 - 0.012 * run + cos(step * 2.0) * (0.013 + 0.022 * run) * gait.bounce) * much
 
 ## Turn the face toward a place in the world, sharing it out along the back.
 func look(spot: Vector3, much := 1.0) -> void:
@@ -171,25 +235,124 @@ func look(spot: Vector3, much := 1.0) -> void:
 	want.Neck += Vector3(nod * 0.25, side * 0.2, 0)
 	want.Chest.y += side * 0.15
 
+## Every joint is on a spring: it sets off gently, goes a touch too far and comes back.
 func settle(delta: float, quick := 9.0) -> void:
-	var ease_ := 1.0 - exp(-quick * delta)
-	for bone: String in want:
-		if bone in ["Lids", "Mouth"]:
-			continue
-		_now[bone] = (_now[bone] as Vector3).lerp(want[bone], ease_ * (0.55 if bone in ["Beard", "Hat"] else 1.0))
-		var v: Vector3 = _now[bone]
-		skeleton.set_bone_pose_rotation(_ids[bone], Basis.from_euler(v * (PI / 180.0)).get_rotation_quaternion())
+	if _springs.is_empty():
+		for bone: String in want:
+			if QUICK.get(bone, 1.0) > 0.0:
+				var kind := [QUICK.get(bone, 1.0), LOOSE.get(bone, 0.82)]
+				if not kind in _kinds:
+					_kinds.append(kind)
+				_springs.append([bone, _ids[bone], _kinds.find(kind)])
+	var how: Array = []                           # what this moment does to each kind of spring
+	for kind: Array in _kinds:
+		var w: float = quick * 1.75 * kind[0]
+		var loose: float = kind[1]
+		var wd := w * sqrt(1.0 - loose * loose)
+		var e := exp(-loose * w * delta)
+		var c := cos(wd * delta)
+		var s := sin(wd * delta) / wd
+		how.append([e * (c + loose * w * s), e * s, -e * w * w * s, e * (c - loose * w * s)])
+	for spring: Array in _springs:
+		var bone: String = spring[0]
+		var h: Array = how[spring[2]]
+		var to: Vector3 = want[bone]
+		var off: Vector3 = _now[bone] - to
+		var v: Vector3 = _pace[bone]
+		to += off * h[0] + v * h[1]
+		_now[bone] = to
+		_pace[bone] = off * h[2] + v * h[3]
+		if _planted < 1.0 or not bone in LEGS:
+			skeleton.set_bone_pose_rotation(spring[1], Quaternion.from_euler(to * (PI / 180.0)))
+	_stand(delta)
+	_feel(delta)
+
+## The feet hold the ground while the body moves over them, and take steps when it goes
+## somewhere. A pose that says where the legs go has its way.
+func _stand(delta: float) -> void:
+	var posed := false
+	for bone: String in LEGS:
+		posed = posed or want[bone] != Vector3.ZERO
+	_planted = move_toward(_planted, 0.0 if posed else 1.0, delta * 5.0)
+	var hips := skeleton.get_bone_rest(_ids.Hips).origin + _lifted + _raised * _planted
+	skeleton.set_bone_pose_position(_ids.Hips, hips)
+	if _planted <= 0.0:
+		return
+	var turn := Basis(skeleton.get_bone_pose_rotation(_ids.Hips))
+	var home := skeleton.get_bone_rest(_ids.Hips).origin
+	var stride: float = minf(_going[1], 1.0)
+	var run := smoothstep(1.35, 2.2, _going[2])
+	var down := lerpf(DOWN, 0.38, run)
+	for side: String in ["R", "L"]:
+		var out := -1.0 if side == "R" else 1.0
+		var thigh := skeleton.get_bone_rest(_ids["Thigh" + side]).origin
+		var ankle: Vector3 = home + thigh + skeleton.get_bone_rest(_ids["Shin" + side]).origin + skeleton.get_bone_rest(_ids["Foot" + side]).origin
+		var pitch := 0.0
+		ankle.x += out * (0.018 + gait.wide) * (1.0 - stride * 0.7)
+		if stride > 0.0:
+			# a foot is furthest ahead when the arm across from it is
+			var at_ := fposmod(_going[0] / TAU + (0.25 if side == "R" else 0.75), 1.0)
+			var far: float = _going[2] * down * 0.5
+			var goes := 0.0
+			var high := 0.0
+			if at_ < down:                          # on the ground: straight back, as fast as he goes forward
+				var u := at_ / down
+				goes = far * (1.0 - 2.0 * u)
+				pitch = -20.0 * (1.0 - smoothstep(0.0, 0.16, u)) * (1.0 - run) + 38.0 * smoothstep(0.62, 1.0, u)
+			else:                                   # and swung forward again, low
+				var u := (at_ - down) / (1.0 - down)
+				goes = -far * cos(PI * u)
+				high = sin(PI * u) * lerpf(0.055, 0.17, run) * gait.bounce + sin(PI * minf(u * 1.6, 1.0)) * 0.10 * run
+				pitch = lerpf(38.0, -20.0 * (1.0 - run), smoothstep(0.0, 0.75, u))
+			ankle.z += goes * stride
+			ankle.y += (high + maxf(sin(deg_to_rad(pitch)), 0.0) * 0.125 + maxf(-sin(deg_to_rad(pitch)), 0.0) * 0.06) * stride
+			pitch *= stride
+		var hip := hips + turn * thigh
+		var to := ankle - hip
+		var a: float = _legs[side][0]
+		var b: float = _legs[side][1]
+		var long := clampf(to.length(), absf(a - b) + 0.12, (a + b) * 0.999)
+		var bend := acos(clampf((a * a + long * long - b * b) / (2.0 * a * long), -1.0, 1.0))
+		var knee := PI - acos(clampf((a * a + b * b - long * long) / (2.0 * a * b), -1.0, 1.0))
+		var toes := Basis(Vector3.UP, deg_to_rad(out * gait.toes))
+		var aim := Basis(Quaternion(Vector3.DOWN, to.normalized())) * toes * Basis(Vector3.RIGHT, -bend)
+		var shin := aim * Basis(Vector3.RIGHT, knee)
+		_blend("Thigh" + side, turn.inverse() * aim)
+		_blend("Shin" + side, Basis(Vector3.RIGHT, knee))
+		_blend("Foot" + side, shin.inverse() * toes * Basis(Vector3.RIGHT, deg_to_rad(pitch)))
+
+func _blend(bone: String, way: Basis) -> void:
+	var to := way.get_rotation_quaternion()
+	skeleton.set_bone_pose_rotation(_ids[bone], to if _planted >= 1.0 else skeleton.get_bone_pose_rotation(_ids[bone]).slerp(to, smoothstep(0.0, 1.0, _planted)))
+
+## Eyes, brows and mouth.
+func _feel(delta: float) -> void:
 	_blink -= delta
 	if _blink < -0.16:
-		_blink = randf_range(1.6, 5.5)
+		_blink = randf_range(1.6, 5.5) if randf() > 0.18 else 0.12      # now and then twice
 	var shut := 1.0 - absf(_blink + 0.08) / 0.08 if _blink < 0.0 else 0.0
-	skeleton.set_bone_pose_rotation(_ids.Lids, Quaternion(Vector3.RIGHT, shut * 1.15 + deg_to_rad(want.Lids.x)))
-	var open := 0.12 + speaking * (0.35 + 0.55 * absf(sin(_time * 11.0) * sin(_time * 6.3 + 1.0)))
-	skeleton.set_bone_pose_scale(_ids.Mouth, Vector3(1.0 - speaking * 0.15, open, 1.0))
+	# speech comes in syllables of all sizes, with gaps for breath
+	_syllable_in -= delta
+	if _syllable_in <= 0.0:
+		_syllable_in = randf_range(0.07, 0.17) if randf() > 0.10 else randf_range(0.2, 0.4)
+		_syllable = randf_range(0.25, 1.0) if _syllable_in < 0.18 else 0.0
+	_open = lerpf(_open, 0.12 + speaking * _syllable * 0.95, 1.0 - exp(-26.0 * delta))
+	skeleton.set_bone_pose_scale(_ids.Mouth, Vector3(1.0 - speaking * _syllable * 0.18, _open, 1.0))
+	var ease_ := 1.0 - exp(-10.0 * delta)
+	var goal := [brow + speaking * _syllable * 0.35, worry, smile, tired]
+	var moved := 0.0
+	for n in 4:
+		moved += absf(goal[n] - _face[n])
+		_face[n] = lerpf(_face[n], goal[n], ease_)
+	skeleton.set_bone_pose_rotation(_ids.Lids, Quaternion(Vector3.RIGHT, maxf(shut, _face[3]) * 1.15 + deg_to_rad(want.Lids.x)))
+	if _paint != null and moved > 0.01:
+		_paint.set_shader_parameter("brow", clampf(_face[0], -1.0, 1.2))
+		_paint.set_shader_parameter("worry", clampf(_face[1], -1.0, 1.0))
+		_paint.set_shader_parameter("smile", clampf(_face[2], -1.0, 1.0))
 
 ## The whole body lifted or lowered, in metres.
 func lift(by: Vector3) -> void:
-	skeleton.set_bone_pose_position(_ids.Hips, BONES[0][2] + by)
+	_lifted = by
 
 ## Something to carry, on one of the bones. Returns the node to hang it from.
 func grip(bone: String) -> BoneAttachment3D:

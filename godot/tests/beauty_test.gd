@@ -71,7 +71,7 @@ func run() -> void:
 	check(game.spell == null, "and closes")
 
 	# the last one bought from far away
-	game.player.position = bench + Vector3(0, 0, 40)
+	game.player.position = game.scenery.town.street.sample_baked(60.0) + Vector3(0, 0.1, 0)      # out in the open
 	game.magic = dearest + 5
 	await wait(2)
 	game.open_shop()
