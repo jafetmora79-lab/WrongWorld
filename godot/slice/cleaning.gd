@@ -154,7 +154,7 @@ func lifts(n: int) -> float:
 
 ## `pressed` is a fresh click; `down` means the button is being held.
 func update(delta: float, pressed: bool, down: bool, can_use: bool) -> void:
-	cooldown -= delta
+	cooldown = maxf(cooldown - delta, -0.05)      # what a slow picture left over counts for the next touch
 	_bits_in -= delta
 	_rip_in -= delta
 	_clicked = _clicked or pressed
@@ -334,12 +334,12 @@ func _brush() -> void:
 	_touch(hit)
 	if cooldown > 0.0:
 		return
-	cooldown = wait_time()
+	cooldown += wait_time()
 	var got: Dictionary = game.scrape(hit.position, spec().radius, hit.normal, Callable(), bite())
 	_take(got, hit.position, hit.normal)
 	mastery.worked(hit.position, hit.normal, spec().radius, wait_time(), got)
 
-## The spinning head travels in a circle around the point you aim at.
+## The spinning head clears a wide round patch where you aim.
 func _rotary() -> void:
 	var hit: Dictionary = game.look_at_point(spec().reach)
 	if hit.is_empty():
@@ -348,16 +348,14 @@ func _rotary() -> void:
 	_touch(hit)
 	if cooldown > 0.0:
 		return
-	cooldown = wait_time()
+	cooldown += wait_time()
 	_spin += 1.3
 	var side: Vector3 = hit.normal.cross(Vector3.UP if absf(hit.normal.y) < 0.9 else Vector3.RIGHT).normalized()
 	var other: Vector3 = hit.normal.cross(side)
 	var reach: float = spec().radius
-	var got := {"area": 0.0, "worth": 0.0, "points": [], "normals": [], "colours": [], "tough": 0, "kind": 0, "head": 0.0}
-	var use := bite()
-	for k in 2:  # the two sides of the disc
-		var at: Vector3 = hit.position + (side * cos(_spin + k * PI) + other * sin(_spin + k * PI)) * reach * 0.55
-		_add(got, game.scrape(at, reach * 0.62, hit.normal, Callable(), use))
+	# all of the disc works where you aim; it only wanders a little as it turns
+	var at: Vector3 = hit.position + (side * cos(_spin) + other * sin(_spin)) * reach * 0.15
+	var got: Dictionary = game.scrape(at, reach, hit.normal, Callable(), bite())
 	_take(got, hit.position, hit.normal)
 	mastery.worked(hit.position, hit.normal, reach, wait_time(), got)
 	game.sfx.play("whirr", 1.0 if game.tool == 5 else 1.35)
@@ -370,7 +368,7 @@ func _vacuum() -> void:
 		return
 	if cooldown > 0.0:
 		return
-	cooldown = wait_time()
+	cooldown += wait_time()
 	var empty: bool = handling.fed <= 0.0          # only air: a thinner, quieter note
 	game.sfx.play("vacuum", (1.4 if game.tool == 7 else 1.1) * (1.3 if empty else 1.0), -7.0 if empty else 0.0)
 	var far: float = game.player.camera.global_position.distance_to(hit.position)
@@ -388,7 +386,7 @@ func _spray() -> void:
 		handling.touch = camera.global_position + game.aim_direction() * spec().reach
 	if cooldown > 0.0 or hit.is_empty():
 		return
-	cooldown = wait_time()
+	cooldown += wait_time()
 	game.sfx.play("spray", 1.0 if game.tool == 9 else 0.8)
 	var got: Dictionary = game.scrape(hit.position, spec().radius, hit.normal, Callable(), bite())
 	_take(got, hit.position, hit.position - camera.global_position)

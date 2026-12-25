@@ -103,6 +103,8 @@ const GRIP := [1.0, 6.5, 15.6, 42.2, 42.2, 68.6, 113.0, 184.0]
 const PIXIE_EASE := [1.4, 1.7, 2.5, 3.6, 3.8, 4.6, 8.5, 11.7]
 var freed := 0                      # whole parts clean; the game keeps it up to date
 
+const LOOSE_FIRST := 1.5
+
 func hardness() -> float:
 	return GRIP[mini(freed, GRIP.size() - 1)]
 
@@ -1162,7 +1164,9 @@ func scrape(centre: Vector3, radius: float, facing: Vector3, allowed := Callable
 						var world: Vector3 = space * v
 						if not workable(part, world, space.basis * part.normals[i]) or (inside.is_valid() and not inside.call(world)):
 							continue
-						reached.append([gap, part, i])
+						# what is already loose comes off before anything new is begun, or a
+						# moving brush would only wear everything thin and lift nothing
+						reached.append([gap + radius * LOOSE_FIRST * part.health[i], part, i])
 	if not bite.is_empty():
 		reached.sort_custom(func(p, q): return p[0] < q[0])
 	for found_ in reached:

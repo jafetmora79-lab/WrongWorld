@@ -7,7 +7,7 @@ enum {SOFT, ROOTED, HARD, CORRUPT, CURSE}
 
 const TYPES := [
 	{"name": "soft moss", "toughness": 1.0, "value": 1.0, "likes": []},
-	{"name": "rooted moss", "toughness": 2.2, "value": 1.6, "likes": ["scraper", "brush", "rotary"]},
+	{"name": "rooted moss", "toughness": 2.2, "value": 1.6, "likes": ["scraper", "brush", "rotary", "vacuum"]},
 	{"name": "hardened crust", "toughness": 4.0, "value": 3.0, "likes": ["scraper", "rotary", "staff"]},
 	{"name": "ancient corruption", "toughness": 5.5, "value": 4.0, "likes": ["sprayer", "staff", "rotary"]},
 	{"name": "deep-rooted curse", "toughness": 8.0, "value": 6.0, "likes": ["staff", "scraper", "vacuum"]},
