@@ -341,7 +341,7 @@ func grow_village(quiet := false) -> void:
 
 ## What everything found and rebuilt is worth, for one kind of bonus.
 func bonus(kind: String) -> float:
-	return features.bonus(kind) * village.bonus(kind) * surprise.bonus(kind) * (1.0 + 0.1 * SPICES.filter(func(s): return owned.has(s)).size() if kind == "magic" else 1.0)
+	return features.bonus(kind) * village.bonus(kind) * surprise.bonus(kind) * raid.bonus(kind) * (1.0 + 0.1 * SPICES.filter(func(s): return owned.has(s)).size() if kind == "magic" else 1.0)
 
 func apply_bonuses() -> void:
 	player.boost = bonus("walk")
@@ -440,6 +440,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_R: unstick()
 			KEY_T: tutorial.skip()
 			KEY_H: seek()
+			KEY_F: surprise.make_rain()
 			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9:
 				travel(event.physical_keycode - KEY_1)
 			KEY_F5:
@@ -1571,7 +1572,7 @@ func save_game() -> bool:
 	# mid-turn he counts as already turned
 	lands[str(guardian)] = {"turns": hand.turns, "finished": finished, "restored": restored, "awake": awake, "share": hand.overall(), "piles": lying,
 		"moss": hand.save_state(), "features": features.save_state(), "player": [player.position.x, player.position.y, player.position.z, player.rotation.y]}
-	var data := {"version": 4, "guardian": guardian, "tool": tool, "owned": owned.keys(), "workshop": workshop_seen, "sponge": sponge_known, "beautiful": beautiful, "tutorial": tutorial.step, "magic": magic, "sack": sack, "surprise": surprise.save_state(), "hour": day.hour, "lands": lands}
+	var data := {"version": 4, "guardian": guardian, "tool": tool, "owned": owned.keys(), "workshop": workshop_seen, "sponge": sponge_known, "beautiful": beautiful, "tutorial": tutorial.step, "magic": magic, "sack": sack, "surprise": surprise.save_state(), "cake": raid.thanks, "hour": day.hour, "lands": lands}
 	# write beside the old file first, and keep the old one as a backup
 	var file := FileAccess.open(save_path + ".tmp", FileAccess.WRITE)
 	if file == null or not file.store_string(JSON.stringify(data)):
@@ -1628,6 +1629,7 @@ func _restore_shared(data: Dictionary) -> void:
 	sack = data.sack
 	lands = data.get("lands", {})
 	surprise.load_state(data.get("surprise", {}))
+	raid.thanks = clampf(float(data.get("cake", 0.0)), 0.0, raid.THANKS.y)
 	day.hour = clampf(float(data.get("hour", day.MORNING)), 0.0, 1.0)
 	if int(data.version) >= 3:
 		for id in data.owned:

@@ -28,6 +28,9 @@ var _beat := 0.0
 var _sat := 0.0                   # 0 flying, 1 perched
 var _on := 0.0                    # seconds on this order
 var _tore := 0.0
+var fright := 0.0                 # 1 and it has had enough
+var scared := false
+var _shock := 0.0                 # tumbling, just after
 var _skin: Beast                  # the sculpted one, when there is one
 
 func _ready() -> void:
@@ -157,11 +160,31 @@ static func _carve() -> void:
 
 # ---------- flying ----------
 
+## Water in the face. True when that was the last straw.
+func soak(much: float) -> bool:
+	if scared:
+		return false
+	fright += much
+	velocity += Vector3(randf_range(-1, 1), randf_range(-0.4, 1), randf_range(-1, 1)) * 30.0 * much
+	return fright >= 1.0
+
+## Off home, head over heels, and away from whoever did that.
+func scare(from: Vector3) -> void:
+	scared = true
+	_shock = 1.0
+	_sat = 0.0
+	var away := ((global_position - from) * Vector3(1, 0, 1)).normalized()
+	velocity = away * 24.0 + Vector3(0, 9, 0)
+	orders = [{"do": "leave", "at": global_position + away * 190.0 + Vector3(0, 75, 0)}]
+	_on = 0.0
+
 func _process(delta: float) -> void:
 	delta = minf(delta, 0.1)
 	_time += delta
 	_on += delta
 	var sitting := false
+	fright = maxf(fright - delta * 0.12, 0.0)
+	_shock = move_toward(_shock, 0.0, delta * 0.8)
 	if not orders.is_empty():
 		var now: Dictionary = orders[0]
 		var goal: Vector3 = now.get("at", Vector3.ZERO)
@@ -196,7 +219,7 @@ func _process(delta: float) -> void:
 			_:                                   # go, swoop, snatch, leave
 				var flat := Vector2(goal.x - global_position.x, goal.z - global_position.z).length()
 				var low: bool = now.do in ["swoop", "snatch"]
-				_steer(goal + Vector3(0, minf(maxf(flat - 5.0, 0.0) * 0.45, 14.0) if low else 0.0, 0), 17.0, delta)
+				_steer(goal + Vector3(0, minf(maxf(flat - 5.0, 0.0) * 0.45, 14.0) if low else 0.0, 0), 27.0 if scared else 17.0, delta)
 				if global_position.distance_to(goal) < (2.4 if low else 6.0) or _on > 14.0:
 					if now.do == "snatch" and is_instance_valid(now.node) and global_position.distance_to(goal) < 2.5:
 						carrying = now.node
@@ -228,7 +251,7 @@ func _steer(to: Vector3, speed: float, delta: float) -> void:
 
 func _flap(delta: float) -> void:
 	var climb := clampf(velocity.y / 7.0, -1.0, 1.0)
-	_beat += delta * lerpf(5.0, 10.5, clampf(0.5 + climb * 0.5, 0.0, 1.0))
+	_beat += delta * (lerpf(5.0, 10.5, clampf(0.5 + climb * 0.5, 0.0, 1.0)) + (6.0 if scared else 0.0) + fright * 5.0)
 	var much := lerpf(0.22, 0.72, clampf(0.55 + climb * 0.6, 0.0, 1.0)) * (1.0 - _sat)
 	var up := sin(_beat)
 	if _sat > 0.0:
@@ -236,6 +259,7 @@ func _flap(delta: float) -> void:
 		rotation.z = lerpf(rotation.z, 0.0, _sat)
 	var rip := sin(clampf(_tore / 0.5, 0.0, 1.0) * PI) * _sat         # both fists down into the roof
 	_pitch.rotation.x = lerpf(-0.12, -0.85 + rip * 0.55, _sat)
+	_pitch.rotation.z = _shock * _shock * TAU * 2.0          # twice round
 	_pitch.position.y = -cos(_beat) * 0.10 * (1.0 - _sat) + 0.62 * _sat
 	_head.rotation = Vector3(lerpf(0.10, 0.75 - rip * 0.2, _sat), sin(_time * 1.3) * 0.35 * (0.4 + _sat), 0)
 	_tail.rotation = Vector3(sin(_beat - 1.2) * 0.12 + 0.5 * _sat, sin(_time * 2.1) * 0.35, 0)

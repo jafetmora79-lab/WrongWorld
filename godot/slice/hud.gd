@@ -152,6 +152,7 @@ var _gain := Look.words("", 22, Look.heavy(), Look.MOSS)
 var _gain_age := 9.0
 var _gain_sum := 0
 var _pocket := PanelContainer.new()       # what you carry for Bodkin
+var _chips: Array = []                    # what is at work for a while: [chip, words, picture]
 var _pocket_text := Look.words("", Look.SMALL)
 var _task := PanelContainer.new()
 var _area := Look.words("", Look.WORD, Look.title())
@@ -245,6 +246,26 @@ func _build_purse() -> void:
 	_pocket.size_flags_horizontal = SIZE_SHRINK_BEGIN
 	_pocket.add_child(_pocket_text)
 	_left.add_child(_pocket)
+	for picked: String in ["honeycake", "potion_rain"]:
+		var chip := PanelContainer.new()
+		chip.add_theme_stylebox_override("panel", pocket)
+		chip.mouse_filter = MOUSE_FILTER_IGNORE
+		chip.size_flags_horizontal = SIZE_SHRINK_BEGIN
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		row.mouse_filter = MOUSE_FILTER_IGNORE
+		var picture := TextureRect.new()
+		Look.show_icon(picture, picked)
+		picture.custom_minimum_size = Vector2(26, 34)
+		picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		picture.mouse_filter = MOUSE_FILTER_IGNORE
+		row.add_child(picture)
+		var told := Look.words("", Look.SMALL)
+		row.add_child(told)
+		chip.add_child(row)
+		_left.add_child(chip)
+		_chips.append([chip, told, picture])
 	Look.outline(_gain, 7)
 	_gain.modulate.a = 0.0
 	add_child(_gain)
@@ -474,6 +495,15 @@ func clear_for(menu: bool, map_open: bool, ending: bool) -> void:
 	_pocket.visible = not ending and not map_open and not lost.is_empty()
 	if _pocket.visible:
 		_pocket_text.text = "For Bodkin: %s" % (game.surprise.name_of(lost[0]) if lost.size() == 1 else "%d of Osric's things" % lost.size())
+	var clear := not ending and not map_open
+	_chips[0][0].visible = clear and game.raid.thanks > 0.0
+	if _chips[0][0].visible:
+		_chips[0][1].text = "+%d%% magic   %s" % [roundi((game.raid.SWEET - 1.0) * 100.0), Look.clock(game.raid.thanks)]
+	_chips[1][0].visible = clear and game.owned.has("rain") and not game.tutorial.active()
+	if _chips[1][0].visible:
+		var s: Node = game.surprise
+		_chips[1][1].text = "Rain   %s" % Look.clock(s.rain_left) if s.rain_left > 0.0 else "F   Make it rain" if s.rain_in <= 0.0 else "Filling   %s" % Look.clock(s.rain_in)
+		_chips[1][2].modulate.a = 1.0 if s.rain_left > 0.0 or s.rain_in <= 0.0 else 0.45
 	game.tutorial.visible = not ending and not map_open and game.tutorial.active()
 	if ending or map_open or game.reading.on:      # one thing to read at a time
 		_prompt.visible = false

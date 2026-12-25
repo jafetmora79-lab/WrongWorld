@@ -24,7 +24,7 @@ extends Node
 
 const Upgrades := preload("res://slice/upgrades.gd")
 
-const HELP := "TEST BUILD (its own save): everything is yours but the runes\nMouse wheel  change tool     T  quick potions on / off\nP  pixies, one upgrade at a time\nF  fill your bag, then E at a cauldron     Y  all the moss back\nG  +5000 magic     U  all upgrades\nK  finish this area's moss     L  its secrets\nJ  skip to the other guardian     H  hide this\nX  a surprise, each in turn     Z  go to a lost thing\nR  gargoyle raid now     N  later in the day\nV  visit Bodkin's shop\nB  Bodkin's spell     O  the dragon\nI  new game with the opening (your save is kept)"
+const HELP := "TEST BUILD (its own save): everything is yours but the runes\nMouse wheel  change tool     T  quick potions on / off\nP  pixies, one upgrade at a time\n0  fill your bag, then E at a cauldron     Y  all the moss back\nG  +5000 magic     U  all upgrades\nK  finish this area's moss     L  its secrets\nJ  skip to the other guardian     H  hide this\nX  a surprise, each in turn     Z  go to a lost thing\nR  gargoyle raid now     F  your rain potion     N  later in the day\nV  visit Bodkin's shop\nB  Bodkin's spell     O  the dragon\nI  new game with the opening (your save is kept)"
 
 var game: Node
 var _label := Label.new()
@@ -91,7 +91,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_P: pixie_step()
 		KEY_T: quick_step()
 		KEY_Y: moss_back()
-		KEY_F: fill_bag()
+		KEY_0: fill_bag()
 		KEY_U: own_all()
 		KEY_K: finish_moss()
 		KEY_L: finish_secrets()

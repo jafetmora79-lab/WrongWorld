@@ -40,6 +40,12 @@ const RAIDED := [
 	"My roof! Well. It wanted mending anyway.",
 	"He'd have swatted them like flies, in the old days.",
 ]
+const SAVED := [
+	"You chased them off! With WATER!",
+	"Did you see it tumble? Ha! I nearly fell over myself.",
+	"Have some cake. No, have more cake.",
+	"Nobody has stood up to them since he fell asleep.",
+]
 const NIGHT := [
 	"Late to be scrubbing, isn't it?",
 	"Mind how you go. It's dark up there.",
@@ -102,7 +108,7 @@ static func hello(who: String, child: bool, game: Node) -> String:
 	if game.awake:
 		return pick(AWAKE)
 	if game.raid.count > 0 and game.raid.since < 60.0:
-		return pick(RAIDED)
+		return pick(SAVED if game.raid.sent > 0 else RAIDED)
 	if game.day.night > 0.5:
 		return pick(NIGHT)
 	if OWN.has(who) and randf() < 0.45:

@@ -208,6 +208,11 @@ static func column(gap := 4) -> VBoxContainer:
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return c
 
+## 95 seconds -> 1:35
+static func clock(seconds: float) -> String:
+	var whole := ceili(seconds)
+	return "%d:%02d" % [floori(whole / 60.0), whole % 60]
+
 ## 12345 -> 12,345
 static func number(n: int) -> String:
 	var text := str(absi(n))

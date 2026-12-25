@@ -1,14 +1,26 @@
 extends Node3D
 ## While he sleeps, nothing keeps the gargoyles away. Every few minutes a flight
 ## comes over the mountains, tears at the roofs, chases people indoors and makes
-## off with a hen. You cannot stop them. The more of him is clean, the fewer dare
+## off with a hen. Water or a staff's wind drives them off, one at a time (`aimed`,
+## `soak`, `blast`), and the town thanks you with a honey cake: more magic from all
+## moss for a few minutes. Anything smaller they do not even notice. The more of him is clean, the fewer dare
 ## to come and the longer they stay away; awake, he ends it.
 ## Nothing you own or have cleaned is ever touched, and none of it is saved.
 
 const Gargoyle := preload("res://slice/gargoyle.gd")
 const Kit := preload("res://slice/kit.gd")
 const Houses := preload("res://slice/houses.gd")
+const Look := preload("res://slice/look.gd")
 const FIRST := 170.0              # seconds of play before the first one
+const SCARY := ["sprayer", "staff"]
+const HOLD := 0.7                 # seconds of water in the face
+const THANKS := Vector2(60, 180)  # seconds of honey cake, for one of them and for all
+const SWEET := 1.25               # how much more magic
+const OFF := [
+	"Off it goes, head over heels!",
+	"Got it! It will think twice next time.",
+	"Away with you!",
+]
 const COMING := [
 	"Wizard: \"Gargoyles! He kept them away once. Now there is nobody.\"",
 	"Wizard: \"They are back! Everyone inside! We can only wait it out.\"",
@@ -28,7 +40,11 @@ var flock: Array = []
 var count := 0                    # raids so far
 var torn := 0                     # roofs, this time
 var stolen: Array = []            # hens they have taken
+var sent := 0                     # you have driven off, this time
+var thanks := 0.0                 # seconds of honey cake left
+var _came := 0
 var _in := FIRST
+var _splash := CPUParticles3D.new()
 var _time := 0.0
 var _toll := 0
 var _holes: Array = []            # {node, home, age}
@@ -36,6 +52,7 @@ var _hurt := {}                   # homes with a hole or a patch
 var _bits := CPUParticles3D.new()
 var _calm_in := -1.0
 var _wing_in := 0.0
+var _told := 0                    # times he has said how
 
 func setup(owner_game: Node) -> void:
 	game = owner_game
@@ -59,6 +76,31 @@ func setup(owner_game: Node) -> void:
 	_bits.particle_flag_rotate_y = true
 	_bits.gravity = Vector3(0, -9.8, 0)
 	add_child(_bits)
+	var drop := SphereMesh.new()
+	drop.radius = 0.06
+	drop.height = 0.12
+	drop.radial_segments = 6
+	drop.rings = 3
+	var wet := StandardMaterial3D.new()
+	wet.albedo_color = Color("c4ecff")
+	wet.emission_enabled = true
+	wet.emission = Color("7fb8d8")
+	wet.emission_energy_multiplier = 0.5
+	_splash.mesh = drop
+	_splash.material_override = wet
+	_splash.emitting = false
+	_splash.one_shot = true
+	_splash.amount = 60
+	_splash.lifetime = 1.1
+	_splash.explosiveness = 0.95
+	_splash.direction = Vector3.UP
+	_splash.spread = 180.0
+	_splash.initial_velocity_min = 4.0
+	_splash.initial_velocity_max = 10.0
+	_splash.scale_amount_min = 0.7
+	_splash.scale_amount_max = 2.6
+	_splash.gravity = Vector3(0, -9.8, 0)
+	add_child(_splash)
 
 ## How many would come now.
 func strength() -> int:
@@ -69,6 +111,7 @@ func pause() -> float:
 
 func update(delta: float) -> void:
 	since = 0.0 if active else since + delta
+	thanks = maxf(thanks - delta, 0.0)
 	_mend(delta)
 	if active:
 		_run(delta)
@@ -94,9 +137,15 @@ func begin() -> void:
 	_time = 0.0
 	_toll = 0
 	torn = 0
+	sent = 0
 	stolen.clear()
 	_calm_in = -1.0
-	game.say(COMING[mini(count, 1) if count < 2 else count % COMING.size()], 7.0)
+	var armed := can_scare()
+	if armed != "" and _told < 3:
+		_told += 1
+		game.say("Wizard: \"Gargoyles! They hate %s. Drive them off!\"" % armed, 7.0)
+	else:
+		game.say(COMING[mini(count, 1) if count < 2 else count % COMING.size()], 7.0)
 	count += 1
 	# the houses you can see best from where you are
 	var town: Node3D = game.scenery.town
@@ -134,8 +183,11 @@ func begin() -> void:
 			one.orders.append({"do": "circle", "at": middle + Vector3(0, high, 0), "wide": 17.0, "time": 2.5, "from": n * 2.0 + k})
 		if n == 1 and not hens.is_empty():
 			one.orders.append({"do": "snatch", "node": hens[0], "up": 0.7})
+		if armed != "":                          # and before they go, one good look at whoever has the hose
+			one.orders.append({"do": "circle", "node": game.player, "up": 9.0 + n % 3 * 2.0, "wide": 15.0 + n % 2 * 4.0, "time": 7.0, "from": n * 2.1})
 		one.orders.append({"do": "leave", "at": middle + Vector3(-90 + n * 12.0, 95, -230)})
 		flock.append(one)
+	_came = flock.size()
 	for one: Node3D in _people():
 		var door := _door(one.global_position)
 		one.flee(door, randf_range(0.2, 2.6))
@@ -199,11 +251,95 @@ func _run(delta: float) -> void:
 	if flock.is_empty():
 		finish()
 
+## What you own that they are afraid of, in words.
+func can_scare() -> String:
+	var kinds: Array[String] = []
+	for up: Dictionary in game.TOOLS:
+		if up.kind in SCARY and (up.get("price", 0) == 0 or game.owned.has(up.id)):
+			var words := "water" if up.kind == "sprayer" else "the wind of a staff"
+			if not words in kinds:
+				kinds.append(words)
+	return " and ".join(kinds)
+
+## The one you are pointing at, if you can see it. They are quick: near is enough.
+func aimed(reach: float, wide := 1.7) -> Node3D:
+	var from: Vector3 = game.player.camera.global_position
+	var aim: Vector3 = game.aim_direction()
+	var best: Node3D = null
+	var least := 1.0
+	for one: Node3D in flock:
+		var to := one.global_position - from
+		var far := to.dot(aim)
+		if one.scared or one.gone or far < 0.5 or far > reach * 1.5:
+			continue
+		var off := (to - aim * far).length() / (wide * one.scale.x + far * 0.035)
+		if off < least and _in_sight(from, one.global_position):
+			least = off
+			best = one
+	return best
+
+func _in_sight(from: Vector3, to: Vector3) -> bool:
+	var hit: Dictionary = game.ray(from, to)
+	return hit.is_empty() or hit.position.distance_to(to) < 2.6      # what it sits on does not hide it
+
+## So many seconds of water.
+func soak(one: Node3D, seconds: float) -> void:
+	if one.soak(seconds / HOLD):
+		_off(one, true)
+
+## A staff's wind takes all of them at once, as wide as an outstretched hand.
+func blast(reach: float) -> void:
+	var from: Vector3 = game.player.camera.global_position
+	var aim: Vector3 = game.aim_direction()
+	for one: Node3D in flock.duplicate():
+		var to := one.global_position - from
+		if not one.scared and to.length() < reach * 1.5 and aim.angle_to(to) < 0.24 + 2.0 / maxf(to.length(), 1.0) and _in_sight(from, one.global_position):
+			_off(one)
+
+func _off(one: Node3D, wet := false) -> void:
+	one.scare(game.player.global_position)
+	sent += 1
+	var drop: StandardMaterial3D = _splash.material_override      # drops, or dust shaken out of it
+	drop.albedo_color = Color("c4ecff") if wet else Color("b9b2a4")
+	drop.emission_energy_multiplier = 0.5 if wet else 0.0
+	_splash.global_position = one.global_position
+	_splash.restart()
+	var near := maxf(loudness(one.global_position), -10.0)
+	game.sfx.play("growl", 1.7, near)
+	game.sfx.play("wings", 1.3, near)
+	if one.carrying != null:                     # and it lets go of the hen
+		var hen: Node3D = one.carrying
+		one.carrying = null
+		stolen.erase(hen)
+		hen.position = hen.home
+		hen.rotation = Vector3.ZERO
+		hen.set_process(true)
+		game.say("It dropped the hen! She runs home, very cross.", 3.0)
+	else:
+		game.say("%s  (%d of %d)" % [OFF[(sent - 1) % OFF.size()], sent, _came], 2.5)
+
+func bonus(what: String) -> float:
+	return SWEET if what == "magic" and thanks > 0.0 else 1.0
+
+## The baker's honey cake. The more of them you drove off, the bigger the piece.
+func _thank() -> void:
+	var share := (sent - 1.0) / maxf(_came - 1.0, 1.0)
+	thanks = maxf(thanks, roundf(lerpf(THANKS.x, THANKS.y, share)))
+	var all := sent >= _came
+	game.say("%s The town thanks you with %s:\n%d%% more magic for %s." % ["All driven off!" if all else "%d driven off!" % sent, "a honey cake" if all else "honey cake", roundi((SWEET - 1.0) * 100.0), Look.clock(thanks)], 7.0)
+	game.sfx.play("chime", 1.2)
+	for one: Node3D in _people():
+		if one.has_method("rejoice"):
+			one.rejoice(randf_range(2.8, 5.0))
+
 func finish() -> void:
 	active = false
 	_calm_in = 2.5
 	_in = pause() * randf_range(0.85, 1.15)
 	if game.awake:
+		return
+	if sent > 0:
+		_thank()
 		return
 	var toll := "" if torn == 0 else "%d roof%s torn%s. " % [torn, "" if torn == 1 else "s", " and a hen taken" if not stolen.is_empty() else ""]
 	game.say(toll + AFTER[count % AFTER.size()], 6.0)

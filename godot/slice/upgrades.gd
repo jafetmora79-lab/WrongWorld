@@ -44,6 +44,7 @@ const ABILITIES := [
 	{"id": "flow1", "name": "Rhythm Potion", "price": 390, "needs": ["quick1"], "icon": "potion_flow1", "text": "Work without a pause and you speed up: now by up to 40%."},
 	{"id": "burst1", "name": "Thunderclap Potion", "price": 1000, "needs": [], "icon": "potion_burst1", "text": "Every 9 seconds of work ends in a clap that clears all around."},
 	{"id": "clover1", "name": "Clover Potion", "price": 680, "needs": [], "icon": "potion_clover1", "text": "Golden moss and other surprises come far more often."},
+	{"id": "rain", "opens": 2, "name": "Rain Potion", "price": 950, "needs": [], "icon": "potion_rain", "text": "Press F to make it rain: 40 seconds of soft moss, every tool bites twice as hard. The bottle fills up again in 4 minutes."},
 	{"id": "flow2", "opens": 2, "name": "Rhythm Potion II", "price": 1050, "needs": ["flow1"], "icon": "potion_flow2", "text": "Unbroken work speeds you up by as much as 60%."},
 	{"id": "burst2", "opens": 2, "name": "Thunderclap Potion II", "price": 1500, "needs": ["burst1"], "icon": "potion_burst2", "text": "The clap comes every 7 seconds, and reaches wider."},
 	{"id": "stone_grip", "name": "Lizard Soles", "price": 2800, "needs": ["climb3"], "icon": "sticky5", "land": 2, "text": "Climb like a lizard."},

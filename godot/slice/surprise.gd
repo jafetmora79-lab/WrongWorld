@@ -12,11 +12,14 @@ const MoonSponge := preload("res://slice/sponge.gd")
 const Hen := preload("res://slice/hen.gd")
 const Kit := preload("res://slice/kit.gd")
 const Look := preload("res://slice/look.gd")
+const Wares := preload("res://slice/wares.gd")
 
 const FIRST := 55.0               # seconds of work before the first
 const EVERY := Vector2(80, 130)   # seconds of work between them
 const KINDS := ["golden", "mossling", "rain", "hen", "star"]
 const LASTS := {"golden": 40.0, "mossling": 45.0, "rain": 35.0, "hen": 60.0, "star": 45.0}
+const POUR := 40.0                # seconds of rain in the potion
+const REFILL := 240.0             # and until the bottle is full again
 const TENTH := 0.08               # of the magic in a side, spread over its ten tenths
 const DUCK_AFTER := 20            # pours
 const IDLE := 100.0
@@ -33,6 +36,12 @@ var found := {}                   # lost things Bodkin has had from you: "1:0" -
 var carried := {}                 # and those still in your pocket
 var eggs := {}                    # what you have stumbled on
 var pours := 0
+var rain_left := 0.0              # of the rain you made yourself
+var rain_in := 0.0                # until you can again
+var _bottle: Node3D               # on its way up
+var _bottle_from := Vector3.ZERO
+var _bottle_way := Vector3.ZERO
+var _bottle_age := 0.0
 var _in := FIRST
 var _bag: Array = []              # what is still to come, shuffled
 var _thing: Node3D
@@ -42,6 +51,9 @@ var _from := Vector3.ZERO
 var _air := 1.0
 var _sparks := CPUParticles3D.new()
 var _shower := CPUParticles3D.new()
+var _cloud := MeshInstance3D.new()
+var _vapour := ShaderMaterial.new()
+var _mist := CPUParticles3D.new()  # where the bottle burst
 var _pop := CPUParticles3D.new()
 var _light := OmniLight3D.new()
 var _spots: Array = []            # {key, part, i, area, node}: one thing in a crevice of each area
@@ -74,6 +86,14 @@ func setup(owner_game: Node) -> void:
 	_pop.initial_velocity_min = 2.5
 	_pop.initial_velocity_max = 6.5
 	_pop.gravity = Vector3(0, -8, 0)
+	_dots(_mist, 70, 1.3, 0.10, game.scenery._mat(Color("8fd0ff"), 0.2, 0.9))
+	_mist.one_shot = true
+	_mist.explosiveness = 0.97
+	_mist.spread = 180.0
+	_mist.initial_velocity_min = 3.0
+	_mist.initial_velocity_max = 9.0
+	_mist.gravity = Vector3(0, -5, 0)
+	_puff_up()
 	var drop := BoxMesh.new()
 	drop.size = Vector3(0.012, 0.42, 0.012)
 	_dots(_shower, 420, 0.75, 0.1, game.scenery._mat(Color("cfe9ff"), 0.2, 0.5))
@@ -113,7 +133,78 @@ func _dots(p: CPUParticles3D, amount: int, life: float, size: float, mat: Materi
 func quiet() -> bool:
 	return game.turning >= 0 or game._ending != null or game.raid.active or game.tutorial.active() or game.shop.visible or game.awake
 
+func raining() -> bool:
+	return kind == "rain" or rain_left > 0.0
+
+## The rain potion: thrown up high, it bursts, and down it comes.
+func make_rain() -> void:
+	if not game.owned.has("rain") or game.turning >= 0 or game._ending != null or _bottle != null:
+		return
+	if rain_in > 0.0:
+		game.say("The Rain Potion is still filling up: %s to go." % Look.clock(rain_in), 2.5)
+		return
+	rain_in = REFILL
+	_bottle = Wares.potion("rain")
+	add_child(_bottle)
+	var camera: Camera3D = game.player.camera
+	_bottle_from = camera.global_transform * Vector3(0.35, -0.35, -0.8)
+	_bottle_way = -camera.global_basis.z * Vector3(1, 0, 1) * 9.0
+	_bottle_age = 0.0
+	_bottle.global_position = _bottle_from
+	_bottle.scale = Vector3.ONE * 1.7            # or you lose it against the sky
+	game.sfx.play("wave", 1.8, -6.0)
+
+func _make_rain(delta: float) -> void:
+	rain_in = maxf(rain_in - delta, 0.0)
+	rain_left = maxf(rain_left - delta, 0.0)
+	if _bottle != null:
+		_bottle_age += delta
+		var f := minf(_bottle_age / 1.2, 1.0)
+		_bottle.global_position = _bottle_from + _bottle_way * f + Vector3(0, 7.0 * (1.0 - (1.0 - f) * (1.0 - f)), 0)
+		_bottle.rotation = Vector3(f * 9.0, f * 4.0, 0)
+		if f >= 1.0:
+			_mist.global_position = _bottle.global_position
+			_mist.restart()
+			_bottle.queue_free()
+			_bottle = null
+			rain_left = POUR
+			game.sfx.play("crack", 1.6, -6.0)
+			game.sfx.play("wave", 0.7)
+			game.say("Rain! Soft moss: every tool bites twice as hard.", 4.0)
+	_shower.emitting = raining()
+	_drift(delta)
+	if _shower.emitting:
+		_shower.global_position = game.player.global_position + Vector3(0, 12, 0)
+
+## A raincloud of your own. It swells up out of nothing, keeps over your head, and shrinks away.
+func _drift(delta: float) -> void:
+	var big := _cloud.scale.x
+	big = lerpf(big, 1.0 if raining() else 0.0, 1.0 - exp(-(1.6 if raining() else 1.0) * delta))
+	_cloud.visible = big > 0.02
+	var over: Vector3 = game.player.global_position + Vector3(0, 13.5, 0)
+	if not _cloud.visible or _cloud.global_position.distance_to(over) > 40.0:
+		_cloud.global_position = over
+	_cloud.global_position = _cloud.global_position.lerp(over, 1.0 - exp(-1.2 * delta))
+	_cloud.scale = Vector3.ONE * maxf(big, 0.01)
+	_cloud.rotation.y += delta * 0.03
+	_vapour.set_shader_parameter("night", game.day.night)
+
+func _puff_up() -> void:
+	var kit := Kit.new(41)
+	for n in 34:
+		var a := n * 2.4
+		var out := sqrt(n / 34.0) * 10.5
+		var r := kit.rng.randf_range(3.4, 4.8) * (1.15 - out / 26.0)
+		kit.ball(Vector3(r, r * 0.55, r), Vector3(cos(a) * out, kit.rng.randf_range(-0.5, 0.9), sin(a) * out), Color.WHITE.darkened(kit.rng.randf() * 0.12), 20)
+	_vapour.shader = preload("res://shaders/raincloud.gdshader")
+	_cloud.mesh = kit.mesh(_vapour)
+	_cloud.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_cloud.scale = Vector3.ONE * 0.01
+	_cloud.visible = false
+	add_child(_cloud)
+
 func update(delta: float) -> void:
+	_make_rain(delta)
 	_find(delta)
 	_give(delta)
 	_oddities(delta)
@@ -181,7 +272,6 @@ func begin(what: String) -> void:
 			_met_one = true
 			game.sfx.play("plop", 1.7)
 		"rain":
-			_shower.emitting = true
 			game.say("Warm rain! The moss goes soft: every tool bites twice as hard.", 5.0)
 			game.sfx.play("wave", 0.7)
 		"hen":
@@ -223,7 +313,6 @@ func _end() -> void:
 	_in = pause()
 	_light.visible = false
 	_sparks.emitting = false
-	_shower.emitting = false
 	_sign.visible = false
 	if _thing != null:
 		_thing.queue_free()
@@ -274,8 +363,6 @@ func _run(delta: float) -> void:
 			_mossling_hops(delta)
 			if kind == "":
 				return
-		"rain":
-			_shower.global_position = game.player.global_position + Vector3(0, 12, 0)
 		"hen":
 			var over: Vector3 = _thing.global_position + Vector3(0, 2.5, 0)
 			var hit: Dictionary = game.ray(over, over + Vector3(0, -8, 0))
@@ -655,7 +742,7 @@ func _input(event: InputEvent) -> void:
 # ---------- saving ----------
 
 func save_state() -> Dictionary:
-	return {"found": found.keys(), "carried": carried.keys(), "eggs": eggs.keys(), "pours": pours}
+	return {"found": found.keys(), "carried": carried.keys(), "eggs": eggs.keys(), "pours": pours, "rain_in": rain_in}
 
 func load_state(data: Dictionary) -> void:
 	for key: String in data.get("found", []):
@@ -666,5 +753,6 @@ func load_state(data: Dictionary) -> void:
 	for key: String in data.get("eggs", []):
 		eggs[key] = true
 	pours = int(data.get("pours", 0))
+	rain_in = clampf(float(data.get("rain_in", 0.0)), 0.0, REFILL)
 	if eggs.has("duck"):
 		_float_duck(0)

@@ -6,7 +6,7 @@ extends SceneTree
 const Upgrades := preload("res://slice/upgrades.gd")
 const PLAN := ["quick1", "sprint", "cloth_bag", "climb1", "gloves", "boots", "flow1", "scraper", "pixie1",
 	"backpack", "burst1", "quick2", "mitts1", "wide_scraper", "wings1", "clover1", "climb2", "pixies",
-	"backpack2", "spice1", "legs", "portable", "brush", "mitts2", "sprint2", "rotary", "flow2",
+	"backpack2", "spice1", "legs", "portable", "brush", "rain", "mitts2", "sprint2", "rotary", "flow2",
 	"climb3", "bright", "backpack3", "rotary2", "dexterity", "grapple", "burst2", "vacuum", "courier",
 	"spider", "cyclone", "spice2", "bottomless", "sprayer", "cloak", "swarm", "sprayer2", "wind_boots",
 	"compression", "mitts3", "wind_staff", "connection", "greater", "levitation", "ancient_staff"]

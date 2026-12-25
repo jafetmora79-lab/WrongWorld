@@ -72,7 +72,7 @@ func wait_of(n: int) -> float:
 
 ## What one use of the tool in hand can lift, in square metres of soft moss.
 func bite(share := 1.0) -> Dictionary:
-	var size: float = spec().area * might(game.tool) * strength() * (1.0 + flow * flow_most()) * (2.0 if game.surprise.kind == "rain" else 1.0)
+	var size: float = spec().area * might(game.tool) * strength() * (1.0 + flow * flow_most()) * (2.0 if game.surprise.raining() else 1.0)
 	return {"left": size * share, "size": size, "tool": spec().kind, "eye": game.player.camera.global_position}
 
 ## What the runes of power carved into a tool make of it.
@@ -381,6 +381,14 @@ func _vacuum() -> void:
 func _spray() -> void:
 	var hit: Dictionary = game.look_at_point(spec().reach)
 	var camera: Camera3D = game.player.camera
+	var foe: Node3D = game.raid.aimed(spec().reach, 1.7 if spec().id == "sprayer" else 2.6)
+	if foe != null:                                # a gargoyle, full in the face
+		_touch({"position": foe.global_position, "normal": (camera.global_position - foe.global_position).normalized()})
+		if cooldown <= 0.0:
+			cooldown += wait_time()
+			game.sfx.play("spray", 1.1)
+			game.raid.soak(foe, wait_time())
+		return
 	_touch(hit)
 	if hit.is_empty():                             # into the open air, as far as it goes
 		handling.touch = camera.global_position + game.aim_direction() * spec().reach
@@ -404,6 +412,9 @@ func _wave() -> void:
 ## Where the spell will take hold; it follows your aim until you let go.
 func _aim_cast() -> void:
 	var hit: Dictionary = game.look_at_point(spec().reach)
+	var foe: Node3D = game.raid.aimed(spec().reach, 4.0)
+	if foe != null:
+		hit = {"position": foe.global_position, "normal": (game.player.camera.global_position - foe.global_position).normalized()}
 	handling.cast_at = hit.position if not hit.is_empty() else Vector3.ZERO
 	handling.cast_face = hit.normal if not hit.is_empty() else Vector3.UP
 	handling.pull = clampf(sqrt(bite().size / PI) * 1.2, 2.5, spec().radius)     # as wide as it will clean
@@ -442,6 +453,7 @@ func _let_go() -> void:
 				_add(got, part)
 				last = hit.position
 	_take(got, last, aim)
+	game.raid.blast(spec().reach)
 	handling.spell.let_go()
 	mastery.cast(handling.cast_at if handling.cast_at != Vector3.ZERO else last, handling.cast_face)
 	game.sfx.play("wave", 1.0 if spec().id == "wind_staff" else 0.65)

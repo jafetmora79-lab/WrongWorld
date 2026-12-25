@@ -30,6 +30,7 @@ const POTIONS := {
 	"deep_hands": ["flask", Color("e0443a"), 3], "charm1": ["gem", Color("a8d84a"), 1], "charm2": ["gem", Color("9ab6c8"), 2], "charm3": ["gem", Color("f0f4ff"), 3],
 	"flow1": ["twin", Color("ffc84a"), 1], "flow2": ["twin", Color("ffa62e"), 2], "flow3": ["twin", Color("ff7f2e"), 3],
 	"burst1": ["flask", Color("fff36b"), 1], "burst2": ["flask", Color("ffe02e"), 2], "burst3": ["flask", Color("ffc400"), 3], "burst4": ["flask", Color("fffbd0"), 4],
+	"rain": ["tall", Color("3f8cff"), 1],
 	"clover1": ["round", Color("4fdc5a"), 1], "clover2": ["round", Color("1fc47a"), 2],
 	"dexterity2": ["gem", Color("ff5fc0"), 2], "deep_hands2": ["flask", Color("b8203a"), 4], "charm4": ["gem", Color("b9a8ff"), 4], "charm5": ["gem", Color("ffe9a0"), 5],
 	"spice1": ["square", Color("ff8a4a"), 1], "spice2": ["square", Color("ff6a3a"), 2], "spice3": ["square", Color("f04a3a"), 3], "spice4": ["square", Color("d8305a"), 4], "spice5": ["square", Color("b83ad0"), 5],

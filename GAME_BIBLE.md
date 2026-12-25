@@ -39,7 +39,7 @@ Short, hands-on incremental games where you start a job by hand and end up with 
   - *Bodies:* joints are on springs; feet are planted by `_stand()` and step in time with the ground covered; each person has a height and gait (`WAYS`). Brows and smile are slid on the painted face by `shaders/person.gdshader` (run `assets/people/alive.py` after `make_people.py`); whoever appears twice wears dyed clothes.
   - *Days:* they greet you with a bubble (`slice/bubble.gd`, words in `slice/gossip.gd`, which follow how clean he is), stop to chat when they meet, step round you, rest on the broom, gape when he moves, cheer when a part is clean, and go home at night. Children run over to look at you.
 - **The evil wizard** (`Wizard.EVIL`): tall, gaunt and grey, red-eyed, with an iron crown, horns, a spiked collar and a torn cloak. Seen in the opening film, face first, with his gargoyles round him.
-- **The gargoyles** (`slice/gargoyle.gd`, `slice/raid.gd`) raid the town while the giant sleeps. A bell tolls, 2 to 6 fly in over the mountains, tear at roofs, chase people indoors and take a hen, for about a minute. You cannot stop them. The first comes about 3 minutes after the first steps, then every 4 to 8 minutes: the more of him is clean, the fewer come and the longer they stay away. Awake, he ends it for good. They never touch magic, moss or progress, and nothing about them is saved. Roofs get boarded up, later mended; the hen is replaced.
+- **The gargoyles** (`slice/gargoyle.gd`, `slice/raid.gd`) raid the town while the giant sleeps. A bell tolls, 2 to 6 fly in over the mountains, tear at roofs, chase people indoors and take a hen, for about a minute. Water and staffs drive them off: 0.7 seconds of a sprayer's jet, or one gust of a staff for all in front of you; smaller tools do nothing. If you own one, each of them circles you once before it leaves. Driving some off earns honey cake from the town, 25% more magic for 1 minute (one) to 3 minutes (all), and a dropped hen runs home (`tests/scare_test.gd`). The first comes about 3 minutes after the first steps, then every 4 to 8 minutes: the more of him is clean, the fewer come and the longer they stay away. Awake, he ends it for good. They never touch magic, moss or progress, and nothing about them is saved. Roofs get boarded up, later mended; the hen is replaced.
 - **Button** (`slice/cat.gd`): Bodkin's silver tabby.
 - **The dragon** (built): the evil wizard's last creature comes as the giant is woken, and he deals with it. See "The dragon and the waking".
 - **The town:** the reason it matters. Seen near his feet.
@@ -185,6 +185,7 @@ No prestige reset, no respawning moss, one currency.
   the last potion. The ring round the aim shows it. A rest or a walk lets it fade.
 - **Thunderclap:** every few seconds of work ends in a clap that clears a ring.
 - **Tenths:** every tenth of a side pays a little.
+- **The Rain Potion** (`make_rain` in `slice/surprise.gd`; 950 magic, opens after 2 clean sides): F throws it up, it rains for 40 seconds and every tool bites twice as hard, and the bottle fills again in 4 minutes. It does not add to a natural rain.
 - **Surprises** (`slice/surprise.gd`): golden moss, a mossling, warm rain,
   a lost hen, a falling star, one every 80 to 130 seconds of work (sooner with
   clover). All good; missing one costs nothing.
