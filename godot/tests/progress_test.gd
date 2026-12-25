@@ -182,11 +182,11 @@ func masteries() -> void:
 				game.hand.parts[part].has = moss[part][0].duplicate()
 				game.hand.parts[part].health = moss[part][1].duplicate()
 			var was: float = game.lifted
-			game.player.camera.look_at_from_position(goal + out * 3.6, goal)
+			game.player.camera.look_at_from_position(goal + out * 6.5, goal)
 			hold(true)
 			await wait(60)
 			hold(false)
-			check(game.lifted == was and "touch" in game._message.text, "%s: from a few steps away it does nothing, and says why" % up.name)
+			check(game.lifted == was and "closer" in game._message.text, "%s: from a few steps away it does nothing, and says why" % up.name)
 	h.stroke = -1.0
 
 ## The hollow between his legs is stone, and the map knows two colours only.

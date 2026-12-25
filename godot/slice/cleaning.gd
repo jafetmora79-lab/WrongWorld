@@ -323,7 +323,7 @@ func _update_stroke(delta: float) -> void:
 ## A brush has to touch him. Say so to whoever holds one up at moss they cannot reach.
 func _too_far() -> void:
 	if game._message_time <= 0.0 and not game.look_at_point(12.0).is_empty():
-		game.say("Too far away. A brush has to touch the moss.", 2.0)
+		game.say("Too far away for a brush. Step closer.", 2.0)
 
 ## Scrubbing: cleans wherever the bristles touch, for as long as you hold.
 func _brush() -> void:
