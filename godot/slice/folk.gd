@@ -86,6 +86,7 @@ var _chase := 0.0                    # a child after you: seconds left
 var _chased := 20.0                  # until the next time
 var _yawed := 0.0                    # how fast they are turning on the spot
 var _was_turned := 0.0
+var acting := {}                     # for "act": {pose, smile, brow, worry, speaking, up}
 var stand_at := Vector3.ZERO         # before their own door (slice/owners.gd)
 var hurry := 1.25                    # how fast they get there
 var _carry: BoneAttachment3D
@@ -212,7 +213,7 @@ func rejoice(after: float) -> void:
 
 ## To bed when it is dark, and out again in the morning.
 func _keep_hours() -> void:
-	if game == null or game.get("day") == null or mood in ["cheer", "watch", "flee", "hide", "cower", "return", "owner"]:
+	if game == null or game.get("day") == null or mood in ["act", "cheer", "watch", "flee", "hide", "cower", "return", "owner"]:
 		return
 	var dark: float = game.day.night
 	if mood == "abed":
@@ -259,7 +260,7 @@ func _process(delta: float) -> void:
 	_greeted -= delta
 	_wave = maxf(_wave - delta, 0.0)
 	_alone_in -= delta
-	var busy := mood in ["cheer", "flee", "hide", "cower", "return", "home", "abed", "owner"]
+	var busy := mood in ["cheer", "flee", "hide", "cower", "return", "home", "abed", "owner", "act"]
 	var you: Vector3 = game.player.global_position - global_position if game != null and game.player != null else Vector3(0, 0, 99)
 	var gone := Vector2(you.x, you.z).length()
 	var near := gone < 5.0 and absf(you.y) < 3.0
@@ -274,7 +275,7 @@ func _process(delta: float) -> void:
 			return
 	elif mood == "play":
 		_play(delta, gone, absf(you.y))
-	elif mood == "owner" and _speed + global_position.distance_to(stand_at) > 0.3:
+	elif mood in ["owner", "act"] and _speed + global_position.distance_to(stand_at) > 0.3:
 		_run_to(stand_at, hurry, delta)
 	if mood == "chat" or _with != null:
 		_converse(delta, off)
@@ -288,7 +289,7 @@ func _process(delta: float) -> void:
 	elif _awe > 0.3 or _glad > 0.0:
 		spot = _his_side()
 	var still := _speed < 0.1 and not mood in ["sit", "cower"]
-	if mood == "watch" or mood == "chat" or mood == "owner" and still or still and (greeting or _with != null or (_awe > 0.3 or _glad > 0.0) and not mood in ["sweep", "hoe"]):
+	if mood == "watch" or mood == "chat" or mood in ["owner", "act"] and still or still and (greeting or _with != null or (_awe > 0.3 or _glad > 0.0) and not mood in ["sweep", "hoe"]):
 		_turn_to(spot, delta)
 	_yawed = lerpf(_yawed, absf(angle_difference(_was_turned, rotation.y)) / maxf(delta, 0.001), 1.0 - exp(-10.0 * delta))
 	_was_turned = rotation.y
@@ -497,6 +498,13 @@ func _pose(spot: Vector3, greeting: bool, delta: float) -> void:
 	match mood:
 		"chat":
 			_talking(t)
+		"act":
+			add(acting.get("pose", {}))
+			smile = acting.get("smile", 0.0)
+			brow = acting.get("brow", 0.0)
+			worry = acting.get("worry", 0.0)
+			speaking = acting.get("speaking", 0.0)
+			up += acting.get("up", Vector3.ZERO)
 		"cheer":
 			var hop := absf(sin(t * 5.0))
 			up.y += hop * 0.13
@@ -659,7 +667,10 @@ func _pose(spot: Vector3, greeting: bool, delta: float) -> void:
 	if mood == "play":
 		add({"Spine": Vector3(8, 0, 0), "ForeR": Vector3(-50, 0, 0), "ForeL": Vector3(-50, 0, 0)})
 		speaking = 0.5
-	if greeting or mood in ["watch", "cheer"] or mood == "chat" and _awe < 0.3:
+	if mood == "act":
+		if acting.has("look"):
+			look(acting.look, 0.9)
+	elif greeting or mood in ["watch", "cheer"] or mood == "chat" and _awe < 0.3:
 		look(spot, 1.0 if greeting else 0.8)
 	lift(up)
 	settle(delta)

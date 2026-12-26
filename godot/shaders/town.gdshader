@@ -4,6 +4,7 @@ render_mode diffuse_lambert_wrap;
 // them, and moss where rain sits and by the ground. Alpha 0 is a lit window.
 
 global uniform float night;
+global uniform vec2 season;       // autumn, snow: only the opening film turns the year (slice/film.gd)
 uniform float growth = 1.0;
 uniform float grain = 1.0;
 uniform float lit = 1.0;          // how brightly the windows shine
@@ -38,6 +39,7 @@ void fragment() {
 	float patches = noise(at * 0.8 + 7.0) * 0.65 + noise(at * 3.3) * 0.35;
 	float moss = smoothstep(0.62, 0.78, patches + max(facing.y, 0.0) * 0.16 + low * 0.22 - (1.0 - smoothstep(0.1, 0.4, facing.y)) * 0.10) * growth;
 	colour = mix(colour, mix(vec3(0.045, 0.09, 0.012), vec3(0.17, 0.24, 0.04), fine), moss * 0.88 * COLOR.a);
+	colour = mix(colour, vec3(0.52, 0.58, 0.70), season.y * smoothstep(0.15, 0.5, facing.y) * (1.0 - own) * COLOR.a);
 	ALBEDO = colour;
 	ROUGHNESS = 0.95;
 	SPECULAR = 0.2;

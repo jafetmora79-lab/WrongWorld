@@ -54,6 +54,11 @@ walker={
 "value": Vector3(0, -100, 0)
 }
 
+season={
+"type": "vec2",
+"value": Vector2(0, 0)
+}
+
 [physics]
 
 common/physics_jitter_fix=0.0

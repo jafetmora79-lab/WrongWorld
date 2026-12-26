@@ -3,6 +3,7 @@ render_mode cull_disabled, specular_disabled, diffuse_lambert_wrap;
 // Grass and flowers. No holes to cut, so it stays cheap however much there is.
 
 global uniform vec3 walker;
+global uniform vec2 season;       // autumn, snow: only the opening film turns the year (slice/film.gd)
 
 void vertex() {
 	vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -22,6 +23,7 @@ void vertex() {
 
 void fragment() {
 	NORMAL = FRONT_FACING ? NORMAL : -NORMAL;
-	ALBEDO = COLOR.rgb;
+	vec3 colour = mix(COLOR.rgb, dot(COLOR.rgb, vec3(0.3, 0.6, 0.1)) * vec3(1.9, 1.25, 0.35), season.x * 0.75);
+	ALBEDO = mix(colour, vec3(0.52, 0.58, 0.70), season.y * 0.88);
 	ROUGHNESS = 1.0;
 }

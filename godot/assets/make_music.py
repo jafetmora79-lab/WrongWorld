@@ -400,8 +400,38 @@ def dragon():
     return p
 
 
+def reveal():
+    """The name of the game: the lullaby's last line, broad, and home. Played once (slice/intro.gd)."""
+    p = Piece(84, 4, 4, 9)
+    horn = p.part(HORN, 88, 60, 80)
+    strings = p.part(STRINGS, 74, 64, 80)
+    choir = p.part(CHOIR, 56, 64, 90)
+    harp = p.part(HARP, 80, 84, 80)
+    glock = p.part(GLOCK, 56, 92, 90)
+    low = p.part(CELLO, 80, 44, 70)
+    drum = p.part(TIMPANI, 70, 64, 80)
+    p.tune(horn, 0, "B4:1 D5:1 F#5:1 E5:1  D5:4", 84, -12)
+    p.tune(glock, 0, "B5:1 D6:1 F#6:1 E6:1  D6:4", 62)
+    for bar, chord in enumerate(["G", "D"]):
+        beats = 2 if bar == 0 else 5
+        for x in SHAPES[chord][1:]:
+            p.play(strings, bar * 4, beats, x, 70)
+            p.play(choir, bar * 4, beats, pitch(x) + 12, 50)
+        p.play(low, bar * 4, beats, SHAPES[chord][0], 76)
+    for x in SHAPES["A"][1:]:
+        p.play(strings, 2, 2, x, 72)
+        p.play(choir, 2, 2, pitch(x) + 12, 52)
+    p.play(low, 2, 2, "A2", 76)
+    for k in range(4):
+        p.play(drum, 3 + k * 0.25, 0.3, "A2", 40 + k * 9)
+    p.play(drum, 4, 2, "D3", 80)
+    for k, x in enumerate(["D3", "A3", "D4", "F#4", "A4", "D5", "F#5", "A5", "D6"]):
+        p.play(harp, 4 + k * 0.14, 3, x, 66)
+    return p
+
+
 # how loud each is on average, in decibels under full: all soft, the raid no louder than the rest
-PIECES = {"title": (title, -23), "day": (day, -25), "night": (night, -26), "raid": (raid, -25), "spell": (spell, -23), "dragon": (dragon, -22)}
+PIECES = {"title": (title, -23), "day": (day, -25), "night": (night, -26), "raid": (raid, -25), "spell": (spell, -23), "dragon": (dragon, -22), "reveal": (reveal, -20)}
 
 
 def render(name):

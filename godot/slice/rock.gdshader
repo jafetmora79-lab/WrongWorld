@@ -14,6 +14,7 @@ uniform float finger_to = 1.0;
 // where he was cleaned a moment ago: a place in the world, and how wet it still is
 uniform vec4 wet[10];
 uniform int wet_count = 0;
+uniform vec4 curse = vec4(0.0);   // the opening film: where it struck, and how far it has crept through the cracks
 
 varying float damp;
 varying vec3 local;
@@ -105,4 +106,12 @@ void fragment() {
 	NORMAL = normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(n, 0.0)).xyz);
 	ROUGHNESS = mix(0.82, 0.40, shine);
 	SPECULAR = mix(0.5, 0.16, shine);
+	if (curse.w > 0.0) {
+		float off = length((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz - curse.xyz) + (noise(local * 0.5) - 0.5) * 9.0;
+		float vein = 1.0 - smoothstep(0.0, 0.045, abs(noise(local * 0.42 + noise(local * 1.1) * 0.7) - 0.5));
+		float thin = 1.0 - smoothstep(0.0, 0.05, abs(noise(local * 1.3 + 5.0) - 0.5));
+		float here = 1.0 - smoothstep(curse.w - 7.0, curse.w, off);
+		float front = here * smoothstep(curse.w - 16.0, curse.w - 3.0, off);
+		EMISSION = vec3(0.50, 0.10, 0.95) * (vein + thin * 0.45) * here * (0.8 + 2.4 * front);
+	}
 }

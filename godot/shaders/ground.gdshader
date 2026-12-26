@@ -1,5 +1,6 @@
 shader_type spatial;
 
+global uniform vec2 season;       // autumn, snow: only the opening film turns the year (slice/film.gd)
 uniform sampler2D shade_map : filter_linear, repeat_disable;
 uniform vec2 map_from;
 uniform vec2 map_size;
@@ -96,6 +97,8 @@ void fragment() {
 	}
 	vec2 uv = (world.xz - map_from) / map_size;
 	float shade = texture(shade_map, uv).r * step(0.0, uv.x) * step(uv.x, 1.0) * step(0.0, uv.y) * step(uv.y, 1.0);
+	colour = mix(colour, dot(colour, vec3(0.3, 0.6, 0.1)) * vec3(1.75, 1.15, 0.38), season.x * 0.6 * (1.0 - bare));
+	colour = mix(colour, vec3(0.52, 0.58, 0.70) * (0.88 + fine * 0.14), season.y * mix(0.96, 0.62, bare));
 	ALBEDO = colour * mix(1.0, 0.45, clamp(shade * 1.3, 0.0, 1.0));
 	ROUGHNESS = 1.0;
 }

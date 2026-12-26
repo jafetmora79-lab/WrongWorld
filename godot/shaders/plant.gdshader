@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode cull_disabled, specular_disabled, diffuse_lambert_wrap;
 
 global uniform vec3 walker;
+global uniform vec2 season;       // autumn, snow: only the opening film turns the year (slice/film.gd)
 
 void vertex() {
 	vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -49,6 +50,13 @@ void fragment() {
 		colour *= mix(0.80, 1.0, smoothstep(0.0, 0.16, gap));          // the rib down the middle of each
 		colour = mix(colour, colour * vec3(1.25, 1.05, 0.6), step(0.86, own) * 0.7);
 		colour = mix(colour, vec3(0.10, 0.06, 0.03), twig * step(gap, 2.0) * step(leaf, gap));
+	}
+	if (season.x + season.y > 0.0) {
+		float light = dot(colour, vec3(0.3, 0.6, 0.1));
+		float leafy = smoothstep(0.0, 0.05, colour.g - max(colour.r, colour.b)) * (UV2.x > 2.5 ? 0.25 : 1.0);
+		vec3 gold = light * mix(vec3(2.6, 0.75, 0.10), vec3(2.3, 1.35, 0.16), fract(COLOR.r * 37.0 + COLOR.g * 91.0));
+		colour = mix(colour, gold, season.x * leafy);
+		colour = mix(colour, vec3(0.52, 0.58, 0.70), season.y * smoothstep(-0.25, 0.55, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y) * 0.9);
 	}
 	ALBEDO = colour;
 	ROUGHNESS = 1.0;

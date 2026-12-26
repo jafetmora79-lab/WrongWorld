@@ -36,6 +36,7 @@ func run() -> void:
 	game.raid.on = false
 	game.surprise.on = false
 	if game.intro != null:
+		game.intro.film.clear()
 		game.intro.queue_free()
 		game.intro = null
 	var h: Node3D = game.cleaning.handling

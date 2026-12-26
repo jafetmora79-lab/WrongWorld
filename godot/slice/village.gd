@@ -19,12 +19,13 @@ const WELLS := [Vector3(46, 0, 70), Vector3(-46, 0, 70)]
 
 var game: Node
 var stage := 0
+var only_show := false            # a picture of the town, for the opening film: it gives nothing
 var ruins: Array = []             # what stands on each plot until it is rebuilt
 
 func setup(owner_game: Node) -> void:
 	game = owner_game
 	for k in STAGES.size():
-		ruins.append(_ruin(k))
+		ruins.append(_ruin(k) if not only_show else Node3D.new())
 
 func bonus(kind: String) -> float:
 	var out := 1.0
@@ -129,7 +130,7 @@ func _build(k: int) -> void:
 			kit.beam(Vector3(0.1, 2.1, 0.12), Vector3(0.1, 1.4, 0.12), 0.03, Color("cbb98f"))
 			kit.turned([Vector2(0.14, 1.1), Vector2(0.19, 1.42), Vector2(0.16, 1.42), Vector2(0, 1.3)], 10, Kit.put(Vector3(0.1, 0, 0.12)), Houses.PALE)
 			Houses.roof(kit, 2.9, 1.9, 2.75, 1.0, Color("3f6d8d"), Houses.PALE, 0.35, 0.05)
-			for well: Vector3 in WELLS:
+			for well: Vector3 in WELLS if not only_show else []:
 				game.add_cauldron(well)
 		2:                                   # the smithy: a shed open to the square
 			for x in [-2.9, 0.0, 2.9]:

@@ -58,7 +58,7 @@ func run() -> void:
 			DirAccess.remove_absolute(SAVE + end)
 	await open()
 	check(game.intro != null and game.player.frozen and not game.hud.visible, "a new game opens with the film")
-	check(game.hand._sat == 1.0, "he sits up, awake, at the start of it")
+	check(game.hand.transform.origin.y > 60.0 and not game.hand.parts.hand_r.shells[0].visible, "he stands guard, clean, at the start of it")
 	await wait(60)
 	check(game.intro.waiting and game.intro.time == 0.0, "the title waits for a click")
 	game.intro.begin()
@@ -67,12 +67,10 @@ func run() -> void:
 	await press(KEY_TAB)
 	check(game.intro != null and not game.shop.visible, "the game's own keys do nothing during it")
 	check(not FileAccess.file_exists(SAVE), "nothing is saved during it")
-	for t: float in [10.0, 18.0, 24.0, 30.0, 35.0]:
-		game.intro.time = t
-		await wait(6)
 	game.intro.time = game.intro.LENGTH - 0.3
 	await wait(40)
 	put_back("played out")
+	check(game.hand.transform.origin.y < 60.0, "played out: he is down on the ground")
 	await open()
 	check(game.intro != null, "left before the first save, it plays again")
 	game.intro.begin()

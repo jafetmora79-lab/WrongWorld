@@ -24,6 +24,7 @@ const MapView := preload("res://slice/map.gd")
 const Hud := preload("res://slice/hud.gd")
 const Look := preload("res://slice/look.gd")
 const Intro := preload("res://slice/intro.gd")
+const Board := preload("res://slice/board.gd")
 const Town := preload("res://slice/town.gd")
 const Thicket := preload("res://slice/thicket.gd")
 const Folk := preload("res://slice/folk.gd")
@@ -180,6 +181,7 @@ var replay := false              # the test build is only showing it: nothing is
 var _eyes: Array = []
 var hud := Hud.new()
 var tutorial := Tutorial.new()
+var board := Board.new()
 var intro: Intro                  # the opening film, while it runs
 var _message: Label = hud.message
 var _end_panel := Label.new()
@@ -225,6 +227,9 @@ func _ready() -> void:
 		keep.append([scenery.town.playground, 3.6])
 	for a in hand.AREAS.size():
 		keep.append([hand.watch_spot(a), 3.0])
+	keep.append([Board.AT, 2.4])
+	keep.append([Board.AT + Basis(Vector3.UP, Board.TURN).z * 2.5, 2.2])
+	scenery.add_child(board)
 	scenery.thicket.setup(scenery, scenery.town, hand, keep)
 	scenery.dress(hand)
 	for a in hand.AREAS.size():
@@ -316,8 +321,14 @@ func _ready() -> void:
 		if titled:
 			intro.begin()
 	grow_village(true)
+	var film := OS.get_environment("FILM")       # straight to the opening film, or a scene of it (slice/intro.gd)
+	if film != "":
+		if intro == null:
+			play_intro(true)
+		menu.newcomer = false
+		intro.jump(film)
 	hud.visible = intro == null
-	if titled and not straight_in:
+	if titled and not straight_in and film == "":
 		hud.visible = false
 		_message.text = ""
 		menu.title()
@@ -349,11 +360,12 @@ func took_mouse() -> void:
 	_clicked = false
 	_had_mouse = false
 
-## A new game opens with the story, then the first steps.
-func play_intro() -> void:
+## A new game opens with the story, then the first steps. `again` is only the story.
+func play_intro(again := false) -> void:
 	intro = Intro.new()
 	add_child(intro)
-	intro.over.connect(tutorial.begin)
+	if not again:
+		intro.over.connect(tutorial.begin)
 	intro.setup(self)
 	cleaning.held.visible = false
 	cleaning.arms.visible = false

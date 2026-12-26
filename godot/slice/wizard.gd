@@ -28,6 +28,7 @@ const WAVE := {"ArmR": Vector3(-12, 0, -122), "ForeR": Vector3(0, 0, -30), "Hand
 var tint := Color("b6ff8a")      # of his magic; set it before he is added
 var look := LOOK                 # who he is; set it before he is added
 var size := Vector3.ONE * SIZE
+var acting := {}                  # for the opening film: {pose, smile, brow, worry, speaking}, and he stands still
 var watch := Vector3.INF          # what he turns to face, usually you
 var _step := 0.0
 var _walking := 0.0               # how much of him is walking, 0..1
@@ -179,7 +180,7 @@ func going_to() -> Vector3:
 	return position if _way.is_empty() else _way[-1]
 
 func busy() -> bool:
-	return _spell >= 0.0 or _talk > 0.0
+	return _spell >= 0.0 or _talk > 0.0 or not acting.is_empty()
 
 func hand_at(i: int) -> Vector3:
 	return _body.at("HandL" if i == 0 else "HandR")
@@ -261,7 +262,7 @@ func _face(delta: float, near: bool) -> void:
 		to = _way[0] - position
 	elif _walking > 0.2 and _stroll_to.distance_to(_stroll) > 0.05:
 		to = _stroll_to - _stroll
-	elif near or _talk > 0.0:
+	elif near or _talk > 0.0 or not acting.is_empty():
 		to = watch - global_position - _stroll
 	to.y = 0.0
 	if to.length() > 0.05:
@@ -278,6 +279,13 @@ func _pose(delta: float) -> void:
 	if _spell >= 0.0:
 		quick = 9.0
 		_pose_spell(t)
+	elif not acting.is_empty():
+		_body.add(acting.get("pose", {}))
+		_body.smile = acting.get("smile", 0.0)
+		_body.brow = acting.get("brow", 0.0)
+		_body.worry = acting.get("worry", 0.0)
+		_body.speaking = acting.get("speaking", 0.0)
+		_body.tired = acting.get("tired", 0.0)
 	elif _talk > 0.0:
 		_gesture_in -= delta
 		if _gesture_in <= 0.0:
@@ -307,7 +315,7 @@ func _pose(delta: float) -> void:
 	elif _walking < 0.1:                        # one hand strokes the beard now and then
 		var f := smoothstep(0.55, 0.8, sin(t * 0.37))
 		_body.add({"ArmR": Vector3(-34, 0, 4), "ForeR": Vector3(-88 + sin(t * 2.4) * 9.0, 40, 0), "ArmL": Vector3(-14, 0, -12), "ForeL": Vector3(-60, -56, 0)}, f)
-	if _spell < 0.0 and watch != Vector3.INF and (_met or _talk > 0.0) and _walking < 0.5:
+	if _spell < 0.0 and watch != Vector3.INF and (_met or _talk > 0.0) and _walking < 0.5 and acting.is_empty():
 		_body.look(watch + Vector3(0, 1.6, 0), 0.8)
 	_body.settle(delta, quick)
 

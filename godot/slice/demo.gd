@@ -21,11 +21,12 @@ extends Node
 ## X  the next surprise: golden moss, mossling, rain, hen, star
 ## Z  the next lost thing
 ## =  the next house clean, Osric's cottage first; from the sixth on, all the rest (B: the broom)
+## F9 the opening film again, over whatever you are doing; 1 to 7 jump to a scene of it
 ## H  show or hide this list
 
 const Upgrades := preload("res://slice/upgrades.gd")
 
-const HELP := "TEST BUILD (its own save): everything is yours but the runes\nMouse wheel  change tool     T  quick potions on / off\nP  pixies, one upgrade at a time\n0  fill your bag, then E at a cauldron     Y  all the moss back\nG  +5000 magic     U  all upgrades\nK  finish this area's moss     L  its secrets\nJ  skip to the other guardian     H  hide this\nX  a surprise, each in turn     Z  go to a lost thing\nR  gargoyle raid now     F  your rain potion     N  later in the day\nV  visit Bodkin's shop\n-  Bodkin's spell     O  the dragon\n=  a clean house (6 times: all, and the broom)\nI  new game with the opening (your save is kept)"
+const HELP := "TEST BUILD (its own save): everything is yours but the runes\nMouse wheel  change tool     T  quick potions on / off\nP  pixies, one upgrade at a time\n0  fill your bag, then E at a cauldron     Y  all the moss back\nG  +5000 magic     U  all upgrades\nK  finish this area's moss     L  its secrets\nJ  skip to the other guardian     H  hide this\nX  a surprise, each in turn     Z  go to a lost thing\nR  gargoyle raid now     F  your rain potion     N  later in the day\nV  visit Bodkin's shop\n-  Bodkin's spell     O  the dragon\n=  a clean house (6 times: all, and the broom)\nI  new game with the opening (your save is kept)\nF9  the opening film (1 to 7: its scenes)"
 
 var game: Node
 var _label := Label.new()
@@ -107,6 +108,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_O: dragon()
 		KEY_V: visit()
 		KEY_H: _label.visible = not _label.visible
+		KEY_F9:
+			if not game.engaged():
+				game.play_intro(true)
+				game.intro.begin()
 
 const PIXIE_STEPS := ["pixie1", "mitts1", "wings1", "pixies", "mitts2", "bright", "swarm", "mitts3", "greater"]
 

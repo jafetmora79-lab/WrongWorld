@@ -4,6 +4,7 @@ shader_type spatial;
 render_mode cull_back, diffuse_lambert_wrap, specular_disabled;
 
 global uniform float night;
+global uniform vec2 season;       // autumn, snow: only the opening film turns the year (slice/film.gd)
 uniform sampler2D mask : filter_nearest, repeat_disable;
 uniform float layer = 0.0;
 uniform float piled = 1.0;    // how thick it lies: thinner on a house than on him
@@ -173,5 +174,10 @@ void fragment() {
 		float vein = 1.0 - smoothstep(0.02, 0.07, abs(noise(local * 1.6 + noise(local * 2.5)) - 0.5));
 		ALBEDO = mix(ALBEDO, vec3(0.05, 0.008, 0.012) * (0.6 + fine), curse_root);
 		EMISSION = mix(EMISSION, vec3(0.75, 0.03, 0.05) * vein * (0.2 + layer), curse_root);
+	}
+	if (season.y > 0.0) {
+		float snow = season.y * smoothstep(0.15, 0.6, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y) * (0.45 + 0.55 * layer);
+		ALBEDO = mix(ALBEDO, vec3(0.52, 0.58, 0.70), snow * 0.85);
+		EMISSION *= 1.0 - snow * 0.7;
 	}
 }

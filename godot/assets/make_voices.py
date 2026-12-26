@@ -270,6 +270,7 @@ def sponge():
         keep("sponge%d" % n, x, 0.036, 2600)
 
 
-OUT.mkdir(exist_ok=True)
-for make in (brushes, rotary, scrapers, hands, suction, water, staffs, sponge):
-    make()
+if __name__ == "__main__":
+    OUT.mkdir(exist_ok=True)
+    for make in (brushes, rotary, scrapers, hands, suction, water, staffs, sponge):
+        make()
