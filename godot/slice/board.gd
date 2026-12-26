@@ -19,8 +19,11 @@ func _ready() -> void:
 	rotation.y = TURN
 	var kit := Kit.new(77)
 	for x in [-1.36, 1.36]:
-		kit.beam(Vector3(x, -0.3, -0.05), Vector3(x, 2.62, -0.05), 0.15, Houses.WOOD)
-		kit.beam(Vector3(x, 0.0, -0.5), Vector3(x, 1.0, -0.05), 0.10, Houses.WOOD.darkened(0.15))
+		kit.beam(Vector3(x, -0.3, -0.11), Vector3(x, 2.62, -0.11), 0.15, Houses.WOOD)
+		kit.beam(Vector3(x, 0.0, -0.5), Vector3(x, 1.0, -0.11), 0.10, Houses.WOOD.darkened(0.15))
+	kit.box(Vector3(2.60, 1.58, 0.02), Kit.put(Vector3(0, 1.535, -0.031)), Houses.WOOD.darkened(0.45))      # no daylight between the boards
+	for n in 6:                              # and boards on the back of it, for whoever comes from the giant
+		kit.box(Vector3(0.425, 1.56, 0.024), Kit.put(Vector3(-1.075 + n * 0.43, 1.535, -0.054)), kit.vary(Houses.PALE, 0.12))
 	for n in 7:
 		kit.box(Vector3(2.72, 0.215, 0.05), Kit.put(Vector3(0, 0.86 + n * 0.225, 0.0), Vector3(0, 0, 0.004 * (n % 3 - 1))), kit.vary(Houses.PALE, 0.16))
 	kit.box(Vector3(2.9, 0.10, 0.11), Kit.put(Vector3(0, 0.72, 0.01)), Houses.WOOD)
@@ -31,7 +34,7 @@ func _ready() -> void:
 	var leafy := Kit.new(78)
 	for x in [-1.5, 1.45]:
 		leafy.fern(Vector3(x, 0, 0.12), 0.45, 7, Color(0.17, 0.31, 0.06))
-	for pair: Array in [[kit, Kit.material(0.35)], [leafy, Kit.leaves()]]:
+	for pair: Array in [[kit, Kit.material(0.0)], [leafy, Kit.leaves()]]:
 		var node := MeshInstance3D.new()
 		node.mesh = pair[0].mesh(pair[1])
 		node.visibility_range_end = 130.0

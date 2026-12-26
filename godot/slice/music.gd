@@ -2,7 +2,8 @@ extends Node
 ## Plays the right piece for the moment and slides from one to the next. There is
 ## always music: as a piece nears its end the next one is already coming in.
 
-const PIECES := ["title", "day", "night", "raid", "spell", "dragon", "reveal"]
+const PIECES := ["title", "day", "night", "raid", "spell", "dragon", "reveal", "scheme", "curse", "years"]
+const ONCE := ["reveal", "scheme", "curse", "years"]      # the opening film's: they begin on the dot and end by themselves
 const SLIDE := 3.0               # seconds from one piece to the next
 
 var game: Node
@@ -18,7 +19,7 @@ func setup(owner_game: Node) -> void:
 	process_mode = PROCESS_MODE_ALWAYS
 	for one: String in PIECES:
 		_streams[one] = load("res://assets/music/%s.ogg" % one)
-		_streams[one].loop = one != "reveal"
+		_streams[one].loop = not one in ONCE
 	for n in 2:
 		var player := AudioStreamPlayer.new()
 		player.bus = "Music"
@@ -49,7 +50,7 @@ func _process(delta: float) -> void:
 		var player: AudioStreamPlayer = voice.player
 		if not player.playing:
 			continue
-		voice.loud = move_toward(voice.loud, voice.to, delta / SLIDE)
+		voice.loud = move_toward(voice.loud, voice.to, delta / (0.7 if playing in ONCE else SLIDE))
 		player.volume_db = linear_to_db(maxf(sin(voice.loud * PI / 2.0) * under, 0.0001))
 		voice.left -= delta
 		if voice.to > 0.0 and voice.left < SLIDE and piece in ["day", "night"]:
@@ -69,8 +70,8 @@ func _start(what: String) -> void:
 	if what == "":                               # silence, in the opening film
 		return
 	free.player.stream = _streams[what]
-	free.loud = 0.0
+	free.loud = 0.9 if what in ONCE else 0.0
 	free.to = 1.0
 	free.left = _streams[what].get_length()
-	free.player.volume_db = -80.0
+	free.player.volume_db = linear_to_db(under) if what in ONCE else -80.0
 	free.player.play()

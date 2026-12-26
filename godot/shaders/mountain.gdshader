@@ -42,7 +42,9 @@ void fragment() {
 	vec2 cell = fract(tree) - vec2(0.5, 0.0);
 	float tip = step(abs(cell.x), (1.0 - cell.y) * 0.62);
 	vec3 woods = mix(vec3(0.020, 0.050, 0.024), vec3(0.055, 0.115, 0.045), tip * (0.35 + 0.65 * cell.y)) * (0.75 + 0.5 * hash(floor(tree)));
-	float line = 27.0 + broad * 24.0 + (hash(vec2(floor(tree.x), 2.0)) - 0.5) * 7.0;
+	float near = 1.0 - smoothstep(60.0, 130.0, length(VERTEX));      // painted tops are for far off
+	woods = mix(woods, vec3(0.030, 0.062, 0.028) * (0.6 + fine + 0.4 * mid), near);
+	float line = 27.0 + broad * 24.0 + mix(hash(vec2(floor(tree.x), 2.0)) - 0.5, fine - 0.5, near) * 7.0;
 	colour = mix(colour, woods, (1.0 - smoothstep(line, line + 3.0, world.y)) * smoothstep(0.30, 0.45, flatness));
 	// snow
 	float lies = smoothstep(0.46, 0.60, flatness + (world.y - 88.0) * 0.0042) * smoothstep(58.0, 80.0, world.y + broad * 20.0 - 6.0);

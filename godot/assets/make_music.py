@@ -430,8 +430,150 @@ def reveal():
     return p
 
 
+# The opening film's own: one beat is one second, so a time here is a time in the scene
+# (slice/tale.gd). Played once each, and silent at the end.
+BASSOON, TROMBONE = 70, 57
+
+
+def scheme():
+    """The man with the map: on tiptoe, very pleased with himself. At 9 he sees the giant."""
+    p = Piece(60, 17, 1, 31)
+    pizz = p.part(PIZZ, 92, 50, 50)
+    bassoon = p.part(BASSOON, 88, 74, 60)
+    clarinet = p.part(CLARINET, 62, 40, 70)
+    shiver = p.part(TREMOLO, 60, 64, 80)
+    strings = p.part(SLOW, 92, 64, 90)
+    horn = p.part(HORN, 84, 72, 90)
+    low = p.part(CELLO, 84, 46, 70)
+    drum = p.part(TIMPANI, 72, 60, 80)
+    steps = [("D3", "F4", "A3"), ("C#3", "E4", "A3"), ("D3", "F4", "A3"), ("G2", "D4", "Bb3"), ("Bb2", "F4", "D4"), ("A2", "E4", "C#4")]
+    for n, (a, b, c) in enumerate(steps):                # creeping, a step and a half to the second
+        at = n * 1.4
+        p.play(pizz, at, 0.4, a, 74, 0.005)
+        p.play(pizz, at + 0.35, 0.3, b, 48, 0.005)
+        p.play(pizz, at + 0.70, 0.4, pitch(a) + (7 if n % 2 else 12), 60, 0.005)
+        p.play(pizz, at + 1.05, 0.3, c, 48, 0.005)
+    # the lullaby, with a sneer
+    for at, long, note, loud in ((1.4, 0.32, "A2", 66), (1.75, 0.32, "D3", 70), (2.1, 0.32, "E3", 70), (2.45, 0.62, "F3", 78), (3.15, 0.3, "E3", 68), (3.5, 0.3, "D3", 70),
+                                 (4.2, 0.32, "Bb2", 68), (4.55, 0.32, "D3", 72), (4.9, 0.62, "G3", 80), (5.6, 0.32, "F3", 74), (5.95, 0.32, "E3", 70), (6.3, 0.62, "D3", 74), (7.0, 0.32, "C#3", 74), (7.35, 0.32, "E3", 78), (7.7, 0.32, "G3", 82), (8.05, 0.6, "Bb3", 88)):
+        p.play(bassoon, at, long, note, loud, 0.005)
+    for at in (3.85, 6.65):                              # a snigger
+        for k, note in enumerate(("A4", "G#4", "A4", "F4")):
+            p.play(clarinet, at + k * 0.11, 0.09, note, 62, 0.003)
+    for note, loud in (("E4", 44), ("G4", 46), ("C#5", 48)):       # his tower goes up
+        p.play(shiver, 7.0, 0.8, note, loud, 0.01)
+        p.play(shiver, 7.8, 0.95, pitch(note) + 3, loud + 14, 0.01)
+    # and there he sits, in the evening sun
+    for note in ("D2", "A2", "D3", "F#3", "A3", "D4"):
+        p.play(strings, 9.0, 2.5, note, 78, 0.02)
+    p.play(low, 9.0, 2.5, "D2", 84)
+    p.play(drum, 9.0, 1.5, "D2", 74, 0.004)
+    p.play(horn, 9.15, 0.75, "A3", 76)
+    p.play(horn, 9.9, 1.5, "D4", 82)
+    # oh.
+    p.play(bassoon, 12.0, 0.34, "Bb2", 74, 0.005)
+    p.play(bassoon, 12.4, 0.34, "A2", 68, 0.005)
+    p.play(bassoon, 12.8, 0.7, "D2", 72, 0.005)
+    p.play(pizz, 12.8, 0.5, "D2", 74, 0.005)
+    return p
+
+
+def curse():
+    """Hushed night; dark gathering from 2.6; it strikes at 5.4; then he fights sleep, and
+    the lullaby goes slower and slower until his hand falls at 12.4."""
+    p = Piece(60, 20, 1, 37)
+    box = p.part(CELESTA, 78, 80, 110)
+    strings = p.part(SLOW, 90, 64, 100)
+    shiver = p.part(TREMOLO, 78, 64, 80)
+    choir = p.part(CHOIR, 90, 64, 110)
+    low = p.part(CELLO, 92, 50, 80)
+    brass = p.part(TROMBONE, 74, 72, 90)
+    drum = p.part(TIMPANI, 88, 60, 80)
+    oboe = p.part(OBOE, 76, 76, 100)
+    harp = p.part(HARP, 80, 40, 90)
+    for note in ("D3", "A3"):
+        p.play(strings, 0.0, 3.4, note, 50, 0.02)
+    for at, note in ((0.3, "A5"), (0.8, "D6"), (1.3, "E6"), (1.8, "F6")):
+        p.play(box, at, 1.6, note, 52)
+    # something is gathering
+    for n, (a, b, c) in enumerate((("D4", "F4", "G#4"), ("Eb4", "G4", "A4"), ("F4", "G#4", "B4"), ("F#4", "A4", "C5"))):
+        for x in (a, b, c):
+            p.play(shiver, 2.6 + n * 0.7, 0.75, x, 40 + n * 15, 0.01)
+        p.play(low, 2.6 + n * 0.7, 0.72, ("D2", "D2", "C#2", "C2")[n], 56 + n * 12)
+    for k in range(20):
+        p.play(drum, 3.2 + k * 0.11, 0.2, "D2", 26 + k * 3, 0.004)
+    # it strikes
+    p.play(drum, 5.4, 2, "D2", 104, 0.003)
+    for x in ("D2", "A2", "D3", "F3"):
+        p.play(brass, 5.4, 1.9, x, 88, 0.008)
+    for x in ("D4", "F4", "A4", "D5"):
+        p.play(choir, 5.4, 2.3, x, 78, 0.01)
+    for k in range(4):                                   # and creeps through him
+        p.play(low, 5.4 + k * 0.55, 0.5, ("D2", "Eb2", "D2", "C#2")[k], 86 - k * 4)
+        for j, x in enumerate(("D5", "C#5", "A4", "G#4")):
+            p.play(harp, 5.65 + k * 0.55 + j * 0.13, 0.8, pitch(x) - k, 58 - k * 3)
+    # he will not sleep. He will not
+    for at, long, chord, loud in ((7.6, 1.6, ("G2", "D3", "Bb3", "D4"), 66), (9.2, 1.6, ("Bb2", "F3", "Bb3", "D4"), 60), (10.8, 1.7, ("A2", "E3", "A3", "C#4"), 52)):
+        for x in chord:
+            p.play(strings, at, long + 0.1, x, loud, 0.02)
+        p.play(choir, at, long, pitch(chord[2]) + 12, loud - 14, 0.02)
+    for at, long, note, loud in ((7.7, 0.5, "A4", 72), (8.2, 0.5, "D5", 76), (8.7, 0.6, "E5", 76), (9.3, 1.1, "F5", 80), (10.4, 0.6, "E5", 70), (11.0, 0.8, "D5", 62), (11.8, 1.0, "C#5", 52)):
+        p.play(oboe, at, long, note, loud, 0.008)
+    for at, loud in ((7.6, 66), (8.4, 60), (9.3, 56), (10.4, 48), (11.7, 40)):         # his heart, slower
+        p.play(drum, at, 0.3, "D2", loud, 0.004)
+        p.play(drum, at + 0.2, 0.3, "D2", loud - 14, 0.004)
+    for x in ("D2", "A2", "D3", "F3"):                   # his hand falls, and that is that
+        p.play(strings, 12.5, 1.7, x, 44, 0.02)
+    p.play(box, 13.0, 1.8, "A5", 44)
+    return p
+
+
+def years():
+    """A music box in an empty house, while the seasons go by; gargoyles at 7.4; at 9.6 our own
+    wizard has an idea; at 14 we see how the last volunteer got on."""
+    p = Piece(60, 22, 1, 41)
+    box = p.part(BOX, 92, 72, 100)
+    pad = p.part(PAD, 58, 64, 110)
+    tick = p.part(PIZZ, 66, 40, 60)
+    cello = p.part(CELLO, 78, 50, 90)
+    shiver = p.part(TREMOLO, 72, 64, 80)
+    brass = p.part(TROMBONE, 62, 74, 80)
+    drum = p.part(TIMPANI, 74, 60, 70)
+    clarinet = p.part(CLARINET, 78, 76, 80)
+    harp = p.part(HARP, 78, 44, 90)
+    for n, chord in enumerate((("B2", "F#3", "D4"), ("G2", "D3", "B3"), ("E3", "G3", "B3"), ("F#2", "C#3", "A3"))):
+        for x in chord:
+            p.play(pad, n * 1.85, 1.95, x, 54, 0.02)
+        p.play(cello, n * 1.85, 1.8, pitch(chord[0]) + (12 if n != 2 else 0), 54)
+    for k in range(15):                                  # the days
+        p.play(tick, k * 0.4625 + 0.02, 0.2, "F#4" if k % 2 == 0 else "D4", 40, 0.004)
+    for at, note in ((0.2, "F#5"), (0.66, "B5"), (1.12, "C#6"), (1.85, "D6"), (2.77, "C#6"), (3.24, "B5"), (3.7, "G5"), (4.16, "B5"), (4.62, "E5"), (5.55, "F#5"), (6.2, "A5"), (6.9, "C#5")):
+        p.play(box, at, 1.4, note, 64, 0.008)
+    # somebody else's valley now
+    for x in ("D3", "F3", "G#3", "D4"):
+        p.play(shiver, 7.4, 2.1, x, 62, 0.01)
+    p.play(drum, 7.4, 1.2, "D2", 74, 0.004)
+    p.play(drum, 8.5, 1.0, "D2", 60, 0.004)
+    for at, long, note in ((7.5, 0.5, "D3"), (8.0, 0.45, "F3"), (8.45, 0.95, "E3")):
+        p.play(brass, at, long, note, 70, 0.008)
+    # hm
+    for at, note in ((9.6, "D3"), (9.95, "A3"), (10.3, "D4"), (10.65, "F#4"), (11.0, "G3"), (11.3, "D4"), (11.6, "B4")):
+        p.play(harp, at, 1.6, note, 60)
+    for at, long, note in ((9.9, 0.4, "A4"), (10.3, 0.4, "D5"), (10.7, 0.45, "E5"), (11.15, 0.75, "F#5")):
+        p.play(clarinet, at, long, note, 66, 0.008)
+    for at, note in ((11.95, "A4"), (12.15, "D5"), (12.35, "F#5")):      # hello! HELLO!
+        p.play(clarinet, at, 0.16, note, 74, 0.004)
+    # (he snores)
+    for at, note in ((14.3, "D3"), (14.65, "A3"), (15.0, "F#3"), (15.35, "A2")):
+        p.play(tick, at, 0.4, note, 78, 0.004)
+    p.play(tick, 16.3, 0.5, "D3", 80, 0.004)
+    p.play(tick, 16.3, 0.5, "D4", 70, 0.004)
+    return p
+
+
 # how loud each is on average, in decibels under full: all soft, the raid no louder than the rest
-PIECES = {"title": (title, -23), "day": (day, -25), "night": (night, -26), "raid": (raid, -25), "spell": (spell, -23), "dragon": (dragon, -22), "reveal": (reveal, -20)}
+PIECES = {"title": (title, -23), "day": (day, -25), "night": (night, -26), "raid": (raid, -25), "spell": (spell, -23), "dragon": (dragon, -22), "reveal": (reveal, -22),
+          "scheme": (scheme, -24), "curse": (curse, -22), "years": (years, -25)}
 
 
 def render(name):

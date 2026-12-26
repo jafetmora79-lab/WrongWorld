@@ -14,6 +14,7 @@ const Gargoyle := preload("res://slice/gargoyle.gd")
 const Village := preload("res://slice/village.gd")
 const Paper := preload("res://slice/paper.gd")
 const Town := preload("res://slice/town.gd")
+const Trees := preload("res://slice/trees.gd")
 
 const TALL := 74.9               # from his soles to where he turns, standing
 const RIDGE := Vector3(118, 0, -192)
@@ -39,6 +40,7 @@ var _old_town: Node3D            # the village before the curse
 var _villain: Wizard
 var _pets: Array = []
 var _boots := Node3D.new()
+var _wood := Node3D.new()
 var _map: SubViewport
 var _map_sheet: MeshInstance3D
 var _mark := 0.0                 # how much of his tower is drawn on the map
@@ -152,6 +154,19 @@ func _build_ridge() -> void:
 	rock.mesh = kit.mesh(Kit.material(0.6))
 	rock.position = Vector3(RIDGE.x, 0, RIDGE.z)
 	add_child(rock)
+	var rng := RandomNumberGenerator.new()       # the edge of the wood behind him
+	rng.seed = 14
+	var stands := [[], []]
+	var behind := Vector3(RIDGE.x - 46.0, 0, RIDGE.z + 52.0).normalized()
+	for n in 90:
+		var way := behind.rotated(Vector3.UP, rng.randf_range(-0.95, 0.95))
+		var at := RIDGE + way * lerpf(13.0, 62.0, sqrt(rng.randf()))
+		at.y = game.scenery.upland(at.x, at.z) - 0.6
+		stands[int(n % 4 == 3)].append([Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.8, 1.45)), at), Color(1, 1, 1).darkened(rng.randf() * 0.35)])
+	for kind in 2:
+		var stand: MultiMeshInstance3D = game.scenery._stand(Trees.make(Trees.OAK if kind == 1 else Trees.SPRUCE, 5, 1), stands[kind], RIDGE)
+		stand.reparent(_wood)
+	add_child(_wood)
 	_villain = Wizard.new()
 	_villain.tint = CURSE
 	_villain.look = Wizard.EVIL
@@ -230,7 +245,7 @@ func _draw_map(page: Control) -> void:
 		page.draw_arc(here + Vector2(0, -30), 66.0, -1.2, -1.2 + TAU * clampf((_mark - 0.85) / 0.15, 0.01, 1.0), 40, red, 5.0, true)
 
 func _build_weather() -> void:
-	var stuff := func(colour: Color, size: Vector2) -> QuadMesh:
+	var stuff := func(colour: Color, size: Vector2, sides := 4) -> Mesh:
 		var quad := QuadMesh.new()
 		quad.size = size
 		var mat := StandardMaterial3D.new()
@@ -240,7 +255,20 @@ func _build_weather() -> void:
 		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		quad.material = mat
-		return quad
+		if sides == 4:
+			return quad
+		var tool_ := SurfaceTool.new()           # a flake is round, a leaf runs to a point at both ends
+		tool_.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var rim := func(k: int) -> Vector3:
+			var a := TAU * k / sides
+			return Vector3(cos(a) * size.x, sin(a) * size.y * (1.0 if sides == 6 else absf(sin(a))), 0) * 0.5
+		for k in sides:
+			for v: Vector3 in [Vector3.ZERO, rim.call(k), rim.call(k + 1)]:
+				tool_.set_color(Color.WHITE)
+				tool_.add_vertex(v)
+		var mesh := tool_.commit()
+		mesh.surface_set_material(0, mat)
+		return mesh
 	for kind: String in ["rain", "leaves", "snow", "petals"]:
 		var p := CPUParticles3D.new()
 		p.emitting = false
@@ -258,9 +286,9 @@ func _build_weather() -> void:
 		p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		match kind:
 			"rain": p.mesh = stuff.call(Color(0.80, 0.90, 1.0, 0.42), Vector2(0.018, 1.1))
-			"snow": p.mesh = stuff.call(Color(1, 1, 1, 0.9), Vector2(0.07, 0.07))
-			"leaves": p.mesh = stuff.call(Color.WHITE, Vector2(0.17, 0.12))
-			"petals": p.mesh = stuff.call(Color.WHITE, Vector2(0.10, 0.08))
+			"snow": p.mesh = stuff.call(Color(1, 1, 1, 0.9), Vector2(0.075, 0.075), 6)
+			"leaves": p.mesh = stuff.call(Color.WHITE, Vector2(0.24, 0.13), 10)
+			"petals": p.mesh = stuff.call(Color.WHITE, Vector2(0.13, 0.09), 10)
 		if kind == "rain":
 			p.particle_flag_align_y = true
 		else:
@@ -269,7 +297,7 @@ func _build_weather() -> void:
 			p.angular_velocity_max = 160.0
 			p.scale_amount_min = 0.6
 			p.scale_amount_max = 1.4
-			(p.mesh.material as StandardMaterial3D).billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+			(p.mesh.surface_get_material(0) as StandardMaterial3D).billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 		if kind == "leaves" or kind == "petals":
 			var mix_ := Gradient.new()
 			mix_.set_color(0, Color("d8641e") if kind == "leaves" else Color("ffd3e2"))
@@ -286,7 +314,7 @@ func _rain_down(kind: String) -> void:
 			p.emitting = on
 			p.visible = on
 			if on:
-				p.global_position = camera.global_position - camera.global_basis.z * 15.0 + Vector3(0, 9, 0)
+				p.global_position = camera.global_position - camera.global_basis.z * (15.0 if one == "rain" else 25.0) + Vector3(0, 9, 0)
 				p.restart()
 
 ## Birds that leave the trees when he falls.
@@ -344,7 +372,7 @@ static func flower() -> Node3D:
 	c.use("leaf")
 	c.tube([Vector3(0, -0.20, 0), Vector3(0.012, -0.10, 0), Vector3(0, 0, 0)], [0.005, 0.004, 0.004], 6, Color("5d8a35"))
 	c.blade(Vector3(0.008, -0.13, 0), Vector3(0.8, 0.6, 0), Vector3(-0.6, 0.8, 0), 0.08, 0.03, Color("6a9a3c"))
-	c.flower(Vector3.ZERO, Vector3(0, 1, 0.5).normalized(), 0.13, Color("fff6ea"), 9)
+	c.flower(Vector3.ZERO, Vector3(0, 1, 0.5).normalized(), 0.15, Color("f29ab4"), 7)
 	return c.node()
 
 static func rake() -> Node3D:
@@ -601,6 +629,7 @@ func play_at(n: int, t: float, delta: float) -> void:
 		_grow_back()
 		_cracks(Vector3.ZERO, 0.0)
 		_villain.visible = scene.name in ["map", "curse"]
+		_wood.visible = _villain.visible
 		_map_sheet.visible = scene.name == "map"
 		_villain.acting = {"pose": {}}
 		_sun.directional_shadow_max_distance = _was.far
@@ -713,7 +742,7 @@ func _set_tea() -> void:
 	child.acting = {"pose": GIVE, "smile": 1.0, "brow": 0.4, "look": tip}
 	var bloom := flower()
 	child.grip("HandR").add_child(bloom)
-	bloom.rotation = Vector3(1.4, 0, 0)
+	_told["bloom"] = bloom
 	bloom.position = Vector3(0, -0.12, 0.05)
 	# and a level place on the back of his hand
 	var best := -INF
@@ -736,6 +765,9 @@ func _run_tea(shot: int, f: float, s: float, t: float, _delta: float, _fresh: bo
 	var hand: Node3D = game.hand
 	hand._nod = 0.04 + 0.03 * sin(t * 0.6) - 0.10 * Beat.ease_to(6.0, 7.4, t) + 0.05 * Beat.swell(7.2, 8.6, t)
 	hand._lift = 0.006 + 0.006 * sin(t * 1.1)
+	var hello := Beat.ease_to(0.3, 1.5, t) * (1.0 - Beat.ease_to(2.9, 3.6, t))        # he waves back
+	hand.reach("l", Vector3(-41 + 5.0 * sin(t * 3.4), 74, -24), hello, 0.0)
+	hand._shrug.l = 0.08 * hello
 	hand.curl("hand_r", 0.55 * Beat.swell(4.9, 7.2, t), 0.0, Vector3.UP)
 	hand.sit(1.0)
 	_eyes_open(lerpf(0.95, 0.42, Beat.ease_to(6.5, 7.3, t)) * (1.0 - 0.9 * Beat.swell(7.4, 7.9, t)))
@@ -743,6 +775,11 @@ func _run_tea(shot: int, f: float, s: float, t: float, _delta: float, _fresh: bo
 		0:      # he is simply there, the way a hill is there
 			_view(f, Vector3(58.6, 0.95, -69.4), Vector3(58.2, 1.05, -68.9), Vector3(25, 20, -22), Vector3(24, 23, -21), 72.0)
 		1:      # a flower
+			var bloom: Node3D = _told.bloom
+			var toward: Vector3 = ((camera.global_position - bloom.global_position) * Vector3(1, 0, 1)).normalized()
+			var stalk := (Vector3.UP * 0.82 + toward * 0.57).normalized()
+			var across := Vector3.UP.cross(toward).normalized()
+			bloom.global_basis = Basis(across, stalk, across.cross(stalk)).scaled(Vector3.ONE * 1.35)
 			_view(f, Vector3(_spot.x + 3.3, 1.0, _spot.z - 1.5), Vector3(_spot.x + 2.8, 1.05, _spot.z - 1.4), Vector3(_spot.x + 0.1, 1.0, _spot.z - 0.35), Vector3(_spot.x, 1.1, _spot.z - 0.25), 46.0)
 		2:      # and what he thinks of it
 			var face := _face()
@@ -876,6 +913,7 @@ func _run_curse(shot: int, f: float, s: float, t: float, delta: float, _fresh: b
 		var from: Vector3 = (_villain.hand_at(0) + _villain.hand_at(1)) * 0.5
 		var way := (_chest() - from) * clampf((t - 4.7) / 0.7, 0.01, 1.0)
 		var thick := 0.95 + sin(t * 40.0) * 0.2 + sin(t * 63.0) * 0.1
+		thick *= maxf(1.0 - smoothstep(7.95, 8.4, t), 0.02)
 		_beam.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, way.normalized())).scaled_local(Vector3(thick, way.length(), thick)), from + way * 0.5)
 		_glow.global_position = _chest() + Vector3(0, 4, -9)
 		_glow.light_energy = 5.0 * smoothstep(5.3, 5.7, t) * (0.8 + 0.2 * sin(t * 29.0))
@@ -898,7 +936,10 @@ func _run_curse(shot: int, f: float, s: float, t: float, delta: float, _fresh: b
 	game.quake.update(delta, 0.7 if t > 13.0 and t < 15.0 else 0.0)
 	if _once("landed", t > 15.0):
 		game.quake.land()
-		game.sfx.play("quake", 0.7)
+		var ground: AudioStreamPlayer = game.sfx.play("quake", 0.7)
+		var settle := create_tween()             # the dust settles before the years go by
+		settle.tween_interval(0.9)
+		settle.tween_property(ground, "volume_db", -60.0, 2.4).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 		game.sfx.play("thud", 0.5, 2.0)
 		_shake = 1.0
 		play("flock")

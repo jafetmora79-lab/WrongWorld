@@ -24,7 +24,7 @@ func _ready() -> void:
 			_sounds["%s%d" % [voice, n]] = load("res://assets/voices/%s%s.wav" % [voice, "" if VOICES[voice] == 1 else str(n)])
 
 ## `softer` is in decibels: below 0 for things far away.
-func play(sound: String, pitch := 1.0, softer := 0.0) -> void:
+func play(sound: String, pitch := 1.0, softer := 0.0) -> AudioStreamPlayer:
 	var p := _players[_next]
 	_next = (_next + 1) % _players.size()
 	if sound == "rip":           # never the same handful twice running
@@ -39,3 +39,4 @@ func play(sound: String, pitch := 1.0, softer := 0.0) -> void:
 	p.pitch_scale = pitch * randf_range(0.92, 1.08)
 	p.volume_db = softer
 	p.play()
+	return p

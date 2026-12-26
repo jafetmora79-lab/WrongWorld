@@ -230,12 +230,19 @@ func _blades(colour: Color, count: int, tall: float, width: float, spread: float
 			st.set_normal(Vector3.UP)
 			st.add_vertex(corner[0])
 		if head.a > 0.0 and n % 3 == 0:  # a flower on this stem
-			var s := 0.05
-			for corner in [Vector3(-s, 0, 0), Vector3(0, 0, -s), Vector3(s, 0, 0), Vector3(-s, 0, 0), Vector3(s, 0, 0), Vector3(0, 0, s)]:
-				st.set_color(head)
-				st.set_uv(Vector2(0, 1.0))
-				st.set_normal(Vector3.UP)
-				st.add_vertex(tip + corner)
+			var turn := rng.randf() * TAU
+			for k in 6:                         # five petals, and the yellow heart
+				var out := Vector3(cos(turn + TAU * k / 5.0), 0, sin(turn + TAU * k / 5.0))
+				var across := Vector3(-out.z, 0, out.x)
+				var petal := [Vector3.ZERO, out * 0.036 + across * 0.019 + Vector3(0, 0.012, 0), out * 0.056 + Vector3(0, 0.010, 0),
+					Vector3.ZERO, out * 0.056 + Vector3(0, 0.010, 0), out * 0.036 - across * 0.019 + Vector3(0, 0.012, 0)]
+				if k == 5:
+					petal = [Vector3(0.014, 0.010, 0), Vector3(0, 0.016, 0.014), Vector3(-0.014, 0.010, 0), Vector3(-0.014, 0.010, 0), Vector3(0, 0.016, -0.014), Vector3(0.014, 0.010, 0)]
+				for i in 6:
+					st.set_color(Color(0.62, 0.36, 0.05) if k == 5 else head * (0.72 if i % 3 == 0 else 1.0))
+					st.set_uv(Vector2(0, 1.0))
+					st.set_normal(Vector3.UP)
+					st.add_vertex(tip + petal[i])
 	var mesh := st.commit()
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://shaders/grass.gdshader")
@@ -257,11 +264,15 @@ func _clover() -> ArrayMesh:
 			for c in 5:
 				var d := TAU * c / 5.0
 				var e := TAU * (c + 1) / 5.0
-				for v in [Vector3(cos(d) * 0.03, 0, sin(d) * 0.03), Vector3(0, 0.05, 0), Vector3(cos(e) * 0.03, 0, sin(e) * 0.03)]:
-					st.set_color(Color(0.80, 0.74, 0.76))
+				var rim := Vector3(cos(d), 0, sin(d)) * 0.025 + Vector3(0, 0.018, 0)
+				var next := Vector3(cos(e), 0, sin(e)) * 0.025 + Vector3(0, 0.018, 0)
+				# round like a button: green under, blushing at the rim, white on the crown
+				for v in [[Vector3.ZERO, Color(0.16, 0.26, 0.09)], [rim, Color(0.58, 0.36, 0.42)], [next, Color(0.70, 0.52, 0.55)],
+						[rim, Color(0.58, 0.36, 0.42)], [Vector3(0, 0.036, 0), Color(0.74, 0.70, 0.68)], [next, Color(0.70, 0.52, 0.55)]]:
+					st.set_color(v[1])
 					st.set_uv(Vector2(0, 0.4))
 					st.set_normal(Vector3.UP)
-					st.add_vertex(at + v)
+					st.add_vertex(at + v[0])
 			continue
 		for leaf in 3:
 			var d := a + TAU * leaf / 3.0
@@ -284,9 +295,9 @@ func _meadow(giant: Node3D) -> void:
 	var thin := _blades(Color(0.22, 0.36, 0.08), 8, 0.36, 0.045, 0.8)      # the same patch from far off
 	var clover := _clover()
 	var flowers := [
-		_blades(Color(0.14, 0.28, 0.05), 9, 0.6, 0.025, 0.45, Color(1.0, 0.85, 0.2)),
-		_blades(Color(0.14, 0.28, 0.05), 9, 0.55, 0.025, 0.45, Color(0.95, 0.95, 0.9)),
-		_blades(Color(0.14, 0.28, 0.05), 9, 0.65, 0.025, 0.45, Color(0.9, 0.3, 0.25))]
+		_blades(Color(0.14, 0.28, 0.05), 9, 0.6, 0.025, 0.45, Color(0.86, 0.62, 0.09)),
+		_blades(Color(0.14, 0.28, 0.05), 9, 0.55, 0.025, 0.45, Color(0.80, 0.80, 0.77)),
+		_blades(Color(0.14, 0.28, 0.05), 9, 0.65, 0.025, 0.45, Color(0.76, 0.22, 0.20))]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 12
 	var patch := 16.0

@@ -6,7 +6,8 @@ extends RefCounted
 ## seconds   how long the scene lasts
 ## shots     when each camera shot of it begins, in seconds from the start of the scene
 ## black     seconds of darkness it fades in from; 0 is a straight cut
-## music     [when, piece], pieces as in slice/music.gd; "" is silence
+## music     [when, piece], pieces as in slice/music.gd; "" is silence. scheme, curse and years
+##           are written to the second for their scenes (assets/make_music.py)
 ## air       what is heard all through it: a loop from assets/film and how loud, 0 to 1
 ## lines     [when, how long, words, voice]
 ##
@@ -29,21 +30,21 @@ const SCENES := [
 			[5.9, 2.9, "But most afternoons, he simply stayed for tea.", "tea_2"],
 			[10.2, 2.8, "We gave him the biggest cup we had.", "tea_3"]]},
 	{"name": "map", "seconds": 13.4, "shots": [0.0, 1.7, 3.5, 5.6, 9.0, 11.6], "black": 0.6,
-		"music": [[0.0, "night"]], "air": {"wind": 1.0},
+		"music": [[0.0, "scheme"]], "air": {"wind": 0.8},
 		"lines": [
 			[0.4, 4.4, "Then one day, a wizard came along\nwho wanted the entire valley for himself.", "map_1"],
 			[5.0, 2.6, "He'd even picked the perfect spot for his tower.", "map_2"],
 			[7.7, 1.4, "Right where we lived.", "map_3"],
 			[10.0, 3.0, "There was just one rather large obstacle.", "map_4"]]},
-	{"name": "curse", "seconds": 17.6, "shots": [0.0, 2.8, 5.0, 7.8, 10.2, 12.6], "black": 0.7,
-		"music": [[0.0, "spell"], [13.6, ""]], "air": {"crickets": 0.9, "wind": 0.3},
+	{"name": "curse", "seconds": 17.6, "shots": [0.0, 2.8, 4.7, 7.8, 10.2, 12.6], "black": 0.7,
+		"music": [[0.0, "curse"], [14.6, ""]], "air": {"crickets": 0.9, "wind": 0.3},
 		"lines": [
 			[0.4, 3.3, "Now, defeating a giant made of stone is terribly difficult.", "curse_1"],
 			[3.8, 3.5, "Fortunately for the wizard, putting one to sleep\nwas considerably easier.", "curse_2"],
 			[7.5, 3.9, "With a single curse, he covered our guardian\nin a strange, heavy moss.", "curse_3"],
 			[11.7, 3.4, "And the deeper it grew...\nthe deeper he slept.", "curse_4"]]},
 	{"name": "nap", "seconds": 17.0, "shots": [0.0, 7.4, 9.6, 11.8, 14.0], "black": 0.8,
-		"music": [[1.0, "night"]], "air": {"wind": 0.7},
+		"music": [[0.0, "years"]], "air": {"wind": 0.7},
 		"lines": [
 			[0.4, 2.7, "Days became weeks. Weeks became years.", "nap_1"],
 			[3.3, 5.6, "The wizard took our lands, and little by little,\nwe began to forget what it felt like to be safe.", "nap_2"],
