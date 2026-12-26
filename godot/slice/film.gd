@@ -457,9 +457,9 @@ func _weed(at: Vector3, far: float) -> void:
 			_hidden.append(node)
 
 ## Nobody who merely lives here in front of the camera.
-func _make_way(at: Vector3, far: float) -> void:
+func _make_way(at: Vector3, far: float, all := true) -> void:
 	for one: Node3D in game.scenery.town.folk:
-		if one.visible and one.global_position.distance_to(at) < far:
+		if one.visible and one.global_position.distance_to(at) < far and (all or one.mood != "sweep"):
 			one.visible = false
 			_hidden.append(one)
 
@@ -630,7 +630,7 @@ func _set_guardian() -> void:
 	game.hand.sit(0.0)
 	_stand(0.42)
 	var street: Curve3D = game.scenery.town.street
-	for row: Array in [[2, 88.0, 1.1, 1.0], [6, 101.0, 1.5, -1.0], [9, 94.0, 2.0, 1.0]]:
+	for row: Array in [[2, 81.0, 1.1, 1.0], [6, 101.0, 1.5, -1.0], [9, 94.0, 2.0, 1.0]]:
 		var one := _someone(row[0], street.sample_baked(row[1]), Vector3.ZERO, "walk", "", 2)
 		one.way = street
 		one.along = row[1]
@@ -661,6 +661,8 @@ func _run_guardian(shot: int, f: float, s: float, t: float, _delta: float, fresh
 		0:      # down the street, as if you lived there
 			var street: Curve3D = game.scenery.town.street
 			var at := street.sample_baked(lerpf(71.0, 80.0, f)) + Vector3(0.5, 1.62, 0.3)
+			if fresh:
+				_make_way(street.sample_baked(78.0), 12.0, false)
 			_view(f, at, at, street.sample_baked(95.0) + Vector3(0, 1.9, 0), street.sample_baked(103.0) + Vector3(0, 2.1, 0), 55.0)
 		1:      # they feel it before they see it
 			_make_way(Vector3(30, 0, -110.5), 8.0)
