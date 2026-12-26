@@ -480,8 +480,8 @@ def scheme():
 
 def curse():
     """Hushed night; dark gathering from 2.6; it strikes at 5.4; then he fights sleep, and
-    the lullaby goes slower and slower until his hand falls at 12.4."""
-    p = Piece(60, 20, 1, 37)
+    the lullaby goes slower and slower as he sinks: over at 12.6, down at 17.7."""
+    p = Piece(60, 23, 1, 37)
     box = p.part(CELESTA, 78, 80, 110)
     strings = p.part(SLOW, 90, 64, 100)
     shiver = p.part(TREMOLO, 78, 64, 80)
@@ -519,12 +519,18 @@ def curse():
         p.play(choir, at, long, pitch(chord[2]) + 12, loud - 14, 0.02)
     for at, long, note, loud in ((7.7, 0.5, "A4", 72), (8.2, 0.5, "D5", 76), (8.7, 0.6, "E5", 76), (9.3, 1.1, "F5", 80), (10.4, 0.6, "E5", 70), (11.0, 0.8, "D5", 62), (11.8, 1.0, "C#5", 52)):
         p.play(oboe, at, long, note, loud, 0.008)
-    for at, loud in ((7.6, 66), (8.4, 60), (9.3, 56), (10.4, 48), (11.7, 40)):         # his heart, slower
+    for at, loud in ((7.6, 66), (8.4, 60), (9.3, 56), (10.4, 50), (11.8, 44), (13.4, 38), (15.3, 32)):         # his heart, slower
         p.play(drum, at, 0.3, "D2", loud, 0.004)
         p.play(drum, at + 0.2, 0.3, "D2", loud - 14, 0.004)
-    for x in ("D2", "A2", "D3", "F3"):                   # his hand falls, and that is that
-        p.play(strings, 12.5, 1.7, x, 44, 0.02)
-    p.play(box, 13.0, 1.8, "A5", 44)
+    # and over he goes, a step lower with every bar, and is laid down like a child
+    for at, long, chord, loud in ((12.5, 1.9, ("Bb2", "F3", "Bb3", "D4"), 56), (14.4, 1.8, ("G2", "D3", "G3", "Bb3"), 52), (16.2, 1.6, ("A2", "E3", "G3", "C#4"), 46), (17.7, 3.0, ("D2", "A2", "D3", "F3"), 44)):
+        for x in chord:
+            p.play(strings, at, long + 0.1, x, loud, 0.02)
+        p.play(choir, at, long, pitch(chord[2]) + 12, loud - 12, 0.02)
+    for at, long, note, loud in ((12.9, 0.7, "D5", 58), (13.7, 0.8, "C5", 54), (14.6, 0.8, "Bb4", 52), (15.5, 0.8, "A4", 48), (16.4, 1.2, "G4", 44), (17.8, 1.8, "F4", 40)):
+        p.play(oboe, at, long, note, loud, 0.008)
+    for at, note in ((14.0, "D6"), (15.1, "Bb5"), (16.3, "A5"), (18.0, "D5")):
+        p.play(box, at, 1.8, note, 42)
     return p
 
 

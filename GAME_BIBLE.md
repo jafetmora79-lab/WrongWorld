@@ -254,6 +254,8 @@ plays the opening film, 104 seconds in the real valley with the real giant and p
   `tale.gd`; the key only ever in `ELEVENLABS_API_KEY`, never in the game). Music and air step back while he talks
   (`music.under`, `film.hush`). `takes/` keeps each line as spoken; `fit` paces them again for nothing.
 - **Music**: `scheme`, `curse`, `years` and `reveal` are written to the second for their scenes and never loop.
+- **The curse**: he stands with his heels where they lie when you clean him (`Film._topple`), catches the beam in
+  both palms, and goes over backwards into that very place while the moss closes over him. No cut, no swap.
 - **His size is never changed.** He stands or sits at the size he is played at; the cup is a real cup.
 - Before the curse the town is clean, whole and lit (`Film._before`, `Mossy.show_bare`); both are only a look.
 - **To see it again**: `FILM=1` or `FILM=curse` in the environment, or `F9` in the test build, where 1 to 7

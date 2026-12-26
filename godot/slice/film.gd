@@ -874,57 +874,95 @@ func _run_map(shot: int, f: float, s: float, t: float, _delta: float, _fresh: bo
 func _chest() -> Vector3:
 	return game.hand._upper.body.global_transform * Vector3(0, 21, 20)
 
+## Standing on his heels just where they lie when he is on his back, turned by `yaw`. `down` 0
+## is upright, 1 is flat: he goes over his heels and into the very place where you clean him.
+const HEELS := Vector3(0, 0, -74.9)
+
+func _topple(down: float, yaw: float) -> void:
+	game.hand.transform = _was.place * Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, -PI / 2.0 * (1.0 - down)), HEELS) * Transform3D(Basis.IDENTITY, -HEELS)
+
+## Between his palms, where the curse is caught.
+func _palms() -> Vector3:
+	var out := Vector3.ZERO
+	for label in ["hand_r", "hand_l"]:
+		var part: Dictionary = game.hand.parts[label]
+		if not _told.has(label):
+			var middle := Vector3.ZERO
+			for v: Vector3 in part.vertices:
+				middle += v / part.vertices.size()
+			_told[label] = middle
+		out += part.node.global_transform * (_told[label] as Vector3) * 0.5
+	return out
+
 func _set_curse() -> void:
-	_lie()
 	_moss(0.0)
 	_hour(0.80)
 	_eyes_open(0.9)
-	game.hand.sit(1.0)
+	_sun.directional_shadow_max_distance = maxf(_was.far, 190.0)
+	game.hand.sit(0.0)
+	_topple(0.0, FACING)
 	_villain.watch = _chest()
+	_palms()
 	game.quake.start(["torso", "head", "upperarm_r", "upperarm_l"].map(func(n: String) -> Dictionary: return game.hand.parts[n]))
 	game.quake.update(1.0, 0.0)
+
+const FACING := -0.55              # toward the ridge
+const HIPS_DOWN := 16.0            # when he sits down in the grass
+const BACK_DOWN := 17.7            # and when his back lies in it
 
 func _run_curse(shot: int, f: float, s: float, t: float, delta: float, _fresh: bool) -> void:
 	_hour(0.80)
 	var hand: Node3D = game.hand
-	var down := Beat.fall(12.9, 15.0, t)
-	var grown := 0.62 * Beat.ease_to(6.9, 12.0, t) + 0.379 * Beat.ease_to(12.4, 15.6, t)
-	# he struggles: a start, a slump, a start again
-	var fight := 0.10 * Beat.swell(8.2, 9.6, t) - 0.09 * Beat.ease_to(8.8, 10.6, t)
-	hand._nod = (0.06 + fight) * (1.0 - down)
-	var out := Beat.ease_to(9.9, 11.5, t) * (1.0 - Beat.ease_to(12.5, 13.3, t))
-	var drop := Beat.fall(11.75, 12.5, t)
-	hand.reach("r", Vector3(48, 24, -60).lerp(Vector3(45, 7, -52), drop), out)
-	hand._lean = 0.27 * out
-	hand._sit_to(1.0 - down + 0.02 * Beat.swell(15.0, 15.8, t))
-	_moss(grown)
+	# he throws up both hands, and holds it off, and holds it off
+	var up := Beat.ease_to(3.6, 5.3, t)
+	var pressed := Beat.ease_to(5.4, 10.4, t)                       # it drives his hands back at him
+	var tired := Beat.ease_to(10.0, 13.4, t)                        # and then they are too heavy
+	var rest := Beat.ease_to(14.6, BACK_DOWN, t)
+	var push := (sin(t * 9.0) * 0.5 + sin(t * 14.3) * 0.35) * smoothstep(5.3, 5.8, t) * (1.0 - smoothstep(9.6, 10.8, t))
+	for side in ["r", "l"]:
+		var x := 1.0 if side == "r" else -1.0
+		var high := Vector3(14, 46, 45) if side == "r" else Vector3(-13, 43, 38)
+		var held := high + Vector3(x * 2.0, -9.0, -2.0) * pressed + Vector3(0, push, push * 0.5 * x)
+		var low := Vector3(x * 44.0, 25, 4)
+		hand.reach(side, held.lerp(low, tired), up * (1.0 - rest), 0.0)
+		hand._shrug[side] = 0.0
+	# back a little when it strikes, then reeling, then over
+	var sway := 0.035 * Beat.ease_to(5.35, 6.1, t) - 0.02 * Beat.ease_to(6.4, 9.0, t) + 0.025 * Beat.swell(9.6, 12.4, t)
+	var over := clampf((t - 12.3) / (HIPS_DOWN - 12.3), 0.0, 1.0)
+	over = over * over * (1.9 - 0.9 * over)
+	var laid := Beat.ease_to(HIPS_DOWN - 0.6, BACK_DOWN, t)
+	_topple(lerpf(sway * (1.0 - over), 1.0, over), FACING * (1.0 - Beat.ease_to(10.4, 14.0, t)))
+	hand._nod = -0.10 * Beat.ease_to(10.2, 12.4, t) * (1.0 - laid) + 0.05 * Beat.swell(6.0, 9.6, t)
+	hand._lean = 0.0
+	hand._sit_to(0.42 * Beat.ease_to(12.6, HIPS_DOWN, t) * (1.0 - laid) + 0.012 * Beat.swell(BACK_DOWN, BACK_DOWN + 0.9, t))
+	_moss(0.55 * Beat.ease_to(6.4, 12.4, t) + 0.449 * Beat.ease_to(12.0, 18.4, t))
 	_signs(t > 6.2)
-	_cracks(_chest(), 95.0 * Beat.ease_to(5.3, 12.0, t) if t < 13.4 else 0.0)
+	_cracks(_palms() if t < 10.0 else _chest(), 125.0 * Beat.ease_to(5.3, 12.0, t) if t < 15.5 else 0.0)
 	_env.ambient_light_energy *= 2.0 if shot == 5 else 1.5
-	if _once("shade", t > 14.9):
+	if _once("shade", t > BACK_DOWN - 0.3):
 		game.scenery.ground_material.set_shader_parameter("shade_map", _was.shade)
 	# his eyes go like a candle in a draught
 	var lit := 0.9 - 0.5 * Beat.ease_to(7.4, 9.0, t) + 0.55 * Beat.swell(9.0, 9.7, t)
 	if t > 7.8 and t < 10.4:
 		lit *= 0.55 + 0.45 * signf(sin(t * 23.0) + sin(t * 37.0) * 0.8)
-	_eyes_open(clampf(lit * (1.0 - Beat.ease_to(12.6, 13.6, t)), 0.0, 1.0))
-	if t > 2.4 and t < 8.2:
+	_eyes_open(clampf(lit * (1.0 - Beat.ease_to(12.8, 15.2, t)), 0.0, 1.0))
+	if t > 2.4 and t < 10.0:
 		_villain.evoke(clampf((t - 2.4) / 7.6, 0.0, 0.76), _chest())
-	_beam.visible = t > 4.7 and t < 8.4
+	_beam.visible = t > 4.7 and t < 10.1
 	_glow.light_energy = 0.0
 	if shot == 1:                                # his own magic lights his face
 		_glow.global_position = _villain.global_position + _villain._body.global_basis.z.normalized() * 2.6 + Vector3(0, 1.2, 0)
 		_glow.light_energy = 1.1
 	if _beam.visible:
 		var from: Vector3 = (_villain.hand_at(0) + _villain.hand_at(1)) * 0.5
-		var way := (_chest() - from) * clampf((t - 4.7) / 0.7, 0.01, 1.0)
+		var way := (_palms() - from) * clampf((t - 4.7) / 0.7, 0.01, 1.0)
 		var thick := 0.95 + sin(t * 40.0) * 0.2 + sin(t * 63.0) * 0.1
-		thick *= maxf(1.0 - smoothstep(7.95, 8.4, t), 0.02)
+		thick *= maxf(1.0 - smoothstep(9.5, 10.1, t), 0.02)
 		_beam.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, way.normalized())).scaled_local(Vector3(thick, way.length(), thick)), from + way * 0.5)
-		_glow.global_position = _chest() + Vector3(0, 4, -9)
+		_glow.global_position = _palms() + way.normalized() * -9.0
 		_glow.light_energy = 5.0 * smoothstep(5.3, 5.7, t) * (0.8 + 0.2 * sin(t * 29.0))
-	elif t < 12.0:
-		_glow.light_energy = 2.0 * smoothstep(12.0, 8.4, t)
+	elif t > 10.0 and t < 13.0:
+		_glow.light_energy = 2.0 * smoothstep(13.0, 10.1, t)
 	if _once("gather", t > 2.6):
 		game.sfx.play("rumble", 1.2, -8.0)
 	if _once("curse", t > 4.7):
@@ -934,27 +972,23 @@ func _run_curse(shot: int, f: float, s: float, t: float, delta: float, _fresh: b
 		_shake = 0.5
 	if _once("groan", t > 9.8):
 		game.sfx.play("breath", 0.4, -5.0)
-	if _once("hand", t > 12.4):
-		game.sfx.play("thud", 0.8)
-		_shake = 0.75
-	if _once("going", t > 12.8):
-		game.sfx.play("rumble", 0.5)
-	game.quake.update(delta, 0.7 if t > 13.0 and t < 15.0 else 0.0)
-	if _once("landed", t > 15.0):
+	if _once("going", t > 12.6):
+		game.sfx.play("rumble", 0.5, -4.0)
+	game.quake.update(delta, 0.6 if t > 12.8 and t < BACK_DOWN else 0.0)
+	if _once("sits", t > HIPS_DOWN - 0.1):
+		game.sfx.play("thud", 0.6, -7.0)
+		_shake = 0.55
+	if _once("landed", t > BACK_DOWN - 0.25):
 		game.quake.land()
-		var ground: AudioStreamPlayer = game.sfx.play("quake", 0.7)
-		var settle := create_tween()             # the dust settles before the years go by
-		settle.tween_interval(0.9)
-		settle.tween_property(ground, "volume_db", -60.0, 2.4).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
-		game.sfx.play("thud", 0.5, 2.0)
-		_shake = 1.0
-		play("flock")
-	_fly(Vector3(52, 5, -42), t - 14.95)
+		game.sfx.play("thud", 0.45, -5.0)
+		_shake = 0.7
+		play("flock", 1.0, -4.0)
+	_fly(Vector3(52, 5, -42), t - BACK_DOWN + 0.3)
 	if _once("snore", t > 19.2):
 		play("snore", 1.0, -9.0)
 	match shot:
 		0:      # everybody is in bed
-			_view(f, Vector3(35.4, 1.6, -116.0), Vector3(35.1, 1.9, -114.6), Vector3(7.0, 26, -28), Vector3(7.0, 31, -28), 64.0)
+			_view(f, Vector3(44.0, 1.6, -132.0), Vector3(43.4, 1.9, -130.4), Vector3(8.0, 58, -76), Vector3(8.0, 70, -76), 78.0)
 		1:      # nearly everybody
 			var him := _villain.global_position
 			var ahead: Vector3 = ((_chest() - him) * Vector3(1, 0, 1)).normalized()
@@ -964,19 +998,20 @@ func _run_curse(shot: int, f: float, s: float, t: float, delta: float, _fresh: b
 			var him := _villain.global_position
 			var way: Vector3 = ((_chest() - him) * Vector3(1, 0, 1)).normalized()
 			var side := way.cross(Vector3.UP)
-			_view(f, him - way * 5.6 - side * 2.4 + Vector3(0, 2.6, 0), him - way * 6.4 - side * 2.0 + Vector3(0, 2.9, 0), him + way * 60.0 + Vector3(0, 14, 0), him + way * 60.0 + Vector3(0, 15, 0), 44.0)
+			_view(f, him - way * 5.6 - side * 2.4 + Vector3(0, 2.6, 0), him - way * 6.4 - side * 2.0 + Vector3(0, 2.9, 0), him + way * 60.0 + Vector3(0, 24, 0), him + way * 60.0 + Vector3(0, 25.5, 0), 62.0)
 		3:      # it takes hold
 			var at := _chest()
-			_view(f, at + Vector3(20, -3, -40), at + Vector3(13, 0, -30), at, at + Vector3(0, 8, 0), 52.0)
-		4 when s < 1.5:
+			var out: Vector3 = ((_villain.global_position - at) * Vector3(1, 0, 1)).normalized()
+			var by := out.cross(Vector3.UP)
+			_view(f, at + out * 88.0 + by * 52.0 + Vector3(0, -8, 0), at + out * 76.0 + by * 47.0 + Vector3(0, 2, 0), at + out * 10.0 + Vector3(0, 8, 0), at + out * 8.0 + Vector3(0, 12, 0), 60.0)
+		4:
 			var face := _face()
-			_view(s / 1.5, face + Vector3(17, -8, -40), face + Vector3(15, -7, -36), face + Vector3(0, -3, 0), face + Vector3(0, -3, 0), 46.0)
-		4:      # toward the village, one last time
-			_view((s - 1.5) / 0.9, Vector3(69, 3.0, -80), Vector3(68.4, 2.8, -79.4), Vector3(40, 26, -44), Vector3(43, 12, -48), 66.0)
-		5:
-			camera.fov = 58.0
-			var along := Vector3(2, 32, -4).lerp(Vector3(6, 8, 18), Beat.ease_to(12.85, 15.1, t))      # down with him
-			_view(f, Vector3(104, 24, -66), Vector3(88, 31, -48), along, along, 58.0)
+			var out: Vector3 = ((_villain.global_position - face) * Vector3(1, 0, 1)).normalized()
+			var by := out.cross(Vector3.UP)
+			_view(f, face + out * 62.0 - by * 10.0 + Vector3(0, -22, 0), face + out * 56.0 - by * 14.0 + Vector3(0, -20, 0), face + Vector3(0, -8, 0), face + Vector3(0, -8, 0), 50.0)
+		5:      # and down he goes, slowly, the way hills do things
+			var along := Vector3(0, 72, -66).lerp(Vector3(5, 9, 6), Beat.ease_to(12.6, BACK_DOWN, t))
+			_view(clampf((t - 12.6) / 7.4, 0.0, 1.0), Vector3(158, 40, -96), Vector3(94, 32, -52), along, along, 66.0, 60.0)
 
 # 5. The years.
 
