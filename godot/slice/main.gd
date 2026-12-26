@@ -136,6 +136,8 @@ var music := Music.new()
 var _had_mouse := false
 var with_title := false          # the title, even with another save (for its test)
 static var straight_in := false  # the scene starts again without the title
+static var curtain: CanvasLayer   # the picture shown meanwhile
+var leaving := false
 
 var _clicked := false
 var _tried_capture := false
@@ -332,14 +334,42 @@ func _ready() -> void:
 		hud.visible = false
 		_message.text = ""
 		menu.title()
+	_no_aim()
 	straight_in = false
+	if is_instance_valid(curtain):               # the picture stays until there is something behind it
+		var over: CanvasLayer = curtain
+		curtain = null
+		get_tree().create_timer(0.15).timeout.connect(over.queue_free)
 
 ## The scene from the start: to the title, or straight into the game.
 func reload(into: bool) -> void:
 	straight_in = into
 	get_tree().paused = false
-	if get_tree().current_scene != null:
-		get_tree().reload_current_scene()
+	if get_tree().current_scene == null or leaving:
+		return
+	leaving = true
+	curtain = _curtain()
+	get_tree().root.add_child(curtain)
+	await get_tree().process_frame               # so that it is seen: growing him again takes a moment
+	await get_tree().process_frame
+	get_tree().reload_current_scene()
+
+func _curtain() -> CanvasLayer:
+	var over := CanvasLayer.new()
+	over.layer = 100
+	var picture := TextureRect.new()
+	picture.texture = load("res://assets/hud/loading.png")
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	over.add_child(picture)
+	picture.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var words := Look.outline(Look.words("Growing the moss...", 26, Look.title()), 7)
+	words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	picture.add_child(words)
+	words.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	words.offset_top = -104
+	words.offset_bottom = -64
+	return over
 
 func apply_settings() -> void:
 	if quality.game != null:
@@ -594,11 +624,16 @@ func _watch_mouse(delta: float) -> void:
 			var push := Vector2(signf(from_middle.x), signf(from_middle.y)) * Vector2(smoothstep(0.8, 1.0, absf(from_middle.x)), smoothstep(0.85, 1.0, absf(from_middle.y)))
 			player.turn_by(push * delta * Vector2(1.8, 0.9))
 
+## The dot in the middle, and the ring round it: only while you play.
+func _no_aim() -> void:
+	_cross.visible = false
+	_ring.visible = false
+
 func _process(delta: float) -> void:
 	_watch_mouse(delta)
 	if menu.at_title():
 		hud.visible = false
-		_cross.visible = false
+		_no_aim()
 		cleaning.held.visible = false
 		cleaning.arms.visible = false
 		day.update(delta)
@@ -610,12 +645,12 @@ func _process(delta: float) -> void:
 	_had_mouse = has_mouse
 	if intro != null:
 		hud.visible = false
-		_cross.visible = false
+		_no_aim()
 		intro.update(delta)
 		return
 	if spell != null:
 		hud.visible = false
-		_cross.visible = false
+		_no_aim()
 		cleaning.held.visible = false
 		cleaning.arms.visible = false
 		_clicked = false
@@ -1556,7 +1591,7 @@ func _update_hint(delta: float) -> void:
 
 func save_game() -> bool:
 	_save_in = 20.0
-	if not autosave or menu.newcomer or intro != null or rescue != null or replay:
+	if not autosave or menu.newcomer or menu._gone or intro != null or rescue != null or replay:
 		return false
 	var lying: Array = piles.map(func(p): return [p.at.x, p.at.y, p.at.z, p.count])
 	# mid-turn he counts as already turned

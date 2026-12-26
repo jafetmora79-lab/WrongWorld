@@ -20,6 +20,7 @@ var _middle := CenterContainer.new()
 var _time := 0.0
 var _sure := Callable()
 var _drawn := 0
+var _gone := false               # the game behind the title has been removed: play nothing of it
 
 func setup(owner_game: Node) -> void:
 	game = owner_game
@@ -116,7 +117,7 @@ func quit() -> void:
 	get_tree().quit()
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not visible:
+	if not visible or game.leaving:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.physical_keycode == KEY_ESCAPE:
@@ -129,7 +130,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			focus()
 			_arrows = false
 		elif event.physical_keycode in [KEY_ENTER, KEY_SPACE] and page == "title":
-			play()
+			_main()
 	get_viewport().set_input_as_handled()
 
 func _process(delta: float) -> void:
@@ -192,6 +193,7 @@ func _in_order(node: Node) -> Array:
 		out.append_array(_in_order(one))
 	return out
 
+var _full := false
 var _at := 0                      # which one, when a page is drawn anew
 var _arrows := false
 
@@ -204,12 +206,14 @@ func _add(holder: Control, text: String, what: Callable, size := 25, wide := 310
 	return b
 
 func _title_page() -> void:
-	_add(_side, "Play" if newcomer else "Continue", play, 30)
-	if not newcomer:
-		var about := Look.words(_about(Settings.value("slot")), 17, Look.bold(), Color(Look.INK, 0.8))
+	var last := _latest()
+	_add(_side, "Continue" if last > 0 else "New game", _main, 30)
+	if last > 0:
+		var about := Look.words(_about(last), 17, Look.bold(), Color(Look.INK, 0.8))
 		about.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_side.add_child(about)
-	_add(_side, "Saved games" if not newcomer or _any() else "New game", show_page.bind("games"))
+		_add(_side, "New game", _new_game)
+		_add(_side, "Saved games", show_page.bind("games"))
 	_add(_side, "Deeds", show_page.bind("deeds"))
 	_add(_side, "Settings", show_page.bind("settings"))
 	if not OS.has_feature("web"):
@@ -256,8 +260,37 @@ func _pause_page() -> void:
 		keys.add_child(Look.words(pair[1], 17, null, Look.QUIET))
 	rows.add_child(_centred(keys))
 
-func _any() -> bool:
-	return range(1, 4).any(func(n): return not _saved(n).is_empty())
+## The game Continue goes on with: the one you were in, or else the one played last. 0: there is none.
+func _latest() -> int:
+	var now := int(Settings.value("slot"))
+	if not _saved(now).is_empty():
+		return now
+	var best := 0
+	var when := -1
+	for n in range(1, 4):
+		var at := int(FileAccess.get_modified_time(Settings.path(game.base_path, n)))
+		if not _saved(n).is_empty() and at > when:
+			best = n
+			when = at
+	return best
+
+## The big button, and Enter.
+func _main() -> void:
+	var last := _latest()
+	if last > 0:
+		_choose(last)
+	else:
+		_new_game()
+
+## In the first empty place; it never writes over a game.
+func _new_game() -> void:
+	for n in range(1, 4):
+		if _saved(n).is_empty():
+			_choose(n)
+			return
+	_full = true
+	show_page("games")
+	_full = false
 
 func _saved(slot: int) -> Dictionary:
 	return game.read_save(Settings.path(game.base_path, slot))
@@ -274,10 +307,15 @@ func _about(slot: int) -> String:
 
 func _games_page() -> void:
 	var rows := _panel("Saved games", 620.0)
+	if _full:
+		var words := Look.words("All three places are taken. Remove a game to start a new one.", 19, Look.bold(), Look.GOLD)
+		words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		rows.add_child(words)
+	var last := _latest()
 	for n in range(1, 4):
 		var data := _saved(n)
 		var card := PanelContainer.new()
-		card.add_theme_stylebox_override("panel", Look.plate("board_gold" if n == int(Settings.value("slot")) and not data.is_empty() else "board", 16))
+		card.add_theme_stylebox_override("panel", Look.plate("board_gold" if n == last else "board", 16))
 		var row := Look.row(14)
 		card.add_child(row)
 		var words := Look.column(-1)
@@ -287,12 +325,12 @@ func _games_page() -> void:
 		row.add_child(words)
 		if not data.is_empty():
 			_add(row, "Remove", _ask_remove.bind(n), 17, 104.0).size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		_add(row, "Play" if not data.is_empty() else "New game", _choose.bind(n), 21, 146.0).size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		_add(row, "Continue" if not data.is_empty() else "New game", _choose.bind(n), 21, 146.0).size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		rows.add_child(card)
 	_centred(_add(rows, "Back", show_page.bind(_home), 22, 200.0))
 
 func _choose(slot: int) -> void:
-	if slot == int(Settings.value("slot")):
+	if slot == int(Settings.value("slot")) and not _gone:
 		play()
 		return
 	Settings.choose("slot", slot)
@@ -318,8 +356,8 @@ func remove(slot: int) -> void:
 	for end in ["", ".bak"]:
 		if FileAccess.file_exists(file + end):
 			DirAccess.rename_absolute(file + end, "%s%s.removed-%d" % [file, end, int(Time.get_unix_time_from_system())])
-	if slot == int(Settings.value("slot")):
-		game.reload(false)
+	if slot == int(Settings.value("slot")):      # what lies behind the title is not that game any more
+		_gone = true
 
 func _settings_page() -> void:
 	var rows := _panel("Settings", 660.0)
