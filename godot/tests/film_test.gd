@@ -53,7 +53,7 @@ func run() -> void:
 			game.intro.finish()
 			await wait(4)
 			var home: bool = game.hand.transform.is_equal_approx(_lies) and game.hand._sat == 0.0 and game.scenery.wizard.position.distance_to(wizard) < 0.1
-			var seen: bool = game.village.visible and not game.board.wanted.visible and game.day.held < 0.0 and game.cleaning.arms.visible and game.hud.visible
+			var seen: bool = game.village.visible and not game.mossy.bare and not game.board.wanted.visible and game.day.held < 0.0 and game.cleaning.arms.visible and game.hud.visible
 			var same: bool = absf(game.hand.clean_share(0, 0) - share) < 0.0001 and game.player.camera.current and not game.player.frozen and game.music.under == 1.0
 			check(home and seen and same, "left in %s at %.1f, everything is as it was" % [Tale.SCENES[n].name, t + 0.4])
 	print("RESULT %d failures" % failures)

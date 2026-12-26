@@ -456,6 +456,13 @@ func _weed(at: Vector3, far: float) -> void:
 			node.visible = false
 			_hidden.append(node)
 
+## Nobody who merely lives here in front of the camera.
+func _make_way(at: Vector3, far: float) -> void:
+	for one: Node3D in game.scenery.town.folk:
+		if one.visible and one.global_position.distance_to(at) < far:
+			one.visible = false
+			_hidden.append(one)
+
 func _grow_back() -> void:
 	for node: Variant in _hidden:
 		if is_instance_valid(node):
@@ -508,6 +515,7 @@ func _signs(on: bool) -> void:
 func _before(yes: bool) -> void:
 	_old_town.visible = yes
 	game.village.visible = not yes
+	game.mossy.show_bare(yes)
 	for key: Variant in Kit._mats:
 		if key is Vector2:
 			Kit._mats[key].set_shader_parameter("growth", 0.0 if yes else key.x)
@@ -594,7 +602,7 @@ func play_at(n: int, t: float, delta: float) -> void:
 		_cracks(Vector3.ZERO, 0.0)
 		_villain.visible = scene.name in ["map", "curse"]
 		_map_sheet.visible = scene.name == "map"
-		_villain.acting = {}
+		_villain.acting = {"pose": {}}
 		_sun.directional_shadow_max_distance = _was.far
 		_hands_away()
 		game.board.wanted.visible = false
@@ -628,7 +636,7 @@ func _set_guardian() -> void:
 		one.along = row[1]
 		one.aside = row[2]
 		one.pace = absf(one.pace) * row[3]
-	for row: Array in [[0, Vector3(30.2, 0, -111.6)], [3, Vector3(31.5, 0, -112.2)], [5, Vector3(30.9, 0, -110.9)], [8, Vector3(29.2, 0, -112.3)]]:
+	for row: Array in [[0, Vector3(29.3, 0, -112.5)], [3, Vector3(29.7, 0, -111.3)], [5, Vector3(31.0, 0, -111.2)], [8, Vector3(31.4, 0, -109.9)]]:
 		_someone(row[0], row[1], Vector3(20, 0, -112), "act", "", 3)
 	for n in 4:
 		_pet(Vector3(-128 - n * 7, 92 + (n % 2) * 9, -62 - n * 6), [{"do": "circle", "at": Vector3(-96 - n * 5, 98 + (n % 3) * 5, -48 - n * 6), "wide": 5.0 + n, "time": 99.0, "from": n * 1.6}])
@@ -647,13 +655,17 @@ func _run_guardian(shot: int, f: float, s: float, t: float, _delta: float, fresh
 		for one: Node3D in _cast:
 			if one is Folk and one.mood == "act":
 				one.facing_spot = Vector3(-6, 95, -4)
-				one.acting = {"brow": 0.9, "smile": 0.35, "look": _face(), "pose": {}}
+				var back := {"Head": Vector3(-7, 0, 0), "Chest": Vector3(-6, 0, 0)}      # all the way back
+				one.acting = {"brow": 0.9, "smile": 0.35, "look": _face(), "pose": back}
 	match shot:
 		0:      # down the street, as if you lived there
 			var street: Curve3D = game.scenery.town.street
 			var at := street.sample_baked(lerpf(71.0, 80.0, f)) + Vector3(0.5, 1.62, 0.3)
 			_view(f, at, at, street.sample_baked(95.0) + Vector3(0, 1.9, 0), street.sample_baked(103.0) + Vector3(0, 2.1, 0), 55.0)
 		1:      # they feel it before they see it
+			_make_way(Vector3(30, 0, -110.5), 8.0)
+			for n in 3:                              # nor of those who walked through the first shot
+				_cast[n].visible = false
 			_view(f, Vector3(27.2, 1.15, -107.6), Vector3(27.5, 1.1, -107.9), Vector3(30.6, 1.35, -112.0), Vector3(30.6, 1.5, -112.0), 42.0)
 		2:      # up, and up
 			var s_ := Beat.ease_to(0.05, 0.8, f)
@@ -893,7 +905,7 @@ func _run_curse(shot: int, f: float, s: float, t: float, delta: float, _fresh: b
 		play("snore", 1.0, 1.0)
 	match shot:
 		0:      # everybody is in bed
-			_view(f, Vector3(60.0, 1.7, -71.0), Vector3(59.0, 1.9, -70.0), Vector3(24, 23, -24), Vector3(22, 27, -22), 62.0)
+			_view(f, Vector3(35.4, 1.6, -116.0), Vector3(35.1, 1.9, -114.6), Vector3(7.0, 26, -28), Vector3(7.0, 31, -28), 64.0)
 		1:      # nearly everybody
 			var him := _villain.global_position
 			var ahead: Vector3 = ((_chest() - him) * Vector3(1, 0, 1)).normalized()

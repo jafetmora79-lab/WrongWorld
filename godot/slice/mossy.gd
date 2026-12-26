@@ -40,6 +40,7 @@ var _petals := CPUParticles3D.new()
 var _noise := FastNoiseLite.new()
 var _look_in := 0.0
 var _hour := 0.0
+var bare := false                # the opening film, before there was any moss: only a look
 
 func setup(owner_game: Node) -> void:
 	game = owner_game
@@ -278,10 +279,18 @@ func clothe_all() -> void:
 		if not one.has("coat") and not clean(one.key):
 			_clothe(one)
 
+## The town as it was before the moss (slice/film.gd). Nothing of it is counted or kept.
+func show_bare(yes: bool) -> void:
+	bare = yes
+	for one: Dictionary in homes.values():
+		_shine(one)
+
 ## Its paint: moss seen from afar, bare walls under the coat close to, and light in the
 ## windows of a clean house.
 func _shine(one: Dictionary) -> void:
-	var left := 1.0 - share(one.key)
+	for node: Node3D in one.get("nodes", []):
+		node.visible = not bare
+	var left := 0.0 if bare else 1.0 - share(one.key)
 	one.paint[0].set_shader_parameter("growth", 0.0 if one.has("coat") or left <= 0.0 else 1.2)
 	one.paint[1].set_shader_parameter("growth", 1.7 * left)
 	for mat: ShaderMaterial in one.paint:

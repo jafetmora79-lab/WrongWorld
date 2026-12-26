@@ -162,4 +162,13 @@ Automatic raid test: `godot --headless --path godot --fixed-fps 20 -s res://test
 - [ ] Every tool has a sound of its own, and none tires you after five minutes.
 - [ ] Motors, vacuums and water start, run and stop with your hand; it changes when moss comes off.
 
+## T. The opening film (10 min; test build: F9 plays it, 1 to 7 jump to a scene)
+- [ ] Watch it once without touching anything. Is it ever too slow, or gone before you have read it?
+- [ ] Does he feel enormous in every scene? Does the tea cup joke land? The boots under the moss?
+- [ ] Is the falling asleep sad, and the snore after it funny?
+- [ ] Is "Cleaner wanted" easy to read, and do your empty hands say enough?
+- [ ] Skip it in three different scenes: are the wizard, the shop, the moss and your hands as they should be?
+- [ ] Does the last picture glide into your own eyes without a jump?
+- [ ] Sound: birds, rain, snore, curse and the music at the title. Anything too loud?
+
 For a whole playthrough use the playtest checklist page.

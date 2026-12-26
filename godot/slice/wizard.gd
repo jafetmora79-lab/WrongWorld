@@ -214,6 +214,9 @@ func _process(delta: float) -> void:
 
 ## Left alone he paces a little. He always stays within reach of his spot.
 func _wander(delta: float, near: bool) -> void:
+	if not acting.is_empty():
+		_stroll = Vector3.ZERO       # in the film he is exactly where he was put
+		_stroll_to = Vector3.ZERO
 	_stroll_in -= delta
 	if near or busy():
 		_stroll_to = _stroll         # he stops to attend to you

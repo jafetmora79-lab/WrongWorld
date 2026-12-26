@@ -241,9 +241,24 @@ No prestige reset, no respawning moss, one currency.
 ## Opening and first steps
 
 A new game opens on the title. One click (browsers allow no sound before it)
-plays a 43 second film made with the real valley (`slice/intro.gd`):
-he watches over the town, the evil wizard cuts his signs, moss grows, he falls
-asleep. `Space` skips it and nothing is saved until it is over. Then
+plays the opening film, 99 seconds in the real valley with the real giant and people.
+`Space` skips it at any moment, nothing is saved until it is over, and it ends behind your own eyes.
+
+- **The script** is `slice/tale.gd`: the scenes, when each shot begins, the storyteller's words and
+  when, music and air. Change timings and words there and nowhere else. `slice/film.gd` stages it,
+  `slice/intro.gd` shows words, bars, black and title, and handles skipping.
+- **Scenes**: guardian (the village before the moss; he turns gargoyles back with one hand), tea (a
+  flower, and the biggest cup they had), map (the evil wizard picks a spot for his tower), curse, nap
+  (years pass over him), hero (you, the noticeboard and your empty hands), title.
+- **Voice**: none recorded yet. Put `guardian_1.ogg` and so on in `assets/narration` (the README there
+  lists all 23 lines) and it plays by itself; the music steps back for it.
+- **His size is never changed.** He stands or sits at the size he is played at; the cup is a real cup.
+- Before the curse the town is clean, whole and lit (`Film._before`, `Mossy.show_bare`); both are only a look.
+- **To see it again**: `FILM=1` or `FILM=curse` in the environment, or `F9` in the test build, where 1 to 7
+  jump to a scene. `tests/film_test.gd` plays it all and leaves it in the middle of every shot.
+- The noticeboard (`slice/board.gd`) stands by the road in the game too. "Cleaner wanted" hangs there only in the film: you took it.
+
+Then
 `slice/tutorial.gd` gives ten first steps on a small note under the bag, which folds
 to its title after 14 seconds (`H` opens it and points the way). A step ends when the
 thing is done, `T` skips the rest, and the save remembers the step.
@@ -260,7 +275,7 @@ the moon sponge. Without the sponge a sign cannot be washed.
 - The cauldron is the Meshy model made ready by `assets/prep_cauldron.py`; the brew is made in `slice/brew.gd`.
 
 ## The town, the valley and the tools in hand
-- **Time has passed.** The curse fell a year or two ago. Nobody has mended or cut back anything since: moss on the roofs, ivy on the walls, grass between the cobbles, brambles over a cart someone left.
+- **Time has passed.** The curse fell some years ago. Nobody has mended or cut back anything since: moss on the roofs, ivy on the walls, grass between the cobbles, brambles over a cart someone left.
 - **The road** (`slice/town.gd`) runs from the workshop past the square, down a crooked street of timbered houses and out of the valley, with a lane off it. It is painted into the ground, so grass keeps off it.
 - **The square** (`slice/village.gd`): six ruins until the town's six stages rebuild them as a bakery, well, smithy, market, windmill and hall. New work is clean of moss; that is how you see it is new.
 - **People** (`slice/folk.gd`): fourteen kinds. They walk, stop to look at him, talk in pairs and wave when you come near.
