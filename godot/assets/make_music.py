@@ -529,9 +529,9 @@ def curse():
 
 
 def years():
-    """A music box in an empty house, while the seasons go by; gargoyles at 7.4; at 9.6 our own
-    wizard has an idea; at 14 we see how the last volunteer got on."""
-    p = Piece(60, 22, 1, 41)
+    """A music box in an empty house, while the seasons go by; gargoyles at 7.4; at 9.8 our own
+    wizard has an idea; at 15.6 we see how the last volunteer got on."""
+    p = Piece(60, 24, 1, 41)
     box = p.part(BOX, 92, 72, 100)
     pad = p.part(PAD, 58, 64, 110)
     tick = p.part(PIZZ, 66, 40, 60)
@@ -557,17 +557,17 @@ def years():
     for at, long, note in ((7.5, 0.5, "D3"), (8.0, 0.45, "F3"), (8.45, 0.95, "E3")):
         p.play(brass, at, long, note, 70, 0.008)
     # hm
-    for at, note in ((9.6, "D3"), (9.95, "A3"), (10.3, "D4"), (10.65, "F#4"), (11.0, "G3"), (11.3, "D4"), (11.6, "B4")):
+    for at, note in ((9.9, "D3"), (10.25, "A3"), (10.6, "D4"), (10.95, "F#4"), (11.3, "G3"), (11.6, "D4"), (11.9, "B4")):
         p.play(harp, at, 1.6, note, 60)
-    for at, long, note in ((9.9, 0.4, "A4"), (10.3, 0.4, "D5"), (10.7, 0.45, "E5"), (11.15, 0.75, "F#5")):
+    for at, long, note in ((10.2, 0.4, "A4"), (10.6, 0.4, "D5"), (11, 0.45, "E5"), (11.45, 0.75, "F#5")):
         p.play(clarinet, at, long, note, 66, 0.008)
-    for at, note in ((11.95, "A4"), (12.15, "D5"), (12.35, "F#5")):      # hello! HELLO!
+    for at, note in ((12.25, "A4"), (12.45, "D5"), (12.65, "F#5")):      # hello! HELLO!
         p.play(clarinet, at, 0.16, note, 74, 0.004)
     # (he snores)
-    for at, note in ((14.3, "D3"), (14.65, "A3"), (15.0, "F#3"), (15.35, "A2")):
+    for at, note in ((15.9, "D3"), (16.25, "A3"), (16.6, "F#3"), (16.95, "A2")):
         p.play(tick, at, 0.4, note, 78, 0.004)
-    p.play(tick, 16.3, 0.5, "D3", 80, 0.004)
-    p.play(tick, 16.3, 0.5, "D4", 70, 0.004)
+    p.play(tick, 17.9, 0.5, "D3", 80, 0.004)
+    p.play(tick, 17.9, 0.5, "D4", 70, 0.004)
     return p
 
 

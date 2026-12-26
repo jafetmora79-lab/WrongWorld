@@ -39,6 +39,7 @@ var _cast: Array = []            # who and what is on stage in this scene only
 var _old_town: Node3D            # the village before the curse
 var _villain: Wizard
 var _pets: Array = []
+var hush := 1.0                  # how loud the world is while somebody tells the tale
 var _boots := Node3D.new()
 var _wood := Node3D.new()
 var _map: SubViewport
@@ -457,7 +458,7 @@ func play(sound: String, pitch := 1.0, softer := 0.0) -> void:
 		if not player.playing:
 			player.stream = load("res://assets/film/%s.ogg" % sound)
 			player.pitch_scale = pitch
-			player.volume_db = softer
+			player.volume_db = softer + linear_to_db(lerpf(0.55, 1.0, hush))
 			player.play()
 			return
 
@@ -475,7 +476,7 @@ func _breathe_air(wanted: Dictionary, delta: float) -> void:
 	for kind: String in _air:
 		var one: Dictionary = _air[kind]
 		one.loud = move_toward(one.loud, wanted.get(kind, 0.0), delta * 0.8)
-		one.player.volume_db = linear_to_db(maxf(one.loud, 0.0005))
+		one.player.volume_db = linear_to_db(maxf(one.loud * hush, 0.0005))
 
 ## Nothing growing in front of a small thing.
 func _weed(at: Vector3, far: float) -> void:
@@ -614,6 +615,11 @@ func play_at(n: int, t: float, delta: float) -> void:
 	var scene: Dictionary = Tale.SCENES[n]
 	if n != _scene:
 		_scene = n
+		for player: AudioStreamPlayer in _players:       # nothing of the last scene talks into this one
+			if player.playing:
+				var ebb := create_tween()
+				ebb.tween_property(player, "volume_db", -50.0, 0.7)
+				ebb.tween_callback(player.stop)
 		_shot = -1
 		_told.clear()
 		_empty_stage()
@@ -920,14 +926,14 @@ func _run_curse(shot: int, f: float, s: float, t: float, delta: float, _fresh: b
 	elif t < 12.0:
 		_glow.light_energy = 2.0 * smoothstep(12.0, 8.4, t)
 	if _once("gather", t > 2.6):
-		game.sfx.play("rumble", 1.2, -4.0)
+		game.sfx.play("rumble", 1.2, -8.0)
 	if _once("curse", t > 4.7):
-		play("curse", 1.0, -5.0)
+		play("curse", 1.0, -7.0)
 	if _once("strike", t > 5.4):
-		game.sfx.play("thud", 1.2, -5.0)
+		game.sfx.play("thud", 1.2, -9.0)
 		_shake = 0.5
 	if _once("groan", t > 9.8):
-		game.sfx.play("breath", 0.4)
+		game.sfx.play("breath", 0.4, -5.0)
 	if _once("hand", t > 12.4):
 		game.sfx.play("thud", 0.8)
 		_shake = 0.75
@@ -944,8 +950,8 @@ func _run_curse(shot: int, f: float, s: float, t: float, delta: float, _fresh: b
 		_shake = 1.0
 		play("flock")
 	_fly(Vector3(52, 5, -42), t - 14.95)
-	if _once("snore", t > 16.0):
-		play("snore", 1.0, -3.0)
+	if _once("snore", t > 19.2):
+		play("snore", 1.0, -9.0)
 	match shot:
 		0:      # everybody is in bed
 			_view(f, Vector3(35.4, 1.6, -116.0), Vector3(35.1, 1.9, -114.6), Vector3(7.0, 26, -28), Vector3(7.0, 31, -28), 64.0)
@@ -969,7 +975,8 @@ func _run_curse(shot: int, f: float, s: float, t: float, delta: float, _fresh: b
 			_view((s - 1.5) / 0.9, Vector3(69, 3.0, -80), Vector3(68.4, 2.8, -79.4), Vector3(40, 26, -44), Vector3(43, 12, -48), 66.0)
 		5:
 			camera.fov = 58.0
-			_view(f, Vector3(104, 24, -66), Vector3(92, 30, -52), Vector3(2, 32, -4).lerp(Vector3(6, 8, 18), Beat.ease_to(0.05, 0.5, f)), Vector3(2, 32, -4).lerp(Vector3(6, 8, 18), Beat.ease_to(0.05, 0.5, f)), 58.0)
+			var along := Vector3(2, 32, -4).lerp(Vector3(6, 8, 18), Beat.ease_to(12.85, 15.1, t))      # down with him
+			_view(f, Vector3(104, 24, -66), Vector3(88, 31, -48), along, along, 58.0)
 
 # 5. The years.
 

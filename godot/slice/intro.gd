@@ -35,6 +35,7 @@ func setup(owner_game: Node) -> void:
 	layer = 5
 	_build_screen()
 	_teller.bus = "Sound"
+	_teller.volume_db = 3.0
 	add_child(_teller)
 	game.player.frozen = true
 	add_child(film)
@@ -135,7 +136,8 @@ func _hear(scene: int, t: float, delta: float) -> void:
 			break
 	if Tale.SCENES[scene].name == "title":
 		tune = "reveal"
-	game.music.under = move_toward(game.music.under, 0.4 if _teller.playing else 1.0, delta * 1.5)
+	game.music.under = move_toward(game.music.under, 0.26 if _teller.playing else 1.0, delta * 2.0)
+	film.hush = game.music.under
 
 func _write(scene: int, t: float) -> void:
 	_start.visible = waiting

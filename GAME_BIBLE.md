@@ -241,7 +241,7 @@ No prestige reset, no respawning moss, one currency.
 ## Opening and first steps
 
 A new game opens on the title. One click (browsers allow no sound before it)
-plays the opening film, 99 seconds in the real valley with the real giant and people.
+plays the opening film, 104 seconds in the real valley with the real giant and people.
 `Space` skips it at any moment, nothing is saved until it is over, and it ends behind your own eyes.
 
 - **The script** is `slice/tale.gd`: the scenes, when each shot begins, the storyteller's words and
@@ -250,8 +250,10 @@ plays the opening film, 99 seconds in the real valley with the real giant and pe
 - **Scenes**: guardian (the village before the moss; he turns gargoyles back with one hand), tea (a
   flower, and the biggest cup they had), map (the evil wizard picks a spot for his tower), curse, nap
   (years pass over him), hero (you, the noticeboard and your empty hands), title.
-- **Voice**: none recorded yet. Put `guardian_1.ogg` and so on in `assets/narration` (the README there
-  lists all 23 lines) and it plays by itself; the music steps back for it.
+- **Voice**: 23 lines in `assets/narration`, spoken by ElevenLabs through `assets/make_narration.py` (words from
+  `tale.gd`; the key only ever in `ELEVENLABS_API_KEY`, never in the game). Music and air step back while he talks
+  (`music.under`, `film.hush`). `takes/` keeps each line as spoken; `fit` paces them again for nothing.
+- **Music**: `scheme`, `curse`, `years` and `reveal` are written to the second for their scenes and never loop.
 - **His size is never changed.** He stands or sits at the size he is played at; the cup is a real cup.
 - Before the curse the town is clean, whole and lit (`Film._before`, `Mossy.show_bare`); both are only a look.
 - **To see it again**: `FILM=1` or `FILM=curse` in the environment, or `F9` in the test build, where 1 to 7

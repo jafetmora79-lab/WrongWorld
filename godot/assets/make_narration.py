@@ -3,14 +3,18 @@
     python3 assets/make_narration.py            what would be spoken, and how many characters: costs nothing
     python3 assets/make_narration.py speak      make every line that has no recording yet
     python3 assets/make_narration.py speak tea_1 hero_4     make these again
+    python3 assets/make_narration.py fit        only pace the recordings we have again: costs nothing
+
+What comes back is kept whole in narration/takes; what the game plays is that, a little quicker.
 
 The words come from slice/tale.gd, so the voice always says what is on the screen.
 The key is read from ELEVENLABS_API_KEY, or from .env beside the repository; it is never printed.
 """
-import json, os, re, subprocess, sys, urllib.request
+import json, os, re, subprocess, sys, urllib.error, urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "narration")
+TAKES = os.path.join(OUT, "takes")
 VOICE = os.environ.get("NARRATOR", "L1aJrPa7pLJEyYlh3Ilq")      # chosen by the maker of the game
 MODEL = "eleven_v4"
 
@@ -21,6 +25,10 @@ MANNER = {
     "curse_4": "[softly]", "nap_1": "[softly]", "nap_2": "[wistfully]", "nap_5": "[dryly]",
     "hero_1": "[brightening]", "hero_4": "[amused]", "hero_5": "[warmly]",
 }
+
+# how much quicker than he spoke it (the pitch stays): the longer lines have pictures to keep up with
+PACE = {"curse_1": 1.14, "curse_2": 1.14, "curse_3": 1.14, "nap_1": 1.14, "nap_2": 1.14, "nap_3": 1.12, "nap_4": 1.10, "nap_5": 1.10}
+PACE_ELSE = 1.08
 
 
 def lines():
@@ -54,7 +62,13 @@ def speak(name, words):
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", "-", "-af",
         "silenceremove=start_periods=1:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse,"
         "loudnorm=I=-20:TP=-2:LRA=9", "-ar", "44100", "-ac", "1", "-c:a", "libvorbis", "-q:a", "5",
-        os.path.join(OUT, name + ".ogg")], input=sound, check=True)
+        os.path.join(TAKES, name + ".ogg")], input=sound, check=True)
+    fit(name)
+
+
+def fit(name):
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", os.path.join(TAKES, name + ".ogg"), "-af", "atempo=%g" % PACE.get(name, PACE_ELSE),
+        "-c:a", "libvorbis", "-q:a", "5", os.path.join(OUT, name + ".ogg")], check=True)
 
 
 def seconds(name):
@@ -67,14 +81,16 @@ if __name__ == "__main__":
     chosen = sys.argv[2:]
     cost = 0
     for name, words, long in lines():
-        have = os.path.exists(os.path.join(OUT, name + ".ogg"))
+        have = os.path.exists(os.path.join(TAKES, name + ".ogg"))
         if chosen and name not in chosen:
             continue
+        if have and "fit" in sys.argv[1:2]:
+            fit(name)
         if not have or chosen:
             cost += len(MANNER.get(name, "") + " " + words)
             if doing:
                 speak(name, words)
                 have = True
         took = seconds(name) if have else 0.0
-        print("%-11s %4.1f s on screen  %s  %s" % (name, long, "%4.1f s spoken%s" % (took, "  TOO LONG" if took > long + 0.3 else "") if have else "not recorded", words))
+        print("%-11s %4.1f s on screen  %s  %s" % (name, long, "%4.1f s spoken%s" % (took, "  TOO LONG" if took > long else "") if have else "not recorded", words))
     print("%d characters %s" % (cost, "spoken" if doing else "to speak"))
