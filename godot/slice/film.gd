@@ -453,14 +453,15 @@ func _once(id: String, due: bool) -> bool:
 	return true
 
 ## A sound of the film's own.
-func play(sound: String, pitch := 1.0, softer := 0.0) -> void:
+func play(sound: String, pitch := 1.0, softer := 0.0) -> AudioStreamPlayer:
 	for player: AudioStreamPlayer in _players:
 		if not player.playing:
 			player.stream = load("res://assets/film/%s.ogg" % sound)
 			player.pitch_scale = pitch
 			player.volume_db = softer + linear_to_db(lerpf(0.55, 1.0, hush))
 			player.play()
-			return
+			return player
+	return null
 
 func _breathe_air(wanted: Dictionary, delta: float) -> void:
 	for kind: String in wanted:
@@ -894,6 +895,24 @@ func _palms() -> Vector3:
 		out += part.node.global_transform * (_told[label] as Vector3) * 0.5
 	return out
 
+## A cloud of its own from under these pieces of him, whatever else is still in the air.
+func _dust_under(labels: Array) -> void:
+	var low := PackedVector3Array()
+	for label: String in labels:
+		var part: Dictionary = game.hand.parts[label]
+		var space: Transform3D = part.node.global_transform
+		for i in range(0, part.vertices.size(), 23):
+			var at: Vector3 = space * part.vertices[i]
+			if at.y < 5.0:
+				low.append(Vector3(at.x, maxf(at.y * 0.2, 0.4), at.z))
+	if low.is_empty():
+		return
+	var cloud: CPUParticles3D = game.quake._burst.duplicate()
+	cloud.emission_points = low
+	game.quake.add_child(cloud)
+	cloud.restart()
+	_cast.append(cloud)
+
 func _set_curse() -> void:
 	_moss(0.0)
 	_hour(0.80)
@@ -907,8 +926,8 @@ func _set_curse() -> void:
 	game.quake.update(1.0, 0.0)
 
 const FACING := -0.55              # toward the ridge
-const HIPS_DOWN := 16.0            # when he sits down in the grass
-const BACK_DOWN := 17.7            # and when his back lies in it
+const HIPS_DOWN := 16.8           # when he sits down in the grass
+const BACK_DOWN := 18.5           # and when his back lies in it
 
 func _run_curse(shot: int, f: float, s: float, t: float, delta: float, _fresh: bool) -> void:
 	_hour(0.80)
@@ -972,19 +991,24 @@ func _run_curse(shot: int, f: float, s: float, t: float, delta: float, _fresh: b
 		_shake = 0.5
 	if _once("groan", t > 9.8):
 		game.sfx.play("breath", 0.4, -5.0)
-	if _once("going", t > 12.6):
-		game.sfx.play("rumble", 0.5, -4.0)
+	if _once("going", t > HIPS_DOWN - 3.65):         # it swells all the way to the ground
+		_told["fall"] = play("fall", 1.0, -11.0)
+	if _told.get("fall") != null and t < HIPS_DOWN + 0.3:      # under the teller first, then all of it
+		(_told.fall as AudioStreamPlayer).volume_db = lerpf(-11.0, -3.0, smoothstep(HIPS_DOWN - 0.9, HIPS_DOWN - 0.1, t))
+	if t > 12.6 and t < HIPS_DOWN:
+		_shake = maxf(_shake, 0.75 * over)
 	game.quake.update(delta, 0.6 if t > 12.8 and t < BACK_DOWN else 0.0)
-	if _once("sits", t > HIPS_DOWN - 0.1):
-		game.sfx.play("thud", 0.6, -7.0)
-		_shake = 0.55
+	if _once("sits", t > HIPS_DOWN - 0.05):          # his legs and hips: that is the most of him
+		play("hit", 1.0, 0.0)
+		_shake = 1.7
+		_dust_under(["leg_r", "leg_l", "foot_r", "foot_l"])
 	if _once("landed", t > BACK_DOWN - 0.25):
 		game.quake.land()
-		game.sfx.play("thud", 0.45, -5.0)
-		_shake = 0.7
+		play("hit", 0.84, -1.5)
+		_shake = 1.25
 		play("flock", 1.0, -4.0)
 	_fly(Vector3(52, 5, -42), t - BACK_DOWN + 0.3)
-	if _once("snore", t > 19.2):
+	if _once("snore", t > 19.5):
 		play("snore", 1.0, -9.0)
 	match shot:
 		0:      # everybody is in bed

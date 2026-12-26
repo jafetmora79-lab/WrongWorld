@@ -181,6 +181,41 @@ def curse():
     keep("curse", x, 0.07, 4500)
 
 
+def fall():
+    """A hill going over: stone grinding on stone, louder and louder, for as long as he falls (3.7 s)."""
+    long = 3.9
+    t = clock(long)
+    up = 0.10 * np.clip(t / 2.6, 0, 1) + 0.90 * np.clip((t - 2.5) / 1.1, 0, 1) ** 1.4        # the teller has his last word first
+    n = rng.standard_normal(len(t))
+    grind = band(n, 45, 160) * 1.5 + band(n, 160, 480) * (0.7 + 0.3 * np.sin(TAU * 11 * t + 2 * np.sin(TAU * 1.3 * t)))
+    groan = sum(np.sin(TAU * (hz * t - hz * 0.035 * t * t)) for hz in (62.0, 93.5, 139.0)) * 0.35
+    x = (grind + groan * grind.std()) * (0.16 + 0.84 * up) * np.clip(t / 0.5, 0, 1) * (1 - np.clip((t - 3.62) / 0.28, 0, 1))
+    for k in range(70):                                  # pieces of him cracking off
+        c = clock(0.09)
+        at = 0.3 + 3.2 * rng.uniform(0, 1) ** 0.6
+        lay(x, band(rng.standard_normal(len(c)), 250, 1500) * np.exp(-c * rng.uniform(45, 110)), at, x.std() * rng.uniform(1.0, 4.0) * (0.08 + 0.9 * max(at - 2.4, 0) / 1.1))
+    keep("fall", x, 0.10, 420)
+
+
+def hit():
+    """So many tons of stone meet the ground: a deep blow, the earth rolling, then pebbles."""
+    t = clock(3.6)
+    n = rng.standard_normal(len(t))
+    x = np.sin(TAU * (44 * t + 3.2 * (1 - np.exp(-t * 14)))) * np.exp(-t * 3.4) * 2.2
+    x += np.sin(TAU * (88 * t + 5.0 * (1 - np.exp(-t * 18)))) * np.exp(-t * 5.5) * 1.5
+    x += band(n, 120, 700) / band(n, 120, 700).std() * np.exp(-t * 9) * 0.9
+    roll = band(rng.standard_normal(len(t)), 50, 260)
+    x += roll / roll.std() * np.exp(-t * 1.7) * 0.45 * (0.7 + 0.3 * np.sin(TAU * 7 * t))
+    for k in range(60):
+        c = clock(0.05)
+        at = 0.15 + rng.exponential(0.8)
+        if at < 3.3:
+            lay(x, band(rng.standard_normal(len(c)), 500, 2400) * np.exp(-c * 120), at, rng.uniform(0.15, 0.7) * np.exp(-at * 0.8))
+    keep("hit", x, 0.15, 3000)
+
+
 if __name__ == "__main__":
-    for one in (birds, wind, village, crickets, rain, snore, flock, paper, tea, curse):
+    import sys
+    every = (birds, wind, village, crickets, rain, snore, flock, paper, tea, curse, fall, hit)
+    for one in [e for e in every if not sys.argv[1:] or e.__name__ in sys.argv[1:]]:
         one()
