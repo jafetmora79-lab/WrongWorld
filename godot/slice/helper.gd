@@ -186,7 +186,7 @@ func _work(delta: float) -> void:
 		_dust.emitting = true
 		var near: float = _aim.distance_to(game.player.global_position)
 		if near < 22.0:
-			game.sfx.play("scrub", 1.25, -10.0 - near * 0.8)
+			game.sfx.play("brush_out", 1.2, -4.0 - near * 0.8)
 	_aim = Vector3.INF
 
 ## Points of a house with moss on them that a small person with a broom can get at.

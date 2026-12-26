@@ -36,6 +36,7 @@ var _clap_in := 0.0              # work done toward the next clap
 var _clapping := false
 var _extra := Vector3.ZERO       # the way moss goes that a mastery has just taken
 
+const STAFFS := {"wind_staff": "wind", "ancient_staff": "ancient", "sun_staff": "sun"}      # how they sound
 const FLOW_FULL := 11.0          # seconds of steady work to the top
 const FLOW_GONE := 7.0           # and of rest to the bottom
 const CLAPS := {"burst1": [9.0, 3.2], "burst2": [7.0, 4.0], "burst3": [5.0, 4.8], "burst4": [3.5, 5.6]}      # seconds, metres
@@ -257,7 +258,7 @@ func _finish_reach() -> void:
 	_take(got, hit.position, game.player.camera.global_position - hit.position)
 	arms.filled(clampf(got.area / use.size, 0.35, 1.0) if got.area > 0.0 else 0.0)
 	if got.area > 0.0 and got.kind == 0:
-		game.sfx.play("rip", 1.0 if game.tool == 0 else 0.85)
+		game.sfx.play("rip" if game.tool == 0 else "gloves", 1.0, 3.0 if game.tool == 0 else 0.0)
 
 ## A scraper lays its blade where you aim and draws a strip back toward you.
 func _start_stroke() -> void:
@@ -291,7 +292,8 @@ func _update_stroke(delta: float) -> void:
 		return
 	if not _stroke.has("sounded"):
 		_stroke.sounded = true
-		game.sfx.play("scrape", 1.0 if spec().width < 2.0 else 0.75)
+		# a quicker hand makes a shorter, higher sound
+		game.sfx.play({"scraper": "scraper", "wide_scraper": "wide"}.get(spec().id, "runed"), clampf(pow(spec().cooldown / float(_stroke.long), 0.4), 0.95, 1.3))
 	var t := smoothstep(Handling.PLANT, Handling.LIFT, f)
 	var length: float = spec().length
 	var half: float = spec().width * 0.5
@@ -359,7 +361,6 @@ func _rotary() -> void:
 	var got: Dictionary = game.scrape(at, reach, hit.normal, Callable(), bite())
 	_take(got, hit.position, hit.normal)
 	mastery.worked(hit.position, hit.normal, reach, wait_time(), got)
-	game.sfx.play("whirr", 1.0 if game.tool == 5 else 1.35)
 
 ## A cone of suction: a wider bite the further away it reaches.
 func _vacuum() -> void:
@@ -370,8 +371,6 @@ func _vacuum() -> void:
 	if cooldown > 0.0:
 		return
 	cooldown += wait_time()
-	var empty: bool = handling.fed <= 0.0          # only air: a thinner, quieter note
-	game.sfx.play("vacuum", (1.4 if game.tool == 7 else 1.1) * (1.3 if empty else 1.0), -7.0 if empty else 0.0)
 	var far: float = game.player.camera.global_position.distance_to(hit.position)
 	var radius := clampf(far * tan(deg_to_rad(spec().angle)), spec().radius, 6.0)
 	handling.pull = radius * 0.75
@@ -387,7 +386,6 @@ func _spray() -> void:
 		_touch({"position": foe.global_position, "normal": (camera.global_position - foe.global_position).normalized()})
 		if cooldown <= 0.0:
 			cooldown += wait_time()
-			game.sfx.play("spray", 1.1)
 			game.raid.soak(foe, wait_time())
 		return
 	_touch(hit)
@@ -396,7 +394,6 @@ func _spray() -> void:
 	if cooldown > 0.0 or hit.is_empty():
 		return
 	cooldown += wait_time()
-	game.sfx.play("spray", 1.0 if game.tool == 9 else 0.8)
 	var got: Dictionary = game.scrape(hit.position, spec().radius, hit.normal, Callable(), bite())
 	_take(got, hit.position, hit.position - camera.global_position)
 	mastery.worked(hit.position, hit.normal, spec().radius, wait_time(), got)
@@ -409,6 +406,7 @@ func _wave() -> void:
 	handling.start()
 	_aim_cast()
 	_casting = wait_time() * Handling.LOOSE
+	game.sfx.play(STAFFS[spec().id] + "_call", clampf(0.40 / _casting, 0.9, 1.4))
 
 ## Where the spell will take hold; it follows your aim until you let go.
 func _aim_cast() -> void:
@@ -457,7 +455,7 @@ func _let_go() -> void:
 	game.raid.blast(spec().reach)
 	handling.spell.let_go()
 	mastery.cast(handling.cast_at if handling.cast_at != Vector3.ZERO else last, handling.cast_face)
-	game.sfx.play("wave", 1.0 if spec().id == "wind_staff" else 0.65)
+	game.sfx.play(STAFFS[spec().id] + "_cast")
 
 func _update_waves(delta: float) -> void:
 	for w in _waves.duplicate():
@@ -523,6 +521,9 @@ func _show_moss(amount: float, got: Dictionary, at: Vector3) -> void:
 		if kind == "scraper" and _extra != Vector3.ZERO:      # the strip runs on by itself
 			game.sheets.tear(Sheets.BLAST, 1, got, at, _extra, game.bag_mouth, null, 0.45)
 		game.fly_moss(amount, got, at)
+		if _rip_in <= 0.0 and not _clapping:         # you hear it come away under a brush or a blade too
+			_rip_in = 0.30
+			game.sfx.play("rip", randf_range(0.95, 1.2), -4.0)
 		return
 	var id: String = spec().id
 	var how := Sheets.BLAST

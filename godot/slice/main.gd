@@ -7,6 +7,7 @@ const Giant := preload("res://slice/giant.gd")
 const Player := preload("res://slice/climber.gd")
 const Scenery := preload("res://scripts/scenery.gd")
 const Sfx := preload("res://scripts/sfx.gd")
+const Hum := preload("res://scripts/hum.gd")
 const Upgrades := preload("res://slice/upgrades.gd")
 const Cleaning := preload("res://slice/cleaning.gd")
 const Pixies := preload("res://slice/pixies.gd")
@@ -74,6 +75,7 @@ var hand: Node3D                  # the giant (the name is from the first slice)
 var player: CharacterBody3D
 var scenery: Node3D
 var sfx: Node
+var hum := Hum.new()             # and the ones that run on
 var cleaning := Cleaning.new()
 var pixies := Pixies.new()
 var shop := Shop.new()
@@ -229,6 +231,7 @@ func _ready() -> void:
 		finished.append([false, false])
 	sfx = Sfx.new()
 	add_child(sfx)
+	add_child(hum)
 	player = Player.new()
 	player.position = start
 	var look := Vector3(46, 0, -10) if guardian == 1 else Vector3.ZERO

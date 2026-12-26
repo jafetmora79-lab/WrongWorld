@@ -229,7 +229,7 @@ func update(delta: float) -> void:
 	_sound_in -= delta
 	if rubbing and _sound_in <= 0.0:
 		_sound_in = clampf(0.26 - _pace * 0.02, 0.13, 0.26)
-		game.sfx.play("scrub", randf_range(0.85, 1.1) + minf(_pace * 0.02, 0.15))
+		game.sfx.play("sponge", 0.95 + minf(_pace * 0.02, 0.2))
 	_settle_in -= delta
 	if _settle_in <= 0.0:
 		_p.sign.settle(0.08 - _settle_in, _f.type in CREEPS and _won < 0.0 and _near > 0.85 and not _leaving)

@@ -284,6 +284,14 @@ the moon sponge. Without the sponge a sign cannot be washed.
 - **Days:** a full day takes 15 minutes. The night is bright blue moonlight with a lamp of your own, town lamps, lit windows, fireflies and faintly glowing moss, never too dark to clean by. "Always day" turns nights off. He always wakes at sunrise.
 - **Music:** one lullaby in four settings (title, day, night, raid), written for the game by `assets/make_music.py`, one piece flowing into the next: there is never a silence.
 
+## How the tools sound (as built)
+Every tool has a voice of its own, made by `assets/make_voices.py` (noise and a few tones; no recordings), soft at the top and set equally loud to the ear.
+- **Strokes** (`scripts/sfx.gd`, several of each, never the same twice running): gloves creak and tear, the brush goes shh one way and shuh the other in time with your hand, scrapers drag, catch and ring, and the curl of moss flops off the blade. A runed scraper hums with its runes. The sponge squelches and squeaks.
+- **Runs** (`scripts/hum.gd`): rotary brushes, vacuums and sprayers start up, run as long as you hold and die away, with a second sound over it for what they do: grit under the brush, moss up the pipe and swallowed, water on the stone.
+- **Staffs** draw breath, then let go: a gust, low voices from the ground, a warm chord.
+- On bare stone everything is lighter and thinner, so you can hear where moss is left.
+`tests/voices_test.gd` listens to all sixteen. A new tool needs a voice too.
+
 ## Bodkin's counter (as built)
 E at the stand locks the view on his counter (`slice/counter.gd`). On his left are five kinds: **Items** he takes off the rack behind him (`slice/rack.gd`; what you buy leaves its place empty), **Abilities** are potions he sets down, **Bags** and **Pixies** (in jars) come up from under the counter, and **Runes** turn round the tool they are for. The chosen thing turns in the air while he rubs his hands and looks from it to you. Every ware is made in `slice/wares.gd`. There is no other way to buy: he is the shop.
 

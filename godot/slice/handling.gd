@@ -83,6 +83,7 @@ var got := 0.0                    # how much moss is on the blade, 0..1
 
 var _time := 0.0
 var _phase := 0.0
+var _gulp_in := 0.0
 var _side := 1.0
 var _equip := 1.0
 var _jolt := 0.0                  # a kick, dying away
@@ -308,9 +309,17 @@ func update(delta: float) -> void:
 	_place.origin = _place.origin.lerp(want.origin, ease_)
 	_place.basis = _place.basis.orthonormalized().slerp(want.basis.orthonormalized(), ease_)
 	tool.transform = _carry(delta) * _place
+	if touching and game.hum.RUNS.has(id):
+		if kind == "sprayer" and game.hum.id != id:
+			game.sfx.play("burst", 1.0 if id == "sprayer" else 0.85)
+		game.hum.run(id, float(landed) if kind == "sprayer" else float(fed > 0.0))
 	# what has come in since the last frame
 	var came: float = game.sheets.arrived - _arrived
 	_arrived = game.sheets.arrived
+	_gulp_in -= delta
+	if came > 0.0 and kind == "vacuum" and _gulp_in <= 0.0:      # swallowed
+		_gulp_in = randf_range(0.11, 0.2)
+		game.sfx.play("gulp", 1.0 if id == "vacuum" else 0.8, -3.0)
 	flash = minf(move_toward(flash, 0.0, delta * 4.0) + came * (0.16 if kind == "staff" else 0.45), 1.0)
 	var full: float = clampf((game.sheets.flying() * 2.0 + game.pieces.flying()) / 60.0, 0.0, 1.0)
 	whirl.busy = lerpf(whirl.busy, full if id == "vacuum" else full * 0.35, 1.0 - exp(-5.0 * delta))
@@ -446,6 +455,7 @@ func _scrape(rest: Transform3D) -> Transform3D:
 	return out
 
 func _fling() -> void:
+	game.sfx.play("fling", 1.0 if grip != "wide" else 0.85)
 	for curl: Node3D in _curls:
 		var one: Node3D = curl.duplicate()
 		add_child(one)
@@ -472,7 +482,8 @@ func _scrub(rest: Transform3D, delta: float) -> Transform3D:
 	_phase += delta * 13.0
 	var going := cos(_phase)                 # which way the brush is travelling
 	if signf(before) != signf(going) and touching:
-		game.sfx.play("brush", 0.8 if going > 0.0 else 0.95)
+		var bare := fed <= 0.0               # dry stone: thinner and lighter
+		game.sfx.play("brush_out" if going > 0.0 else "brush_back", 1.14 if bare else 1.0, -3.5 if bare else 0.0)
 	var out := Transform3D(_flat(0.3), Vector3.ZERO)
 	var swing := sin(_phase)
 	out.origin = _near(touch, 0.55, CONTACT, 0.12) + out.basis.y * 0.17
