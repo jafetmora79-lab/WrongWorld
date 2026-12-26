@@ -18,6 +18,8 @@ const LINES := [
 	[31.1, 4.9, "\"Clean our guardian from top to toe and he'll wake.\nThen we'll see about that dreadful tower.\""],
 	[36.4, 3.1, "\"Right! His hand first. Come along, I'll show you the ropes.\""],
 ]
+## The little noise that goes with a line, and whose: scripts/sfx.gd
+const HUMS := {0.5: ["wizard", 0], 5.0: ["wizard", 1], 10.5: ["wizard", 4], 15.9: ["wizard", 2], 21.3: ["wizard", 3], 27.2: ["bodkin", 0], 31.1: ["wizard", 1], 36.4: ["wizard", 3]}
 const POT := Vector3(63, 0, -17)            # the one he shows you
 const BESIDE := Vector3(61.0, 0, -18.4)
 const BOIL := 17.6                          # when the first one appears
@@ -192,6 +194,8 @@ func _talk(t: float) -> void:
 	for row: Array in LINES:
 		if t >= row[0] and t < row[0] + row[1]:
 			_line.text = row[2]
+			if _once("said%s" % row[0], true) and HUMS.has(row[0]):      # he hums, you read
+				game.sfx.grunt(HUMS[row[0]][0], 1.0, -2.0, HUMS[row[0]][1])
 			_line.modulate.a = minf(minf((t - row[0]) / 0.3, (row[0] + row[1] - t) / 0.3), 1.0)
 	_name.modulate.a = _line.modulate.a if _line.text != "" else 0.0
 

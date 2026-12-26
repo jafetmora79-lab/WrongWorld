@@ -136,6 +136,16 @@ func say_to_you(line: String) -> void:
 func talk(seconds: float) -> void:
 	_saying = seconds
 
+## When you speak to them, in a voice of their own.
+func grunt() -> void:
+	var own := 0.93 + fposmod(_n * 0.37, 1.0) * 0.14
+	if _child:
+		game.sfx.grunt("child", own * 1.12)
+	elif "lady" in _model:
+		game.sfx.grunt("woman", own * (0.9 if _model == "old_lady" else 1.0))
+	else:
+		game.sfx.grunt("man", own * (0.92 if _model == "old_man" else 1.0))
+
 func hush() -> void:
 	game.bubble.hush(self)
 	_saying = 0.0

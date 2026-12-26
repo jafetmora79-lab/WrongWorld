@@ -1191,6 +1191,7 @@ func open_shop() -> void:
 	if not near_bench() or turning >= 0 or _ending != null or engaged():
 		return
 	workshop_seen = true
+	sfx.grunt("bodkin")
 	stands.settle()
 	if spell_ready():
 		begin_spell()
@@ -1307,6 +1308,7 @@ func ask_wizard() -> void:
 	if awake:
 		travel_to(2 if guardian == 1 else 1)
 		return
+	sfx.grunt("wizard")
 	if sign_puzzle():
 		speech.talk(SIGN_TALK, func() -> void:
 			sponge_known = true

@@ -4,6 +4,7 @@ extends CanvasLayer
 ## of box under the job at the top of the screen (`near`, which the HUD holds).
 
 const Look := preload("res://slice/look.gd")
+const Folk := preload("res://slice/folk.gd")
 const Box := preload("res://slice/speech_box.gd")
 
 var game: Node
@@ -35,6 +36,8 @@ func talk(lines: Array, then := Callable(), who: Node3D = null, name_ := "The wi
 	_then = then
 	on = true
 	_aside = false
+	if who is Folk:
+		(who as Folk).grunt()
 	near.visible = false
 	game.player.frozen = true
 	_next()

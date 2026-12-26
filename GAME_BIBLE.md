@@ -41,7 +41,7 @@ Short, hands-on incremental games where you start a job by hand and end up with 
   - *Bodies:* joints are on springs; feet are planted by `_stand()` and step in time with the ground covered; each person has a height and gait (`WAYS`). Brows and smile are slid on the painted face by `shaders/person.gdshader` (run `assets/people/alive.py` after `make_people.py`); whoever appears twice wears dyed clothes.
   - *Days:* they greet you with a bubble (`slice/bubble.gd`, words in `slice/gossip.gd`, which follow how clean he is), stop to chat when they meet, step round you, rest on the broom, gape when he moves, cheer when a part is clean, and go home at night. Children run over to look at you.
 - **The evil wizard** (`Wizard.EVIL`): tall, gaunt and grey, red-eyed, with an iron crown, horns, a spiked collar and a torn cloak. Seen in the opening film, face first, with his gargoyles round him.
-- **The gargoyles** (`slice/gargoyle.gd`, `slice/raid.gd`) raid the town while the giant sleeps. A bell tolls, 2 to 6 fly in over the mountains, tear at roofs, chase people indoors and take a hen, for about a minute. Water and staffs drive them off: 0.7 seconds of a sprayer's jet, or one gust of a staff for all in front of you; smaller tools do nothing. If you own one, each of them circles you once before it leaves. Driving some off earns honey cake from the town, 25% more magic for 1 minute (one) to 3 minutes (all), and a dropped hen runs home (`tests/scare_test.gd`). The first comes about 3 minutes after the first steps, then every 4 to 8 minutes: the more of him is clean, the fewer come and the longer they stay away. Awake, he ends it for good. They never touch magic, moss or progress, and nothing about them is saved. Roofs get boarded up, later mended; the hen is replaced.
+- **The gargoyles** (`slice/gargoyle.gd`, `slice/raid.gd`) raid the town while the giant sleeps. A bell tolls, 2 to 6 fly in from the evil wizard's tower, tear at roofs, chase people indoors and take a hen, for about a minute. Water and staffs drive them off: 0.7 seconds of a sprayer's jet, or one gust of a staff for all in front of you; smaller tools do nothing. If you own one, each of them circles you once before it leaves. Driving some off earns honey cake from the town, 25% more magic for 1 minute (one) to 3 minutes (all), and a dropped hen runs home (`tests/scare_test.gd`). The first comes about 3 minutes after the first steps, then every 4 to 8 minutes: the more of him is clean, the fewer come and the longer they stay away. Awake, he ends it for good. They never touch magic, moss or progress, and nothing about them is saved. Roofs get boarded up, later mended; the hen is replaced.
 - **Button** (`slice/cat.gd`): Bodkin's silver tabby.
 - **The dragon** (built): the evil wizard's last creature comes as the giant is woken, and he deals with it. See "The dragon and the waking".
 - **The town:** the reason it matters. Seen near his feet.
@@ -247,9 +247,9 @@ plays the opening film, 104 seconds in the real valley with the real giant and p
 - **The script** is `slice/tale.gd`: the scenes, when each shot begins, the storyteller's words and
   when, music and air. Change timings and words there and nowhere else. `slice/film.gd` stages it,
   `slice/intro.gd` shows words, bars, black and title, and handles skipping.
-- **Scenes**: guardian (the village before the moss; he turns gargoyles back with one hand), tea (a
+- **Scenes**: guardian (the village before the moss; he turns gargoyles back with one hand), tea (he waves with his palm to the people; a
   flower, and the biggest cup they had), map (the evil wizard picks a spot for his tower), curse, nap
-  (years pass over him), hero (you, the noticeboard and your empty hands), title.
+  (years pass over him; the tower and its gargoyles), hero (you, the noticeboard and your empty hands), title.
 - **Voice**: 23 lines in `assets/narration`, spoken by ElevenLabs through `assets/make_narration.py` (words from
   `tale.gd`; the key only ever in `ELEVENLABS_API_KEY`, never in the game). Music and air step back while he talks
   (`music.under`, `film.hush`). `takes/` keeps each line as spoken; `fit` paces them again for nothing.
@@ -262,7 +262,21 @@ plays the opening film, 104 seconds in the real valley with the real giant and p
   jump to a scene. `tests/film_test.gd` plays it all and leaves it in the middle of every shot.
 - The noticeboard (`slice/board.gd`) stands by the road in the game too. "Cleaner wanted" hangs there only in the film: you took it.
 
-Then
+**The plan** (`slice/plan.gd`): the film shows no cauldron and no stand at all (`Film._gear`), because nobody
+had thought of them yet. Once you stand in the valley the town wizard greets you and tells you his plan in 40 seconds: he
+found magic in the moss, so it will be cooked, not thrown away; the first cauldron appears out of nothing, then
+all the others; magic buys tools at Bodkin's; the giant wakes when he is clean; then there is that tower. `Space`
+skips it. It comes once, for a new game; an older save simply has its cauldrons.
+
+**Grunts**: nobody speaks aloud in the game. Whoever you speak to utters a little noise first, once: a hum, an "ohh", a
+chuckle (`Sfx.grunt`, `assets/make_grunts.py`): five for the wizard and for Bodkin, and men, women and children of the town
+in slightly different pitches each. **The scrapers** sound of a thin steel blade on grainy rock, kept soft between 2 and 5 kHz.
+
+**The tower** (`slice/tower.gd`) stands on a far peak north of the valley, black at any hour, with one eye for a
+window. Gargoyles fly out of it and home to it (`mouth()`), and the eye flares when they leave. Its light goes out when the giant wakes.
+
+Then the wizard is your guide: he walks ahead to where the job is and says what comes next (`Tutorial.GUIDE`).
+With moss in your bag, E pours when the cauldron is nearer than he is.
 `slice/tutorial.gd` gives ten first steps on a small note under the bag, which folds
 to its title after 14 seconds (`H` opens it and points the way). A step ends when the
 thing is done, `T` skips the rest, and the save remembers the step.

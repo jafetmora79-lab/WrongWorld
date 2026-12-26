@@ -116,5 +116,18 @@ func run() -> void:
 		check(heard[0] > 0.010 and heard[1] < 0.8 and heard[2] > (0.95 if lasting else 0.15), "%-14s loudness %.3f, top %.2f, heard %3d%% of the time, brightness %4d Hz" % [id, heard[0], heard[1], roundi(heard[2] * 100), int(heard[3])])
 		await wait(1.0)
 		check(not game.hum.running(), "   and quiet again when you stop") if lasting else null
+	# whoever you speak to answers with a little noise of their own
+	for who: String in game.sfx.GRUNTS:
+		ear.clear_buffer()
+		game.sfx.grunt(who)
+		var before: int = game.sfx._last[who]
+		var heard: Array = await listen(0.9)
+		game.sfx.grunt(who)
+		check(heard[0] > 0.008 and heard[1] < 0.8 and game.sfx._last[who] != before, "%s grunts, never the same twice: loudness %.3f, top %.2f" % [who, heard[0], heard[1]])
+		await wait(1.6)
+	game.player.global_position = game.scenery.wizard.global_position + Vector3(2.5, 0, 0)
+	game.sfx._last.wizard = -1
+	game.interact()
+	check(game.speech.on and game.sfx._last.wizard >= 0, "the wizard hums when you speak to him")
 	print("RESULT %d failures" % failures)
 	quit(failures)

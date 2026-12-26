@@ -4,8 +4,10 @@ extends Node
 
 const PLUCKS := 6
 ## The voices of the tools (assets/make_voices.py), and how many of each there are.
-const VOICES := {"brush_out": 3, "brush_back": 3, "scraper": 3, "wide": 3, "runed": 2, "fling": 3, "gloves": 4, "gulp": 4, "sponge": 4,
+const VOICES := {"brush_out": 3, "brush_back": 3, "scraper": 6, "wide": 6, "runed": 4, "fling": 3, "gloves": 4, "gulp": 4, "sponge": 4,
 	"burst": 1, "wind_call": 1, "wind_cast": 1, "ancient_call": 1, "ancient_cast": 1, "sun_call": 1, "sun_cast": 1}
+## What people utter when you speak to them (assets/make_grunts.py). Never words.
+const GRUNTS := {"wizard": 5, "bodkin": 5, "man": 4, "woman": 4, "child": 3}
 var _players: Array[AudioStreamPlayer] = []
 var _sounds := {}
 var _next := 0
@@ -22,6 +24,17 @@ func _ready() -> void:
 	for voice: String in VOICES:
 		for n: int in VOICES[voice]:
 			_sounds["%s%d" % [voice, n]] = load("res://assets/voices/%s%s.wav" % [voice, "" if VOICES[voice] == 1 else str(n)])
+
+	for who: String in GRUNTS:
+		for n: int in GRUNTS[who]:
+			_sounds["%s%d" % [who, n]] = load("res://assets/grunts/%s%d.ogg" % [who, n])
+
+## A hum, an "ohh", a chuckle: any of theirs but the last, or the one you ask for.
+func grunt(who: String, pitch := 1.0, softer := 0.0, which := -1) -> void:
+	var many: int = GRUNTS[who]
+	var n := which if which >= 0 else (int(_last.get(who, 0)) + 1 + randi() % (many - 1)) % many
+	_last[who] = n
+	play("%s%d" % [who, n], pitch, softer - 3.0)
 
 ## `softer` is in decibels: below 0 for things far away.
 func play(sound: String, pitch := 1.0, softer := 0.0) -> AudioStreamPlayer:

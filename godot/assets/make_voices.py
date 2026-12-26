@@ -131,24 +131,30 @@ def rotary():
 # ---------- scrapers ----------
 
 def scrapers():
-    """The blade drags home, catching and letting go, and rings a little at the end."""
-    for name, long, low, high, ring, catch, count in (("scraper", 0.36, 850, 3300, 1480, 46, 3), ("wide", 0.46, 480, 2300, 940, 33, 3), ("runed", 0.60, 260, 1500, 620, 24, 2)):
+    """A thin steel blade drawn over rock. The grain of the stone shakes the blade, and what you
+    hear is the blade: many pitches at once, none of them a note, all quickly damped by the hand
+    that holds it. Little above 4 kHz, no buzz and no ring at the end: it is heard for hours."""
+    for name, long, low, count in (("scraper", 0.34, 620, 6), ("wide", 0.44, 430, 6), ("runed", 0.58, 320, 4)):
         for n in range(count):
             m = int(long * SR)
             t = np.arange(m) / SR
             f = t / long
-            steps = np.cumsum(catch * (1 + 0.25 * band(noise(long), 2, 14))) / SR
-            slip = 0.45 + 0.55 * (1 - (steps % 1.0)) ** 1.4                  # stick, slip
-            x = band(noise(long), low, high) * slip * swell(m, 0.10, 0.45)
-            x *= 0.75 + 0.5 * f
-            x += 0.40 * grains(long, 90, low, high * 1.2, 0.0022) * swell(m, 0.1, 0.5)
-            x += 0.45 * band(noise(long), 90, 300) * np.exp(-t * 16)         # it lands
-            hz = ring * (1 + 0.03 * n)
-            steel = sum(a * np.sin(TAU * hz * k * t) * np.exp(-t * d) for k, a, d in ((1, 1, 11), (2.31, 0.5, 17), (3.9, 0.2, 26)))
-            x += 0.20 * steel * np.clip(f * 9, 0, 1)
+            speed = 0.45 + 0.55 * np.sin(np.pi * np.clip(f * 1.05, 0, 1)) ** 0.8        # the hand draws, and eases off
+            rock = band(noise(long), 150, 5000) * (0.62 + 0.38 * np.clip(1 + 0.6 * band(noise(long), 5, 38), 0, 2))
+            grit = grains(long, int(230 * long / 0.34), 700, 2600, 0.0011)
+            shake = np.fft.rfft((rock + 0.55 * grit) * speed)
+            hz = np.fft.rfftfreq(m, 1 / SR)
+            blade = np.zeros(len(hz))
+            for k, much in ((1.0, 1.0), (1.63, 0.95), (2.41, 0.72), (3.27, 0.62), (4.35, 0.46), (5.6, 0.28)):
+                at = low * k * (1 + 0.035 * rng.standard_normal())
+                blade += much / np.sqrt(1 + ((hz - at) / (at * 0.075)) ** 2)            # broad: steel under a hand
+            x = np.fft.irfft(shake * blade, m)
+            x = x / np.sqrt(np.mean(x ** 2)) + 0.30 * band(noise(long), 260, 1100) * speed      # and the stone under it
+            x *= swell(m, 0.16, 0.5, 1.2)
+            x += 0.30 * band(noise(long), 100, 340) * np.exp(-t * 22)                   # it is laid on, not dropped
             if name == "runed":                  # and the runes answer
-                x += 0.42 * sum(np.sin(TAU * h * t + k) * a for k, (h, a) in enumerate(((294, 1), (440, 0.7), (587, 0.35)))) * swell(m, 0.55, 0.45, 1.3)
-            keep("%s%d" % (name, n), x, 0.050, 4600)
+                x += 0.36 * sum(np.sin(TAU * h * t + k) * a for k, (h, a) in enumerate(((294, 1), (440, 0.7), (587, 0.35)))) * swell(m, 0.55, 0.45, 1.3)
+            keep("%s%d" % (name, n), x, 0.034, 3900)
     for n in range(3):                           # a wet curl of moss thrown off the blade
         long = 0.17
         m = int(long * SR); t = np.arange(m) / SR
@@ -272,5 +278,6 @@ def sponge():
 
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
-    for make in (brushes, rotary, scrapers, hands, suction, water, staffs, sponge):
+    import sys                                  # python3 make_voices.py scrapers: only those
+    for make in [one for one in (brushes, rotary, scrapers, hands, suction, water, staffs, sponge) if len(sys.argv) < 2 or one.__name__ in sys.argv]:
         make()

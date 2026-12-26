@@ -149,6 +149,7 @@ func _guide() -> void:
 		return
 	_said = id()
 	if GUIDE.has(id()):
+		game.sfx.grunt("wizard", 1.0, -5.0)
 		game.say("Wizard: \"%s\"" % GUIDE[id()][0], GUIDE[id()][1])
 	var home: Vector3 = game.scenery.wizard_home
 	var to := home
