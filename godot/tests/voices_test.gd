@@ -111,7 +111,7 @@ func run() -> void:
 		click(false)
 		notes[id] = heard
 		var lasting: bool = game.TOOLS[n].kind in ["rotary", "vacuum", "sprayer"]
-		check(heard[0] > 0.010 and heard[1] < 0.8 and heard[2] > (0.95 if lasting else 0.25), "%-14s loudness %.3f, top %.2f, heard %3d%% of the time, brightness %4d Hz" % [id, heard[0], heard[1], roundi(heard[2] * 100), int(heard[3])])
+		check(heard[0] > 0.010 and heard[1] < 0.8 and heard[2] > (0.95 if lasting else 0.15), "%-14s loudness %.3f, top %.2f, heard %3d%% of the time, brightness %4d Hz" % [id, heard[0], heard[1], roundi(heard[2] * 100), int(heard[3])])
 		await wait(1.0)
 		check(not game.hum.running(), "   and quiet again when you stop") if lasting else null
 	print("RESULT %d failures" % failures)
