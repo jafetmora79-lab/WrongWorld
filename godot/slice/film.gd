@@ -1230,6 +1230,7 @@ func _run_hero(shot: int, f: float, s: float, t: float, _delta: float, _fresh: b
 			var along := lerpf(43.0, 51.5, f)
 			var at := street.sample_baked(along) + Vector3(0.3, 1.62 - absf(sin(step * 0.5)) * 0.035, 0)
 			var to := street.sample_baked(along + 13.0) + Vector3(sin(t * 0.7) * 1.2, 1.75 + 0.3 * sin(t * 0.9), 0)
+			to.y += 5.2 * (1.0 - Beat.ease_to(1.3, 3.0, s))      # first of all you see that tower
 			camera.fov = 58.0
 			_aim(at + Vector3(sin(step * 0.5) * 0.02, 0, 0), to)
 			for i in 2:
