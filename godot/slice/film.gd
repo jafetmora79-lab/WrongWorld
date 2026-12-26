@@ -882,7 +882,7 @@ func _run_curse(shot: int, f: float, s: float, t: float, delta: float, _fresh: b
 	if _once("gather", t > 2.6):
 		game.sfx.play("rumble", 1.2, -4.0)
 	if _once("curse", t > 4.7):
-		play("curse")
+		play("curse", 1.0, -5.0)
 	if _once("strike", t > 5.4):
 		game.sfx.play("thud", 1.2, -5.0)
 		_shake = 0.5
@@ -902,7 +902,7 @@ func _run_curse(shot: int, f: float, s: float, t: float, delta: float, _fresh: b
 		play("flock")
 	_fly(Vector3(52, 5, -42), t - 14.95)
 	if _once("snore", t > 16.0):
-		play("snore", 1.0, 1.0)
+		play("snore", 1.0, -3.0)
 	match shot:
 		0:      # everybody is in bed
 			_view(f, Vector3(35.4, 1.6, -116.0), Vector3(35.1, 1.9, -114.6), Vector3(7.0, 26, -28), Vector3(7.0, 31, -28), 64.0)
@@ -1022,7 +1022,7 @@ func _run_nap(shot: int, f: float, s: float, t: float, delta: float, fresh: bool
 			camera.fov = 58.0
 			_aim(at + Vector3(3.3, 1.5, -2.2), at + Vector3(-6.0, 4.4, -0.2))
 			if _once("snore2", s > 0.75):
-				play("snore", 1.12, 1.0)
+				play("snore", 1.12, -7.0)
 		4:      # an earlier volunteer
 			if fresh:
 				var x := 49.0
@@ -1169,7 +1169,7 @@ func _run_title(shot: int, f: float, s: float, _t: float, _delta: float, _fresh:
 	var to := Vector3(8, 7, 0)
 	if shot == 0:
 		if _once("snore", s > 1.6):
-			play("snore", 0.94, -3.0)
+			play("snore", 0.94, -6.0)
 		_view(f, from, from + Vector3(-5, -2, 6), to, to, 50.0)
 		return
 	from += Vector3(-5, -2, 6)
