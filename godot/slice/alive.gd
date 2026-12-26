@@ -33,7 +33,7 @@ func _process(delta: float) -> void:
 
 ## Something else is moving him, or a film is running.
 func _busy() -> bool:
-	return game.turning >= 0 or game.awake or game._ending != null or game.intro != null or game.spell != null or not game.features._stir.is_empty()
+	return game.turning >= 0 or game.awake or game._ending != null or game.filming() or game.spell != null or not game.features._stir.is_empty()
 
 func _off(label: String) -> float:
 	var part: Dictionary = game.hand.parts[label]

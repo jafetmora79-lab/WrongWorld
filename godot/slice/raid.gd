@@ -147,6 +147,7 @@ func begin() -> void:
 	else:
 		game.say(COMING[mini(count, 1) if count < 2 else count % COMING.size()], 7.0)
 	count += 1
+	game.tower.flare = 1.0
 	# the houses you can see best from where you are
 	var town: Node3D = game.scenery.town
 	var homes: Array = town.homes.duplicate()
@@ -166,10 +167,11 @@ func begin() -> void:
 		var one := Gargoyle.new()
 		add_child(one)
 		one.scale = Vector3.ONE * randf_range(1.35, 1.75)
-		one.global_position = middle + Vector3(-70 + n * 9.0, 72 + n % 3 * 6.0, -175 - n % 2 * 14.0)
+		one.home = game.tower.mouth()                # one after another, out of the villain's tower
+		one.global_position = one.home + (one.home - middle).normalized() * n * 11.0 + Vector3(n % 3 * 7.0 - 7.0, n % 2 * 6.0, 0)
 		one.did.connect(_did.bind(one))
 		var high := 16.0 + n * 2.2
-		one.orders = [{"do": "go", "at": middle + Vector3(randf_range(-14, 14), high + 6.0, randf_range(-14, 14))}]
+		one.orders = [{"do": "go", "speed": 30.0, "at": middle + Vector3(randf_range(-14, 14), high + 6.0, randf_range(-14, 14))}]
 		if n == 0:                               # one comes for a look at you
 			one.orders.append({"do": "go", "at": you + Vector3(0, 8.0, 0)})
 		one.orders.append({"do": "circle", "at": middle + Vector3(0, high, 0), "wide": 15.0 + n * 2.5, "time": 4.0 + n * 1.3, "from": n * 1.1})
@@ -185,7 +187,7 @@ func begin() -> void:
 			one.orders.append({"do": "snatch", "node": hens[0], "up": 0.7})
 		if armed != "":                          # and before they go, one good look at whoever has the hose
 			one.orders.append({"do": "circle", "node": game.player, "up": 9.0 + n % 3 * 2.0, "wide": 15.0 + n % 2 * 4.0, "time": 7.0, "from": n * 2.1})
-		one.orders.append({"do": "leave", "at": middle + Vector3(-90 + n * 12.0, 95, -230)})
+		one.orders.append({"do": "leave", "speed": 24.0, "at": one.home})
 		flock.append(one)
 	_came = flock.size()
 	for one: Node3D in _people():
@@ -242,7 +244,7 @@ func _run(delta: float) -> void:
 			game.sfx.play("wings", 1.0, near.max())
 	for one: Node3D in flock.duplicate():
 		if game.awake and not one.orders.is_empty() and one.orders[0].do != "leave":
-			one.orders = [{"do": "leave", "at": one.global_position + Vector3(-40, 90, -220)}]
+			one.orders = [{"do": "leave", "speed": 24.0, "at": one.home}]
 		if one.gone or _time > 110.0:
 			if one.carrying != null:
 				one.carrying.visible = false

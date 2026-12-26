@@ -255,6 +255,9 @@ func _build_weather() -> void:
 		mat.vertex_color_use_as_albedo = true
 		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA      # never a drop across the lens
+		mat.distance_fade_min_distance = 2.5
+		mat.distance_fade_max_distance = 7.0
 		quad.material = mat
 		if sides == 4:
 			return quad
@@ -543,6 +546,7 @@ func _signs(on: bool) -> void:
 
 ## The village as it was before the curse, or as it is.
 func _before(yes: bool) -> void:
+	game.tower.visible = not yes
 	_old_town.visible = yes
 	game.village.visible = not yes
 	game.mossy.show_bare(yes)
@@ -550,6 +554,12 @@ func _before(yes: bool) -> void:
 		if key is Vector2:
 			Kit._mats[key].set_shader_parameter("growth", 0.0 if yes else key.x)
 	game.scenery.ground_material.set_shader_parameter("shade_map", _no_shade if yes else _was.shade)
+
+## The cauldrons and Bodkin's stands: they are the wizard's idea, and he shows it to you himself (slice/plan.gd).
+func _gear(there: bool) -> void:
+	game.stands.visible = there
+	for pot: Node3D in game.scenery.pots:
+		pot.visible = there
 
 func _eyes_open(open: float) -> void:
 	for eye: Node3D in _eyes:
@@ -647,6 +657,7 @@ func play_at(n: int, t: float, delta: float) -> void:
 		wizard.watch = _was.watch
 		wizard.position = _was.wizard
 		_before(n <= 3)
+		_gear(false)
 		call("_set_" + scene.name)
 	var shot := Tale.shot(n, t)
 	var from: float = scene.shots[shot]
@@ -773,7 +784,7 @@ func _run_tea(shot: int, f: float, s: float, t: float, _delta: float, _fresh: bo
 	hand._nod = 0.04 + 0.03 * sin(t * 0.6) - 0.10 * Beat.ease_to(6.0, 7.4, t) + 0.05 * Beat.swell(7.2, 8.6, t)
 	hand._lift = 0.006 + 0.006 * sin(t * 1.1)
 	var hello := Beat.ease_to(0.3, 1.5, t) * (1.0 - Beat.ease_to(2.9, 3.6, t))        # he waves back
-	hand.reach("l", Vector3(-41 + 5.0 * sin(t * 3.4), 74, -24), hello, 0.0)
+	hand.reach("l", Vector3(-41 + 5.0 * sin(t * 3.4), 74, -24), hello, 0.0, Vector3(95, -50, -45))       # his palm to the people on the road
 	hand._shrug.l = 0.08 * hello
 	hand.curl("hand_r", 0.55 * Beat.swell(4.9, 7.2, t), 0.0, Vector3.UP)
 	hand.sit(1.0)
@@ -1085,13 +1096,26 @@ func _run_nap(shot: int, f: float, s: float, t: float, delta: float, fresh: bool
 		_rain_down("")
 		_season(0.0, 0.0)
 		_cloud(0.0)
-	_breathe_air({"rain": 1.0 if t > 1.6 and t < 2.9 else 0.0}, delta)
+	_breathe_air({"rain": 1.0 if t > 1.4 and t < 2.5 else 0.0}, delta)
 	match shot:
 		0:      # one place, and everything that passes over it
 			camera.fov = 47.0
 			_aim(Vector3(118, 47, -146), Vector3(26, 3, -38))
-			_years(s)
-		1:      # who is in charge now
+			_years(s * 7.4 / 6.3)
+		1:      # what stands on the mountain now
+			_hour(0.655)
+			_cloud(0.55, Color("5b4a78"))
+			if fresh:
+				_empty_stage()
+				var out: Vector3 = game.tower.mouth()
+				for n in 5:
+					_pet(out + Vector3(n * 5.0 - 10.0, 3.0 * (n % 2), -n * 7.0), [{"do": "go", "speed": 25.0, "at": Vector3(44 + n * 9.0, 66 + n % 3 * 9.0, -120)}])
+				game.tower.flare = 1.0
+			camera.fov = lerpf(44.0, 40.0, f)
+			_aim(Vector3(33.5, 9.0, -128.0).lerp(Vector3(33.0, 10.0, -130.0), f), game.tower.global_position + Vector3(8, 30, 0))
+			if _once("wings", s > 0.5):
+				game.sfx.play("wings", 0.8, -5.0)
+		2:      # who is in charge now
 			if fresh:
 				_empty_stage()
 				for row: Array in [[Vector3(72.5, 0, -61.5), 2.16], [Vector3(90, 0, -61), 2.2], [Vector3(71, 0, -83), 0.6]]:
@@ -1107,7 +1131,7 @@ func _run_nap(shot: int, f: float, s: float, t: float, delta: float, fresh: bool
 			if _once("growl", s > 0.3):
 				game.sfx.play("growl", 0.9, -5.0)
 				game.sfx.play("wings", 0.9, -4.0)
-		2:      # our own wizard, thinking
+		3:      # our own wizard, thinking
 			if fresh:
 				_empty_stage()
 				_cloud(0.0)
@@ -1118,7 +1142,7 @@ func _run_nap(shot: int, f: float, s: float, t: float, delta: float, fresh: bool
 			var at := Vector3(50.4, 0, -28.6)
 			wizard.acting = {"pose": CHIN.merged({"Head": Vector3(8, sin(t * 1.3) * 12.0, sin(t * 0.9) * 5.0)}, true), "brow": 0.6, "worry": 0.5, "smile": 0.1}
 			_view(f, at + Vector3(3.5, 1.5, -0.4), at + Vector3(3.1, 1.6, 0.0), at + Vector3(-0.5, 1.5, 1.0), at + Vector3(-0.4, 1.6, 0.9), 50.0)
-		3:      # and asking him nicely
+		4:      # and asking him nicely
 			var at := Vector3(43.5, 0, 57.0)
 			if fresh:
 				_weed(at, 16.0)
@@ -1132,7 +1156,7 @@ func _run_nap(shot: int, f: float, s: float, t: float, delta: float, fresh: bool
 			_aim(at + Vector3(3.3, 1.5, -2.2), at + Vector3(-6.0, 4.4, -0.2))
 			if _once("snore2", s > 0.75):
 				play("snore", 1.12, -7.0)
-		4:      # an earlier volunteer
+		5:      # an earlier volunteer
 			if fresh:
 				var x := 49.0
 				var z := -30.0
@@ -1296,6 +1320,7 @@ func clear() -> void:
 	_loose()
 	_lie()
 	_before(false)
+	_gear(true)
 	_season(0.0, 0.0)
 	_env.background_energy_multiplier = _was.sky
 	_env.fog_density = _was.fog

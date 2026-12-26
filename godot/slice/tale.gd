@@ -43,7 +43,7 @@ const SCENES := [
 			[4.15, 4.15, "Fortunately for the wizard, putting one to sleep\nwas considerably easier.", "curse_2"],
 			[8.3, 4.6, "With a single curse, he covered our guardian\nin a strange, heavy moss.", "curse_3"],
 			[12.95, 3.3, "And the deeper it grew...\nthe deeper he slept.", "curse_4"]]},
-	{"name": "nap", "seconds": 18.8, "shots": [0.0, 7.4, 9.8, 12.1, 15.6], "black": 0.8,
+	{"name": "nap", "seconds": 18.8, "shots": [0.0, 6.3, 8.2, 9.8, 12.1, 15.6], "black": 0.8,
 		"music": [[0.0, "years"]], "air": {"wind": 0.7},
 		"lines": [
 			[0.3, 3.35, "Days became weeks. Weeks became years.", "nap_1"],

@@ -70,6 +70,8 @@ func run() -> void:
 	await wait(4)
 	if game.intro != null:
 		game.intro.finish()
+		if game.plan != null:
+			game.plan.finish()
 	await wait(4)
 	game.raid.on = false
 	game.surprise.on = false

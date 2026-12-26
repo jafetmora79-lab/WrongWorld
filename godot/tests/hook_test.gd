@@ -51,6 +51,8 @@ func run() -> void:
 	game.tutorial.skip()
 	if game.intro != null:
 		game.intro.finish()
+		if game.plan != null:
+			game.plan.finish()
 	game.raid.on = false
 	game.surprise.on = false
 	await wait(4)

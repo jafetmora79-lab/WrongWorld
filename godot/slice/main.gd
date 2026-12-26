@@ -24,6 +24,7 @@ const MapView := preload("res://slice/map.gd")
 const Hud := preload("res://slice/hud.gd")
 const Look := preload("res://slice/look.gd")
 const Intro := preload("res://slice/intro.gd")
+const Plan := preload("res://slice/plan.gd")
 const Board := preload("res://slice/board.gd")
 const Town := preload("res://slice/town.gd")
 const Thicket := preload("res://slice/thicket.gd")
@@ -35,6 +36,7 @@ const Keeper := preload("res://slice/keeper.gd")
 const Surprise := preload("res://slice/surprise.gd")
 const Rack := preload("res://slice/rack.gd")
 const Stands := preload("res://slice/stands.gd")
+const Tower := preload("res://slice/tower.gd")
 const Mossy := preload("res://slice/mossy.gd")
 const Golden := preload("res://slice/golden.gd")
 const Broom := preload("res://slice/broom.gd")
@@ -144,6 +146,7 @@ var _tried_capture := false
 var _cursor := Vector2(-1, -1)
 var keeper := Keeper.new()
 var stands := Stands.new()
+var tower := Tower.new()          # his, on the far peak
 var mossy := Mossy.new()          # the houses
 var golden := Golden.new()        # what is clean at last lights up
 var broom := Broom.new()
@@ -185,6 +188,7 @@ var hud := Hud.new()
 var tutorial := Tutorial.new()
 var board := Board.new()
 var intro: Intro                  # the opening film, while it runs
+var plan: Plan                    # and then the wizard, telling you his
 var _message: Label = hud.message
 var _end_panel := Label.new()
 var _cross := Panel.new()
@@ -395,10 +399,22 @@ func play_intro(again := false) -> void:
 	intro = Intro.new()
 	add_child(intro)
 	if not again:
-		intro.over.connect(tutorial.begin)
+		intro.over.connect(begin_plan)
 	intro.setup(self)
 	cleaning.held.visible = false
 	cleaning.arms.visible = false
+
+## The wizard explains himself, and then goes ahead of you through the first steps.
+func begin_plan() -> void:
+	tutorial.begin()
+	plan = Plan.new()
+	add_child(plan)
+	plan.setup(self)
+	cleaning.held.visible = false
+	cleaning.arms.visible = false
+
+func filming() -> bool:
+	return intro != null or plan != null
 
 ## Restored areas across both guardians.
 func town_score() -> int:
@@ -451,6 +467,14 @@ func _unhandled_input(event: InputEvent) -> void:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 			_tried_capture = true
 			_ask_time = maxf(_ask_time, 0.0)
+		return
+	if plan != null:
+		if event is InputEventMouseButton and event.pressed:
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+			_tried_capture = true
+			_ask_time = maxf(_ask_time, 0.0)
+		elif event is InputEventKey and event.pressed and event.physical_keycode == KEY_T:
+			tutorial.skip()
 		return
 	if intro != null:
 		if event is InputEventMouseButton and event.pressed:
@@ -535,6 +559,12 @@ func near_bench() -> bool:
 func near_wizard() -> bool:
 	return player.global_position.distance_to(scenery.wizard.global_position) < 4.0
 
+## With moss in your bag and the cauldron nearer than he is, he waits.
+func pour_first() -> bool:
+	var c := at_cauldron()
+	return c >= 0 and near_wizard() and pourable(c) >= 1.0 and not cleaning.arms.pouring() \
+		and player.position.distance_to(cauldrons[c]) < player.position.distance_to(scenery.wizard.global_position)
+
 ## Something has your whole attention: a counter, a window, a sign, the wizard.
 func engaged() -> bool:
 	return shop.visible or chooser.visible or reading.on or scrub.on or speech.on
@@ -547,6 +577,8 @@ func interact() -> void:
 		open_shop()
 	elif surprise.reach() != null:
 		surprise.pick_up()
+	elif pour_first():
+		pour()
 	elif near_wizard():
 		ask_wizard()
 	elif mossy.owners.at_hand() != "":
@@ -640,13 +672,22 @@ func _process(delta: float) -> void:
 		return
 	# a browser frees the mouse on Esc and keeps the key to itself
 	var has_mouse := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
-	if _had_mouse and not has_mouse and not shop.visible and not chooser.visible and intro == null:
+	if _had_mouse and not has_mouse and not shop.visible and not chooser.visible and not filming():
 		menu.pause()
 	_had_mouse = has_mouse
 	if intro != null:
 		hud.visible = false
 		_no_aim()
 		intro.update(delta)
+		return
+	if plan != null:
+		hud.visible = false
+		_no_aim()
+		cleaning.held.visible = false
+		cleaning.arms.visible = false
+		_clicked = false
+		day.update(delta)
+		plan.update(delta)
 		return
 	if spell != null:
 		hud.visible = false
@@ -1010,6 +1051,8 @@ func throw_chips(at: Vector3, toward: Vector3) -> void:
 # ---------- the workshop ----------
 
 func _build_bench() -> void:
+	add_child(tower)
+	tower.setup(self)
 	add_child(stands)
 	stands.setup(self, hand.places().stands)
 	keeper.fill(bought_share(), true)
@@ -1591,7 +1634,7 @@ func _update_hint(delta: float) -> void:
 
 func save_game() -> bool:
 	_save_in = 20.0
-	if not autosave or menu.newcomer or menu._gone or intro != null or rescue != null or replay:
+	if not autosave or menu.newcomer or menu._gone or filming() or rescue != null or replay:
 		return false
 	var lying: Array = piles.map(func(p): return [p.at.x, p.at.y, p.at.z, p.count])
 	# mid-turn he counts as already turned
@@ -1871,6 +1914,8 @@ func _update_prompt() -> void:
 		hud.prompt("", "A strange mark. The wizard may know what it is.")
 	elif near_bench():
 		hud.prompt("E", "See what Bodkin does with a full jar" if spell_ready() else "Trade with Bodkin")
+	elif pour_first():
+		hud.prompt("E", "Pour in your moss  (%s)" % Look.number(int(pourable(at_cauldron()))))
 	elif near_wizard() and awake:
 		hud.prompt("E", "Travel to the Mountain Guardian" if guardian == 1 else "Return to the valley")
 	elif near_wizard() and turning < 0:

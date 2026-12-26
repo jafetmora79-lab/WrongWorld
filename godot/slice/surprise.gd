@@ -506,7 +506,7 @@ func name_of(key: String) -> String:
 ## They stand in their crevices from the moment that side of him is up. Built only
 ## when you come near, and cleaned like anything else.
 func _find(delta: float) -> void:
-	if game.turning >= 0 or game._ending != null or game.intro != null:
+	if game.turning >= 0 or game._ending != null or game.filming():
 		return
 	_look_for -= delta
 	var eye: Vector3 = game.player.global_position
@@ -633,7 +633,7 @@ const BODKIN := ["Osric's! He borrowed money from me to buy this. Well, you have
 
 ## Every tenth of a side pays a little, so there is always something coming.
 func _count_tenths() -> void:
-	if game.turning >= 0 or game.intro != null:
+	if game.turning >= 0 or game.filming():
 		return
 	for a in game.hand.AREAS.size():
 		var side: int = game.hand.settled_side(a)

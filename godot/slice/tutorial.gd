@@ -1,5 +1,6 @@
 extends PanelContainer
-## The first quarter of an hour, one job at a time. Each step says what to do,
+## The first quarter of an hour, one job at a time, with the wizard for a guide: he walks
+## ahead to where the job is and says what it is for. Each step says what to do,
 ## which key does it and, with a marker in the world, where. A step is over when
 ## you have done the thing itself, so a quick player runs straight through.
 ## A small note under your bag: after a while only its first line stays, H opens it again.
@@ -23,6 +24,18 @@ const STEPS := [
 	["turn", "Free his hand", "", []],
 	["end", "That is the work", "Clean every side of him and wash off every sign. Then the wizard can wake him.", [["M", "map"], ["H", "show what is left"]]],
 ]
+
+## What he says as a step begins, and how long it hangs there.
+const GUIDE := {
+	"walk": ["There, that's his hand. Walk right up to it. He won't bite.", 6.0],
+	"pull": ["Now take hold and pull! He can't feel a thing.", 5.0],
+	"bag": ["Splendid! Keep at it until your bag is full.", 5.0],
+	"pour": ["That's plenty. Bring it to my cauldron, and in it goes!", 6.0],
+	"buy": ["Hear that? Magic! Save up a little and Bodkin will sell you something better.", 7.0],
+	"clean": ["Much easier, yes? Now the rest of the hand. If you find anything odd, come to me.", 8.0],
+	"wash": ["Moon sponge and elbow grease. Scrub until the ink is gone.", 6.0],
+	"end": ["And that's all there is to it. The rest of him is yours!", 7.0],
+}
 
 ## The arrow on the screen that shows where the job is.
 class Marker extends Control:
@@ -69,6 +82,7 @@ var _meter := Look.Meter.new(270, 8)
 var _look_in := 0.0
 var _age := 0.0
 var _open_for := 0.0
+var _said := ""                   # the step he has already spoken about
 
 func setup(owner_game: Node) -> void:
 	game = owner_game
@@ -114,6 +128,11 @@ func skip() -> void:
 		return
 	step = DONE
 	marker.at = Vector3.INF
+	_said = ""
+	if game.plan != null:
+		game.plan.finish()
+	if is_instance_valid(game.scenery.wizard) and game.scenery.wizard.is_inside_tree():
+		game.scenery.wizard.go_to(game.scenery.wizard_home)
 	game.save_game()
 
 func _open() -> void:
@@ -123,6 +142,28 @@ func _open() -> void:
 	_name.text = STEPS[step][1]
 	_count.text = "Step %d of %d" % [step + 1, STEPS.size()]
 	_show_keys(STEPS[step][3])
+
+## He goes ahead, and tells you what comes next.
+func _guide() -> void:
+	if _said == id() or game.filming() or not game.is_inside_tree():
+		return
+	_said = id()
+	if GUIDE.has(id()):
+		game.say("Wizard: \"%s\"" % GUIDE[id()][0], GUIDE[id()][1])
+	var home: Vector3 = game.scenery.wizard_home
+	var to := home
+	var you: Vector3 = game.player.global_position
+	match id():
+		"walk", "pull", "bag":
+			var at := _moss()
+			if at != Vector3.INF:
+				var out := ((home - at) * Vector3(1, 0, 1)).normalized()
+				to = Vector3(at.x, 0, at.z) + out * 4.5 + out.cross(Vector3.UP) * 2.5
+		"pour":
+			var pot: Vector3 = game.nearest_cauldron(you)
+			to = pot + ((home - pot) * Vector3(1, 0, 1)).normalized().rotated(Vector3.UP, 0.8) * 4.0
+	if id() != "turn" and game.scenery.wizard.going_to().distance_to(to) > 2.0:
+		game.scenery.wizard.go_to(to)
 
 func _show_keys(keys: Array) -> void:
 	if _keys.has_meta("keys") and _keys.get_meta("keys") == keys:
@@ -155,6 +196,7 @@ func update(delta: float) -> void:
 			return
 		_open()
 		game.save_game()
+	_guide()
 	_look_in -= delta
 	if _look_in <= 0.0:
 		_look_in = 0.4

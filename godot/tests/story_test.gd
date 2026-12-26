@@ -34,6 +34,29 @@ func open() -> void:
 	root.add_child(game)
 	await wait(3)
 
+## After the film the wizard explains himself, and only then are there any cauldrons.
+func planned(how: String, whole := false) -> void:
+	var pots: Array = game.scenery.pots
+	check(game.plan != null and game.player.frozen and not game.hud.visible, "%s: the wizard tells you his plan" % how)
+	check(pots.all(func(p): return not p.visible) and not game.stands.visible, "%s: there is no cauldron yet, and no stand" % how)
+	if whole:
+		game.plan.time = 14.0
+		await wait(30)
+		check(pots.all(func(p): return not p.visible), "none while he shows you the magic in the moss")
+		game.plan.time = 17.0
+		var most := 0
+		while game.plan.time < 20.8:
+			most = maxi(most, pots.filter(func(p): return p.visible).size())
+			await process_frame
+		check(most == pots.size(), "then he makes them all")
+		game.plan.time = game.plan.LENGTH - 0.3
+		await wait(30)
+	else:
+		await press(KEY_SPACE)
+	check(game.plan == null and pots.all(func(p): return p.visible and p.scale == Vector3.ONE) and game.stands.visible, "%s: cauldrons and stands are there to use" % how)
+	await wait(10)
+	check(game.hud.visible and game.scenery.wizard.acting.is_empty(), "%s: the game is yours" % how)
+
 func put_back(how: String) -> void:
 	check(game.intro == null and not game.player.frozen and game.player.camera.current, "%s: you have your own eyes and legs" % how)
 	check(game.hand._sat == 0.0 and game.hand._nod == 0.0, "%s: he lies as he should" % how)
@@ -69,15 +92,19 @@ func run() -> void:
 	check(not FileAccess.file_exists(SAVE), "nothing is saved during it")
 	game.intro.time = game.intro.LENGTH - 0.3
 	await wait(40)
+	await planned("played out", true)
 	put_back("played out")
 	check(game.hand.transform.origin.y < 60.0, "played out: he is down on the ground")
+	DirAccess.remove_absolute(SAVE)
 	await open()
 	check(game.intro != null, "left before the first save, it plays again")
 	game.intro.begin()
 	game.intro.time = 22.0
 	await wait(10)
 	await press(KEY_SPACE)
+	await planned("skipped")
 	put_back("skipped")
+	check(FileAccess.file_exists(SAVE), "and it is saved, so none of it comes back")
 
 	var first: Vector3 = game.hand.find_moss(0, game.player.position)
 	check(game.tutorial.marker.at != Vector3.INF and game.tutorial.visible and not game.hud._task.visible, "the card and the marker are up")
@@ -105,8 +132,10 @@ func run() -> void:
 	await step("pour")
 	var pot: Vector3 = game.tutorial.marker.at
 	game.player.position = Vector3(pot.x + 2.0, 0.1, pot.z)
+	game.scenery.wizard.position = Vector3(pot.x + 4.4, 0, pot.z)
 	await wait(3)
 	await press(KEY_E)
+	check(not game.speech.on, "he does not get between you and the cauldron")
 	await step("buy")
 	game.magic = 200
 	await wait(30)

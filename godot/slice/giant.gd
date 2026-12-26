@@ -1039,16 +1039,26 @@ func _reach_out(side: String, shoulder_now: Vector3, resting: Basis) -> Basis:
 	if side == "l":
 		turned = Basis(Quaternion(before, way.normalized())) * Basis(Quaternion(carried, before))
 	var goal := Basis(way.normalized(), plan.get("twist", 0.0)) * turned * resting
-	return resting.orthonormalized().slerp(goal.orthonormalized(), plan.much)
+	var arm := resting.orthonormalized().slerp(goal.orthonormalized(), plan.much)
+	var toward: Vector3 = plan.get("palm", Vector3.ZERO)
+	if toward != Vector3.ZERO:
+		var along := (fold * below).normalized()
+		var now := (fold * Vector3.UP).slide(along)              # he sleeps with his palms up
+		var want := (arm.inverse() * toward).slide(along)
+		var roll: float = now.signed_angle_to(want, along) * plan.much
+		parts["forearm_" + side].lifter.basis = Basis(along, roll * 0.55) * fold
+		parts["hand_" + side].lifter.basis = Basis(along, roll) * fold
+	return arm
 
-## `much` 0 puts the arm back where it rests.
-func reach(side: String, to: Vector3, much: float, twist := 0.0) -> void:
+## `much` 0 puts the arm back where it rests. `palm` is where he shows his palm to:
+## his forearm turns until it does, as in a wave.
+func reach(side: String, to: Vector3, much: float, twist := 0.0, palm := Vector3.ZERO) -> void:
 	if much <= 0.0:
 		if _reach.erase(side):
 			for label in ["forearm_", "hand_"]:
 				parts[label + side].lifter.basis = Basis.IDENTITY
 		return
-	_reach[side] = {"to": to, "much": much, "twist": twist}
+	_reach[side] = {"to": to, "much": much, "twist": twist, "palm": palm}
 
 ## A sleeper's nod: the head lifts a little and settles.
 func nod(angle: float) -> void:

@@ -31,6 +31,8 @@ func start() -> void:
 	await wait(4)
 	if game.intro != null:
 		game.intro.finish()
+		if game.plan != null:
+			game.plan.finish()
 	game.raid.on = false
 	await wait(2)
 
@@ -168,6 +170,8 @@ func run() -> void:
 	await wait(4)
 	if game.intro != null:
 		game.intro.finish()
+		if game.plan != null:
+			game.plan.finish()
 	game.guardian = 2
 	game.wake()
 	check(game.rescue == null and game._ending != null, "the Mountain Guardian wakes in peace")

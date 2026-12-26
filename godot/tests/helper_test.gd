@@ -33,6 +33,8 @@ func run() -> void:
 	await wait(4)
 	if game.intro != null:
 		game.intro.finish()
+		if game.plan != null:
+			game.plan.finish()
 	game.raid.on = false
 	game.surprise.on = false
 	game.day.held = 0.42

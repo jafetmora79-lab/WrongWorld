@@ -76,6 +76,8 @@ func title() -> void:
 	check(not game._cross.visible and not game._ring.visible, "nor in the film")
 	check(game.intro != null and not game.intro.waiting, "New game goes straight to the film")
 	game.intro.finish()
+	if game.plan != null:
+		game.plan.finish()
 	await wait(3)
 	check(not game.player.frozen and game.hud.visible and game.player.camera.current, "then you are in the game")
 	check(game.day.held < 0.0 and game.day.hour < 0.2, "and it is morning")

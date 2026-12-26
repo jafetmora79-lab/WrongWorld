@@ -165,7 +165,7 @@ func quick_step() -> void:
 	game.say(["No quick potions", "Quick Hands", "Quick Hands II", "Quick Hands II and Nimble Fingers"][_brew], 3.0)
 
 func moss_back() -> void:
-	if game.intro != null or game.turning >= 0:
+	if game.filming() or game.turning >= 0:
 		return
 	game.save_game()
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(game.save_path))
@@ -237,7 +237,7 @@ func _process(_delta: float) -> void:
 	_meter.text = "%s: %.1f moss a second\nPixies: %.1f moss a second" % [Upgrades.EQUIPMENT[game.tool].name, (_yours - _seen[0][1]) / span, (game.pixies.cleaned - _seen[0][2]) / span]
 
 func visit() -> void:
-	if game.spell != null or game.intro != null or game.turning >= 0 or game.shop.visible or game._ending != null:
+	if game.spell != null or game.filming() or game.turning >= 0 or game.shop.visible or game._ending != null:
 		return
 	game.player.let_go()
 	game.player.position = game.keeper.to_global(Vector3(0.4, 0.1, 2.3))
@@ -245,7 +245,7 @@ func visit() -> void:
 	game.open_shop()
 
 func bodkin() -> void:
-	if game.spell != null or game.intro != null or game.turning >= 0 or game.shop.visible:
+	if game.spell != null or game.filming() or game.turning >= 0 or game.shop.visible:
 		return
 	for c in Upgrades.CATEGORIES.size():
 		for row in Upgrades.list(c):
@@ -260,7 +260,7 @@ func bodkin() -> void:
 		game.begin_spell()
 
 func dragon() -> void:
-	if game.spell != null or game.intro != null or game.turning >= 0 or game.shop.visible or game._ending != null:
+	if game.spell != null or game.filming() or game.turning >= 0 or game.shop.visible or game._ending != null:
 		return
 	if game.guardian != 1 or game.awake:
 		game.say("The dragon comes in the first valley, before he wakes. (J goes there; I starts a new game.)", 5.0)
@@ -303,7 +303,7 @@ func skip_guardian() -> void:
 
 ## Only ever clears the throwaway save, never the test save.
 func fresh_start() -> void:
-	if game.intro != null:
+	if game.filming():
 		return
 	game.save_game()
 	for end in ["", ".bak", ".tmp"]:

@@ -14,6 +14,7 @@ const EMBER := Color(1.0, 0.42, 0.10, 0.0)      # alpha 0 glows
 
 static var _mesh := {}
 
+var home := Vector3.INF          # where it goes when it has had enough
 var orders: Array = []            # {do, at or node, ...}, first one first
 var velocity := Vector3.ZERO
 var carrying: Node3D = null
@@ -175,7 +176,7 @@ func scare(from: Vector3) -> void:
 	_sat = 0.0
 	var away := ((global_position - from) * Vector3(1, 0, 1)).normalized()
 	velocity = away * 24.0 + Vector3(0, 9, 0)
-	orders = [{"do": "leave", "at": global_position + away * 190.0 + Vector3(0, 75, 0)}]
+	orders = [{"do": "leave", "at": home if home != Vector3.INF else global_position + away * 190.0 + Vector3(0, 75, 0)}]
 	_on = 0.0
 
 func _process(delta: float) -> void:
@@ -219,7 +220,7 @@ func _process(delta: float) -> void:
 			_:                                   # go, swoop, snatch, leave
 				var flat := Vector2(goal.x - global_position.x, goal.z - global_position.z).length()
 				var low: bool = now.do in ["swoop", "snatch"]
-				_steer(goal + Vector3(0, minf(maxf(flat - 5.0, 0.0) * 0.45, 14.0) if low else 0.0, 0), 27.0 if scared else 17.0, delta)
+				_steer(goal + Vector3(0, minf(maxf(flat - 5.0, 0.0) * 0.45, 14.0) if low else 0.0, 0), 27.0 if scared else now.get("speed", 17.0), delta)
 				if global_position.distance_to(goal) < (2.4 if low else 6.0) or _on > 14.0:
 					if now.do == "snatch" and is_instance_valid(now.node) and global_position.distance_to(goal) < 2.5:
 						carrying = now.node

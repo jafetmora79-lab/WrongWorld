@@ -19,6 +19,8 @@ func run():
 	root.add_child(game); await ph(4)
 	game.raid.on = false; game.surprise.on = false; game.tutorial.skip()
 	if game.intro != null: game.intro.finish()
+	if game.plan != null:
+		game.plan.finish()
 	if game.spell != null: game.spell = null
 	pl = game.player; pl.frozen = false
 	for o in ["climb1", "climb2", "climb3", "stone_grip"]: game.owned[o] = true

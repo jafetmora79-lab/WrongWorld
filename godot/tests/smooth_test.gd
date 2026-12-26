@@ -41,6 +41,8 @@ func run() -> void:
 	await wait(5)
 	if game.intro != null:
 		game.intro.finish()
+		if game.plan != null:
+			game.plan.finish()
 	await wait(30)
 
 	# the mouse

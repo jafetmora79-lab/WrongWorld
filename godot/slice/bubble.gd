@@ -68,7 +68,7 @@ func hush(who: Node3D) -> void:
 			s.left = minf(s.left, 0.2)
 
 func quiet() -> bool:
-	return game.engaged() or game._ending != null or game.intro != null or game.spell != null or not game.hud.visible
+	return game.engaged() or game._ending != null or game.filming() or game.spell != null or not game.hud.visible
 
 func _process(delta: float) -> void:
 	var camera := get_viewport().get_camera_3d()

@@ -76,7 +76,7 @@ func title() -> void:
 	show_page("title")
 
 func pause() -> void:
-	if visible or game.intro != null or game._ending != null:
+	if visible or game.filming() or game._ending != null:
 		return
 	_home = "pause"
 	visible = true

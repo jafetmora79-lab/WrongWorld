@@ -27,6 +27,8 @@ func run() -> void:
 	await wait(4)
 	if game.intro != null:
 		game.intro.finish()
+	if game.plan != null:
+		game.plan.finish()
 	await wait(4)
 	_lies = game.hand.transform
 	game.play_intro(true)

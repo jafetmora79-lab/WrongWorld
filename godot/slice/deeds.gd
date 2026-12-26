@@ -136,11 +136,11 @@ func _process(delta: float) -> void:
 	_look_in -= delta
 	if _look_in <= 0.0:
 		_look_in = 1.0
-		if game.autosave and game.intro == null and not game.replay:
+		if game.autosave and not game.filming() and not game.replay:
 			for row: Array in ALL:
 				if not had.has(row[0]) and so(row[0]):
 					earn(row[0])
-	var room: bool = not game.engaged() and game.intro == null and game.spell == null and game._ending == null and not game.overview.visible
+	var room: bool = not game.engaged() and not game.filming() and game.spell == null and game._ending == null and not game.overview.visible
 	if _age > SHOWN and room and not _queue.is_empty():
 		_show(_queue.pop_front())
 	_age += delta

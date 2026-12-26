@@ -32,6 +32,8 @@ func one_land(land: int) -> void:
 	game.tutorial.skip()
 	if game.intro != null:
 		game.intro.finish()
+		if game.plan != null:
+			game.plan.finish()
 	game.raid.on = false
 	game.surprise.on = false
 	game.player.set_physics_process(false)
