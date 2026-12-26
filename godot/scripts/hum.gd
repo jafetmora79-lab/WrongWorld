@@ -21,22 +21,22 @@ var loud := 0.0                   # 0 still, 1 running
 var over := 0.0                   # the same for what it is doing
 var _asked := 0.0
 var _work := 0.0
-var _run := AudioStreamPlayer.new()
-var _over := AudioStreamPlayer.new()
+var _voices: Array = []           # two of them: {sound, players, turn, next, pitch, loud}
 var _loops := {}
 
 func _ready() -> void:
-	for one: AudioStreamPlayer in [_run, _over]:
-		one.bus = "Sound"
-		add_child(one)
+	for n in 2:
+		var voice := {"sound": "", "players": [], "turn": 0, "next": 0.0}
+		for k in 2:
+			var one := AudioStreamPlayer.new()
+			one.bus = "Sound"
+			add_child(one)
+			voice.players.append(one)
+		_voices.append(voice)
 	for tool_: String in RUNS:
 		for sound: String in [tool_, RUNS[tool_].over]:
 			if not _loops.has(sound):
-				var wav: AudioStreamWAV = load("res://assets/voices/%s.wav" % sound)
-				wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
-				wav.loop_begin = 0
-				wav.loop_end = roundi(wav.get_length() * wav.mix_rate)
-				_loops[sound] = wav
+				_loops[sound] = load("res://assets/voices/%s.wav" % sound)
 
 ## `work`: 0 nothing to do, 1 moss coming off, or water meeting stone.
 func run(tool_: String, work: float) -> void:
@@ -44,18 +44,38 @@ func run(tool_: String, work: float) -> void:
 		id = tool_
 		loud = 0.0
 		over = 0.0
-		_run.stream = _loops[id]
-		_over.stream = _loops[RUNS[id].over]
+		stop()
+		_voices[0].sound = id
+		_voices[1].sound = RUNS[id].over
 	_asked = HOLD
 	_work = work
-	if not _run.playing:
-		_run.volume_db = -80.0
-		_over.volume_db = -80.0
-		_run.play(randf() * 1.5)
-		_over.play(randf() * 1.5)
+
+func stop() -> void:
+	for voice: Dictionary in _voices:
+		voice.sound = ""
+		for one: AudioStreamPlayer in voice.players:
+			one.stop()
+
+func running() -> bool:
+	return id != ""
+
+## Each copy swells and fades by itself; the next begins in the middle of it.
+func _keep_on(voice: Dictionary, pitch: float, how_loud: float, delta: float) -> void:
+	var long: float = _loops[voice.sound].get_length()
+	var first: bool = not (voice.players[0].playing or voice.players[1].playing)
+	voice.next -= delta * pitch
+	if first or voice.next <= 0.0:
+		voice.turn = 1 - voice.turn
+		voice.next = long * (0.12 if first else 0.5)
+		var one: AudioStreamPlayer = voice.players[voice.turn]
+		one.stream = _loops[voice.sound]
+		one.play(long * 0.38 if first else 0.0)      # the first is heard at once
+	for one: AudioStreamPlayer in voice.players:
+		one.pitch_scale = pitch
+		one.volume_db = linear_to_db(maxf(how_loud, 0.0001))
 
 func _process(delta: float) -> void:
-	if not _run.playing:
+	if id == "":
 		return
 	delta = minf(delta, 0.05)
 	_asked -= delta
@@ -64,10 +84,8 @@ func _process(delta: float) -> void:
 	loud = move_toward(loud, 1.0 if on else 0.0, delta / (how.up if on else how.down))
 	over = lerpf(over, _work if on else 0.0, 1.0 - exp(-9.0 * delta))
 	if loud <= 0.0:
-		_run.stop()
-		_over.stop()
+		stop()
 		id = ""
 		return
-	_run.pitch_scale = lerpf(how.low, 1.0, loud) * lerpf(1.0, how.load, over)
-	_run.volume_db = linear_to_db(maxf(pow(loud, 1.3) * lerpf(0.75, 1.0, over), 0.0001))
-	_over.volume_db = linear_to_db(maxf(loud * over * 0.9, 0.0001))
+	_keep_on(_voices[0], lerpf(how.low, 1.0, loud) * lerpf(1.0, how.load, over), pow(loud, 1.3) * lerpf(0.75, 1.0, over), delta)
+	_keep_on(_voices[1], 1.0, loud * over * 0.9, delta)

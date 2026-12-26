@@ -290,6 +290,7 @@ Every tool has a voice of its own, made by `assets/make_voices.py` (noise and a 
 - **Runs** (`scripts/hum.gd`): rotary brushes, vacuums and sprayers start up, run as long as you hold and die away, with a second sound over it for what they do: grit under the brush, moss up the pipe and swallowed, water on the stone.
 - **Staffs** draw breath, then let go: a gust, low voices from the ground, a warm chord.
 - On bare stone everything is lighter and thinner, so you can hear where moss is left.
+- **Browser:** the Music and Sound buses are in `default_bus_layout.tres`. Never add a bus while the game runs: in the browser it lands before the main one and everything falls silent (this was so until now). Nothing relies on a looping sample either; copies overlap.
 `tests/voices_test.gd` listens to all sixteen. A new tool needs a voice too.
 
 ## Bodkin's counter (as built)

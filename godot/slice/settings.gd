@@ -30,6 +30,8 @@ static func choose(key: String, what: Variant) -> void:
 		file.store_string(JSON.stringify(now))
 
 ## Two paths for sound, so music and the rest can be set apart.
+## They are in default_bus_layout.tres: in a browser a bus added while the game runs ends
+## up before the main one, which then feeds itself and is never heard. This is for tests.
 static func buses() -> void:
 	for bus in ["Music", "Sound"]:
 		if AudioServer.get_bus_index(bus) < 0:

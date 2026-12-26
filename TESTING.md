@@ -157,4 +157,9 @@ Automatic raid test: `godot --headless --path godot --fixed-fps 20 -s res://test
 - [ ] Deeds: the small board at the lower left, and the page in both menus. An older save gets what it has earned.
 - [ ] The Golden Broom: the last owner gives a present, then the broom.
 
+## S. Sound of the tools (10 min, in the browser and on Windows)
+- [ ] Music and sounds are heard in the browser at all.
+- [ ] Every tool has a sound of its own, and none tires you after five minutes.
+- [ ] Motors, vacuums and water start, run and stop with your hand; it changes when moss comes off.
+
 For a whole playthrough use the playtest checklist page.

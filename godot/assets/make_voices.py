@@ -2,7 +2,9 @@
 
     python3 assets/make_voices.py        (needs numpy)  -> assets/voices/*.wav
 
-Loops are made on a circle, so they have no seam. All are set equally loud to the ear
+What runs on is made on a circle and then swells and fades, and scripts/hum.gd lays each
+copy over the middle of the one before: so nothing depends on a player looping without a
+hitch, which browsers do not. All are set equally loud to the ear
 (A-weighted), and rounded off at the top: they are heard for hours.
 """
 import pathlib, wave
@@ -43,6 +45,8 @@ def keep(name, x, loud, top=6000):
         x[:edge] *= np.linspace(0, 1, edge)
         x[-edge * 4:] *= np.linspace(1, 0, edge * 4)
     x = x * loud / ear(x)
+    if name in LOOPS:
+        x = x * np.sin(np.pi * np.arange(len(x)) / len(x)) ** 1.5
     x = np.tanh(x / 0.45) * 0.45
     with wave.open(str(OUT / (name + ".wav")), "wb") as f:
         f.setnchannels(1); f.setsampwidth(2); f.setframerate(SR)
@@ -84,7 +88,7 @@ def grains(seconds, many, low, high, length, where=None, circle=False):
 def tone(seconds, hz, parts, wobble=0.0, rate=5.0):
     """A loop holds whole turns only, so it closes on itself."""
     t = np.arange(int(seconds * SR)) / SR
-    whole = lambda f: round(f * seconds) / seconds
+    whole = lambda f: round(f * seconds / 2) / seconds * 2      # the same after half of it: copies lie half a length apart
     out = np.zeros(len(t))
     for k, a in parts:
         out += a * np.sin(TAU * whole(hz * k) * t + wobble * np.sin(TAU * whole(rate) * t + k))
@@ -173,11 +177,11 @@ def hands():
 def suction():
     long = 2.4
     t = np.arange(int(long * SR)) / SR
-    throat = 1 + 0.16 * np.sin(TAU * round(9 * long) / long * t)
+    throat = 1 + 0.16 * np.sin(TAU * round(9 * long / 2) / long * 2 * t)
     x = band(noise(long), 260, 1100) * throat + 0.35 * band(noise(long), 1200, 2600)
     x += tone(long, 146, [(1, 0.55), (2, 0.4), (3, 0.16), (5, 0.06)], 0.3, 4)
     keep("vacuum", x, 0.030, 2900)
-    turn = np.sin(TAU * round(2.6 * long) / long * t)                        # it goes round and round
+    turn = np.sin(TAU * round(2.6 * long / 2) / long * 2 * t)                        # it goes round and round
     x = band(noise(long), 170, 700) * (1 + 0.45 * turn) + 0.55 * band(noise(long), 700, 2000) * (1 - 0.45 * turn)
     x += tone(long, 98, [(1, 0.7), (2, 0.5), (3, 0.25), (4, 0.12)], 0.5, 2.5)
     x += tone(long, 294, [(1, 0.16), (1.5, 0.12)], 0.8, 5)
